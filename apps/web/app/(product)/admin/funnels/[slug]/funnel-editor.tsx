@@ -17,6 +17,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { BackLink } from "@/components/back-link";
 import { Icon, type IconName } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
@@ -537,7 +538,12 @@ function Editor({
             )}
           </div>
         </section>
-        {dialog}
+        {/*
+         * Painted from <body>, outside FunnelEditor's `hidden lg:flex` wrapper: if the window
+         * shrank below lg while it's open, a modal inside it would vanish and leave the page inert.
+         * The state stays here; `dialog` is null until Publish asks, so the server never renders it.
+         */}
+        {dialog && createPortal(dialog, document.body)}
       </div>
 
       {/* Shown even with nothing to preview, so the list keeps its width as screens come and go. */}

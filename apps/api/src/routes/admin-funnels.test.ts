@@ -585,6 +585,8 @@ describe("funnel editor: drafts and publishing", () => {
         definition: DEFAULT_FUNNEL_DEFINITION,
         draftDefinition: draft,
       });
+      // Untouched, so other open editors don't get a false "changed somewhere else".
+      expect(db.funnels[0]?.updatedAt?.toISOString()).toBe(saved.funnel.updatedAt);
     }
   });
 

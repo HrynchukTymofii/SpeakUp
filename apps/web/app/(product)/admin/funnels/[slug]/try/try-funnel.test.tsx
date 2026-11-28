@@ -119,9 +119,24 @@ describe("TryFunnel (test run)", () => {
       "href",
       "/admin/funnels/spring",
     );
+    expect(screen.queryByText("Visitors still see the published version.")).not.toBeInTheDocument();
     expect(provided.props).toBeNull();
     // Still inside the frame, with the dock.
     expect(screen.getByRole("complementary", { name: "Test run" })).toBeInTheDocument();
+  });
+
+  it("says the saved changes have no screens while visitors still see the published ones", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail({ version: 1, steps: [] }));
+    renderTry();
+    expect(
+      await screen.findByRole("heading", { name: "Your saved changes have no screens yet" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Visitors still see the published version.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add screens in the editor" })).toHaveAttribute(
+      "href",
+      "/admin/funnels/spring",
+    );
+    expect(provided.props).toBeNull();
   });
 
   it("runs what visitors see when there's no draft", async () => {

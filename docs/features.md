@@ -356,7 +356,9 @@ new screen there.
 to check everything works before launch: recording and analysis, sign-up, results, plan and
 paywall. It uses the saved draft when there is one (unsaved edits aren't included), otherwise what
 visitors see, so draft funnels can be tried too. A funnel with no screens yet shows "This funnel
-has no screens yet" and a link back to the editor instead. A funnel without a paywall ends, like
+has no screens yet" and a link back to the editor instead; when only the saved draft is empty, it
+says "Your saved changes have no screens yet" and "Visitors still see the published version."
+A funnel without a paywall ends, like
 the paywall's "Continue with the free plan", at `/install` and then the app.
 
 There's no banner over the funnel: it's drawn in a phone frame (390 px screen) or a desktop

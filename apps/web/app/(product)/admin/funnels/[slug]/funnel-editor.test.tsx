@@ -316,6 +316,18 @@ describe("FunnelEditor", () => {
     expect(api.publishFunnel).not.toHaveBeenCalled();
   });
 
+  it("paints the publish pop-up outside the editor, which is hidden below 1024 px", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal"), def("goal", "time")));
+    const { container } = renderEditor();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    // Inside the `hidden lg:flex` wrapper, a window shrunk below lg would stop painting the open
+    // modal while the page behind it stays inert.
+    const dialog = screen.getByRole("dialog", { name: "Sign-up screen missing" });
+    expect(dialog.closest("[data-editor]")).toBeNull();
+    expect(container.querySelector("[data-editor]")).toHaveClass("hidden", "lg:flex");
+  });
+
   it("shows the API's publish refusal like any other publish error", async () => {
     const full = def("goal", "exercise", "auth", "paywall");
     api.getAdminFunnel.mockResolvedValue(detail(def("goal"), full));

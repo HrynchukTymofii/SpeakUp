@@ -274,10 +274,15 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
-`409 WRONG_STATE` when: taking `main` offline (it's the default funnel), taking live a funnel that
-was never published ("Publish this funnel's screens before taking it live."), whose published
-screens have no sign-up screen ("This funnel has no sign-up screen.") or whose stored definition
-fails the schema, duplicating from such a funnel, or a new slug that's already used.
+`409 WRONG_STATE` when:
+
+- taking `main` offline (it's the default funnel);
+- taking live a funnel that was never published ("Publish this funnel's screens before taking it
+  live."), whose published screens have no sign-up screen ("This funnel has no sign-up screen.")
+  or whose stored definition fails the schema;
+- duplicating a funnel whose stored definition fails the schema. A never-published funnel
+  duplicates fine: `201` with an empty copy;
+- creating or duplicating to a slug that's already used.
 
 A funnel's `definition` and draft may have no screens: a new funnel starts empty, and an empty
 draft saves like any other.
