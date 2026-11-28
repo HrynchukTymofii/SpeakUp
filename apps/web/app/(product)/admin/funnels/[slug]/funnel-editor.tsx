@@ -2,6 +2,7 @@
 
 import {
   EditableFunnelDefinitionSchema,
+  FUNNEL_SCREEN_LIBRARY,
   type AdminFunnelDetailResponse,
   type FunnelStepDef,
 } from "@speakup/shared";
@@ -25,6 +26,7 @@ import { ScreenGallery } from "./screen-gallery";
 import { DeviceSwitch } from "./device-switch";
 import { useFunnelPreviewDevice } from "./preview-device";
 import { usePreviewWidth } from "./preview-width";
+import { MissingScreens, usePublishGate } from "./publish-check";
 import { ScreenPreview } from "./screen-preview";
 import { SCREEN_KINDS, screenName } from "./screens";
 
@@ -38,10 +40,16 @@ function errorText(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-/** Problems with this order of screens: per screen (by index), and for the whole funnel (-1). */
+/** The paywall [Add paywall] puts at the end of the funnel. */
+const LIBRARY_PAYWALL = FUNNEL_SCREEN_LIBRARY.find((s) => s.type === "paywall");
+
+/**
+ * Problems with this order of screens, which block Save: per screen (by index), and for the whole
+ * funnel (-1). An empty funnel or a missing screen isn't one: work in progress always saves, and
+ * only publishing needs a sign-up screen (MissingScreens, usePublishGate).
+ */
 export function problemsOf(steps: FunnelStepDef[]): Map<number, string[]> {
   const problems = new Map<number, string[]>();
-  if (steps.length === 0) return new Map([[-1, ["A funnel needs at least one screen."]]]);
   const result = EditableFunnelDefinitionSchema.safeParse({ version: 1, steps });
   for (const issue of result.error?.issues ?? []) {
     const [field, index] = issue.path;
@@ -165,8 +173,9 @@ function Editor({
   const saved = (detail.draft ?? detail.definition).steps;
   const [steps, setSteps] = useState<FunnelStepDef[]>(saved);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  // The gallery renders every library screen live: only while it's open.
-  const [galleryOpen, setGalleryOpen] = useState(false);
+  // The gallery renders every library screen live: only while it's open. An empty funnel has
+  // nothing else to do yet, so it opens there.
+  const [galleryOpen, setGalleryOpen] = useState(saved.length === 0);
   // The row of list, splitter and preview panel: the panel's width limits come from its width.
   // Held in state, not a ref: the panel measures it in a layout effect, which runs before this
   // parent's refs are attached.
@@ -269,7 +278,7 @@ function Editor({
   }
 
   const inFunnel = new Set(steps.map((s) => s.id));
-  function add(screen: FunnelStepDef) {
+  function add(screen: FunnelStepDef, announcement?: string) {
     if (inFunnel.has(screen.id)) return;
     // New screens go before a closing paywall, the one place a paywall may be.
     const last = steps.at(-1);
@@ -277,8 +286,25 @@ function Editor({
     setSteps([...steps.slice(0, at), screen, ...steps.slice(at)]);
     onSelect(screen.id);
     setFocusTarget({ id: screen.id, control: "select" });
-    setAnnouncement(`Added “${screenName(screen)}” at position ${at + 1}.`);
+    setAnnouncement(announcement ?? `Added “${screenName(screen)}” at position ${at + 1}.`);
   }
+
+  // Publish checks the saved draft, which is what goes live: sign-up is required, a paywall is
+  // offered. [Add paywall] only edits the list; the admin saves and publishes as usual.
+  const { requestPublish, dialog } = usePublishGate({
+    steps: detail.draft?.steps ?? [],
+    onPublish: () => publish.mutate(),
+    onAddPaywall: () => {
+      const paywall = steps.find((s) => s.type === "paywall");
+      if (paywall) {
+        onSelect(paywall.id);
+        setFocusTarget({ id: paywall.id, control: "select" });
+        setAnnouncement("Save, then publish.");
+      } else if (LIBRARY_PAYWALL) {
+        add(LIBRARY_PAYWALL, "Added the paywall. Save, then publish.");
+      }
+    },
+  });
 
   // FunnelEditor's wrapper hides it below `lg`. Two columns from the top of the page: the title,
   // actions and list on the left, the pinned preview on the right, so the preview never moves.
@@ -327,63 +353,72 @@ function Editor({
               {message}
             </p>
           ))}
-          <ol className="flex flex-col gap-2">
-            {steps.map((step, i) => {
-              const name = screenName(step);
-              const isSelected = step.id === selected?.id;
-              const rowProblems = problems.get(i);
-              return (
-                <li
-                  key={step.id}
-                  className={`card flex flex-col gap-2 p-3 ${isSelected ? "ring-2 ring-ink" : ""}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <button
-                      ref={register(step.id, "select")}
-                      type="button"
-                      aria-pressed={isSelected}
-                      aria-describedby={rowProblems ? `${ids}-problems-${step.id}` : undefined}
-                      onClick={() => onSelect(step.id)}
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
-                    >
-                      <span className="w-6 shrink-0 text-center text-sm font-bold text-muted tabular-nums">
-                        {i + 1}
-                      </span>
-                      <span className="flex min-w-0 flex-col">
-                        <span className="font-bold break-words">{name}</span>
-                        <span className="text-sm text-muted">{SCREEN_KINDS[step.type]}</span>
-                      </span>
-                    </button>
-                    <IconButton
-                      ref={register(step.id, "up")}
-                      icon="arrowUp"
-                      label={`Move “${name}” up`}
-                      disabled={i === 0}
-                      onClick={() => move(i, -1, "up")}
-                    />
-                    <IconButton
-                      ref={register(step.id, "down")}
-                      icon="arrowDown"
-                      label={`Move “${name}” down`}
-                      disabled={i === steps.length - 1}
-                      onClick={() => move(i, 1, "down")}
-                    />
-                    <IconButton icon="close" label={`Remove “${name}”`} onClick={() => remove(i)} />
-                  </div>
-                  {rowProblems && (
-                    <ul
-                      id={`${ids}-problems-${step.id}`}
-                      className="ml-9 flex flex-col gap-1 text-sm font-medium text-danger"
-                    >
-                      {rowProblems.map((message) => (
-                        <li key={message}>{message}</li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <MissingScreens steps={steps} />
+          {steps.length === 0 ? (
+            <p className="text-muted">No screens yet. Add screens to start.</p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {steps.map((step, i) => {
+                const name = screenName(step);
+                const isSelected = step.id === selected?.id;
+                const rowProblems = problems.get(i);
+                return (
+                  <li
+                    key={step.id}
+                    className={`card flex flex-col gap-2 p-3 ${isSelected ? "ring-2 ring-ink" : ""}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <button
+                        ref={register(step.id, "select")}
+                        type="button"
+                        aria-pressed={isSelected}
+                        aria-describedby={rowProblems ? `${ids}-problems-${step.id}` : undefined}
+                        onClick={() => onSelect(step.id)}
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+                      >
+                        <span className="w-6 shrink-0 text-center text-sm font-bold text-muted tabular-nums">
+                          {i + 1}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="font-bold break-words">{name}</span>
+                          <span className="text-sm text-muted">{SCREEN_KINDS[step.type]}</span>
+                        </span>
+                      </button>
+                      <IconButton
+                        ref={register(step.id, "up")}
+                        icon="arrowUp"
+                        label={`Move “${name}” up`}
+                        disabled={i === 0}
+                        onClick={() => move(i, -1, "up")}
+                      />
+                      <IconButton
+                        ref={register(step.id, "down")}
+                        icon="arrowDown"
+                        label={`Move “${name}” down`}
+                        disabled={i === steps.length - 1}
+                        onClick={() => move(i, 1, "down")}
+                      />
+                      <IconButton
+                        icon="close"
+                        label={`Remove “${name}”`}
+                        onClick={() => remove(i)}
+                      />
+                    </div>
+                    {rowProblems && (
+                      <ul
+                        id={`${ids}-problems-${step.id}`}
+                        className="ml-9 flex flex-col gap-1 text-sm font-medium text-danger"
+                      >
+                        {rowProblems.map((message) => (
+                          <li key={message}>{message}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
 
           <div className="flex flex-col gap-3">
             <button
@@ -430,7 +465,7 @@ function Editor({
                   type="button"
                   className={`${SMALL_BUTTON} btn-primary`}
                   disabled={busy || problems.size > 0}
-                  onClick={() => publish.mutate()}
+                  onClick={requestPublish}
                 >
                   Publish to visitors
                 </button>
@@ -502,9 +537,11 @@ function Editor({
             )}
           </div>
         </section>
+        {dialog}
       </div>
 
-      {selected && <PreviewPanel row={row} slug={funnel.slug} steps={steps} step={selected} />}
+      {/* Shown even with nothing to preview, so the list keeps its width as screens come and go. */}
+      <PreviewPanel row={row} slug={funnel.slug} steps={steps} step={selected} />
     </div>
   );
 }
@@ -555,7 +592,8 @@ function PreviewPanel({
   row: HTMLElement | null;
   slug: string;
   steps: FunnelStepDef[];
-  step: FunnelStepDef;
+  /** The screen to preview; none while the funnel is empty. */
+  step: FunnelStepDef | undefined;
 }) {
   const ids = useId();
   const [device, setDevice] = useFunnelPreviewDevice();
@@ -676,7 +714,13 @@ function PreviewPanel({
           <p className="text-sm text-muted">Sample answers. Nothing is saved or sent.</p>
         </div>
         <div className="min-h-0 flex-1">
-          <ScreenPreview slug={slug} steps={steps} step={step} device={device} fitHeight />
+          {step ? (
+            <ScreenPreview slug={slug} steps={steps} step={step} device={device} fitHeight />
+          ) : (
+            <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-line-2 p-6 text-center">
+              <p className="text-sm text-muted">Add a screen to preview it here.</p>
+            </div>
+          )}
         </div>
       </section>
     </>

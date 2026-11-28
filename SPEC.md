@@ -329,9 +329,11 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   the `Funnel` table and served at `/f/<slug>`, with the funnel, revision and first-touch UTM /
   referrer host saved on the funnel session. Admins (`ADMIN_CLERK_USER_IDS`) list funnels with
   30-day numbers, take them live or offline, duplicate one into a draft at `/admin/funnels`, and
-  create funnels, reorder, remove and add screens (from a gallery) with a phone or desktop
-  preview, saved as a draft and published, at `/admin/funnels/<slug>`, and try a funnel end to
-  end at `/admin/funnels/<slug>/try`. The list editor is being replaced by a **graph builder**
+  create funnels (they start empty and save empty), reorder, remove and add screens (from a
+  gallery) with a phone or desktop preview, saved as a draft and published, at
+  `/admin/funnels/<slug>`, and try a funnel end to end at `/admin/funnels/<slug>/try`. Publishing
+  needs a sign-up screen (the editor and the API both refuse without one); a missing paywall only
+  warns, offering to add one. The list editor is being replaced by a **graph builder**
   (epic #62), so a growth partner can build funnels with no developer:
   - screens are code-defined templates (question, statement + mascot, video, sign-up, paywall…)
     filled with content in the editor; each button or answer is an edge to the next screen, so
@@ -341,8 +343,7 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   - a searchable screen library and "who's editing" presence;
   - per-paywall Paddle plans (subscriptions with free or paid trials) and A/B split nodes.
 
-  Publishing needs a sign-up screen; a missing paywall only warns. The phases and every decision
-  are on issue #62.
+  The phases and every decision are on issue #62.
 
 - **Body-language feedback** (gestures, eye contact, posture). The camera runs next to the mic
   during recording, and MediaPipe (`@mediapipe/tasks-vision`: hand, pose and face landmarkers)

@@ -303,11 +303,22 @@ new screen there.
   library screen as a small phone preview, grouped by kind (questions, reflections and lesson,
   speaking check, sign-up, plan and paywall); screens the funnel already shows say "In this
   funnel", the others have **Add** (added before a closing paywall).
+- **Empty funnels.** A new funnel starts with no screens: the list says "No screens yet. Add
+  screens to start.", the gallery opens at once, and the preview panel keeps its place with "Add a
+  screen to preview it here." A funnel can be saved empty, or with any screens missing.
+- **Missing screens** are listed under "Screens, in order" as a note that never blocks Save: a
+  sign-up screen ("needed to publish") and a paywall ("suggested").
 - **Problems** are marked on the screen they concern, in plain words, and Save stays off until
   they're fixed: the paywall must be last and come after sign-up; sign-up and results need the
   recording before them.
 - **Save changes** stores a draft. Visitors keep seeing the published version until **Publish to
-  visitors**, which bumps the version. **Discard changes** (asks first) drops the draft; **Undo
+  visitors**, which bumps the version. Publish checks the saved draft first. Without a sign-up
+  screen a pop-up says "You forgot to add a sign-up screen. You can't publish without it." with
+  **Got it** (the API refuses it too). Without a paywall it asks "There's no paywall. Add one?":
+  **Add paywall** (focused first) puts the library paywall at the end of the list, unsaved,
+  selects and focuses its row and says "Save, then publish." (it never publishes by itself);
+  **Publish anyway** publishes, and the funnel then ends at `/install?from=funnel`, then the app,
+  on the free plan. **Discard changes** (asks first) drops the draft; **Undo
   unsaved changes** resets what isn't saved yet. Leaving with unsaved changes (closing the tab, or "All funnels") asks first. If another
   admin saved meanwhile, Save, Publish and Discard are refused with "changed somewhere else";
   reload to see their version. A saved draft that no longer passes newer checks is flagged and

@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { PREVIEW_EXERCISE } from "@/funnel/preview-samples";
 import { FunnelEditor } from "./funnel-editor";
@@ -50,6 +50,24 @@ function setRowWidth(width: number) {
   rowWidth = width;
   window.dispatchEvent(new Event("resize"));
 }
+
+// jsdom has no showModal()/close() (the publish pop-ups are native <dialog>s): these stand-ins only
+// toggle `open` and fire `close`, as in components/dialog.test.tsx.
+beforeAll(() => {
+  const proto = HTMLDialogElement.prototype;
+  if (typeof proto.showModal !== "function") {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+  }
+  if (typeof proto.close !== "function") {
+    proto.close = function (this: HTMLDialogElement) {
+      if (!this.hasAttribute("open")) return;
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+  }
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -117,7 +135,10 @@ const NAME = {
   language: "Is English your first language?",
   exercise: "Record the speaking check",
   results: "Speaking check results",
+  auth: "Create an account",
+  paywall: "Choose a plan",
 };
+const EMPTY: FunnelDefinition = { version: 1, steps: [] };
 
 describe("FunnelEditor", () => {
   it("lists the screens in order and previews the selected one as visitors see it", async () => {
@@ -221,15 +242,124 @@ describe("FunnelEditor", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
-  it("publishes saved changes", async () => {
-    api.getAdminFunnel.mockResolvedValue(detail(def("goal"), def("goal", "time")));
-    api.publishFunnel.mockResolvedValue(detail(def("goal", "time"), null, 3));
+  it("publishes saved changes with sign-up and paywall straight away", async () => {
+    const full = def("goal", "exercise", "auth", "paywall");
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "exercise", "auth"), full));
+    api.publishFunnel.mockResolvedValue(detail(full, null, 3));
     renderEditor();
 
     await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(api.publishFunnel).toHaveBeenCalledWith("spring", "2026-11-02T10:00:00.000Z");
     expect(await screen.findByText("No unpublished changes.")).toBeInTheDocument();
     expect(screen.getByText(/visitors see version 3/)).toBeInTheDocument();
+  });
+
+  it("saves a funnel with no screens and lists what's missing", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal")));
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinition) =>
+      detail(def("goal"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    renderEditor();
+    await userEvent.click(await screen.findByRole("button", { name: `Remove “${NAME.goal}”` }));
+
+    // Missing screens are a note, not a problem: Save still works.
+    const missing = screen.getByText("Missing screens").parentElement as HTMLElement;
+    expect(missing).toHaveTextContent(/Sign-up screen.*needed to publish/);
+    expect(missing).toHaveTextContent(/Paywall.*suggested/);
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    expect(api.saveFunnelDraft).toHaveBeenCalledWith(
+      "spring",
+      { version: 1, steps: [] },
+      "2026-11-02T10:00:00.000Z",
+    );
+  });
+
+  it("shows an empty state with the gallery open for a funnel with no screens", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(EMPTY));
+    renderEditor();
+
+    expect(await screen.findByText("No screens yet. Add screens to start.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide the screens" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    // Nothing to preview yet: the panel stays, with a placeholder instead of a screen.
+    const panel = await previewPanel();
+    expect(within(panel).getByText("Add a screen to preview it here.")).toBeInTheDocument();
+    expect(within(panel).queryByTestId("live-preview")).not.toBeInTheDocument();
+    expect(screen.getByRole("separator", { name: "Resize preview" })).toBeInTheDocument();
+
+    // Adding a screen previews it.
+    await userEvent.click(screen.getByRole("button", { name: `Add “${NAME.goal}”` }));
+    expect(names()).toEqual([NAME.goal]);
+    expect(
+      within(within(await previewPanel()).getByTestId("live-preview")).getByRole("heading", {
+        name: NAME.goal,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("won't publish without a sign-up screen", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal"), def("goal", "time")));
+    renderEditor();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    const dialog = screen.getByRole("dialog", { name: "Sign-up screen missing" });
+    expect(dialog).toHaveAccessibleDescription(
+      "You forgot to add a sign-up screen. You can't publish without it.",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Got it" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.publishFunnel).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's publish refusal like any other publish error", async () => {
+    const full = def("goal", "exercise", "auth", "paywall");
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal"), full));
+    api.publishFunnel.mockRejectedValue(
+      new ApiClientError(409, "WRONG_STATE", "Add a sign-up screen before publishing."),
+    );
+    renderEditor();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Add a sign-up screen before publishing.",
+    );
+  });
+
+  it("warns about a missing paywall and publishes anyway when asked", async () => {
+    const noPaywall = def("goal", "exercise", "auth");
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal"), noPaywall));
+    api.publishFunnel.mockResolvedValue(detail(noPaywall, null, 3));
+    renderEditor();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    const dialog = screen.getByRole("dialog", { name: "There's no paywall. Add one?" });
+    expect(api.publishFunnel).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Add paywall" })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
+    expect(api.publishFunnel).toHaveBeenCalledWith("spring", "2026-11-02T10:00:00.000Z");
+    expect(await screen.findByText(/visitors see version 3/)).toBeInTheDocument();
+  });
+
+  it("adds the paywall as the last screen, unsaved, and never publishes by itself", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal"), def("goal", "exercise", "auth")));
+    renderEditor();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add paywall" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.publishFunnel).not.toHaveBeenCalled();
+    expect(names()).toEqual([NAME.goal, NAME.exercise, NAME.auth, NAME.paywall]);
+    expect(screen.getByText("You have unsaved changes.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    // Selected, so the preview shows it, and focused, so the keyboard carries on from its row.
+    const row = screen.getByRole("button", { pressed: true, name: new RegExp(NAME.paywall) });
+    expect(row).toHaveFocus();
+    expect(screen.getByText("Added the paywall. Save, then publish.")).toBeInTheDocument();
   });
 
   it("asks before discarding saved changes", async () => {
