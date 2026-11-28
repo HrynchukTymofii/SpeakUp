@@ -146,6 +146,15 @@ Edge: the browser's own dialog), numbered Share → Add to Home Screen steps wit
 webviews) or a pointer to the browser menu. It renders nothing inside the installed app. The
 `download` icon marks "Download the app" links.
 
+`Dialog` (`components/dialog.tsx`) is the one modal: a `card` on the native `<dialog>` opened with
+`showModal()`, over an `ink` backdrop at 40 %, `min(100% - 2rem, 28rem)` wide, with an optional
+decorative `Mascot` above a `text-xl` bold title and a `muted` description. The caller passes the
+buttons (`btn` + variant, the main one first) and `initialFocusRef` for the safe action; focus goes
+back to the opener on close. Escape only calls `onClose`, so the caller's `open` state decides. It
+fades up as it opens (the `funnel-pop` keyframes), not under reduced motion.
+Use it when a step must stop for a decision or an explanation before it can go on (e.g. publish
+checks); show anything that can wait inline instead, and never open one on page load.
+
 > Tailwind v4 cannot `@apply` a custom class, so variants are composed in markup
 > (`className="btn btn-primary"`), not inside CSS.
 
