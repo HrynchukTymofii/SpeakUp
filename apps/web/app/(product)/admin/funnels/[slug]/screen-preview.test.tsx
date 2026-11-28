@@ -23,12 +23,14 @@ const BOX = { width: 400, height: 600 };
 
 /** The stub ResizeObserver's last callback, and how often it was asked to observe and stop. */
 const observers = { callback: null as ResizeObserverCallback | null, observe: 0, disconnect: 0 };
+let clientWidth = BOX.width;
 let clientHeight = BOX.height;
 
 beforeEach(() => {
+  clientWidth = BOX.width;
   clientHeight = BOX.height;
   Object.assign(observers, { callback: null, observe: 0, disconnect: 0 });
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(BOX.width);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => clientWidth);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => clientHeight);
   vi.stubGlobal(
     "ResizeObserver",
@@ -53,6 +55,26 @@ function expectPhoneFits(container: HTMLElement, box: { width: number; height?: 
   const el = scaledBox(container);
   expect(parseFloat(el.style.width)).toBeCloseTo(FRAME_SIZE.phone.width * scale);
   expect(parseFloat(el.style.height)).toBeCloseTo(FRAME_SIZE.phone.height * scale);
+}
+
+/**
+ * Asserts the web window is staged as a 1280 px wide browser, as tall as the box at this scale,
+ * and that the scaled window takes up exactly the box.
+ */
+function expectWebFits(
+  container: HTMLElement,
+  box: { width: number; height: number },
+  scale: number,
+) {
+  const outer = scaledBox(container);
+  const stage = outer.firstElementChild as HTMLElement;
+  expect(viewport(container)).toHaveAttribute("data-device", "web");
+  expect(stage.style.transform).toBe(`scale(${scale})`);
+  expect(stage.style.transformOrigin).toBe("top left");
+  expect(parseFloat(stage.style.width)).toBe(1280);
+  expect(parseFloat(stage.style.height)).toBeCloseTo(box.height / scale);
+  expect(parseFloat(outer.style.width)).toBeCloseTo(box.width);
+  expect(parseFloat(outer.style.height)).toBeCloseTo(box.height);
 }
 
 afterEach(() => {
@@ -108,12 +130,34 @@ describe("ScreenPreview", () => {
     expect(parseFloat(box.style.height)).toBeCloseTo(FRAME_SIZE.phone.height * scale);
   });
 
-  it("draws the web at real size, not scaled", () => {
+  it("draws the web as a 1280 px laptop window scaled down to fill the box", () => {
+    clientWidth = 480;
+    clientHeight = 700;
     const { container } = render(
       <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
     );
-    expect(container.querySelector("[style*='scale(']")).toBeNull();
-    expect(container.querySelector("[style*='transform']")).toBeNull();
+    expectWebFits(container, { width: 480, height: 700 }, 0.375);
+    // The whole window is scaled, browser bar included.
+    const stage = scaledBox(container).firstElementChild as HTMLElement;
+    expect(stage).toContainElement(within(container).getByTestId("browser-bar"));
+  });
+
+  it("draws the web window bigger in a wider box, never above real size", () => {
+    clientWidth = 480;
+    clientHeight = 700;
+    const { container } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
+    );
+    clientWidth = 960;
+    act(() => observers.callback?.([], {} as ResizeObserver));
+    expectWebFits(container, { width: 960, height: 700 }, 0.75);
+
+    clientWidth = 2000;
+    act(() => observers.callback?.([], {} as ResizeObserver));
+    const stage = scaledBox(container).firstElementChild as HTMLElement;
+    expect(stage.style.transform).toBe("scale(1)");
+    expect(parseFloat(stage.style.width)).toBe(1280);
+    expect(parseFloat(stage.style.height)).toBeCloseTo(700);
   });
 
   it.each(["phone", "web"] as const)(
@@ -134,10 +178,20 @@ describe("ScreenPreview", () => {
     const { container, rerender } = render(
       <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
     );
-    expect(observers.observe).toBe(0);
+    clientHeight = 500;
     rerender(<ScreenPreview slug="spring" steps={steps} step={goal} device="phone" fitHeight />);
+    expectPhoneFits(container, { width: BOX.width, height: 500 });
+    expect(observers.disconnect).toBe(observers.observe - 1);
+  });
+
+  it("measures the box again when the device switches to the web", () => {
+    const { container, rerender } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} fitHeight />,
+    );
     expectPhoneFits(container, BOX);
-    expect(observers.observe).toBe(1);
+    rerender(<ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />);
+    expectWebFits(container, BOX, BOX.width / 1280);
+    expect(observers.disconnect).toBe(observers.observe - 1);
   });
 
   it("re-fits the phone when its box is resized", () => {

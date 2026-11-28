@@ -8,11 +8,14 @@ import { FunnelPreviewScope } from "@/funnel/funnel-context";
 import { FunnelProgressBar } from "@/funnel/funnel-shell";
 import { STEP_COMPONENTS } from "@/funnel/steps";
 import type { StepProps } from "@/funnel/steps/props";
-import { DeviceFrame, FRAME_SIZE } from "./device-frame";
+import { DEVICES, DeviceFrame, FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
 import { VisitorHeader } from "./visitor-header";
 
 const noop = () => {};
+
+/** The desktop preview is a laptop browser this wide, scaled down to the box. */
+const DESKTOP_WIDTH = DEVICES.web.width;
 
 type ScreenPreviewProps = {
   slug: string;
@@ -41,9 +44,10 @@ type ScreenPreviewProps = {
  *
  * - Phone: the 414×868 framed phone, scaled down as a whole to fit the box (by width, and by
  *   height too with `fitHeight`), so proportions and line breaks match a real phone.
- * - Web: a browser window at real size (scale 1) that fills the box, so the parent must give the
- *   box a definite height (`fitHeight` is required). The funnel is a narrow column on desktop too,
- *   so there is nothing to shrink.
+ * - Web: a laptop browser window, DESKTOP_WIDTH (1280 px) wide and as tall as the box allows at
+ *   that scale, scaled down as a whole (browser bar included) to the box's width, never above real
+ *   size. So a wider box shows a bigger window, and the funnel's column sits in it as on a laptop.
+ *   The window fills the box, so the parent must give it a definite height (`fitHeight`).
  *
  * Steps run in preview mode (FunnelPreviewScope): sample data, no API calls for the visitor's
  * session, no analytics, no store writes. The content is `inert`: nothing can be tapped or
@@ -54,20 +58,30 @@ export function ScreenPreview(props: ScreenPreviewProps) {
   const fitHeight = props.fitHeight ?? false;
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  // The web stage's height: the box's height before scaling, so the scaled window fills the box.
+  const [webHeight, setWebHeight] = useState<number>(DEVICES.web.height);
   const isPhone = device === "phone";
+  // Re-runs on a device switch: each device fits the box its own way.
   useLayoutEffect(() => {
     const el = box.current;
-    // The web frame is never scaled, so there's nothing to measure.
-    if (!isPhone || !el || typeof ResizeObserver === "undefined") return;
-    const fit = () =>
-      setScale(
-        fitScale(
-          fitHeight
-            ? { width: el.clientWidth, height: el.clientHeight }
-            : { width: el.clientWidth },
-          FRAME_SIZE.phone,
-        ),
-      );
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      if (isPhone) {
+        setScale(
+          fitScale(
+            fitHeight
+              ? { width: el.clientWidth, height: el.clientHeight }
+              : { width: el.clientWidth },
+            FRAME_SIZE.phone,
+          ),
+        );
+        return;
+      }
+      // By width only: the window is as tall as the box allows at this scale.
+      const next = fitScale({ width: el.clientWidth }, DEVICES.web);
+      setScale(next);
+      setWebHeight(next > 0 ? el.clientHeight / next : 0);
+    };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -80,14 +94,13 @@ export function ScreenPreview(props: ScreenPreviewProps) {
     </DeviceFrame>
   );
 
-  if (!isPhone) {
-    return <div className="h-full w-full">{frame}</div>;
-  }
-
-  const { width, height } = FRAME_SIZE.phone;
+  // The stage is laid out at full size and scaled from its top-left corner as a whole.
+  const { width, height } = isPhone
+    ? FRAME_SIZE.phone
+    : { width: DESKTOP_WIDTH, height: webHeight };
   return (
     <div ref={box} className={`w-full ${fitHeight ? "h-full" : ""}`}>
-      {/* The space the scaled phone takes in the layout; the stage itself stays 414×868. */}
+      {/* The space the scaled stage takes in the layout: phone 414×868, web 1280 wide. */}
       <div className="mx-auto" style={{ width: width * scale, height: height * scale }}>
         <div style={{ width, height, transform: `scale(${scale})`, transformOrigin: "top left" }}>
           {frame}

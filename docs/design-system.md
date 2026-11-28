@@ -137,7 +137,8 @@ the test run scales evenly to fit the window; either screen scrolls without a sc
 phone. The `framed` variant draws the
 chrome at every window width, for previews inside a page: the browser window fills its parent
 and the phone stays 390 × 844 plus its bezel (`FRAME_SIZE`), for the caller to scale; the
-editor's preview uses it. `DeviceSwitch` (`device-switch.tsx`) is the Phone / Desktop toggle both
+editor's preview (`ScreenPreview`) uses it, and scales the phone, or a browser window 1280 px wide
+and as tall as fits, to its panel. `DeviceSwitch` (`device-switch.tsx`) is the Phone / Desktop toggle both
 of them show, and `useFunnelPreviewDevice` (`preview-device.ts`) keeps the choice in this
 browser, shared between them.
 

@@ -312,8 +312,9 @@ new screen there.
 - **Preview** shows the selected screen in a phone frame or a desktop browser frame (the
   **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
   progress bar and the funnel's column. The phone is laid out at a 390 × 844 viewport and scaled
-  down as a whole to fit the panel; the desktop frame is at real size and fills the panel. Either
-  scrolls like the real screen. The panel is pinned on the right below the admin header, as tall
+  down as a whole to fit the panel. The desktop frame is a 1280 px wide laptop browser window, as
+  tall as the panel allows, scaled down as a whole (browser bar included) to the panel's width, so
+  dragging the panel wider makes it bigger, up to real size. Either scrolls like the real screen. The panel is pinned on the right below the admin header, as tall
   as the window, so it stays put while the list scrolls. Drag the splitter between the list and
   the panel to resize it (or focus the splitter and use the arrow keys: Left widens, Right
   narrows, Shift for bigger steps, Home / End for the limits). The width stays between 360 px
