@@ -25,6 +25,7 @@ import { billingPublicRoutes, billingRoutes } from "./routes/billing.js";
 import { funnelClaimRoutes, funnelGuestRoutes } from "./routes/funnel.js";
 import { funnelPublicRoutes } from "./routes/funnels.js";
 import { adminFunnelRoutes } from "./routes/admin-funnels.js";
+import { adminFunnelPresenceRoutes } from "./routes/admin-funnel-presence.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import type { AnalysisQueue } from "./services/analysis-queue.js";
 import type { AuthProvider } from "./services/auth-provider.js";
@@ -170,6 +171,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       await authed.register(async (admin) => {
         requireAdmin(admin, env.ADMIN_CLERK_USER_IDS);
         await admin.register(adminFunnelRoutes, { db: deps.db });
+        await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
       });
     },
     { prefix: "/v1" },

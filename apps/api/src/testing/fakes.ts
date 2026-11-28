@@ -418,6 +418,108 @@ export class FakeDb {
     },
   };
 
+  /** Who has which funnel open in the editor (FunnelPresence rows). */
+  funnelPresences: {
+    funnelId: string;
+    clerkUserId: string;
+    displayName: string;
+    lastSeenAt: Date;
+  }[] = [];
+  /** Every funnelPresence call throws Prisma's P2021, as before the migration has run. */
+  presenceTableMissing = false;
+  /**
+   * The next presence upsert finds the row "created by another tab" and fails with P2002, like
+   * Postgres when two first heartbeats race.
+   */
+  simulatePresenceRace = false;
+
+  private presenceGuard() {
+    if (this.presenceTableMissing) {
+      throw Object.assign(new Error("The table `public.FunnelPresence` does not exist"), {
+        code: "P2021",
+      });
+    }
+  }
+
+  private findPresence(key: { funnelId: string; clerkUserId: string }) {
+    return this.funnelPresences.find(
+      (row) => row.funnelId === key.funnelId && row.clerkUserId === key.clerkUserId,
+    );
+  }
+
+  funnelPresence = {
+    /** The `where` forms the presence routes use: a row key, `lastSeenAt: { gte | lt }`. */
+    updateMany: async ({
+      where,
+      data,
+    }: {
+      where: { funnelId: string; clerkUserId: string; lastSeenAt: { gte: Date } };
+      data: { lastSeenAt: Date };
+    }) => {
+      this.presenceGuard();
+      const row = this.findPresence(where);
+      if (!row || row.lastSeenAt < where.lastSeenAt.gte) return { count: 0 };
+      row.lastSeenAt = data.lastSeenAt;
+      return { count: 1 };
+    },
+    upsert: async (args: {
+      where: { funnelId_clerkUserId: { funnelId: string; clerkUserId: string } };
+      create: FakeDb["funnelPresences"][number];
+      update: { displayName: string; lastSeenAt: Date };
+    }) => {
+      this.presenceGuard();
+      if (this.simulatePresenceRace) {
+        this.simulatePresenceRace = false;
+        this.funnelPresences.push({ ...args.create, lastSeenAt: new Date(0) });
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      }
+      const existing = this.findPresence(args.where.funnelId_clerkUserId);
+      if (existing) Object.assign(existing, args.update);
+      else this.funnelPresences.push({ ...args.create });
+    },
+    update: async ({
+      where,
+      data,
+    }: {
+      where: { funnelId_clerkUserId: { funnelId: string; clerkUserId: string } };
+      data: { displayName: string; lastSeenAt: Date };
+    }) => {
+      this.presenceGuard();
+      const row = this.findPresence(where.funnelId_clerkUserId);
+      if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
+      Object.assign(row, data);
+    },
+    deleteMany: async ({
+      where,
+    }: {
+      where: { funnelId?: string; clerkUserId?: string; lastSeenAt?: { lt: Date } };
+    }) => {
+      this.presenceGuard();
+      const doomed = (row: FakeDb["funnelPresences"][number]) =>
+        (where.funnelId === undefined || row.funnelId === where.funnelId) &&
+        (where.clerkUserId === undefined || row.clerkUserId === where.clerkUserId) &&
+        (where.lastSeenAt === undefined || row.lastSeenAt < where.lastSeenAt.lt);
+      const before = this.funnelPresences.length;
+      this.funnelPresences = this.funnelPresences.filter((row) => !doomed(row));
+      return { count: before - this.funnelPresences.length };
+    },
+    /** `lastSeenAt: { gte }`, with the funnel's slug (`select: { funnel: { select: { slug } } }`). */
+    findMany: async ({ where }: { where: { lastSeenAt: { gte: Date } } }) => {
+      this.presenceGuard();
+      return this.funnelPresences
+        .filter((row) => row.lastSeenAt >= where.lastSeenAt.gte)
+        .map((row) => {
+          const funnel = this.funnels.find((f) => this.funnelRow(f).id === row.funnelId);
+          if (!funnel) throw new Error("presence row references a missing funnel");
+          return {
+            clerkUserId: row.clerkUserId,
+            displayName: row.displayName,
+            funnel: { slug: funnel.slug },
+          };
+        });
+    },
+  };
+
   /**
    * Both Prisma transaction forms: an array of (already running) fake ops, or an interactive
    * callback that gets the client. The fake can't roll back — tests don't rely on rollback.
@@ -564,6 +666,17 @@ export class FakeAuth implements AuthProvider {
     this.emailLookups++;
     if (this.failEmailLookup) throw new Error("Clerk API down");
     return `${clerkUserId}@example.com`;
+  }
+
+  /** Clerk display names by user id; a missing id has no name (null). */
+  displayNames = new Map<string, string | null>();
+  nameLookups = 0;
+  failNameLookup = false;
+
+  async getDisplayName(clerkUserId: string) {
+    this.nameLookups++;
+    if (this.failNameLookup) throw new Error("Clerk API down");
+    return this.displayNames.get(clerkUserId) ?? null;
   }
 }
 

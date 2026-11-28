@@ -9,6 +9,11 @@ export interface AuthProvider {
   verifySessionToken(token: string): Promise<{ clerkUserId: string }>;
   /** Looks up the user's primary email (one network call — used only when we create the user). */
   getPrimaryEmail(clerkUserId: string): Promise<string | null>;
+  /**
+   * A name other admins may see (funnel presence): the first name, else the username, else null.
+   * Never the email. One network call; callers cache it.
+   */
+  getDisplayName(clerkUserId: string): Promise<string | null>;
 }
 
 export function createClerkAuthProvider(opts: {
@@ -33,6 +38,11 @@ export function createClerkAuthProvider(opts: {
     async getPrimaryEmail(clerkUserId) {
       const user = await clerk.users.getUser(clerkUserId);
       return user.primaryEmailAddress?.emailAddress ?? null;
+    },
+
+    async getDisplayName(clerkUserId) {
+      const user = await clerk.users.getUser(clerkUserId);
+      return user.firstName?.trim() || user.username?.trim() || null;
     },
   };
 }

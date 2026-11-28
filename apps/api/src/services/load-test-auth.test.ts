@@ -11,6 +11,7 @@ const clerk: AuthProvider = {
     return { clerkUserId: "user_real" };
   },
   getPrimaryEmail: async () => "real@example.com",
+  getDisplayName: async () => "Real",
 };
 
 describe("load-test auth", () => {
