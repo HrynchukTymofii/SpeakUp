@@ -66,4 +66,16 @@ describe("DeviceFrame", () => {
       "true",
     );
   });
+
+  it("hides the viewport's own scrollbar so the phone screen stays 390 px wide", () => {
+    const { container } = render(<DeviceFrame device="phone">screen</DeviceFrame>);
+    expect(viewport(container)).toHaveClass("no-scrollbar");
+  });
+
+  it("fills its parent's height instead of guessing the window's", () => {
+    const { container } = render(<DeviceFrame device="web">page</DeviceFrame>);
+    const frame = container.firstElementChild;
+    expect(frame).toHaveClass("sm:max-h-full", "sm:min-h-0");
+    expect(viewport(container).className).not.toContain("100dvh");
+  });
 });

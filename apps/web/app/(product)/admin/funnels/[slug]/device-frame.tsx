@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 export type Device = "phone" | "web";
 
@@ -14,13 +14,13 @@ export const DEVICES = {
 } as const satisfies Record<Device, { width: number; height: number }>;
 
 /*
- * Frame heights fit the browser window: 7rem leaves room for the admin header (3.5rem) and the
- * page's margins, then the phone bezel (2 × 12 px) or the window bar (2.5rem) comes off too.
+ * The viewport asks for the device's full height and shrinks (min-h-0) when the frame, capped at
+ * its parent's height (max-h-full), has less room: no window maths to drift out of date.
  * Tailwind needs these as whole literal class names, so they repeat DEVICES' numbers.
  */
 const VIEWPORT = {
-  phone: "sm:w-[390px] sm:h-[min(844px,calc(100dvh_-_7rem_-_24px))] sm:rounded-[40px]",
-  web: "sm:w-full sm:h-[min(800px,calc(100dvh_-_7rem_-_2.5rem))]",
+  phone: "sm:w-[390px] sm:h-[844px] sm:rounded-[40px]",
+  web: "sm:w-full sm:h-[800px]",
 } as const satisfies Record<Device, string>;
 
 /**
@@ -31,6 +31,9 @@ const VIEWPORT = {
  * The viewport is the scroll container, and `translateZ(0)` makes it the containing block for
  * `position: fixed` children (the loader's question sheet, sticky Continue), so they stay inside
  * the frame instead of covering the admin page.
+ *
+ * From `sm` up the frame fills at most its parent's height, so the parent needs a definite height
+ * (e.g. a flex column sized to the window); a short window gets a shorter screen that scrolls.
  *
  * Below `sm` there is no room for chrome: the content goes full-bleed and scrolls with the page,
  * like the real funnel on a phone. All of this is CSS (`sm:` utilities), so the server and the
@@ -50,7 +53,8 @@ export function DeviceFrame({
   children: ReactNode;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Before paint, so a new screen never flashes at the old one's scroll offset.
+  useLayoutEffect(() => {
     if (viewport.current) viewport.current.scrollTop = 0;
   }, [scrollResetKey]);
 
@@ -59,15 +63,15 @@ export function DeviceFrame({
     <div
       className={
         isPhone
-          ? "sm:mx-auto sm:w-fit sm:rounded-[52px] sm:bg-ink sm:p-3 sm:shadow-soft"
-          : "sm:mx-auto sm:w-full sm:max-w-[1280px] sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line sm:bg-card sm:shadow-soft"
+          ? "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-fit sm:flex-col sm:rounded-[52px] sm:bg-ink sm:p-3 sm:shadow-soft"
+          : "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-full sm:max-w-[1280px] sm:flex-col sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line sm:bg-card sm:shadow-soft"
       }
     >
       {!isPhone && (
         <div
           aria-hidden="true"
           data-testid="browser-bar"
-          className="hidden h-10 items-center gap-3 border-b border-line bg-card-2 px-4 sm:flex"
+          className="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-card-2 px-4 sm:flex"
         >
           <span className="flex shrink-0 gap-1.5">
             <span className="size-3 rounded-full bg-line-2" />
@@ -84,7 +88,9 @@ export function DeviceFrame({
       <div
         ref={viewport}
         data-device={device}
-        className={`flex flex-col bg-page text-ink sm:overflow-x-hidden sm:overflow-y-auto sm:[transform:translateZ(0)] ${VIEWPORT[device]}`}
+        // no-scrollbar: a classic scrollbar would eat ~17 px of the 390 px screen; a real phone
+        // has none. Below `sm` the page scrolls, not this element, so it changes nothing there.
+        className={`no-scrollbar flex flex-col bg-page text-ink sm:min-h-0 sm:overflow-x-hidden sm:overflow-y-auto sm:[transform:translateZ(0)] ${VIEWPORT[device]}`}
       >
         {children}
       </div>

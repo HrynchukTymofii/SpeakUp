@@ -14,6 +14,10 @@ const DEVICE_BUTTONS = [
  * funnel, so the screens look the way a visitor sees them. A vertical pill clears the phone frame
  * on any window wide enough to show it. DOM order is the tab order.
  *
+ * Below `sm` the funnel fills the screen, so the dock floats over it: it sits above the sticky
+ * Continue bar (about 96 px tall) and under the loader's question sheet (backdrop z-30, the sheet
+ * itself is 150 px+, too tall to clear), which is modal anyway. No funnel control is ever covered.
+ *
  * The notes the old banner carried (which version runs, that checkout is real) are the dot's
  * tooltip and screen-reader text; the dot turns red when the saved draft fails the checks.
  */
@@ -47,7 +51,7 @@ export function TryDock({
   return (
     <aside
       aria-label="Test run"
-      className="surface fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-1 rounded-full border border-line bg-card p-1 shadow-soft-sm"
+      className="surface fixed right-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-20 flex flex-col items-center gap-1 rounded-full border border-line bg-card p-1 shadow-soft-sm sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:z-40"
     >
       {/* Below 640 px the funnel is full-bleed with no frame, so there's nothing to switch. */}
       <div role="group" aria-label="Preview device" className="hidden flex-col gap-1 sm:flex">

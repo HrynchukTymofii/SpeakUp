@@ -335,8 +335,11 @@ visitor sees. A small dock in the bottom-right corner holds the **Phone / Deskto
 dot that marks the test run: its tooltip (and screen-reader text) names the funnel, says when the
 unpublished changes run, and says checkout is real. The dot turns red when the saved changes no
 longer pass the checks, so the run uses what visitors see. Switching the frame doesn't restart
-the run, and the choice is remembered in this browser (the editor preview shares it). Below
-640 px there is no frame and no switch: the funnel fills the screen as it does for a visitor.
+the run, and the choice is remembered in this browser. The frame fills the window below the
+admin header, so a long step scrolls inside the frame's screen while the visitor header stays at
+its top. Below 640 px there is no frame and no switch: the funnel fills the screen as it does for
+a visitor, and the dock floats above the sticky Continue button and behind the loader's question
+sheet, so it never covers a funnel control.
 
 The recording is real (it counts toward the per-IP daily limit and is analyzed), and so is
 checkout (pick the free plan). The admin is signed in, so the sign-up step skips the form and

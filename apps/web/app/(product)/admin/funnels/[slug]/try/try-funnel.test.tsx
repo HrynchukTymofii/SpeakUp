@@ -19,9 +19,11 @@ vi.hoisted(() => {
 const api = vi.hoisted(() => ({ getAdminFunnel: vi.fn() }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
+// A test can move to another step by changing `nav.pathname` and rerendering.
+const nav = vi.hoisted(() => ({ pathname: "/admin/funnels/spring/try/goal" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
-  usePathname: () => "/admin/funnels/spring/try/goal",
+  usePathname: () => nav.pathname,
 }));
 // The real provider is client-only (dynamic import); record what it's given instead.
 const provided = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
@@ -32,7 +34,10 @@ vi.mock("../../../../start/funnel-client", () => ({
   },
 }));
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  nav.pathname = "/admin/funnels/spring/try/goal";
+});
 afterEach(() => vi.clearAllMocks());
 
 const SHORT: FunnelDefinition = { version: 1, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 3) };
@@ -56,11 +61,13 @@ function detail(draft: FunnelDefinition | null, draftInvalid = false): AdminFunn
 
 function renderTry(step: ReactNode = <p>step</p>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <TryFunnel slug="spring">{step}</TryFunnel>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(tree());
+  return { ...result, rerenderTry: () => result.rerender(tree()) };
 }
 
 /** A step with its own state: if the funnel remounts, the count goes back to 0. */
@@ -211,5 +218,37 @@ describe("TryFunnel (test run)", () => {
     const { container } = renderTry();
     await screen.findByRole("button", { name: "Phone" });
     expect(viewport(container)).toHaveAttribute("data-device", "phone");
+  });
+
+  it("starts each new step at the top of the frame", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    const { container, rerenderTry } = renderTry();
+    await screen.findByRole("button", { name: "Start over" });
+    const el = viewport(container);
+    el.scrollTop = 300;
+    nav.pathname = "/admin/funnels/spring/try/level";
+    rerenderTry();
+    expect(el.scrollTop).toBe(0);
+  });
+
+  it("keeps the visitor header pinned to the top of the frame and out of reach", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    const { container } = renderTry();
+    await screen.findByRole("button", { name: "Start over" });
+    // `sticky` only sticks within its parent, so the sticky box must be the viewport's own child.
+    const header = viewport(container).firstElementChild;
+    expect(header).toHaveClass("sticky", "top-0", "hidden", "sm:block");
+    expect(header).toHaveAttribute("inert");
+    expect(header?.querySelector("header")).not.toBeNull();
+  });
+
+  it("keeps the dock off the funnel's own bottom controls on phones", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    renderTry();
+    const dock = await screen.findByRole("complementary", { name: "Test run" });
+    // Above the sticky Continue bar (about 96 px tall)...
+    expect(dock).toHaveClass("bottom-[calc(6.5rem+env(safe-area-inset-bottom))]");
+    // ...and under the loader's question sheet, whose backdrop is z-30.
+    expect(dock).toHaveClass("z-20", "sm:z-40");
   });
 });

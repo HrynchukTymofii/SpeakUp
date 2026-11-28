@@ -72,10 +72,15 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   };
 
   return (
-    <main className="sm:px-6 sm:py-7">
+    // From `sm` up: exactly the window below the admin header (h-14 + 1 px border = 57 px), so
+    // the frame fills it and the page never scrolls; the frame's screen scrolls instead.
+    <main className="sm:flex sm:h-[calc(100dvh-57px-env(safe-area-inset-top))] sm:flex-col sm:px-6 sm:py-7">
       <DeviceFrame device={device} address={`/f/${slug}`} scrollResetKey={pathname}>
-        {/* What a new visitor sees above the funnel; a picture only, so it can't be tapped. */}
-        <div inert className="hidden sm:block">
+        {/*
+         * What a new visitor sees above the funnel; a picture only, so it can't be tapped. The
+         * wrapper is the sticky box: as the viewport's own child it stays put while a step scrolls.
+         */}
+        <div inert className="sticky top-0 z-20 hidden sm:block">
           <VisitorHeader />
         </div>
         {/*
