@@ -131,13 +131,15 @@ card, then streak and level) in `app/(product)/app/learn-view.tsx`; the lesson p
 bubble and mascot in `app/(product)/app/course-path.tsx`; `DeviceFrame`
 (`app/(product)/admin/funnels/[slug]/device-frame.tsx`), the chrome around a funnel preview — a
 phone with a 390 px screen or a desktop browser window with an address pill (`phone` and `monitor`
-icons) — that goes full-bleed below `sm`. The test run uses it; from `sm` up it fills its parent's
-height, and its screen scrolls without a scrollbar, like a phone. The `framed` variant draws the
-chrome at every window width, for previews inside a page: the browser window fills its parent
-and the phone stays 390 × 844 plus its bezel (`FRAME_SIZE`), for the caller to scale; the
-editor's preview uses it. `DeviceSwitch` (`device-switch.tsx`) is the Phone / Desktop toggle both
-of them show, and `useFunnelPreviewDevice` (`preview-device.ts`) keeps the choice in this
-browser, shared between them.
+icons) — that goes full-bleed below `sm`. The test run uses it; from `sm` up the browser window
+fills its parent's height and the phone is always 390 × 844 plus its bezel (`FRAME_SIZE`), which the
+test run scales evenly to fit the window; either screen scrolls without a scrollbar, like a phone.
+The `framed` variant draws the chrome at every window width, for previews inside a page: the browser
+window fills its parent and the phone stays 390 × 844 plus its bezel (`FRAME_SIZE`), for the caller
+to scale; the editor's preview (`ScreenPreview`) uses it, and scales the phone, or a browser window
+1280 px wide and as tall as fits, to its panel. `DeviceSwitch` (`device-switch.tsx`) is the Phone /
+Desktop toggle both of them show, and `useFunnelPreviewDevice` (`preview-device.ts`) keeps the
+choice in this browser, shared between them.
 
 `InstallCard` (`components/pwa/install-card.tsx`) is the "Get SpeakUp on your home screen" card:
 the happy mascot, then what this browser can do: one `btn btn-primary` "Install the app" (Chrome,
