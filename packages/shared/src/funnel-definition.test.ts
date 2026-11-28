@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   FUNNEL_RULE_MAX_NODES,
   FunnelDefinitionSchema,
+  FunnelDraftDefinitionSchema,
   FunnelRuleSchema,
   TemplateTextSchema,
   type FunnelDefinition,
@@ -338,6 +339,23 @@ describe("FunnelDefinitionSchema", () => {
     expect(ok(loader(60_001))).toBe(false);
     expect(ok(lesson(600))).toBe(true);
     expect(ok(lesson(601))).toBe(false);
+  });
+});
+
+describe("FunnelDraftDefinitionSchema", () => {
+  it("accepts an empty funnel, which the served schema still refuses", () => {
+    expect(FunnelDraftDefinitionSchema.safeParse({ version: 1, steps: [] }).success).toBe(true);
+    expect(ok({ version: 1, steps: [] })).toBe(false);
+  });
+
+  it("applies the same rules as the served schema", () => {
+    const step = { id: "auth", type: "auth_gate" };
+    expect(
+      FunnelDraftDefinitionSchema.safeParse({ version: 1, steps: [step, step] }).error?.issues,
+    ).toEqual([
+      expect.objectContaining({ path: ["steps", 1, "id"], message: "Duplicate step id" }),
+    ]);
+    expect(FunnelDraftDefinitionSchema.safeParse(everyStepType()).success).toBe(true);
   });
 });
 

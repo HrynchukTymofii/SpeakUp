@@ -312,77 +312,95 @@ const PROVIDER_KEY: Record<OptionsProviderName, SingleAnswerKey> = {
   focusFromTopIssues: "focus",
 };
 
-export const FunnelDefinitionSchema = z
-  .strictObject({
-    version: z.literal(1),
-    steps: z.array(FunnelStepSchema).min(1).max(100),
-  })
-  .superRefine(({ steps }, ctx) => {
-    const ids = new Set<string>();
-    const collected = new Set<FunnelAnswerKey>();
-    const collect = (key: FunnelAnswerKey, path: (string | number)[]) => {
-      if (collected.has(key)) {
-        ctx.addIssue({ code: "custom", path, message: `"${key}" is already asked earlier` });
-      }
-      collected.add(key);
-    };
+/**
+ * Rules across steps: unique ids, each answer asked once, `showIf` only on answers asked before,
+ * option values the answer can hold. Shared by the served and the draft schema, so a draft is held
+ * to exactly the rules it will be served under.
+ */
+function checkSteps({ steps }: { steps: FunnelStepDef[] }, ctx: z.RefinementCtx): void {
+  const ids = new Set<string>();
+  const collected = new Set<FunnelAnswerKey>();
+  const collect = (key: FunnelAnswerKey, path: (string | number)[]) => {
+    if (collected.has(key)) {
+      ctx.addIssue({ code: "custom", path, message: `"${key}" is already asked earlier` });
+    }
+    collected.add(key);
+  };
 
-    steps.forEach((step, i) => {
-      if (ids.has(step.id)) {
-        ctx.addIssue({ code: "custom", path: ["steps", i, "id"], message: "Duplicate step id" });
-      }
-      ids.add(step.id);
+  steps.forEach((step, i) => {
+    if (ids.has(step.id)) {
+      ctx.addIssue({ code: "custom", path: ["steps", i, "id"], message: "Duplicate step id" });
+    }
+    ids.add(step.id);
 
-      // Checked before this step's own keys are added: an answer that isn't asked yet (later,
-      // by this step, or by this loader's questions) is always unanswered here, so the rule
-      // could never mean what it says.
-      if (step.showIf) {
-        for (const key of new Set(ruleKeys(step.showIf))) {
-          if (!collected.has(key)) {
-            ctx.addIssue({
-              code: "custom",
-              path: ["steps", i, "showIf"],
-              message: `"${key}" isn't asked before this step`,
-            });
-          }
-        }
-      }
-
-      if ("answerKey" in step) collect(step.answerKey, ["steps", i, "answerKey"]);
-      if (step.type === "loader_with_questions") {
-        step.questions.forEach((q, j) =>
-          collect(q.answerKey, ["steps", i, "questions", j, "answerKey"]),
-        );
-      }
-
-      if (step.type === "single_choice" || step.type === "multi_choice") {
-        if (Array.isArray(step.options)) {
-          const values = new Set<string>();
-          step.options.forEach((option, j) => {
-            const path = ["steps", i, "options", j, "value"];
-            if (!isAllowedAnswerValue(step.answerKey, option.value)) {
-              ctx.addIssue({
-                code: "custom",
-                path,
-                message: `"${option.value}" is not a ${step.answerKey} answer`,
-              });
-            }
-            if (values.has(option.value)) {
-              ctx.addIssue({ code: "custom", path, message: "Duplicate option value" });
-            }
-            values.add(option.value);
+    // Checked before this step's own keys are added: an answer that isn't asked yet (later,
+    // by this step, or by this loader's questions) is always unanswered here, so the rule
+    // could never mean what it says.
+    if (step.showIf) {
+      for (const key of new Set(ruleKeys(step.showIf))) {
+        if (!collected.has(key)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["steps", i, "showIf"],
+            message: `"${key}" isn't asked before this step`,
           });
-        } else if ("provider" in step.options) {
-          const wanted = PROVIDER_KEY[step.options.provider];
-          if (step.answerKey !== wanted) {
-            ctx.addIssue({
-              code: "custom",
-              path: ["steps", i, "options", "provider"],
-              message: `${step.options.provider} only works on "${wanted}"`,
-            });
-          }
         }
       }
-    });
+    }
+
+    if ("answerKey" in step) collect(step.answerKey, ["steps", i, "answerKey"]);
+    if (step.type === "loader_with_questions") {
+      step.questions.forEach((q, j) =>
+        collect(q.answerKey, ["steps", i, "questions", j, "answerKey"]),
+      );
+    }
+
+    if (step.type === "single_choice" || step.type === "multi_choice") {
+      if (Array.isArray(step.options)) {
+        const values = new Set<string>();
+        step.options.forEach((option, j) => {
+          const path = ["steps", i, "options", j, "value"];
+          if (!isAllowedAnswerValue(step.answerKey, option.value)) {
+            ctx.addIssue({
+              code: "custom",
+              path,
+              message: `"${option.value}" is not a ${step.answerKey} answer`,
+            });
+          }
+          if (values.has(option.value)) {
+            ctx.addIssue({ code: "custom", path, message: "Duplicate option value" });
+          }
+          values.add(option.value);
+        });
+      } else if ("provider" in step.options) {
+        const wanted = PROVIDER_KEY[step.options.provider];
+        if (step.answerKey !== wanted) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["steps", i, "options", "provider"],
+            message: `${step.options.provider} only works on "${wanted}"`,
+          });
+        }
+      }
+    }
   });
+}
+
+const definitionSchema = (minSteps: number) =>
+  z
+    .strictObject({
+      version: z.literal(1),
+      steps: z.array(FunnelStepSchema).min(minSteps).max(100),
+    })
+    .superRefine(checkSteps);
+
+/** What visitors are served: at least one screen. */
+export const FunnelDefinitionSchema = definitionSchema(1);
 export type FunnelDefinition = z.infer<typeof FunnelDefinitionSchema>;
+
+/**
+ * What an admin works on: the same rules, but it may have no screens yet (a new funnel starts
+ * empty, SPEC §14). Only a funnel with screens can be published or served.
+ */
+export const FunnelDraftDefinitionSchema = definitionSchema(0);
+export type FunnelDraftDefinition = z.infer<typeof FunnelDraftDefinitionSchema>;

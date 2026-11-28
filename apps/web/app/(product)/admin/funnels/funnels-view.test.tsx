@@ -198,6 +198,9 @@ describe("FunnelsView", () => {
     renderView();
 
     await userEvent.click(await screen.findByRole("button", { name: "New funnel" }));
+    expect(
+      screen.getByText("Starts as an empty draft. Add screens in the editor."),
+    ).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("New link"), "tiktok-dec");
     await userEvent.type(screen.getByLabelText("Name"), "TikTok December");
     await userEvent.click(screen.getByRole("button", { name: "Create draft" }));
