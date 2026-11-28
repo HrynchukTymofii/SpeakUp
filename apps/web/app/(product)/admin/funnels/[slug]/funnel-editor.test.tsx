@@ -6,9 +6,9 @@ import {
   type FunnelStepDef,
 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { PREVIEW_EXERCISE } from "@/funnel/preview-samples";
 import { FunnelEditor } from "./funnel-editor";
@@ -37,6 +37,17 @@ vi.mock("@clerk/nextjs", () => ({
 }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
+
+/** The preview panel's width limits depend on the window: 1440 px leaves room for 360–960 px. */
+function setWindowWidth(width: number) {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+  window.dispatchEvent(new Event("resize"));
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  setWindowWidth(1440);
+});
 
 afterEach(() => {
   vi.resetAllMocks();
@@ -249,5 +260,148 @@ describe("FunnelEditor", () => {
     expect(
       await screen.findByRole("heading", { name: "There’s no funnel at this link" }),
     ).toBeVisible();
+  });
+});
+
+/** The Preview panel: its header holds the device switch. */
+async function previewPanel() {
+  const heading = await screen.findByRole("heading", { name: "Preview" });
+  const panel = heading.closest("section");
+  if (!panel) throw new Error("no preview panel");
+  return panel;
+}
+
+describe("FunnelEditor preview panel", () => {
+  it("switches the preview to desktop and remembers it for the test run too", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    const panel = await previewPanel();
+    expect(panel.querySelector("[data-device]")).toHaveAttribute("data-device", "phone");
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Desktop" }));
+    const frame = panel.querySelector<HTMLElement>("[data-device]");
+    expect(frame).toHaveAttribute("data-device", "web");
+    // The browser bar, drawn above the viewport, shows the funnel's address.
+    expect(within(panel).getByTestId("browser-bar")).toHaveTextContent("/f/spring");
+    expect(within(panel).getByRole("button", { name: "Desktop" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(localStorage.getItem("speakup.funnel-preview-device")).toBe("web");
+  });
+
+  it("opens on the device chosen last time", async () => {
+    localStorage.setItem("speakup.funnel-preview-device", "web");
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    const panel = await previewPanel();
+    expect(panel.querySelector("[data-device]")).toHaveAttribute("data-device", "web");
+  });
+
+  it("resizes the preview with the arrow keys, within its limits, and remembers the width", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    const panel = await previewPanel();
+    const splitter = screen.getByRole("separator", { name: "Resize preview" });
+    expect(splitter).toHaveAttribute("aria-orientation", "vertical");
+    expect(splitter).toHaveAttribute("tabindex", "0");
+    expect(splitter).toHaveAttribute("aria-valuenow", "480");
+    expect(splitter).toHaveAttribute("aria-valuemin", "360");
+    expect(splitter).toHaveAttribute("aria-valuemax", "960");
+    expect(panel.style.width).toBe("480px");
+
+    // The preview is on the right: Left makes it wider, Right narrower.
+    splitter.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "496");
+    expect(panel.style.width).toBe("496px");
+    expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("496");
+    await userEvent.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "560");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "544");
+
+    await userEvent.keyboard("{Home}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "360");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "360");
+    await userEvent.keyboard("{End}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "960");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(splitter).toHaveAttribute("aria-valuenow", "960");
+    expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("960");
+  });
+
+  it("keeps a remembered width inside a smaller window", async () => {
+    localStorage.setItem("speakup.funnel-preview-width", "900");
+    setWindowWidth(1100);
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    await previewPanel();
+    const splitter = screen.getByRole("separator", { name: "Resize preview" });
+    expect(splitter).toHaveAttribute("aria-valuemax", "620");
+    expect(splitter).toHaveAttribute("aria-valuenow", "620");
+
+    // Recomputed when the window changes.
+    act(() => setWindowWidth(1440));
+    expect(splitter).toHaveAttribute("aria-valuemax", "960");
+    expect(splitter).toHaveAttribute("aria-valuenow", "900");
+  });
+
+  it("falls back to the default width when the stored one is corrupt", async () => {
+    localStorage.setItem("speakup.funnel-preview-width", "wide");
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    await previewPanel();
+    expect(screen.getByRole("separator", { name: "Resize preview" })).toHaveAttribute(
+      "aria-valuenow",
+      "480",
+    );
+  });
+
+  it("resizes the preview by dragging the splitter", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    const panel = await previewPanel();
+    const splitter = screen.getByRole("separator", { name: "Resize preview" });
+    // jsdom has no pointer capture.
+    const capture = vi.fn();
+    splitter.setPointerCapture = capture;
+
+    fireEvent.pointerDown(splitter, { pointerId: 1, button: 0, clientX: 900 });
+    expect(capture).toHaveBeenCalledWith(1);
+    expect(document.body.style.cursor).toBe("col-resize");
+    expect(document.body.style.userSelect).toBe("none");
+    fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 800 });
+    expect(splitter).toHaveAttribute("aria-valuenow", "580");
+    expect(panel.style.width).toBe("580px");
+    fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 1200 });
+    expect(splitter).toHaveAttribute("aria-valuenow", "360");
+    fireEvent.pointerUp(splitter, { pointerId: 1, clientX: 1200 });
+    expect(document.body.style.cursor).toBe("");
+    expect(document.body.style.userSelect).toBe("");
+    expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("360");
+
+    // After the drag, moving the pointer changes nothing.
+    fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 500 });
+    expect(splitter).toHaveAttribute("aria-valuenow", "360");
+  });
+
+  it("shows a computer-only screen instead of the editor below 1024 px", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    renderEditor();
+    const blockerHeading = await screen.findByRole("heading", {
+      name: "The funnel editor works on a computer",
+    });
+    // jsdom has no layout: the breakpoint classes are what hide one or the other.
+    const blocker = blockerHeading.parentElement;
+    expect(blocker).toHaveClass("lg:hidden");
+    expect(
+      within(blocker as HTMLElement).getByRole("link", { name: /funnel list/ }),
+    ).toHaveAttribute("href", "/admin/funnels");
+
+    const editor = screen.getByRole("heading", { name: "Spring" }).closest("[data-editor]");
+    expect(editor).toHaveClass("hidden", "lg:flex");
+    expect(editor).not.toContainElement(blockerHeading);
   });
 });

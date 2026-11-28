@@ -134,7 +134,9 @@ phone with a 390 px screen or a desktop browser window with an address pill (`ph
 icons) — that goes full-bleed below `sm`. The test run uses it; from `sm` up it fills its parent's
 height, and its screen scrolls without a scrollbar, like a phone. The `framed` variant draws the chrome at every
 window width, for previews inside a page: the browser window fills its parent and the phone stays
-390 × 844 plus its bezel (`FRAME_SIZE`), for the caller to scale.
+390 × 844 plus its bezel (`FRAME_SIZE`), for the caller to scale; the editor's preview uses it. `DeviceSwitch` (`device-switch.tsx`) is the
+Phone / Desktop toggle both of them show, and `useFunnelPreviewDevice` (`preview-device.ts`) keeps
+the choice in this browser, shared between them.
 
 `InstallCard` (`components/pwa/install-card.tsx`) is the "Get SpeakUp on your home screen" card:
 the happy mascot, then what this browser can do: one `btn btn-primary` "Install the app" (Chrome,

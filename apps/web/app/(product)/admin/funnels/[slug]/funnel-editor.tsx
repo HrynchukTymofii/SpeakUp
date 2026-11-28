@@ -7,13 +7,24 @@ import {
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { BackLink } from "@/components/back-link";
 import { Icon, type IconName } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { ScreenGallery } from "./screen-gallery";
+import { DeviceSwitch } from "./device-switch";
+import { useFunnelPreviewDevice } from "./preview-device";
+import { usePreviewWidth } from "./preview-width";
 import { ScreenPreview } from "./screen-preview";
 import { SCREEN_KINDS, screenName } from "./screens";
 
@@ -257,240 +268,392 @@ function Editor({
 
   return (
     <>
-      <Link
-        href="/admin/funnels"
-        // Leaving inside the app skips the browser's beforeunload check: ask here instead.
-        onClick={confirmLeave}
-        className="link -my-3 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-bold"
-      >
-        <Icon name="arrowLeft" className="size-4" />
-        All funnels
-      </Link>
-      <div>
-        <h1 className="font-display text-[40px] leading-none font-semibold tracking-tight break-words">
-          {funnel.name}
-        </h1>
-        <p className="mt-2 text-muted">
-          /f/{funnel.slug} · {funnel.status === "live" ? "Live" : "Draft"} · visitors see version{" "}
-          {funnel.version}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Link
-            href={`/admin/funnels/${funnel.slug}/try`}
-            onClick={confirmLeave}
-            className={`${SMALL_BUTTON} btn-secondary`}
-          >
-            Try it
-          </Link>
-          <p className="text-sm text-muted">
-            {dirty
-              ? "Save first: the test run uses the saved screens."
-              : "Go through the real funnel: record, sign up, see results."}
+      <ComputerOnly />
+      {/*
+       * Below `lg` only the screen above shows. CSS decides, so the server render is already right
+       * (no flash on hydration), and `display: none` keeps the hidden editor out of the tab order.
+       */}
+      <div data-editor className="hidden flex-col gap-5 lg:flex">
+        <Link
+          href="/admin/funnels"
+          // Leaving inside the app skips the browser's beforeunload check: ask here instead.
+          onClick={confirmLeave}
+          className="link -my-3 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-bold"
+        >
+          <Icon name="arrowLeft" className="size-4" />
+          All funnels
+        </Link>
+        <div>
+          <h1 className="font-display text-[40px] leading-none font-semibold tracking-tight break-words">
+            {funnel.name}
+          </h1>
+          <p className="mt-2 text-muted">
+            /f/{funnel.slug} · {funnel.status === "live" ? "Live" : "Draft"} · visitors see version{" "}
+            {funnel.version}
           </p>
-        </div>
-      </div>
-
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
-        <section aria-labelledby={`${ids}-screens`} className="flex flex-col gap-4">
-          <h2 id={`${ids}-screens`} className="text-xl font-bold tracking-[-0.01em]">
-            Screens, in order
-          </h2>
-          {problems.get(-1)?.map((message) => (
-            <p key={message} className="text-sm font-medium text-danger">
-              {message}
-            </p>
-          ))}
-          <ol className="flex flex-col gap-2">
-            {steps.map((step, i) => {
-              const name = screenName(step);
-              const isSelected = step.id === selected?.id;
-              const rowProblems = problems.get(i);
-              return (
-                <li
-                  key={step.id}
-                  className={`card flex flex-col gap-2 p-3 ${isSelected ? "ring-2 ring-ink" : ""}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <button
-                      ref={register(step.id, "select")}
-                      type="button"
-                      aria-pressed={isSelected}
-                      aria-describedby={rowProblems ? `${ids}-problems-${step.id}` : undefined}
-                      onClick={() => onSelect(step.id)}
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
-                    >
-                      <span className="w-6 shrink-0 text-center text-sm font-bold text-muted tabular-nums">
-                        {i + 1}
-                      </span>
-                      <span className="flex min-w-0 flex-col">
-                        <span className="font-bold break-words">{name}</span>
-                        <span className="text-sm text-muted">{SCREEN_KINDS[step.type]}</span>
-                      </span>
-                    </button>
-                    <IconButton
-                      ref={register(step.id, "up")}
-                      icon="arrowUp"
-                      label={`Move “${name}” up`}
-                      disabled={i === 0}
-                      onClick={() => move(i, -1, "up")}
-                    />
-                    <IconButton
-                      ref={register(step.id, "down")}
-                      icon="arrowDown"
-                      label={`Move “${name}” down`}
-                      disabled={i === steps.length - 1}
-                      onClick={() => move(i, 1, "down")}
-                    />
-                    <IconButton icon="close" label={`Remove “${name}”`} onClick={() => remove(i)} />
-                  </div>
-                  {rowProblems && (
-                    <ul
-                      id={`${ids}-problems-${step.id}`}
-                      className="ml-9 flex flex-col gap-1 text-sm font-medium text-danger"
-                    >
-                      {rowProblems.map((message) => (
-                        <li key={message}>{message}</li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-
-          <div className="flex flex-col gap-3">
-            <button
-              type="button"
-              className={`${SMALL_BUTTON} btn-secondary w-fit`}
-              aria-expanded={galleryOpen}
-              aria-controls={`${ids}-gallery`}
-              onClick={() => setGalleryOpen((open) => !open)}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Link
+              href={`/admin/funnels/${funnel.slug}/try`}
+              onClick={confirmLeave}
+              className={`${SMALL_BUTTON} btn-secondary`}
             >
-              <Icon name="plus" className="size-4" />
-              {galleryOpen ? "Hide the screens" : "Add screens"}
-            </button>
-            {galleryOpen && (
-              <div id={`${ids}-gallery`}>
-                <ScreenGallery slug={funnel.slug} inFunnel={inFunnel} onAdd={add} />
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-3 border-t border-line pt-4">
-            <p ref={registerKey(STATUS)} tabIndex={-1} className="text-sm text-muted">
+              Try it
+            </Link>
+            <p className="text-sm text-muted">
               {dirty
-                ? "You have unsaved changes."
-                : detail.draft
-                  ? `Changes saved but not published. Visitors still see version ${funnel.version}.`
-                  : detail.draftInvalid
-                    ? "Saved changes no longer pass today’s checks, so they can’t be shown or published. Discard them, or save a new order."
-                    : "No unpublished changes."}
+                ? "Save first: the test run uses the saved screens."
+                : "Go through the real funnel: record, sign up, see results."}
             </p>
-            <div className="flex flex-wrap gap-3">
-              {dirty && (
-                <button
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-primary`}
-                  disabled={busy || problems.size > 0}
-                  onClick={() => save.mutate()}
-                >
-                  Save changes
-                </button>
-              )}
-              {!dirty && detail.draft && (
-                <button
-                  ref={registerKey(PUBLISH)}
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-primary`}
-                  disabled={busy || problems.size > 0}
-                  onClick={() => publish.mutate()}
-                >
-                  Publish to visitors
-                </button>
-              )}
-              {dirty && (
-                <button
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-secondary`}
-                  disabled={busy}
-                  onClick={() => {
-                    setSteps(saved);
-                    focusNext(STATUS);
-                    setAnnouncement("Unsaved changes undone.");
-                  }}
-                >
-                  Undo unsaved changes
-                </button>
-              )}
-              {!dirty && funnel.hasDraft && !confirmDiscard && (
-                <button
-                  ref={registerKey(DISCARD)}
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-secondary`}
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmDiscard(true);
-                    focusNext(CONFIRM_DISCARD);
-                  }}
-                >
-                  Discard changes
-                </button>
+          </div>
+        </div>
+
+        <div className="flex items-start">
+          <section
+            aria-labelledby={`${ids}-screens`}
+            className="flex min-w-0 flex-1 flex-col gap-4"
+          >
+            <h2 id={`${ids}-screens`} className="text-xl font-bold tracking-[-0.01em]">
+              Screens, in order
+            </h2>
+            {problems.get(-1)?.map((message) => (
+              <p key={message} className="text-sm font-medium text-danger">
+                {message}
+              </p>
+            ))}
+            <ol className="flex flex-col gap-2">
+              {steps.map((step, i) => {
+                const name = screenName(step);
+                const isSelected = step.id === selected?.id;
+                const rowProblems = problems.get(i);
+                return (
+                  <li
+                    key={step.id}
+                    className={`card flex flex-col gap-2 p-3 ${isSelected ? "ring-2 ring-ink" : ""}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <button
+                        ref={register(step.id, "select")}
+                        type="button"
+                        aria-pressed={isSelected}
+                        aria-describedby={rowProblems ? `${ids}-problems-${step.id}` : undefined}
+                        onClick={() => onSelect(step.id)}
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+                      >
+                        <span className="w-6 shrink-0 text-center text-sm font-bold text-muted tabular-nums">
+                          {i + 1}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="font-bold break-words">{name}</span>
+                          <span className="text-sm text-muted">{SCREEN_KINDS[step.type]}</span>
+                        </span>
+                      </button>
+                      <IconButton
+                        ref={register(step.id, "up")}
+                        icon="arrowUp"
+                        label={`Move “${name}” up`}
+                        disabled={i === 0}
+                        onClick={() => move(i, -1, "up")}
+                      />
+                      <IconButton
+                        ref={register(step.id, "down")}
+                        icon="arrowDown"
+                        label={`Move “${name}” down`}
+                        disabled={i === steps.length - 1}
+                        onClick={() => move(i, 1, "down")}
+                      />
+                      <IconButton
+                        icon="close"
+                        label={`Remove “${name}”`}
+                        onClick={() => remove(i)}
+                      />
+                    </div>
+                    {rowProblems && (
+                      <ul
+                        id={`${ids}-problems-${step.id}`}
+                        className="ml-9 flex flex-col gap-1 text-sm font-medium text-danger"
+                      >
+                        {rowProblems.map((message) => (
+                          <li key={message}>{message}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                className={`${SMALL_BUTTON} btn-secondary w-fit`}
+                aria-expanded={galleryOpen}
+                aria-controls={`${ids}-gallery`}
+                onClick={() => setGalleryOpen((open) => !open)}
+              >
+                <Icon name="plus" className="size-4" />
+                {galleryOpen ? "Hide the screens" : "Add screens"}
+              </button>
+              {galleryOpen && (
+                <div id={`${ids}-gallery`}>
+                  <ScreenGallery slug={funnel.slug} inFunnel={inFunnel} onAdd={add} />
+                </div>
               )}
             </div>
-            {confirmDiscard && (
-              <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Discard">
-                <p className="text-sm font-medium">
-                  Throw away the saved changes and go back to version {funnel.version}?
-                </p>
-                <button
-                  ref={registerKey(CONFIRM_DISCARD)}
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-primary`}
-                  disabled={busy}
-                  onClick={() => discard.mutate()}
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-secondary`}
-                  onClick={() => {
-                    setConfirmDiscard(false);
-                    focusNext(DISCARD);
-                  }}
-                >
-                  Keep them
-                </button>
-              </div>
-            )}
-            {problems.size > 0 && (
-              <p className="text-sm font-medium text-danger">
-                Fix the problems marked above to save.
-              </p>
-            )}
-            {failed && (
-              <p role="alert" className="text-sm font-medium text-danger">
-                {errorText(failed)}
-              </p>
-            )}
-          </div>
-        </section>
 
-        {selected && (
-          <section
-            aria-labelledby={`${ids}-preview`}
-            className="flex flex-col gap-3 lg:sticky lg:top-4"
-          >
-            <h2 id={`${ids}-preview`} className="text-xl font-bold tracking-[-0.01em]">
+            <div className="flex flex-col gap-3 border-t border-line pt-4">
+              <p ref={registerKey(STATUS)} tabIndex={-1} className="text-sm text-muted">
+                {dirty
+                  ? "You have unsaved changes."
+                  : detail.draft
+                    ? `Changes saved but not published. Visitors still see version ${funnel.version}.`
+                    : detail.draftInvalid
+                      ? "Saved changes no longer pass today’s checks, so they can’t be shown or published. Discard them, or save a new order."
+                      : "No unpublished changes."}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {dirty && (
+                  <button
+                    type="button"
+                    className={`${SMALL_BUTTON} btn-primary`}
+                    disabled={busy || problems.size > 0}
+                    onClick={() => save.mutate()}
+                  >
+                    Save changes
+                  </button>
+                )}
+                {!dirty && detail.draft && (
+                  <button
+                    ref={registerKey(PUBLISH)}
+                    type="button"
+                    className={`${SMALL_BUTTON} btn-primary`}
+                    disabled={busy || problems.size > 0}
+                    onClick={() => publish.mutate()}
+                  >
+                    Publish to visitors
+                  </button>
+                )}
+                {dirty && (
+                  <button
+                    type="button"
+                    className={`${SMALL_BUTTON} btn-secondary`}
+                    disabled={busy}
+                    onClick={() => {
+                      setSteps(saved);
+                      focusNext(STATUS);
+                      setAnnouncement("Unsaved changes undone.");
+                    }}
+                  >
+                    Undo unsaved changes
+                  </button>
+                )}
+                {!dirty && funnel.hasDraft && !confirmDiscard && (
+                  <button
+                    ref={registerKey(DISCARD)}
+                    type="button"
+                    className={`${SMALL_BUTTON} btn-secondary`}
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmDiscard(true);
+                      focusNext(CONFIRM_DISCARD);
+                    }}
+                  >
+                    Discard changes
+                  </button>
+                )}
+              </div>
+              {confirmDiscard && (
+                <div
+                  className="flex flex-wrap items-center gap-3"
+                  role="group"
+                  aria-label="Discard"
+                >
+                  <p className="text-sm font-medium">
+                    Throw away the saved changes and go back to version {funnel.version}?
+                  </p>
+                  <button
+                    ref={registerKey(CONFIRM_DISCARD)}
+                    type="button"
+                    className={`${SMALL_BUTTON} btn-primary`}
+                    disabled={busy}
+                    onClick={() => discard.mutate()}
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    className={`${SMALL_BUTTON} btn-secondary`}
+                    onClick={() => {
+                      setConfirmDiscard(false);
+                      focusNext(DISCARD);
+                    }}
+                  >
+                    Keep them
+                  </button>
+                </div>
+              )}
+              {problems.size > 0 && (
+                <p className="text-sm font-medium text-danger">
+                  Fix the problems marked above to save.
+                </p>
+              )}
+              {failed && (
+                <p role="alert" className="text-sm font-medium text-danger">
+                  {errorText(failed)}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {selected && <PreviewPanel slug={funnel.slug} steps={steps} step={selected} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Shown instead of the editor below `lg`: a list and a preview side by side need the room. */
+function ComputerOnly() {
+  return (
+    <div className="flex flex-col items-center gap-5 pt-10 text-center lg:hidden">
+      <Mascot mood="thinking" size={96} />
+      <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">
+        The funnel editor works on a computer
+      </h1>
+      <p className="text-muted">
+        Open this page on a screen at least 1024 px wide to build and preview funnels.
+      </p>
+      <Link href="/admin/funnels" className="btn btn-primary">
+        Back to the funnel list
+      </Link>
+    </div>
+  );
+}
+
+/*
+ * Pinned just below the admin header: SiteHeader is h-14 plus a 1 px border = 57 px, the same
+ * number the test run fits its frame under (try/try-funnel.tsx). 1rem of air above and below.
+ */
+const BELOW_HEADER =
+  "sticky top-[calc(57px+env(safe-area-inset-top)+1rem)] h-[calc(100dvh-57px-env(safe-area-inset-top)-2rem)]";
+/** Arrow keys move the splitter this far; with Shift, `BIG_STEP`. */
+const STEP = 16;
+const BIG_STEP = 64;
+
+/**
+ * The splitter and the preview panel right of the screen list. The panel's width is set by
+ * dragging the splitter (or with its arrow keys) and remembered; the panel stays put while the
+ * list scrolls and fits the window's height, so the preview never needs the page to scroll.
+ */
+function PreviewPanel({
+  slug,
+  steps,
+  step,
+}: {
+  slug: string;
+  steps: FunnelStepDef[];
+  step: FunnelStepDef;
+}) {
+  const ids = useId();
+  const [device, setDevice] = useFunnelPreviewDevice();
+  const { width, min, max, setWidth } = usePreviewWidth();
+  const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  // While dragging, the whole page shows the resize cursor and selects no text, even where the
+  // pointer runs ahead of the splitter.
+  const setDragStyles = (on: boolean) => {
+    const style = document.body.style;
+    style.cursor = on ? "col-resize" : "";
+    style.userSelect = on ? "none" : "";
+    style.setProperty("-webkit-user-select", on ? "none" : "");
+  };
+  // Leaving the page mid-drag must not leave the page stuck in that state.
+  useEffect(
+    () => () => {
+      if (drag.current) setDragStyles(false);
+    },
+    [],
+  );
+  const endDrag = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    setDragging(false);
+    setDragStyles(false);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: width };
+    setDragging(true);
+    setDragStyles(true);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    // The panel is on the right: moving the splitter left makes it wider.
+    setWidth(start.startWidth + start.startX - event.clientX);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const by = event.shiftKey ? BIG_STEP : STEP;
+    const next =
+      event.key === "ArrowLeft"
+        ? width + by
+        : event.key === "ArrowRight"
+          ? width - by
+          : event.key === "Home"
+            ? min
+            : event.key === "End"
+              ? max
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    setWidth(next);
+  };
+
+  return (
+    <>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize preview"
+        aria-controls={`${ids}-panel`}
+        aria-valuenow={width}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        // A 24 px hit area around a 1 px line; touch-none so a touch drag resizes, not scrolls.
+        className={`${BELOW_HEADER} group mx-2 flex w-6 shrink-0 cursor-col-resize touch-none justify-center rounded-full`}
+      >
+        <div
+          className={`h-full w-px group-hover:bg-ink group-focus-visible:bg-ink ${dragging ? "bg-ink" : "bg-line-2"}`}
+        />
+      </div>
+      <section
+        id={`${ids}-panel`}
+        aria-labelledby={`${ids}-heading`}
+        style={{ width }}
+        className={`${BELOW_HEADER} flex shrink-0 flex-col gap-3`}
+      >
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={`${ids}-heading`} className="text-xl font-bold tracking-[-0.01em]">
               Preview
             </h2>
-            <p className="text-sm text-muted">
-              On a 390 px phone, with sample answers and results. Nothing in it is saved or sent.
-            </p>
-            <ScreenPreview slug={funnel.slug} steps={steps} step={selected} />
-          </section>
-        )}
-      </div>
+            <DeviceSwitch device={device} onChange={setDevice} className="flex gap-1" />
+          </div>
+          <p className="text-sm text-muted">Sample answers. Nothing is saved or sent.</p>
+        </div>
+        <div className="min-h-0 flex-1">
+          <ScreenPreview slug={slug} steps={steps} step={step} device={device} fitHeight />
+        </div>
+      </section>
     </>
   );
 }
