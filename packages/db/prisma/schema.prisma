@@ -136,18 +136,34 @@ model FunnelSession {
 // `definition` has no screens (`steps: []`) until the funnel is first published: a new funnel
 // starts empty, and only a funnel with published screens, including sign-up, can go live.
 model Funnel {
-  id              String          @id @default(cuid())
-  slug            String          @unique
+  id              String           @id @default(cuid())
+  slug            String           @unique
   name            String
-  status          FunnelStatus    @default(draft)
+  status          FunnelStatus     @default(draft)
   definition      Json // what visitors see
   // Saved admin edits not yet published (funnel builder part 4). Publish copies it to
   // `definition`, bumps `version` and clears it.
   draftDefinition Json?
-  version         Int             @default(1)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  version         Int              @default(1)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   sessions        FunnelSession[]
+  presence        FunnelPresence[]
+}
+
+// Which admins have a funnel open in the editor (issue #66). One row per funnel and Clerk user,
+// touched by the editor's heartbeat. Rows older than the TTL (FUNNEL_PRESENCE_TTL_MS, 75 s) are
+// ignored on read and deleted lazily by the next heartbeat, so no cron job is needed. Heartbeats
+// never write `Funnel`, so they don't bump its `updatedAt` (the editor's optimistic lock).
+model FunnelPresence {
+  funnelId    String
+  funnel      Funnel   @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  clerkUserId String // never sent to the client
+  displayName String // Clerk first name or username at join time, never the email
+  lastSeenAt  DateTime
+
+  @@id([funnelId, clerkUserId])
+  @@index([lastSeenAt]) // lazy delete of expired rows
 }
 
 model Attempt {
