@@ -314,9 +314,11 @@ new screen there.
   progress bar and the funnel's column. The phone is laid out at a 390 × 844 viewport and scaled
   down as a whole to fit the panel. The desktop frame is a 1280 px wide laptop browser window, as
   tall as the panel allows, scaled down as a whole (browser bar included) to the panel's width, so
-  dragging the panel wider makes it bigger, up to real size. Either scrolls like the real screen. The panel is pinned on the right below the admin header, as tall
-  as the window, so it stays put while the list scrolls. Drag the splitter between the list and
-  the panel to resize it (or focus the splitter and use the arrow keys: Left widens, Right
+  dragging the panel wider makes it bigger, up to real size. Either scrolls like the real screen.
+  The page is two columns from the top: the funnel's name, status and **Try it** sit above the
+  list on the left, and the panel is pinned on the right from the first moment (it never moves
+  as the page scrolls), below the admin header and as tall as the window. Drag the splitter
+  between the list and the panel to resize it (or focus the splitter and use the arrow keys: Left widens, Right
   narrows, Shift for bigger steps, Home / End for the limits). The width stays between 360 px
   and what leaves the list 480 px of the space beside the splitter, measured as the page resizes
   (scrollbar and page padding excluded); where there isn't room for both, the panel keeps 360 px

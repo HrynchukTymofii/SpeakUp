@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { PREVIEW_EXERCISE } from "@/funnel/preview-samples";
 import { FunnelEditor } from "./funnel-editor";
+import AdminFunnelEditorPage from "./page";
 import { FRAME_SIZE } from "./device-frame";
 import { resetUnsavedPreviewWidth } from "./preview-width";
 
@@ -433,6 +434,35 @@ describe("FunnelEditor preview panel", () => {
     splitter.focus();
     await userEvent.keyboard("{ArrowLeft}");
     expect(splitter).toHaveAttribute("aria-valuenow", "596");
+  });
+
+  it("puts the title and actions above the list, beside the preview from the top", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    const { container } = renderEditor();
+    const title = await screen.findByRole("heading", { level: 1, name: "Spring" });
+    const panel = await previewPanel();
+    const row = panel.parentElement as HTMLElement;
+    // Nothing spans the width above the row, so the preview is pinned from the first moment.
+    expect(container.querySelector("[data-editor]")?.firstElementChild).toBe(row);
+    const column = [...row.children].find((child) => child.contains(title));
+    expect(column).toBeDefined();
+    expect(column).toContainElement(screen.getByRole("link", { name: "Try it" }));
+    expect(column).toContainElement(screen.getByRole("heading", { name: "Screens, in order" }));
+    expect(column).not.toContainElement(panel);
+    expect(row).toContainElement(screen.getByRole("separator", { name: "Resize preview" }));
+  });
+
+  it("pins the preview at its natural top: the admin header plus the page's top padding", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = await AdminFunnelEditorPage({ params: Promise.resolve({ slug: "spring" }) });
+    const { container } = render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
+    const panel = await previewPanel();
+    // jsdom has no layout: the classes must agree. `pt-8` is 2rem, the 57 px header above it.
+    expect(container.querySelector("main")).toHaveClass("pt-8");
+    const pinned = "top-[calc(57px+env(safe-area-inset-top)+2rem)]";
+    expect(panel).toHaveClass("sticky", pinned);
+    expect(screen.getByRole("separator", { name: "Resize preview" })).toHaveClass("sticky", pinned);
   });
 
   it("shows a computer-only screen instead of the editor below 1024 px", async () => {

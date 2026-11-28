@@ -280,44 +280,45 @@ function Editor({
     setAnnouncement(`Added “${screenName(screen)}” at position ${at + 1}.`);
   }
 
-  // Laid out by FunnelEditor's wrapper (a column, gap-5), which hides it below `lg`.
+  // FunnelEditor's wrapper hides it below `lg`. Two columns from the top of the page: the title,
+  // actions and list on the left, the pinned preview on the right, so the preview never moves.
   return (
-    <>
-      <Link
-        href="/admin/funnels"
-        // Leaving inside the app skips the browser's beforeunload check: ask here instead.
-        onClick={confirmLeave}
-        className="link -my-3 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-bold"
-      >
-        <Icon name="arrowLeft" className="size-4" />
-        All funnels
-      </Link>
-      <div>
-        <h1 className="font-display text-[40px] leading-none font-semibold tracking-tight break-words">
-          {funnel.name}
-        </h1>
-        <p className="mt-2 text-muted">
-          /f/{funnel.slug} · {funnel.status === "live" ? "Live" : "Draft"} · visitors see version{" "}
-          {funnel.version}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Link
-            href={`/admin/funnels/${funnel.slug}/try`}
-            onClick={confirmLeave}
-            className={`${SMALL_BUTTON} btn-secondary`}
-          >
-            Try it
-          </Link>
-          <p className="text-sm text-muted">
-            {dirty
-              ? "Save first: the test run uses the saved screens."
-              : "Go through the real funnel: record, sign up, see results."}
+    <div ref={setRow} className="flex items-start">
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
+        <Link
+          href="/admin/funnels"
+          // Leaving inside the app skips the browser's beforeunload check: ask here instead.
+          onClick={confirmLeave}
+          className="link -my-3 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-bold"
+        >
+          <Icon name="arrowLeft" className="size-4" />
+          All funnels
+        </Link>
+        <div>
+          <h1 className="font-display text-[40px] leading-none font-semibold tracking-tight break-words">
+            {funnel.name}
+          </h1>
+          <p className="mt-2 text-muted">
+            /f/{funnel.slug} · {funnel.status === "live" ? "Live" : "Draft"} · visitors see version{" "}
+            {funnel.version}
           </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Link
+              href={`/admin/funnels/${funnel.slug}/try`}
+              onClick={confirmLeave}
+              className={`${SMALL_BUTTON} btn-secondary`}
+            >
+              Try it
+            </Link>
+            <p className="text-sm text-muted">
+              {dirty
+                ? "Save first: the test run uses the saved screens."
+                : "Go through the real funnel: record, sign up, see results."}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div ref={setRow} className="flex items-start">
-        <section aria-labelledby={`${ids}-screens`} className="flex min-w-0 flex-1 flex-col gap-4">
+        <section aria-labelledby={`${ids}-screens`} className="flex flex-col gap-4">
           <h2 id={`${ids}-screens`} className="text-xl font-bold tracking-[-0.01em]">
             Screens, in order
           </h2>
@@ -501,10 +502,10 @@ function Editor({
             )}
           </div>
         </section>
-
-        {selected && <PreviewPanel row={row} slug={funnel.slug} steps={steps} step={selected} />}
       </div>
-    </>
+
+      {selected && <PreviewPanel row={row} slug={funnel.slug} steps={steps} step={selected} />}
+    </div>
   );
 }
 
@@ -527,11 +528,13 @@ function ComputerOnly() {
 }
 
 /*
- * Pinned just below the admin header: SiteHeader is h-14 plus a 1 px border = 57 px, the same
- * number the test run fits its frame under (try/try-funnel.tsx). 1rem of air above and below.
+ * Pinned at exactly where the panel starts on page load, so it never moves: below the admin
+ * header (SiteHeader is h-14 plus a 1 px border = 57 px, the same number the test run fits its
+ * frame under, try/try-funnel.tsx) and the page's top padding. The 2rem here MUST match `pt-8` on
+ * the page's <main> (page.tsx): change both together. 1rem of air below, so it fits the window.
  */
 const BELOW_HEADER =
-  "sticky top-[calc(57px+env(safe-area-inset-top)+1rem)] h-[calc(100dvh-57px-env(safe-area-inset-top)-2rem)]";
+  "sticky top-[calc(57px+env(safe-area-inset-top)+2rem)] h-[calc(100dvh-57px-env(safe-area-inset-top)-3rem)]";
 /** Arrow keys move the splitter this far; with Shift, `BIG_STEP`. */
 const STEP = 16;
 const BIG_STEP = 64;
