@@ -7,13 +7,24 @@ import {
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { BackLink } from "@/components/back-link";
 import { Icon, type IconName } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { ScreenGallery } from "./screen-gallery";
+import { DeviceSwitch } from "./device-switch";
+import { useFunnelPreviewDevice } from "./preview-device";
+import { usePreviewWidth } from "./preview-width";
 import { ScreenPreview } from "./screen-preview";
 import { SCREEN_KINDS, screenName } from "./screens";
 
@@ -62,23 +73,33 @@ export function FunnelEditor({ slug }: { slug: string }) {
   // Save / publish / discard re-mount the Editor: where focus goes in the new one.
   const [focusAfterRemount, setFocusAfterRemount] = useState<string | null>(null);
 
-  if (detail.isPending) return <p className="text-muted">Loading…</p>;
-  if (detail.isError) return <LoadError error={detail.error} retry={() => void detail.refetch()} />;
-
-  const { funnel } = detail.data;
   return (
     <>
-      <Editor
-        // Re-mounts with the server's state after every save, publish or discard.
-        key={`${funnel.version}-${funnel.updatedAt}`}
-        slug={slug}
-        detail={detail.data}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        announce={setAnnouncement}
-        initialFocus={focusAfterRemount}
-        focusAfterRemount={setFocusAfterRemount}
-      />
+      <ComputerOnly />
+      {/*
+       * Below `lg` only the screen above shows, whether the funnel is loading, failed to load or
+       * loaded. CSS decides, so the server render is already right (no flash on hydration), and
+       * `display: none` keeps the hidden editor out of the tab order.
+       */}
+      <div data-editor className="hidden flex-col gap-5 lg:flex">
+        {detail.isPending ? (
+          <p className="text-muted">Loading…</p>
+        ) : detail.isError ? (
+          <LoadError error={detail.error} retry={() => void detail.refetch()} />
+        ) : (
+          <Editor
+            // Re-mounts with the server's state after every save, publish or discard.
+            key={`${detail.data.funnel.version}-${detail.data.funnel.updatedAt}`}
+            slug={slug}
+            detail={detail.data}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            announce={setAnnouncement}
+            initialFocus={focusAfterRemount}
+            focusAfterRemount={setFocusAfterRemount}
+          />
+        )}
+      </div>
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
@@ -146,6 +167,10 @@ function Editor({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // The gallery renders every library screen live: only while it's open.
   const [galleryOpen, setGalleryOpen] = useState(false);
+  // The row of list, splitter and preview panel: the panel's width limits come from its width.
+  // Held in state, not a ref: the panel measures it in a layout effect, which runs before this
+  // parent's refs are attached.
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
 
   const dirty = JSON.stringify(steps) !== JSON.stringify(saved);
   const problems = problemsOf(steps);
@@ -255,6 +280,7 @@ function Editor({
     setAnnouncement(`Added “${screenName(screen)}” at position ${at + 1}.`);
   }
 
+  // Laid out by FunnelEditor's wrapper (a column, gap-5), which hides it below `lg`.
   return (
     <>
       <Link
@@ -290,8 +316,8 @@ function Editor({
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
-        <section aria-labelledby={`${ids}-screens`} className="flex flex-col gap-4">
+      <div ref={setRow} className="flex items-start">
+        <section aria-labelledby={`${ids}-screens`} className="flex min-w-0 flex-1 flex-col gap-4">
           <h2 id={`${ids}-screens`} className="text-xl font-bold tracking-[-0.01em]">
             Screens, in order
           </h2>
@@ -476,21 +502,178 @@ function Editor({
           </div>
         </section>
 
-        {selected && (
-          <section
-            aria-labelledby={`${ids}-preview`}
-            className="flex flex-col gap-3 lg:sticky lg:top-4"
-          >
-            <h2 id={`${ids}-preview`} className="text-xl font-bold tracking-[-0.01em]">
+        {selected && <PreviewPanel row={row} slug={funnel.slug} steps={steps} step={selected} />}
+      </div>
+    </>
+  );
+}
+
+/** Shown instead of the editor below `lg`: a list and a preview side by side need the room. */
+function ComputerOnly() {
+  return (
+    <div className="flex flex-col items-center gap-5 pt-10 text-center lg:hidden">
+      <Mascot mood="thinking" size={96} />
+      <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">
+        The funnel editor works on a computer
+      </h1>
+      <p className="text-muted">
+        Open this page on a screen at least 1024 px wide to build and preview funnels.
+      </p>
+      <Link href="/admin/funnels" className="btn btn-primary">
+        Back to the funnel list
+      </Link>
+    </div>
+  );
+}
+
+/*
+ * Pinned just below the admin header: SiteHeader is h-14 plus a 1 px border = 57 px, the same
+ * number the test run fits its frame under (try/try-funnel.tsx). 1rem of air above and below.
+ */
+const BELOW_HEADER =
+  "sticky top-[calc(57px+env(safe-area-inset-top)+1rem)] h-[calc(100dvh-57px-env(safe-area-inset-top)-2rem)]";
+/** Arrow keys move the splitter this far; with Shift, `BIG_STEP`. */
+const STEP = 16;
+const BIG_STEP = 64;
+
+/**
+ * The splitter and the preview panel right of the screen list. The panel's width is set by
+ * dragging the splitter (or with its arrow keys) and remembered; the panel stays put while the
+ * list scrolls and fits the window's height, so the preview never needs the page to scroll.
+ */
+function PreviewPanel({
+  row,
+  slug,
+  steps,
+  step,
+}: {
+  row: HTMLElement | null;
+  slug: string;
+  steps: FunnelStepDef[];
+  step: FunnelStepDef;
+}) {
+  const ids = useId();
+  const [device, setDevice] = useFunnelPreviewDevice();
+  const { width: savedWidth, min, max, clamp, setWidth } = usePreviewWidth(row);
+  // The drag under way; `width` is its latest width, read when it ends (a render may not have
+  // happened since the last pointermove, so the state below can lag).
+  const drag = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    width: number;
+  } | null>(null);
+  // The width while a drag is under way (null otherwise), shown live and written to storage once
+  // the drag ends: a write per pointermove would also wake every listener on each one.
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const dragging = dragWidth !== null;
+  // Clamped again on each render: the row can narrow mid-drag (a scrollbar appears) with no move.
+  const width = dragWidth === null ? savedWidth : clamp(dragWidth);
+
+  // While dragging, the whole page shows the resize cursor and selects no text, even where the
+  // pointer runs ahead of the splitter.
+  const setDragStyles = (on: boolean) => {
+    const style = document.body.style;
+    style.cursor = on ? "col-resize" : "";
+    style.userSelect = on ? "none" : "";
+    style.setProperty("-webkit-user-select", on ? "none" : "");
+  };
+  // Leaving the page mid-drag must not leave the page stuck in that state.
+  useEffect(
+    () => () => {
+      if (drag.current) setDragStyles(false);
+    },
+    [],
+  );
+  // pointerup, pointercancel and lostpointercapture all end it: only the first one does anything.
+  const endDrag = () => {
+    const ended = drag.current;
+    if (!ended) return;
+    drag.current = null;
+    if (ended.width !== ended.startWidth) setWidth(ended.width);
+    setDragWidth(null);
+    setDragStyles(false);
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: width,
+      width,
+    };
+    setDragWidth(width);
+    setDragStyles(true);
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = drag.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    // The panel is on the right: moving the splitter left makes it wider.
+    start.width = clamp(start.startWidth + start.startX - event.clientX);
+    setDragWidth(start.width);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const by = event.shiftKey ? BIG_STEP : STEP;
+    const next =
+      event.key === "ArrowLeft"
+        ? width + by
+        : event.key === "ArrowRight"
+          ? width - by
+          : event.key === "Home"
+            ? min
+            : event.key === "End"
+              ? max
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    setWidth(next);
+  };
+
+  return (
+    <>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize preview"
+        aria-controls={`${ids}-panel`}
+        aria-valuenow={width}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        // A 24 px hit area around a 1 px line; touch-none so a touch drag resizes, not scrolls.
+        className={`${BELOW_HEADER} group mx-2 flex w-6 shrink-0 cursor-col-resize touch-none justify-center rounded-full`}
+      >
+        <div
+          className={`h-full w-px group-hover:bg-ink group-focus-visible:bg-ink ${dragging ? "bg-ink" : "bg-line-2"}`}
+        />
+      </div>
+      <section
+        id={`${ids}-panel`}
+        aria-labelledby={`${ids}-heading`}
+        style={{ width }}
+        className={`${BELOW_HEADER} flex shrink-0 flex-col gap-3`}
+      >
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={`${ids}-heading`} className="text-xl font-bold tracking-[-0.01em]">
               Preview
             </h2>
-            <p className="text-sm text-muted">
-              On a 390 px phone, with sample answers and results. Nothing in it is saved or sent.
-            </p>
-            <ScreenPreview slug={funnel.slug} steps={steps} step={selected} />
-          </section>
-        )}
-      </div>
+            <DeviceSwitch device={device} onChange={setDevice} className="flex gap-1" />
+          </div>
+          <p className="text-sm text-muted">Sample answers. Nothing is saved or sent.</p>
+        </div>
+        <div className="min-h-0 flex-1">
+          <ScreenPreview slug={slug} steps={steps} step={step} device={device} fitHeight />
+        </div>
+      </section>
     </>
   );
 }

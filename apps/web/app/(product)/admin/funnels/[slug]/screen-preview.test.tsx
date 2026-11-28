@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { DEFAULT_FUNNEL_DEFINITION, type FunnelStepDef } from "@speakup/shared";
+import { act, render, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FRAME_SIZE } from "./device-frame";
+import { fitScale } from "./fit-scale";
+import { ScreenPreview } from "./screen-preview";
+
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+});
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/admin/funnels/spring",
+}));
+
+const steps = DEFAULT_FUNNEL_DEFINITION.steps;
+const goal = steps.find((s) => s.id === "goal") as FunnelStepDef;
+const GOAL_HEADING = "What do you most want to improve?";
+
+/** The size jsdom reports for every element: it has no layout, so the box is stubbed. */
+const BOX = { width: 400, height: 600 };
+
+/** The stub ResizeObserver's last callback, and how often it was asked to observe and stop. */
+const observers = { callback: null as ResizeObserverCallback | null, observe: 0, disconnect: 0 };
+let clientHeight = BOX.height;
+
+beforeEach(() => {
+  clientHeight = BOX.height;
+  Object.assign(observers, { callback: null, observe: 0, disconnect: 0 });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(BOX.width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => clientHeight);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        observers.callback = callback;
+      }
+      observe() {
+        observers.observe += 1;
+      }
+      unobserve() {}
+      disconnect() {
+        observers.disconnect += 1;
+      }
+    },
+  );
+});
+
+/** Asserts the scaled phone takes up exactly the frame at the scale that fits `box`. */
+function expectPhoneFits(container: HTMLElement, box: { width: number; height?: number }) {
+  const scale = fitScale(box, FRAME_SIZE.phone);
+  const el = scaledBox(container);
+  expect(parseFloat(el.style.width)).toBeCloseTo(FRAME_SIZE.phone.width * scale);
+  expect(parseFloat(el.style.height)).toBeCloseTo(FRAME_SIZE.phone.height * scale);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** The scroll container: the element marked with the device it draws. */
+function viewport(container: HTMLElement) {
+  const el = container.querySelector<HTMLElement>("[data-device]");
+  if (!el) throw new Error("no viewport");
+  return el;
+}
+
+/** The box the scaled phone takes up in the layout: the parent of the scaled stage. */
+function scaledBox(container: HTMLElement) {
+  const stage = container.querySelector<HTMLElement>("[style*='scale(']");
+  if (!stage?.parentElement) throw new Error("no scaled stage");
+  return stage.parentElement;
+}
+
+describe("ScreenPreview", () => {
+  it("draws the selected screen in the chosen device", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
+    );
+    const el = viewport(container);
+    expect(el).toHaveAttribute("data-device", "web");
+    expect(within(container).getByText("/f/spring")).toBeInTheDocument();
+    const content = within(container).getByTestId("live-preview");
+    expect(content).toHaveAttribute("inert");
+    expect(el).toContainElement(content);
+    expect(within(content).getByRole("heading", { name: GOAL_HEADING })).toBeInTheDocument();
+  });
+
+  it("scales the phone to fit the box's width and height", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} fitHeight />,
+    );
+    expect(viewport(container)).toHaveAttribute("data-device", "phone");
+    const scale = fitScale(BOX, FRAME_SIZE.phone);
+    expect(scale).toBeLessThan(BOX.width / FRAME_SIZE.phone.width);
+    const box = scaledBox(container);
+    expect(parseFloat(box.style.width)).toBeCloseTo(FRAME_SIZE.phone.width * scale);
+    expect(parseFloat(box.style.height)).toBeCloseTo(FRAME_SIZE.phone.height * scale);
+  });
+
+  it("fits the phone to the width only by default (the gallery)", () => {
+    const { container } = render(<ScreenPreview slug="spring" steps={steps} step={goal} />);
+    const scale = fitScale({ width: BOX.width }, FRAME_SIZE.phone);
+    const box = scaledBox(container);
+    expect(parseFloat(box.style.width)).toBeCloseTo(FRAME_SIZE.phone.width * scale);
+    expect(parseFloat(box.style.height)).toBeCloseTo(FRAME_SIZE.phone.height * scale);
+  });
+
+  it("draws the web at real size, not scaled", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
+    );
+    expect(container.querySelector("[style*='scale(']")).toBeNull();
+    expect(container.querySelector("[style*='transform']")).toBeNull();
+  });
+
+  it.each(["phone", "web"] as const)(
+    "keeps the visitor header sticky at the top of the %s viewport",
+    (device) => {
+      const { container } = render(
+        <ScreenPreview slug="spring" steps={steps} step={goal} device={device} fitHeight />,
+      );
+      const header = viewport(container).firstElementChild as HTMLElement;
+      expect(header.className).toMatch(/\bsticky\b/);
+      expect(header.className).toMatch(/\btop-0\b/);
+      expect(header).toHaveAttribute("inert");
+      expect(within(header).getByText("Sign up")).toBeInTheDocument();
+    },
+  );
+
+  it("measures the box again when the device switches to the phone", () => {
+    const { container, rerender } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
+    );
+    expect(observers.observe).toBe(0);
+    rerender(<ScreenPreview slug="spring" steps={steps} step={goal} device="phone" fitHeight />);
+    expectPhoneFits(container, BOX);
+    expect(observers.observe).toBe(1);
+  });
+
+  it("re-fits the phone when its box is resized", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} fitHeight />,
+    );
+    expectPhoneFits(container, BOX);
+    clientHeight = 300;
+    act(() => observers.callback?.([], {} as ResizeObserver));
+    expectPhoneFits(container, { width: BOX.width, height: 300 });
+  });
+
+  it("stops observing the box when it unmounts", () => {
+    const { unmount } = render(<ScreenPreview slug="spring" steps={steps} step={goal} fitHeight />);
+    expect(observers.disconnect).toBe(0);
+    unmount();
+    expect(observers.disconnect).toBe(1);
+  });
+});
+
+/** Type-level only, never run: a browser window always fills its box, so it needs `fitHeight`. */
+export function webNeedsFitHeight() {
+  // @ts-expect-error -- web without fitHeight
+  return <ScreenPreview slug="spring" steps={steps} step={goal} device="web" />;
+}

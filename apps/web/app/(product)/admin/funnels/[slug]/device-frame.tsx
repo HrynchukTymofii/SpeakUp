@@ -13,15 +13,70 @@ export const DEVICES = {
   web: { width: 1280, height: 800 },
 } as const satisfies Record<Device, { width: number; height: number }>;
 
+/** The phone's black bezel on each side: the frame's `p-3`. */
+const BEZEL = 12;
+
+/**
+ * The framed phone's outer size: DEVICES.phone plus the bezel on both sides (414×868). Callers
+ * that scale the framed phone to fit a box divide by this.
+ */
+export const FRAME_SIZE = {
+  phone: {
+    width: DEVICES.phone.width + 2 * BEZEL,
+    height: DEVICES.phone.height + 2 * BEZEL,
+  },
+} as const;
+
+type Variant = "responsive" | "framed";
+
 /*
- * The viewport asks for the device's full height and shrinks (min-h-0) when the frame, capped at
- * its parent's height (max-h-full), has less room: no window maths to drift out of date.
- * Tailwind needs these as whole literal class names, so they repeat DEVICES' numbers.
+ * Each part has two class sets. Responsive (the test run): the chrome appears from `sm` up.
+ * Framed (a preview inside a page): the same classes without the `sm:` prefix, always drawn.
+ * Tailwind only sees whole literal class names, so neither set can be built from the other;
+ * device-frame.test.tsx checks that they stay in step, apart from the differences noted here.
+ */
+const FRAME = {
+  responsive: {
+    phone:
+      "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-fit sm:flex-col sm:rounded-[52px] sm:bg-ink sm:p-3 sm:shadow-soft",
+    web: "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-full sm:max-w-[1280px] sm:flex-col sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line sm:bg-card sm:shadow-soft",
+  },
+  framed: {
+    // Always 414×868: never capped by the parent's height; the caller scales it instead.
+    phone: "mx-auto flex w-fit flex-col rounded-[52px] bg-ink p-3 shadow-soft",
+    // Fills the parent: no 1280 cap, the parent's full height.
+    web: "mx-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-soft",
+  },
+} as const satisfies Record<Variant, Record<Device, string>>;
+
+const BROWSER_BAR = {
+  responsive: "hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-card-2 px-4 sm:flex",
+  framed: "flex h-10 shrink-0 items-center gap-3 border-b border-line bg-card-2 px-4",
+} as const satisfies Record<Variant, string>;
+
+const VIEWPORT_BASE = {
+  responsive:
+    "no-scrollbar flex flex-col bg-page text-ink sm:min-h-0 sm:overflow-x-hidden sm:overflow-y-auto sm:[transform:translateZ(0)]",
+  framed:
+    "no-scrollbar flex flex-col bg-page text-ink min-h-0 overflow-x-hidden overflow-y-auto [transform:translateZ(0)]",
+} as const satisfies Record<Variant, string>;
+
+/*
+ * Responsive, the viewport asks for the device's full height and shrinks (min-h-0) when the
+ * frame, capped at its parent's height (max-h-full), has less room: no window maths to drift out
+ * of date. Framed, the web viewport takes whatever is left under the browser bar (flex-1).
+ * These repeat DEVICES' numbers because Tailwind needs whole literal class names.
  */
 const VIEWPORT = {
-  phone: "sm:w-[390px] sm:h-[844px] sm:rounded-[40px]",
-  web: "sm:w-full sm:h-[800px]",
-} as const satisfies Record<Device, string>;
+  responsive: {
+    phone: "sm:w-[390px] sm:h-[844px] sm:rounded-[40px]",
+    web: "sm:w-full sm:h-[800px]",
+  },
+  framed: {
+    phone: "w-[390px] h-[844px] rounded-[40px]",
+    web: "w-full flex-1",
+  },
+} as const satisfies Record<Variant, Record<Device, string>>;
 
 /**
  * The chrome around a funnel preview: a phone (black bezel, 390 px screen) or a desktop browser
@@ -38,11 +93,16 @@ const VIEWPORT = {
  * Below `sm` there is no room for chrome: the content goes full-bleed and scrolls with the page,
  * like the real funnel on a phone. All of this is CSS (`sm:` utilities), so the server and the
  * first client render agree.
+ *
+ * `framed` draws the chrome at every window width, for a preview inside a page (the editor): the
+ * web window fills its parent, the phone is always FRAME_SIZE.phone, and the viewport stays out
+ * of the tab order (it scrolls with the mouse or touch).
  */
 export function DeviceFrame({
   device,
   address,
   scrollResetKey,
+  framed = false,
   children,
 }: {
   device: Device;
@@ -50,6 +110,8 @@ export function DeviceFrame({
   address?: string;
   /** When this changes (a new screen), the viewport scrolls back to the top, like a page load. */
   scrollResetKey?: string;
+  /** Always draw the chrome, at every window width (a preview inside a page). */
+  framed?: boolean;
   children: ReactNode;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -59,20 +121,11 @@ export function DeviceFrame({
   }, [scrollResetKey]);
 
   const isPhone = device === "phone";
+  const variant: Variant = framed ? "framed" : "responsive";
   return (
-    <div
-      className={
-        isPhone
-          ? "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-fit sm:flex-col sm:rounded-[52px] sm:bg-ink sm:p-3 sm:shadow-soft"
-          : "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-full sm:max-w-[1280px] sm:flex-col sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line sm:bg-card sm:shadow-soft"
-      }
-    >
+    <div className={FRAME[variant][device]}>
       {!isPhone && (
-        <div
-          aria-hidden="true"
-          data-testid="browser-bar"
-          className="hidden h-10 shrink-0 items-center gap-3 border-b border-line bg-card-2 px-4 sm:flex"
-        >
+        <div aria-hidden="true" data-testid="browser-bar" className={BROWSER_BAR[variant]}>
           <span className="flex shrink-0 gap-1.5">
             <span className="size-3 rounded-full bg-line-2" />
             <span className="size-3 rounded-full bg-line-2" />
@@ -88,9 +141,10 @@ export function DeviceFrame({
       <div
         ref={viewport}
         data-device={device}
+        tabIndex={framed ? -1 : undefined}
         // no-scrollbar: a classic scrollbar would eat ~17 px of the 390 px screen; a real phone
         // has none. Below `sm` the page scrolls, not this element, so it changes nothing there.
-        className={`no-scrollbar flex flex-col bg-page text-ink sm:min-h-0 sm:overflow-x-hidden sm:overflow-y-auto sm:[transform:translateZ(0)] ${VIEWPORT[device]}`}
+        className={`${VIEWPORT_BASE[variant]} ${VIEWPORT[variant][device]}`}
       >
         {children}
       </div>
