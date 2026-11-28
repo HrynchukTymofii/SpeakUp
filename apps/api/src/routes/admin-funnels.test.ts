@@ -8,11 +8,22 @@ const env = { ADMIN_CLERK_USER_IDS: ["user_admin"] };
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The default funnel's first three screens: a valid, shorter funnel to save as a draft. */
 /** `main`'s updatedAt in setup(): what an admin who just opened the editor sends back. */
 const LOADED = "2026-11-01T10:00:00.000Z";
 
+const EMPTY = { version: 1, steps: [] };
+
+/** The default funnel's first three screens: a valid, shorter funnel to save as a draft. */
 const SHORT: FunnelDefinition = { version: 1, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 3) };
+
+/** The default funnel up to and including sign-up: publishable, with no paywall. */
+const UP_TO_SIGN_UP: FunnelDefinition = {
+  version: 1,
+  steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(
+    0,
+    DEFAULT_FUNNEL_DEFINITION.steps.findIndex((s) => s.type === "auth_gate") + 1,
+  ),
+};
 
 function setup() {
   const db = new FakeDb();
@@ -226,10 +237,56 @@ describe("PATCH /v1/admin/funnels/:slug/status", () => {
     expect(res.statusCode).toBe(409);
     expect(db.funnels[2]?.status).toBe("draft");
   });
+
+  it("refuses to take live a funnel that was never published, or whose screens lack sign-up", async () => {
+    const db = setup();
+    db.funnels.push(
+      {
+        id: "fn_new",
+        slug: "new-one",
+        name: "New",
+        status: "draft",
+        version: 1,
+        definition: EMPTY,
+        updatedAt: new Date(),
+      },
+      {
+        id: "fn_short",
+        slug: "short",
+        name: "Short",
+        status: "draft",
+        version: 2,
+        definition: SHORT,
+        updatedAt: new Date(),
+      },
+    );
+    const app = await buildTestServer({ db, env });
+    const goLive = (slug: string) =>
+      app.inject({
+        method: "PATCH",
+        url: `/v1/admin/funnels/${slug}/status`,
+        headers: ADMIN,
+        payload: { status: "live" },
+      });
+
+    const never = await goLive("new-one");
+    expect(never.statusCode).toBe(409);
+    expect(never.json().error).toMatchObject({
+      code: "WRONG_STATE",
+      message: "Publish this funnel's screens before taking it live.",
+    });
+    const noSignUp = await goLive("short");
+    expect(noSignUp.statusCode).toBe(409);
+    expect(noSignUp.json().error).toMatchObject({
+      code: "WRONG_STATE",
+      message: "This funnel has no sign-up screen.",
+    });
+    expect(db.funnels.slice(2).map((f) => f.status)).toEqual(["draft", "draft"]);
+  });
 });
 
 describe("POST /v1/admin/funnels (new funnel)", () => {
-  it("creates a draft from the default funnel's screens at version 1", async () => {
+  it("creates an empty draft at version 1", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
     const res = await app.inject({
@@ -246,9 +303,7 @@ describe("POST /v1/admin/funnels (new funnel)", () => {
       version: 1,
       hasDraft: false,
     });
-    expect(db.funnels.find((f) => f.slug === "tiktok-dec")?.definition).toEqual(
-      DEFAULT_FUNNEL_DEFINITION,
-    );
+    expect(db.funnels.find((f) => f.slug === "tiktok-dec")?.definition).toEqual(EMPTY);
   });
 
   it("409 for a taken slug, 400 for a bad one, 403 for non-admins", async () => {
@@ -283,6 +338,27 @@ describe("POST /v1/admin/funnels/:slug/duplicate", () => {
     expect(created?.definition).toEqual(DEFAULT_FUNNEL_DEFINITION);
     // A copy, not the same object: editing one later must not change the other.
     expect(created?.definition).not.toBe(db.funnels[0]?.definition);
+  });
+
+  it("duplicates a never-published funnel as an empty draft", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const create = await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels",
+      headers: ADMIN,
+      payload: { slug: "blank", name: "Blank" },
+    });
+    expect(create.statusCode).toBe(201);
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels/blank/duplicate",
+      headers: ADMIN,
+      payload: { slug: "blank-copy", name: "Blank copy" },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().funnel).toMatchObject({ slug: "blank-copy", status: "draft", version: 1 });
+    expect(db.funnels.find((f) => f.slug === "blank-copy")?.definition).toEqual(EMPTY);
   });
 
   it("409 when the new slug is taken, 404 when the source is unknown", async () => {
@@ -387,15 +463,19 @@ describe("funnel editor: drafts and publishing", () => {
   it("publishes the draft: visitors get it, the version goes up, the draft is cleared", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
-    const saved = (await saveDraft(app, SHORT)).json();
+    const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
     const res = await publish(app, saved.funnel.updatedAt);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       funnel: { version: 4, hasDraft: false },
-      definition: SHORT,
+      definition: UP_TO_SIGN_UP,
       draft: null,
     });
-    expect(db.funnels[0]).toMatchObject({ definition: SHORT, draftDefinition: null, version: 4 });
+    expect(db.funnels[0]).toMatchObject({
+      definition: UP_TO_SIGN_UP,
+      draftDefinition: null,
+      version: 4,
+    });
 
     // Nothing left to publish.
     const again = await publish(app, res.json().funnel.updatedAt);
@@ -407,16 +487,16 @@ describe("funnel editor: drafts and publishing", () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
     // Admin A saves and keeps the editor open on that state.
-    const seenByA = (await saveDraft(app, SHORT)).json().funnel.updatedAt;
-    // Admin B, who loaded the same state, saves a different draft.
-    const other: FunnelDefinition = { version: 1, steps: SHORT.steps.slice(0, 2) };
+    const seenByA = (await saveDraft(app, UP_TO_SIGN_UP)).json().funnel.updatedAt;
+    // Admin B, who loaded the same state, saves a different draft that could be published.
+    const other: FunnelDefinition = { version: 1, steps: UP_TO_SIGN_UP.steps.slice(1) };
     expect((await saveDraft(app, other, seenByA)).statusCode).toBe(200);
 
     // A's publish, discard and save are all refused; B's draft stays and nothing goes live.
     for (const res of [
       await publish(app, seenByA),
       await discard(app, seenByA),
-      await saveDraft(app, SHORT, seenByA),
+      await saveDraft(app, UP_TO_SIGN_UP, seenByA),
     ]) {
       expect(res.statusCode).toBe(409);
       expect(res.json().error.message).toContain("changed somewhere else");
@@ -441,7 +521,8 @@ describe("funnel editor: drafts and publishing", () => {
   it("a stored draft that no longer passes is flagged, can be discarded, and is never published", async () => {
     const db = setup();
     const main = db.funnels[0];
-    if (main) main.draftDefinition = { version: 1, steps: [] };
+    // Saved under older rules; today the same screen twice fails the schema.
+    if (main) main.draftDefinition = { version: 1, steps: [...SHORT.steps, ...SHORT.steps] };
     const app = await buildTestServer({ db, env });
 
     const res = await app.inject({ method: "GET", url: "/v1/admin/funnels/main", headers: ADMIN });
@@ -458,5 +539,62 @@ describe("funnel editor: drafts and publishing", () => {
     const discarded = await discard(app, LOADED);
     expect(discarded.statusCode).toBe(200);
     expect(discarded.json()).toMatchObject({ draftInvalid: false, funnel: { hasDraft: false } });
+  });
+
+  it("GET shows a new funnel with no screens and no draft", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels",
+      headers: ADMIN,
+      payload: { slug: "blank", name: "Blank" },
+    });
+    const res = await app.inject({ method: "GET", url: "/v1/admin/funnels/blank", headers: ADMIN });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      funnel: { slug: "blank", version: 1, hasDraft: false },
+      definition: EMPTY,
+      draft: null,
+      draftInvalid: false,
+    });
+  });
+
+  it("saves an empty draft", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const res = await saveDraft(app, EMPTY);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ funnel: { hasDraft: true }, draft: EMPTY });
+    expect(db.funnels[0]?.draftDefinition).toEqual(EMPTY);
+  });
+
+  it("refuses to publish an empty draft or one without a sign-up screen, and changes nothing", async () => {
+    for (const [draft, message] of [
+      [EMPTY, "Add at least one screen before publishing."],
+      [SHORT, "Add a sign-up screen before publishing."],
+    ] as const) {
+      const db = setup();
+      const app = await buildTestServer({ db, env });
+      const saved = (await saveDraft(app, draft)).json();
+      const res = await publish(app, saved.funnel.updatedAt);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toMatchObject({ code: "WRONG_STATE", message });
+      expect(db.funnels[0]).toMatchObject({
+        version: 3,
+        definition: DEFAULT_FUNNEL_DEFINITION,
+        draftDefinition: draft,
+      });
+    }
+  });
+
+  it("publishes a draft that has sign-up but no paywall", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
+    const res = await publish(app, saved.funnel.updatedAt);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: UP_TO_SIGN_UP });
+    expect(db.funnels[0]).toMatchObject({ definition: UP_TO_SIGN_UP, version: 4 });
   });
 });

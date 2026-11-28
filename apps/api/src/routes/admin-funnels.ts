@@ -4,18 +4,21 @@ import {
   AdminFunnelResponseSchema,
   AdminFunnelsResponseSchema,
   CreateFunnelBodySchema,
-  DEFAULT_FUNNEL_DEFINITION,
   DEFAULT_FUNNEL_SLUG,
   DuplicateFunnelBodySchema,
   EditableFunnelDefinitionSchema,
   ErrorCode,
   FunnelDefinitionSchema,
+  FunnelDraftDefinitionSchema,
   FunnelSlugSchema,
   FunnelWriteGuardSchema,
+  missingScreens,
+  PublishableFunnelDefinitionSchema,
   SaveFunnelDraftBodySchema,
   UpdateFunnelStatusBodySchema,
   type AdminFunnel,
-  type FunnelDefinition,
+  type FunnelDraftDefinition,
+  type FunnelStepDef,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -49,6 +52,9 @@ const isUniqueViolation = (err: unknown) =>
   typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
 
 const slugParams = z.object({ slug: FunnelSlugSchema });
+
+const lacksSignUp = (steps: readonly FunnelStepDef[]) =>
+  missingScreens(steps).some((screen) => screen.type === "auth_gate");
 
 /**
  * Funnel admin (funnel builder parts 3–4): list funnels, take them live/offline, duplicate one as
@@ -99,9 +105,12 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     return funnel;
   }
 
-  /** What visitors see, checked: the editor can't work on a funnel whose live copy is broken. */
+  /**
+   * What visitors see, checked: the editor can't work on a funnel whose live copy is broken. It
+   * has no screens until the funnel is first published.
+   */
   function publishedDefinition(row: { definition: unknown }) {
-    const definition = FunnelDefinitionSchema.safeParse(row.definition);
+    const definition = FunnelDraftDefinitionSchema.safeParse(row.definition);
     if (!definition.success) {
       throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel's definition is invalid");
     }
@@ -113,7 +122,9 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     // A stored draft that today's schema rejects isn't sent (the response schema would make it a
     // 500); the editor is told, so it can still be discarded or replaced.
     const draft =
-      row.draftDefinition === null ? null : FunnelDefinitionSchema.safeParse(row.draftDefinition);
+      row.draftDefinition === null
+        ? null
+        : FunnelDraftDefinitionSchema.safeParse(row.draftDefinition);
     return {
       funnel: await toAdminFunnel(row),
       definition: publishedDefinition(row),
@@ -185,10 +196,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (status === "draft" && slug === DEFAULT_FUNNEL_SLUG) {
         throw new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" can't be taken offline`);
       }
-      // A live funnel the API can't serve would answer every visitor with a 500.
-      if (status === "live" && !FunnelDefinitionSchema.safeParse(funnel.definition).success) {
-        throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel's definition is invalid");
-      }
+      if (status === "live") assertCanGoLive(funnel.definition);
 
       const updated = await db.funnel.update({
         where: { slug },
@@ -201,10 +209,40 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   );
 
   /**
+   * Only published screens that the API can serve (a live funnel it can't serve would answer every
+   * visitor with a 500) and that include sign-up (without it nobody gets an account) go live.
+   */
+  function assertCanGoLive(definition: unknown) {
+    const served = FunnelDefinitionSchema.safeParse(definition);
+    if (!served.success) {
+      const neverPublished = FunnelDraftDefinitionSchema.safeParse(definition).success;
+      throw new AppError(
+        409,
+        ErrorCode.WRONG_STATE,
+        neverPublished
+          ? "Publish this funnel's screens before taking it live."
+          : "This funnel's definition is invalid",
+      );
+    }
+    if (lacksSignUp(served.data.steps)) {
+      throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel has no sign-up screen.");
+    }
+  }
+
+  /** Why the stored draft can't be published, for a draft PublishableFunnelDefinitionSchema refused. */
+  function publishRefusal(draft: unknown) {
+    const editable = EditableFunnelDefinitionSchema.safeParse(draft);
+    if (!editable.success) return "The saved changes are invalid";
+    if (editable.data.steps.length === 0) return "Add at least one screen before publishing.";
+    if (lacksSignUp(editable.data.steps)) return "Add a sign-up screen before publishing.";
+    return "The saved changes are invalid";
+  }
+
+  /**
    * A new draft at version 1. Drafts can't be opened by visitors, so it's safe to create before
    * anyone has reviewed it. 409 when the slug is taken, including by a create racing this one.
    */
-  async function createDraft(slug: string, name: string, definition: FunnelDefinition) {
+  async function createDraft(slug: string, name: string, definition: FunnelDraftDefinition) {
     const slugTaken = () => new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" is already used`);
     if (await db.funnel.findUnique({ where: { slug }, select: { id: true } })) throw slugTaken();
     try {
@@ -224,9 +262,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     { schema: { body: CreateFunnelBodySchema, response: { 201: AdminFunnelResponseSchema } } },
     async (request, reply) => {
       const { slug, name } = request.body;
-      // Starts from the default funnel's screens: an empty funnel would fail the flow checks,
-      // and removing screens is quicker than adding them.
-      const created = await createDraft(slug, name, DEFAULT_FUNNEL_DEFINITION);
+      const created = await createDraft(slug, name, { version: 1, steps: [] });
       request.log.info({ slug }, "funnel created");
       return reply.code(201).send(created);
     },
@@ -243,13 +279,11 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     },
     async (request, reply) => {
       const source = await findFunnel(request.params.slug);
-      const definition = FunnelDefinitionSchema.safeParse(source.definition);
-      if (!definition.success) {
-        throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel's definition is invalid");
-      }
+      // The published screens, as visitors see them: a never-published funnel copies as empty.
+      const definition = publishedDefinition(source);
 
       const { slug, name } = request.body;
-      const created = await createDraft(slug, name, definition.data);
+      const created = await createDraft(slug, name, definition);
       request.log.info({ slug, from: source.slug }, "funnel duplicated");
       return reply.code(201).send(created);
     },
@@ -317,10 +351,11 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (funnel.draftDefinition === null) {
         throw new AppError(409, ErrorCode.WRONG_STATE, "There are no changes to publish");
       }
-      // Re-checked here: what goes live must pass today's rules, not the ones it was saved under.
-      const draft = EditableFunnelDefinitionSchema.safeParse(funnel.draftDefinition);
+      // Re-checked here, before any write: what goes live must pass today's rules, not the ones
+      // it was saved under, and needs screens and a sign-up (a draft may be saved without them).
+      const draft = PublishableFunnelDefinitionSchema.safeParse(funnel.draftDefinition);
       if (!draft.success) {
-        throw new AppError(409, ErrorCode.WRONG_STATE, "The saved changes are invalid");
+        throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(funnel.draftDefinition));
       }
       // Publishes exactly the draft this admin saw; two publishes at once bump the version once.
       const detail = await writeIfUnchanged(slug, request.body.expectedUpdatedAt, {

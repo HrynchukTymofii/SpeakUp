@@ -264,9 +264,9 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | Method | Path                                | Auth  | Description                                                                                                             |
 | ------ | ----------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/v1/admin/funnels`                 | admin | Every funnel, drafts included: `{ "funnels": [{ slug, name, status, version, updatedAt, hasDraft, sessions30d }] }`     |
-| POST   | `/v1/admin/funnels`                 | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with the default funnel's screens, version 1                 |
+| POST   | `/v1/admin/funnels`                 | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (`steps: []`), version 1                     |
 | PATCH  | `/v1/admin/funnels/:slug/status`    | admin | Body `{ "status": "live" \| "draft" }` → `{ "funnel": … }`                                                              |
-| POST   | `/v1/admin/funnels/:slug/duplicate` | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the definition at version 1                              |
+| POST   | `/v1/admin/funnels/:slug/duplicate` | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the published screens (none if never published)          |
 | GET    | `/v1/admin/funnels/:slug`           | admin | The editor's view: `{ "funnel": …, "definition": …, "draft": … \| null, "draftInvalid" }`                               |
 | PUT    | `/v1/admin/funnels/:slug/draft`     | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them |
 | DELETE | `/v1/admin/funnels/:slug/draft`     | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                               |
@@ -274,14 +274,26 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
-`409 WRONG_STATE` when: taking `main` offline (it's the default funnel), taking live a funnel whose
-stored definition fails the schema, duplicating from such a funnel, or a new slug that's already used.
+`409 WRONG_STATE` when: taking `main` offline (it's the default funnel), taking live a funnel that
+was never published ("Publish this funnel's screens before taking it live."), whose published
+screens have no sign-up screen ("This funnel has no sign-up screen.") or whose stored definition
+fails the schema, duplicating from such a funnel, or a new slug that's already used.
+
+A funnel's `definition` and draft may have no screens: a new funnel starts empty, and an empty
+draft saves like any other.
 
 A draft must pass `EditableFunnelDefinitionSchema` (`packages/shared/src/funnel-screens.ts`): the
 normal schema plus flow checks, so screens can't be put in an order that breaks for visitors — the
 paywall only as the last screen and after sign-up, a recording before sign-up and before results.
-A draft that fails is `400 VALIDATION_ERROR` with the problem. Publishing re-checks the stored draft
-(`409` if it no longer passes, or if there is no draft).
+A draft that fails is `400 VALIDATION_ERROR` with the problem. A draft may lack screens that
+publishing needs, so work in progress can always be saved.
+
+Publishing re-checks the stored draft with `PublishableFunnelDefinitionSchema` before writing
+anything, and answers `409 WRONG_STATE` (nothing changes) when there is no draft, when it has no
+screens ("Add at least one screen before publishing."), when it has no sign-up screen ("Add a
+sign-up screen before publishing."; without one nobody gets an account), or when it no longer
+passes the rules ("The saved changes are invalid"). A draft without a paywall publishes: that
+funnel ends at `/install`, then the app on the free plan.
 
 Every editor write carries `expectedUpdatedAt`, the funnel's `updatedAt` as the admin loaded it.
 The write only happens if it still matches; otherwise `409` ("changed somewhere else"). So a

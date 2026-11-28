@@ -130,9 +130,11 @@ model FunnelSession {
   @@index([funnelId, createdAt]) // per-funnel conversion reports
 }
 
-// A web onboarding funnel served at /f/<slug>. `definition` is JSON validated by
-// FunnelDefinitionSchema (packages/shared) on every read and write; its own `version` field is
-// the schema format, while `Funnel.version` is the content revision (bumped on publish).
+// A web onboarding funnel served at /f/<slug>. `definition` is JSON validated by the funnel
+// definition schemas (packages/shared) on every read and write; its own `version` field is the
+// schema format, while `Funnel.version` is the content revision (bumped on publish).
+// `definition` has no screens (`steps: []`) until the funnel is first published: a new funnel
+// starts empty, and only a funnel with published screens, including sign-up, can go live.
 model Funnel {
   id              String          @id @default(cuid())
   slug            String          @unique
