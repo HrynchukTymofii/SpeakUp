@@ -299,10 +299,13 @@ erDiagram
 - `Exercise.lessonId = null` marks the baseline exercise (used by the funnel and the dashboard).
 - `Analysis` stores metrics and feedback as JSON validated by the shared Zod schemas, plus the model,
   prompt version, latency and estimated cost of each analysis.
-- `Funnel` holds one web funnel per `slug` (`draft` or `live`). `definition` is JSON validated by
-  `FunnelDefinitionSchema` (`packages/shared`): what visitors see. `draftDefinition` holds the
-  editor's saved, unpublished changes (null when there are none); publishing copies it over and
-  bumps `Funnel.version`, the content revision, separate from the definition's own schema-format
+- `Funnel` holds one web funnel per `slug` (`draft` or `live`). `definition` is JSON: what visitors
+  see. It is empty (`{ version: 1, steps: [] }`, valid under `FunnelDraftDefinitionSchema` in
+  `packages/shared`) until the funnel is first published; publishing needs at least one screen and
+  a sign-up screen (`PublishableFunnelDefinitionSchema`), and only a funnel whose `definition`
+  passes `FunnelDefinitionSchema` (one screen or more) can be live and served. `draftDefinition`
+  holds the editor's saved, unpublished changes (null when there are none, and possibly empty);
+  publishing copies it over and bumps `Funnel.version`, the content revision, separate from the definition's own schema-format
   `version`. A `FunnelSession` optionally records the funnel
   and revision it was started on, first-touch UTM values and the referrer **host** only; its
   `variant` column is reserved for A/B tests and nothing writes it yet. All of these columns are

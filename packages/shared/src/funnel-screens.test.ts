@@ -5,6 +5,8 @@ import {
   EditableFunnelDefinitionSchema,
   FUNNEL_SCREEN_LIBRARY,
   funnelFlowIssues,
+  missingScreens,
+  PublishableFunnelDefinitionSchema,
 } from "./funnel-screens.js";
 
 const screen = (id: string) => {
@@ -53,5 +55,51 @@ describe("EditableFunnelDefinitionSchema", () => {
 
   it("accepts the default funnel", () => {
     expect(EditableFunnelDefinitionSchema.safeParse(DEFAULT_FUNNEL_DEFINITION).success).toBe(true);
+  });
+});
+
+describe("EditableFunnelDefinitionSchema on drafts", () => {
+  it("accepts an empty draft, so a new funnel can be saved before it has screens", () => {
+    expect(EditableFunnelDefinitionSchema.safeParse({ version: 1, steps: [] }).success).toBe(true);
+  });
+});
+
+describe("missingScreens", () => {
+  it("requires a sign-up screen and suggests a paywall", () => {
+    expect(missingScreens(order("goal", "exercise"))).toEqual([
+      { type: "auth_gate", required: true, message: expect.stringContaining("sign-up") },
+      { type: "paywall", required: false, message: expect.stringContaining("paywall") },
+    ]);
+    expect(missingScreens([])).toHaveLength(2);
+  });
+
+  it("finds nothing missing in the default funnel", () => {
+    expect(missingScreens(DEFAULT_FUNNEL_DEFINITION.steps)).toEqual([]);
+  });
+});
+
+describe("PublishableFunnelDefinitionSchema", () => {
+  const publishable = (...ids: string[]) =>
+    PublishableFunnelDefinitionSchema.safeParse({ version: 1, steps: order(...ids) });
+
+  it("refuses an empty funnel and one without a sign-up screen", () => {
+    expect(PublishableFunnelDefinitionSchema.safeParse({ version: 1, steps: [] }).success).toBe(
+      false,
+    );
+    const result = publishable("goal", "exercise");
+    expect(result.error?.issues.map((i) => i.message)).toEqual([
+      expect.stringContaining("sign-up"),
+    ]);
+  });
+
+  it("accepts a funnel without a paywall, and the default funnel", () => {
+    expect(publishable("exercise", "auth").success).toBe(true);
+    expect(PublishableFunnelDefinitionSchema.safeParse(DEFAULT_FUNNEL_DEFINITION).success).toBe(
+      true,
+    );
+  });
+
+  it("still refuses a broken order", () => {
+    expect(publishable("auth", "exercise").success).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { DEFAULT_FUNNEL_DEFINITION } from "./funnel-default.js";
 import {
-  FunnelDefinitionSchema,
+  FunnelDraftDefinitionSchema,
   type FunnelStepDef,
   type FunnelStepType,
 } from "./funnel-definition.js";
@@ -60,12 +60,45 @@ export function funnelFlowIssues(
   return issues;
 }
 
+/** A screen a funnel should have, and whether it can be published without it. */
+export type MissingScreen = {
+  type: Extract<FunnelStepType, "auth_gate" | "paywall">;
+  required: boolean;
+  message: string;
+};
+
 /**
- * What the admin editor may save and publish: a valid definition whose screens also run in a
- * working order. Serving stays on FunnelDefinitionSchema, so a stricter rule here never takes a
- * funnel that's already live off the air.
+ * Sign-up is required: without it nobody gets an account, so the funnel can't keep a visitor's
+ * recording or sell them a plan. A paywall is only suggested: without one the funnel ends in the
+ * app on the free plan, the same exit as "Continue with the free plan".
  */
-export const EditableFunnelDefinitionSchema = FunnelDefinitionSchema.superRefine(
+const EXPECTED_SCREENS: readonly MissingScreen[] = [
+  {
+    type: "auth_gate",
+    required: true,
+    message:
+      "No sign-up screen. Visitors need one to create an account, so you can't publish without it.",
+  },
+  {
+    type: "paywall",
+    required: false,
+    message: "No paywall. Visitors will go straight to the app on the free plan.",
+  },
+];
+
+/** The expected screens this funnel doesn't have, in the order above. */
+export function missingScreens(steps: readonly FunnelStepDef[]): MissingScreen[] {
+  const types = new Set(steps.map((step) => step.type));
+  return EXPECTED_SCREENS.filter(({ type }) => !types.has(type)).map((screen) => ({ ...screen }));
+}
+
+/**
+ * What the admin editor may save: a valid definition whose screens also run in a working order.
+ * It may be empty, and may lack screens publishing needs, so work in progress can always be kept.
+ * Serving stays on FunnelDefinitionSchema, so a stricter rule here never takes a funnel that's
+ * already live off the air.
+ */
+export const EditableFunnelDefinitionSchema = FunnelDraftDefinitionSchema.superRefine(
   ({ steps }, ctx) => {
     for (const { index, message } of funnelFlowIssues(steps)) {
       ctx.addIssue({ code: "custom", path: ["steps", index], message });
@@ -73,3 +106,20 @@ export const EditableFunnelDefinitionSchema = FunnelDefinitionSchema.superRefine
   },
 );
 export type EditableFunnelDefinition = z.infer<typeof EditableFunnelDefinitionSchema>;
+
+/**
+ * What may be published: an editable definition with at least one screen and every required
+ * screen (missingScreens). A missing paywall is only a warning the editor shows.
+ */
+export const PublishableFunnelDefinitionSchema = EditableFunnelDefinitionSchema.superRefine(
+  ({ steps }, ctx) => {
+    if (steps.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["steps"], message: "Add at least one screen." });
+      return;
+    }
+    for (const { required, message } of missingScreens(steps)) {
+      if (required) ctx.addIssue({ code: "custom", path: ["steps"], message });
+    }
+  },
+);
+export type PublishableFunnelDefinition = z.infer<typeof PublishableFunnelDefinitionSchema>;

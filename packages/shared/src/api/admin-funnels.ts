@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FunnelDefinitionSchema } from "../funnel-definition.js";
+import { FunnelDraftDefinitionSchema } from "../funnel-definition.js";
 import { EditableFunnelDefinitionSchema } from "../funnel-screens.js";
 import { FunnelSlugSchema } from "../funnel.js";
 import { FunnelStatusSchema } from "./funnels.js";
@@ -41,20 +41,21 @@ export const DuplicateFunnelBodySchema = z.strictObject({
 });
 export type DuplicateFunnelBody = z.infer<typeof DuplicateFunnelBodySchema>;
 
-/** POST /v1/admin/funnels — a new draft from the default funnel's screens, at version 1. */
+/** POST /v1/admin/funnels — a new funnel at version 1, starting as an empty draft. */
 export const CreateFunnelBodySchema = DuplicateFunnelBodySchema;
 export type CreateFunnelBody = DuplicateFunnelBody;
 
 /**
  * GET /v1/admin/funnels/:slug — the funnel with what visitors see (`definition`) and the saved,
- * unpublished edits (`draft`, null when there are none). `draftInvalid`: a draft is stored but no
- * longer passes the schema (rules got stricter since it was saved); it can only be discarded or
- * replaced, so `draft` is null then.
+ * unpublished edits (`draft`, null when there are none). Both may have no screens: a funnel that
+ * was never published has an empty `definition`, and a new funnel's draft starts empty.
+ * `draftInvalid`: a draft is stored but no longer passes the schema (rules got stricter since it
+ * was saved); it can only be discarded or replaced, so `draft` is null then.
  */
 export const AdminFunnelDetailResponseSchema = z.object({
   funnel: AdminFunnelSchema,
-  definition: FunnelDefinitionSchema,
-  draft: FunnelDefinitionSchema.nullable(),
+  definition: FunnelDraftDefinitionSchema,
+  draft: FunnelDraftDefinitionSchema.nullable(),
   draftInvalid: z.boolean(),
 });
 export type AdminFunnelDetailResponse = z.infer<typeof AdminFunnelDetailResponseSchema>;
