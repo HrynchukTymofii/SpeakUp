@@ -157,8 +157,8 @@ describe("DeviceFrame framed", () => {
     Record<"frame" | "bar" | "viewport", { responsiveOnly: string[]; framedOnly: string[] }>
   > = {
     phone: {
-      // Framed, the phone keeps its full size; S3 scales it to fit instead of shrinking it.
-      frame: { responsiveOnly: ["max-h-full", "min-h-0"], framedOnly: [] },
+      // Both keep the phone at its full size; the caller scales it to fit instead of shrinking it.
+      frame: { responsiveOnly: [], framedOnly: [] },
       bar: { responsiveOnly: [], framedOnly: [] },
       viewport: { responsiveOnly: [], framedOnly: [] },
     },

@@ -348,8 +348,9 @@ dot that marks the test run: its tooltip (and screen-reader text) names the funn
 unpublished changes run, and says checkout is real. The dot turns red when the saved changes no
 longer pass the checks, so the run uses what visitors see. Switching the frame doesn't restart
 the run, and the choice is remembered in this browser and shared with the editor's preview. The
-frame fills the window below the admin header, so a long step scrolls inside the frame's screen
-while the visitor header stays at its top. Below 640 px there is no frame and no switch: the
+phone keeps a real phone's proportions: the whole phone, bezel included, is scaled down evenly to
+fit the window below the admin header and centered there. The desktop frame fills that space. A
+long step scrolls inside the frame's screen while the visitor header stays at its top. Below 640 px there is no frame and no switch: the
 funnel fills the screen as it does for a visitor, and the dock floats above the sticky Continue
 button and behind the loader's question sheet, so it stays clear of both; longer steps scroll
 under it at the right edge.

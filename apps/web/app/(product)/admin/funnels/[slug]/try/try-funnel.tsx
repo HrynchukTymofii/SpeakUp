@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { Mascot } from "@/components/mascot";
 import { funnelStoreKey } from "@/funnel/funnel-context";
@@ -10,7 +10,8 @@ import { useFunnelStore } from "@/funnel/store";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { FunnelProviderClient } from "../../../../start/funnel-client";
-import { DeviceFrame } from "../device-frame";
+import { DeviceFrame, FRAME_SIZE } from "../device-frame";
+import { fitScale } from "../fit-scale";
 import { useFunnelPreviewDevice } from "../preview-device";
 import { VisitorHeader } from "../visitor-header";
 import { TryDock } from "./try-dock";
@@ -26,7 +27,8 @@ import { TryDock } from "./try-dock";
  *
  * It's drawn in a phone or desktop frame (the admin's last choice) with the visitor's header, and
  * the controls float in a dock, so the screens look as a visitor sees them. Switching the frame
- * only changes classes around the funnel, never its position in the tree, so the run keeps going.
+ * (or crossing `sm`, or rescaling the phone) only changes classes and styles around the funnel,
+ * never its position in the tree, so the run keeps going.
  */
 export function TryFunnel({ slug, children }: { slug: string; children: ReactNode }) {
   const api = useApi();
@@ -73,33 +75,35 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
 
   return (
     // From `sm` up: exactly the window below the admin header (h-14 + 1 px border = 57 px), so
-    // the frame fills it and the page never scrolls; the frame's screen scrolls instead.
+    // the frame fits in it and the page never scrolls; the frame's screen scrolls instead.
     <main className="sm:flex sm:h-[calc(100dvh-57px-env(safe-area-inset-top))] sm:flex-col sm:px-6 sm:py-7">
-      <DeviceFrame device={device} address={`/f/${slug}`} scrollResetKey={pathname}>
-        {/*
-         * What a new visitor sees above the funnel; a picture only, so it can't be tapped. The
-         * wrapper is the sticky box: as the viewport's own child it stays put while a step scrolls.
-         */}
-        <div inert className="sticky top-0 z-20 hidden sm:block">
-          <VisitorHeader />
-        </div>
-        {/*
-         * The same column as the real funnel's layout (app/(product)/start/layout.tsx). Below
-         * 640 px there's no frame, so the column itself fills the window (sticky Continue sits at
-         * the bottom); in a frame it fills the viewport instead.
-         */}
-        <div className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-1 flex-col px-4 pt-5 sm:min-h-auto">
-          <FunnelProviderClient
-            slug={slug}
-            version={funnel.version}
-            definition={draft ?? definition}
-            basePath={basePath}
-            testRun
-          >
-            {children}
-          </FunnelProviderClient>
-        </div>
-      </DeviceFrame>
+      <FitPhone on={device === "phone"}>
+        <DeviceFrame device={device} address={`/f/${slug}`} scrollResetKey={pathname}>
+          {/*
+           * What a new visitor sees above the funnel; a picture only, so it can't be tapped. The
+           * wrapper is the sticky box: as the viewport's own child it stays put while a step scrolls.
+           */}
+          <div inert className="sticky top-0 z-20 hidden sm:block">
+            <VisitorHeader />
+          </div>
+          {/*
+           * The same column as the real funnel's layout (app/(product)/start/layout.tsx). Below
+           * 640 px there's no frame, so the column itself fills the window (sticky Continue sits at
+           * the bottom); in a frame it fills the viewport instead.
+           */}
+          <div className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-1 flex-col px-4 pt-5 sm:min-h-auto">
+            <FunnelProviderClient
+              slug={slug}
+              version={funnel.version}
+              definition={draft ?? definition}
+              basePath={basePath}
+              testRun
+            >
+              {children}
+            </FunnelProviderClient>
+          </div>
+        </DeviceFrame>
+      </FitPhone>
       <TryDock
         slug={slug}
         name={funnel.name}
@@ -110,5 +114,60 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
         onStartOver={startOver}
       />
     </main>
+  );
+}
+
+/**
+ * From `sm` up, in phone mode: the framed 414×868 phone scaled evenly to fit the space `main`
+ * leaves under the header, and centered in it, so it keeps a real phone's proportions on any
+ * window. The same stage as the editor's preview (ScreenPreview): an outer box of the scaled
+ * size, holding the full-size frame scaled from its top-left corner. The stage's transform also
+ * keeps `position: fixed` layers inside the frame, as the viewport's own `translateZ(0)` does.
+ *
+ * Below `sm` (and on the desktop frame) the two inner wrappers are `display: contents`: they make
+ * no box, so their size and transform do nothing and the funnel is full-bleed. CSS decides the
+ * breakpoint, so there is nothing to hydrate, and the three wrappers are always rendered, so
+ * neither the device, the breakpoint nor the scale moves the funnel in the tree.
+ */
+function FitPhone({ on, children }: { on: boolean; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!on || !el || typeof ResizeObserver === "undefined") return;
+    const fit = () =>
+      setScale(fitScale({ width: el.clientWidth, height: el.clientHeight }, FRAME_SIZE.phone));
+    fit();
+    // Also fires when the window crosses `sm` and the box changes from full-bleed to the frame's.
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [on]);
+
+  const { width, height } = FRAME_SIZE.phone;
+  return (
+    <div
+      ref={box}
+      // The web frame lays itself out in `main` (it fills up to its height), so this box steps aside.
+      className={
+        on ? "sm:flex sm:min-h-0 sm:flex-1 sm:items-center sm:justify-center" : "sm:contents"
+      }
+    >
+      <div
+        className={on ? "contents sm:block sm:shrink-0" : "contents"}
+        style={on ? { width: width * scale, height: height * scale } : undefined}
+      >
+        <div
+          className={on ? "contents sm:block" : "contents"}
+          style={
+            on
+              ? { width, height, transform: `scale(${scale})`, transformOrigin: "top left" }
+              : undefined
+          }
+        >
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
