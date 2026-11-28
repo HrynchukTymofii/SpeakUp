@@ -319,8 +319,9 @@ new screen there.
   narrows, Shift for bigger steps, Home / End for the limits). The width stays between 360 px
   and what leaves the list 480 px of the space beside the splitter, measured as the page resizes
   (scrollbar and page padding excluded); where there isn't room for both, the panel keeps 360 px
-  and the list gets narrower. The width is remembered in this browser once a drag ends or a key
-  is pressed. The device choice is shared with the test run. Every screen is the real component,
+  and the list gets narrower, even mid-drag. The width is remembered in this browser once a drag
+  ends or a key is pressed; where the browser won't store it, it still holds until the page is
+  left. The device choice is shared with the test run. Every screen is the real component,
   not clickable, with personalized wording at its no-answers fallback. Screens that normally use
   the visitor's own data run in preview mode (`FunnelPreviewContext`, samples in
   `apps/web/funnel/preview-samples.ts`): the recording shows a sample question, results show

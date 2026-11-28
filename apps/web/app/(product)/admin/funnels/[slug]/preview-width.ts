@@ -25,6 +25,15 @@ const SERVER_ROW_WIDTH = PREVIEW_WIDTH.listMin + PREVIEW_WIDTH.splitter + PREVIE
 const storedSchema = z.string().trim().min(1).pipe(z.coerce.number());
 // Used when storage throws (blocked site data), so resizing still works on this page.
 let unsaved: number = PREVIEW_WIDTH.default;
+// Set while writes fail but reads may not (a full quota): storage then holds an older width, and
+// reading it back would undo every resize, so this page's `unsaved` wins until a write succeeds.
+let writeFailed = false;
+
+/** Test-only: forget this page's unsaved width, as a fresh page load would. */
+export function resetUnsavedPreviewWidth(): void {
+  unsaved = PREVIEW_WIDTH.default;
+  writeFailed = false;
+}
 
 /**
  * The widest the panel may be in a row this wide (the flex row holding list, splitter and panel,
@@ -48,6 +57,7 @@ export function parseStoredWidth(raw: string | null): number | null {
 }
 
 function readStored(): number {
+  if (writeFailed) return unsaved;
   try {
     return parseStoredWidth(window.localStorage.getItem(KEY)) ?? PREVIEW_WIDTH.default;
   } catch {
@@ -106,8 +116,11 @@ export function usePreviewWidth(row: HTMLElement | null): {
       unsaved = width;
       try {
         window.localStorage.setItem(KEY, String(width));
+        writeFailed = false;
       } catch {
-        // Storage blocked: `unsaved` keeps the width for this page; it just isn't remembered.
+        // Storage blocked or full: `unsaved` keeps the width for this page; it just isn't
+        // remembered.
+        writeFailed = true;
       }
       window.dispatchEvent(new Event(EVENT));
     },

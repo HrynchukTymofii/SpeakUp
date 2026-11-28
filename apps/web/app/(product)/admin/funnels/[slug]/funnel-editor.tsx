@@ -567,7 +567,8 @@ function PreviewPanel({
   // the drag ends: a write per pointermove would also wake every listener on each one.
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const dragging = dragWidth !== null;
-  const width = dragWidth ?? savedWidth;
+  // Clamped again on each render: the row can narrow mid-drag (a scrollbar appears) with no move.
+  const width = dragWidth === null ? savedWidth : clamp(dragWidth);
 
   // While dragging, the whole page shows the resize cursor and selects no text, even where the
   // pointer runs ahead of the splitter.
