@@ -211,7 +211,7 @@ function FunnelCard({ funnel }: { funnel: AdminFunnel }) {
   );
 }
 
-/** "New funnel": a draft with the default screens, opened in the editor right away. */
+/** "New funnel": an empty draft, opened in the editor right away to add its screens. */
 function NewFunnel() {
   const api = useApi();
   const router = useRouter();
@@ -236,7 +236,7 @@ function NewFunnel() {
       {open && (
         <div className="card">
           <SlugNameForm
-            intro="Starts as a draft with the default funnel’s screens. Remove, reorder and add screens in the editor."
+            intro="Starts as an empty draft. Add screens in the editor."
             create={(body) => api.createFunnel(body)}
             onDone={close}
             onCreated={(slug) => {

@@ -282,9 +282,12 @@ change, its `/f/<slug>` link (live funnels only: drafts 404 for visitors) and, f
 days, sessions started and how many signed up.
 
 - **Take live / Take offline** switches the status. `main` is always live (it's the default funnel).
-  A funnel whose stored definition is invalid can't go live.
-- **New funnel** (link and name) creates a draft at version 1 with the default funnel's screens
-  and opens it in the editor. **Duplicate** copies an existing funnel the same way.
+  Going live needs published screens that include a sign-up screen: a funnel that was never
+  published, whose published screens have no sign-up, or whose stored definition is invalid can't
+  go live.
+- **New funnel** (link and name) creates an empty draft at version 1 and opens it in the editor
+  to add screens. **Duplicate** is a full copy of the funnel's published screens (unpublished
+  changes aren't copied; a funnel that was never published copies as empty).
 - **Edit screens** opens the editor. Cards say "Has unpublished changes" when a draft is saved.
 - **Try it** opens a test run (below).
 
@@ -338,7 +341,9 @@ new screen there.
 **Try it** (on the list and in the editor) runs the real funnel inside the admin area, step by step,
 to check everything works before launch: recording and analysis, sign-up, results, plan and
 paywall. It uses the saved draft when there is one (unsaved edits aren't included), otherwise what
-visitors see, so draft funnels can be tried too.
+visitors see, so draft funnels can be tried too. A funnel with no screens yet shows "This funnel
+has no screens yet" and a link back to the editor instead. A funnel without a paywall ends, like
+the paywall's "Continue with the free plan", at `/install` and then the app.
 
 There's no banner over the funnel: it's drawn in a phone frame (390 px screen) or a desktop
 browser frame (up to 1280 px, with `/f/<slug>` in the address bar), under the header a signed-out

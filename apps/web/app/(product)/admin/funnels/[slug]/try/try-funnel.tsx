@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
@@ -62,6 +63,7 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   }
 
   const { funnel, draft, definition, draftInvalid } = detail.data;
+  const runs = draft ?? definition;
   const basePath = `/admin/funnels/${slug}/try`;
   const startOver = () => {
     // A fresh visitor: no answers, recording or claim from an earlier run of this funnel.
@@ -89,15 +91,28 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
          * the bottom); in a frame it fills the viewport instead.
          */}
         <div className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-1 flex-col px-4 pt-5 sm:min-h-auto">
-          <FunnelProviderClient
-            slug={slug}
-            version={funnel.version}
-            definition={draft ?? definition}
-            basePath={basePath}
-            testRun
-          >
-            {children}
-          </FunnelProviderClient>
+          {runs.steps.length === 0 ? (
+            // A new funnel starts empty; the funnel itself would wait forever for a first step.
+            <div className="flex flex-col items-center gap-5 pt-10 text-center">
+              <Mascot mood="thinking" size={96} />
+              <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">
+                This funnel has no screens yet
+              </h1>
+              <Link href={`/admin/funnels/${slug}`} className="btn btn-primary">
+                Add screens in the editor
+              </Link>
+            </div>
+          ) : (
+            <FunnelProviderClient
+              slug={slug}
+              version={funnel.version}
+              definition={runs}
+              basePath={basePath}
+              testRun
+            >
+              {children}
+            </FunnelProviderClient>
+          )}
         </div>
       </DeviceFrame>
       <TryDock

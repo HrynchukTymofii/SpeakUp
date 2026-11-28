@@ -124,6 +124,22 @@ describe("FunnelShell", () => {
     expect(funnelApi.createSession).toHaveBeenCalledWith({});
   });
 
+  it("after the last screen of a funnel without a paywall, goes to the install screen", async () => {
+    const { rerender } = render(inFunnel(<FunnelShell stepId="pick-goal" />));
+    const firstGoal = FUNNEL_OPTIONS.goal[0]?.label ?? "";
+    await userEvent.click(await screen.findByRole("button", { name: firstGoal }));
+    rerender(inFunnel(<FunnelShell stepId="pick-language" />));
+
+    expect(
+      await screen.findByRole("heading", { name: "Test language question" }),
+    ).toBeInTheDocument();
+    const firstLanguage = FUNNEL_OPTIONS.language[0]?.label ?? "";
+    await userEvent.click(screen.getByRole("button", { name: firstLanguage }));
+
+    // The same exit as the paywall's "Continue with the free plan".
+    expect(router.push).toHaveBeenCalledWith("/install?from=funnel&next=%2Fapp");
+  });
+
   it("redirects an unknown step to the first step under its basePath", async () => {
     render(inFunnel(<FunnelShell stepId="goal" />));
 

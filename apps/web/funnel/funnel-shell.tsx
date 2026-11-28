@@ -4,6 +4,7 @@ import type { FunnelAnswers } from "@speakup/shared";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { create } from "zustand";
+import { installHref } from "@/lib/pwa/install-href";
 import { setUserProperties, track } from "./analytics";
 import { funnelApi } from "./api";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "./config";
@@ -124,7 +125,8 @@ export function FunnelShell({ stepId }: { stepId: string }) {
       const fresh = currentSteps(allSteps, useFunnelStore.getState());
       const next = fresh[fresh.findIndex((s) => s.id === stepId) + 1];
       useSlideDirection.getState().set("forward");
-      if (next) router.push(`${basePath}/${next.id}`);
+      // A funnel without a paywall ends here: the same exit as "Continue with the free plan".
+      router.push(next ? `${basePath}/${next.id}` : installHref("funnel"));
       window.scrollTo({ top: 0 });
     },
     [router, stepId, allSteps, basePath],
