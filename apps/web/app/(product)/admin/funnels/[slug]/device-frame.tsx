@@ -37,8 +37,9 @@ type Variant = "responsive" | "framed";
  */
 const FRAME = {
   responsive: {
+    // Always 414×868 from `sm` up, like the framed phone: the test run scales it to fit.
     phone:
-      "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-fit sm:flex-col sm:rounded-[52px] sm:bg-ink sm:p-3 sm:shadow-soft",
+      "sm:mx-auto sm:flex sm:w-fit sm:flex-col sm:rounded-[52px] sm:bg-ink sm:p-3 sm:shadow-soft",
     web: "sm:mx-auto sm:flex sm:max-h-full sm:min-h-0 sm:w-full sm:max-w-[1280px] sm:flex-col sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line sm:bg-card sm:shadow-soft",
   },
   framed: {
@@ -62,9 +63,10 @@ const VIEWPORT_BASE = {
 } as const satisfies Record<Variant, string>;
 
 /*
- * Responsive, the viewport asks for the device's full height and shrinks (min-h-0) when the
+ * Responsive, the web viewport asks for the device's full height and shrinks (min-h-0) when the
  * frame, capped at its parent's height (max-h-full), has less room: no window maths to drift out
- * of date. Framed, the web viewport takes whatever is left under the browser bar (flex-1).
+ * of date. The phone's is always 390×844. Framed, the web viewport takes whatever is left under
+ * the browser bar (flex-1).
  * These repeat DEVICES' numbers because Tailwind needs whole literal class names.
  */
 const VIEWPORT = {
@@ -87,8 +89,10 @@ const VIEWPORT = {
  * `position: fixed` children (the loader's question sheet, sticky Continue), so they stay inside
  * the frame instead of covering the admin page.
  *
- * From `sm` up the frame fills at most its parent's height, so the parent needs a definite height
- * (e.g. a flex column sized to the window); a short window gets a shorter screen that scrolls.
+ * From `sm` up the web frame fills at most its parent's height, so the parent needs a definite
+ * height (e.g. a flex column sized to the window); a short window gets a shorter screen that
+ * scrolls. The phone is always FRAME_SIZE.phone from `sm` up: a caller with less room scales the
+ * whole frame, so the phone keeps its real proportions.
  *
  * Below `sm` there is no room for chrome: the content goes full-bleed and scrolls with the page,
  * like the real funnel on a phone. All of this is CSS (`sm:` utilities), so the server and the

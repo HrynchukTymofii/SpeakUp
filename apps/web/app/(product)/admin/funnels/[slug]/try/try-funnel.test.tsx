@@ -6,11 +6,13 @@ import {
   type FunnelDraftDefinition,
 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFunnelStore } from "@/funnel/store";
+import { DEVICES, FRAME_SIZE } from "../device-frame";
+import { fitScale } from "../fit-scale";
 import { TryFunnel } from "./try-funnel";
 
 vi.hoisted(() => {
@@ -268,5 +270,94 @@ describe("TryFunnel (test run)", () => {
     expect(dock).toHaveClass("bottom-[calc(6.5rem+env(safe-area-inset-bottom))]");
     // ...and under the loader's question sheet, whose backdrop is z-30.
     expect(dock).toHaveClass("z-20", "sm:z-40");
+  });
+});
+
+describe("TryFunnel phone frame from sm up", () => {
+  /** The space under the header that `main` gives the frame; jsdom has no layout, so it's stubbed. */
+  let box = { width: 1000, height: 600 };
+  const observers = { callback: null as ResizeObserverCallback | null };
+
+  beforeEach(() => {
+    box = { width: 1000, height: 600 };
+    observers.callback = null;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => box.width);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => box.height);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          observers.callback = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** The 414x868 stage that is scaled as a whole, and the box it takes up in the layout. */
+  function stage(container: HTMLElement) {
+    const el = container.querySelector<HTMLElement>("[style*='scale(']");
+    if (!el?.parentElement) throw new Error("no scaled stage");
+    return { stage: el, outer: el.parentElement };
+  }
+
+  function expectFits(container: HTMLElement, size: { width: number; height: number }) {
+    const scale = fitScale(size, FRAME_SIZE.phone);
+    const { stage: el, outer } = stage(container);
+    expect(el.style.width).toBe(`${FRAME_SIZE.phone.width}px`);
+    expect(el.style.height).toBe(`${FRAME_SIZE.phone.height}px`);
+    expect(el.style.transform).toBe(`scale(${scale})`);
+    expect(el.style.transformOrigin).toBe("top left");
+    expect(parseFloat(outer.style.width)).toBeCloseTo(FRAME_SIZE.phone.width * scale);
+    expect(parseFloat(outer.style.height)).toBeCloseTo(FRAME_SIZE.phone.height * scale);
+  }
+
+  it("scales the whole framed phone evenly to fit, keeping a real 390x844 screen", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    const { container } = renderTry();
+    await screen.findByRole("button", { name: "Start over" });
+    expect(fitScale(box, FRAME_SIZE.phone)).toBeLessThan(1);
+    expectFits(container, box);
+    const { stage: el, outer } = stage(container);
+    // Below sm neither wrapper makes a box, so the funnel stays full-bleed with no frame.
+    expect(el).toHaveClass("contents", "sm:block");
+    expect(outer).toHaveClass("contents", "sm:block");
+    expect(el).toContainElement(viewport(container));
+    // The screen keeps the phone's real size instead of shrinking to the window's height.
+    expect(viewport(container)).toHaveClass(
+      `sm:w-[${DEVICES.phone.width}px]`,
+      `sm:h-[${DEVICES.phone.height}px]`,
+    );
+    const frame = viewport(container).parentElement;
+    expect(frame).not.toHaveClass("sm:max-h-full");
+    expect(frame).not.toHaveClass("sm:min-h-0");
+  });
+
+  it("re-fits when the window resizes, without restarting the funnel", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    const { container } = renderTry(<Counter />);
+    await userEvent.click(await screen.findByRole("button", { name: "Tapped 0" }));
+    box = { width: 1400, height: 900 };
+    act(() => observers.callback?.([], {} as ResizeObserver));
+    expectFits(container, box);
+    expect(screen.getByRole("button", { name: "Tapped 1" })).toBeInTheDocument();
+  });
+
+  it("leaves the desktop frame unscaled, and fits the phone again after switching back", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    const { container } = renderTry(<Counter />);
+    await userEvent.click(await screen.findByRole("button", { name: "Tapped 0" }));
+    await userEvent.click(screen.getByRole("button", { name: "Desktop" }));
+    expect(container.querySelector("[style*='scale(']")).toBeNull();
+    box = { width: 800, height: 500 };
+    await userEvent.click(screen.getByRole("button", { name: "Phone" }));
+    expectFits(container, box);
+    expect(screen.getByRole("button", { name: "Tapped 1" })).toBeInTheDocument();
   });
 });
