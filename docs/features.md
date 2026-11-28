@@ -316,11 +316,13 @@ new screen there.
   scrolls like the real screen. The panel is pinned on the right below the admin header, as tall
   as the window, so it stays put while the list scrolls. Drag the splitter between the list and
   the panel to resize it (or focus the splitter and use the arrow keys: Left widens, Right
-  narrows, Shift for bigger steps, Home / End for the limits); the width stays between 360 px and
-  what leaves the list 480 px, and is remembered in this browser. The device choice is shared with
-  the test run. Every screen is the real component, not clickable,
-  with personalized wording at its no-answers fallback. Screens that normally use the visitor's
-  own data run in preview mode (`FunnelPreviewContext`, samples in
+  narrows, Shift for bigger steps, Home / End for the limits). The width stays between 360 px
+  and what leaves the list 480 px of the space beside the splitter, measured as the page resizes
+  (scrollbar and page padding excluded); where there isn't room for both, the panel keeps 360 px
+  and the list gets narrower. The width is remembered in this browser once a drag ends or a key
+  is pressed. The device choice is shared with the test run. Every screen is the real component,
+  not clickable, with personalized wording at its no-answers fallback. Screens that normally use
+  the visitor's own data run in preview mode (`FunnelPreviewContext`, samples in
   `apps/web/funnel/preview-samples.ts`): the recording shows a sample question, results show
   "Analyzing…" and then a sample report, sign-up shows a sample of the form, the plan loader plays
   and loops (answering its own questions), the plan uses a sample score, and the paywall shows what a visitor
@@ -344,11 +346,12 @@ visitor sees. A small dock in the bottom-right corner holds the **Phone / Deskto
 dot that marks the test run: its tooltip (and screen-reader text) names the funnel, says when the
 unpublished changes run, and says checkout is real. The dot turns red when the saved changes no
 longer pass the checks, so the run uses what visitors see. Switching the frame doesn't restart
-the run, and the choice is remembered in this browser and shared with the editor's preview. The frame fills the window below the
-admin header, so a long step scrolls inside the frame's screen while the visitor header stays at
-its top. Below 640 px there is no frame and no switch: the funnel fills the screen as it does for
-a visitor, and the dock floats above the sticky Continue button and behind the loader's question
-sheet, so it stays clear of both; longer steps scroll under it at the right edge.
+the run, and the choice is remembered in this browser and shared with the editor's preview. The
+frame fills the window below the admin header, so a long step scrolls inside the frame's screen
+while the visitor header stays at its top. Below 640 px there is no frame and no switch: the
+funnel fills the screen as it does for a visitor, and the dock floats above the sticky Continue
+button and behind the loader's question sheet, so it stays clear of both; longer steps scroll
+under it at the right edge.
 
 The recording is real (it counts toward the per-IP daily limit and is analyzed), and so is
 checkout (pick the free plan). The admin is signed in, so the sign-up step skips the form and

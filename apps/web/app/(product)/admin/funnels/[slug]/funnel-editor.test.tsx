@@ -38,18 +38,25 @@ vi.mock("@clerk/nextjs", () => ({
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
 
-/** The preview panel's width limits depend on the window: 1440 px leaves room for 360–960 px. */
-function setWindowWidth(width: number) {
-  Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+/**
+ * The preview panel's limits depend on the width of the row holding the list, the splitter and
+ * the panel. jsdom has no layout, so every element reports this width; the editor re-measures on
+ * window resize. A 1440 px window less the page padding (64 px) leaves the panel 360–856 px.
+ */
+let rowWidth = 1376;
+function setRowWidth(width: number) {
+  rowWidth = width;
   window.dispatchEvent(new Event("resize"));
 }
 
 beforeEach(() => {
   localStorage.clear();
-  setWindowWidth(1440);
+  rowWidth = 1376;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => rowWidth);
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
@@ -307,7 +314,7 @@ describe("FunnelEditor preview panel", () => {
     expect(splitter).toHaveAttribute("tabindex", "0");
     expect(splitter).toHaveAttribute("aria-valuenow", "480");
     expect(splitter).toHaveAttribute("aria-valuemin", "360");
-    expect(splitter).toHaveAttribute("aria-valuemax", "960");
+    expect(splitter).toHaveAttribute("aria-valuemax", "856");
     expect(panel.style.width).toBe("480px");
 
     // The preview is on the right: Left makes it wider, Right narrower.
@@ -326,26 +333,31 @@ describe("FunnelEditor preview panel", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(splitter).toHaveAttribute("aria-valuenow", "360");
     await userEvent.keyboard("{End}");
-    expect(splitter).toHaveAttribute("aria-valuenow", "960");
+    expect(splitter).toHaveAttribute("aria-valuenow", "856");
     await userEvent.keyboard("{ArrowLeft}");
-    expect(splitter).toHaveAttribute("aria-valuenow", "960");
-    expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("960");
+    expect(splitter).toHaveAttribute("aria-valuenow", "856");
+    expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("856");
   });
 
-  it("keeps a remembered width inside a smaller window", async () => {
+  it("keeps a remembered width inside a smaller window, leaving the list 480 px", async () => {
     localStorage.setItem("speakup.funnel-preview-width", "900");
-    setWindowWidth(1100);
+    // A 1024 px window on Windows: 17 px scrollbar and 64 px page padding leave a 943 px row.
+    setRowWidth(943);
     api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
     renderEditor();
-    await previewPanel();
+    const panel = await previewPanel();
     const splitter = screen.getByRole("separator", { name: "Resize preview" });
-    expect(splitter).toHaveAttribute("aria-valuemax", "620");
-    expect(splitter).toHaveAttribute("aria-valuenow", "620");
+    expect(splitter).toHaveAttribute("aria-valuemax", "423");
+    expect(splitter).toHaveAttribute("aria-valuenow", "423");
+    // The 40 px the width limit counts for the splitter: w-6 plus mx-2 on each side.
+    expect(splitter).toHaveClass("w-6", "mx-2");
+    expect(943 - 24 - 16 - parseFloat(panel.style.width)).toBe(480);
 
-    // Recomputed when the window changes.
-    act(() => setWindowWidth(1440));
-    expect(splitter).toHaveAttribute("aria-valuemax", "960");
+    // Recomputed when the row changes, and the remembered width was kept.
+    act(() => setRowWidth(1500));
+    expect(splitter).toHaveAttribute("aria-valuemax", "980");
     expect(splitter).toHaveAttribute("aria-valuenow", "900");
+    expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("900");
   });
 
   it("falls back to the default width when the stored one is corrupt", async () => {
@@ -368,6 +380,8 @@ describe("FunnelEditor preview panel", () => {
     const capture = vi.fn();
     splitter.setPointerCapture = capture;
 
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+
     fireEvent.pointerDown(splitter, { pointerId: 1, button: 0, clientX: 900 });
     expect(capture).toHaveBeenCalledWith(1);
     expect(document.body.style.cursor).toBe("col-resize");
@@ -375,12 +389,21 @@ describe("FunnelEditor preview panel", () => {
     fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 800 });
     expect(splitter).toHaveAttribute("aria-valuenow", "580");
     expect(panel.style.width).toBe("580px");
+    fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 1000 });
+    expect(splitter).toHaveAttribute("aria-valuenow", "380");
     fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 1200 });
     expect(splitter).toHaveAttribute("aria-valuenow", "360");
+    // The width is remembered once the drag ends, not on every move.
+    expect(setItem).not.toHaveBeenCalled();
     fireEvent.pointerUp(splitter, { pointerId: 1, clientX: 1200 });
     expect(document.body.style.cursor).toBe("");
     expect(document.body.style.userSelect).toBe("");
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(setItem).toHaveBeenCalledWith("speakup.funnel-preview-width", "360");
     expect(localStorage.getItem("speakup.funnel-preview-width")).toBe("360");
+    // The capture is released after pointerup too: that ends nothing twice.
+    fireEvent(splitter, new Event("lostpointercapture"));
+    expect(setItem).toHaveBeenCalledTimes(1);
 
     // After the drag, moving the pointer changes nothing.
     fireEvent.pointerMove(splitter, { pointerId: 1, clientX: 500 });
@@ -400,8 +423,28 @@ describe("FunnelEditor preview panel", () => {
       within(blocker as HTMLElement).getByRole("link", { name: /funnel list/ }),
     ).toHaveAttribute("href", "/admin/funnels");
 
-    const editor = screen.getByRole("heading", { name: "Spring" }).closest("[data-editor]");
+    const editor = (await screen.findByRole("heading", { name: "Spring" })).closest(
+      "[data-editor]",
+    );
     expect(editor).toHaveClass("hidden", "lg:flex");
     expect(editor).not.toContainElement(blockerHeading);
+  });
+
+  it("shows the computer-only screen below 1024 px while loading and after a load error", async () => {
+    api.getAdminFunnel.mockReturnValue(new Promise(() => {}));
+    const { unmount } = renderEditor();
+    expect(
+      screen.getByRole("heading", { name: "The funnel editor works on a computer" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Loading…").closest("[data-editor]")).toHaveClass("hidden", "lg:flex");
+    unmount();
+
+    api.getAdminFunnel.mockRejectedValue(new ApiClientError(404, "NOT_FOUND", "Funnel not found"));
+    renderEditor();
+    const error = await screen.findByRole("heading", { name: "There’s no funnel at this link" });
+    expect(
+      screen.getByRole("heading", { name: "The funnel editor works on a computer" }),
+    ).toBeInTheDocument();
+    expect(error.closest("[data-editor]")).toHaveClass("hidden", "lg:flex");
   });
 });

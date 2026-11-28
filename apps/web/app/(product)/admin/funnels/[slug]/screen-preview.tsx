@@ -8,11 +8,32 @@ import { FunnelPreviewScope } from "@/funnel/funnel-context";
 import { FunnelProgressBar } from "@/funnel/funnel-shell";
 import { STEP_COMPONENTS } from "@/funnel/steps";
 import type { StepProps } from "@/funnel/steps/props";
-import { DeviceFrame, FRAME_SIZE, type Device } from "./device-frame";
+import { DeviceFrame, FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
 import { VisitorHeader } from "./visitor-header";
 
 const noop = () => {};
+
+type ScreenPreviewProps = {
+  slug: string;
+  steps: FunnelStepDef[];
+  step: FunnelStepDef;
+} & (
+  | {
+      /** The device to draw. The gallery's thumbnails keep the default, a phone. */
+      device?: "phone";
+      /**
+       * Fit the box's height as well as its width: the parent must give the box a definite
+       * height (the editor's preview panel). Without it the phone fits the width only.
+       */
+      fitHeight?: boolean;
+    }
+  | {
+      device: "web";
+      /** A browser window always fills its box, so the box needs a definite height. */
+      fitHeight: true;
+    }
+);
 
 /**
  * One screen of the funnel as visitors see it, in the same frame as the test run: the visitor
@@ -20,33 +41,17 @@ const noop = () => {};
  *
  * - Phone: the 414×868 framed phone, scaled down as a whole to fit the box (by width, and by
  *   height too with `fitHeight`), so proportions and line breaks match a real phone.
- * - Web: a browser window at real size (scale 1) that fills the box. The funnel is a narrow column
- *   on desktop too, so there is nothing to shrink; `fitHeight` gives it the box's height,
- *   otherwise it gets a fixed height of its own.
+ * - Web: a browser window at real size (scale 1) that fills the box, so the parent must give the
+ *   box a definite height (`fitHeight` is required). The funnel is a narrow column on desktop too,
+ *   so there is nothing to shrink.
  *
  * Steps run in preview mode (FunnelPreviewScope): sample data, no API calls for the visitor's
  * session, no analytics, no store writes. The content is `inert`: nothing can be tapped or
  * focused, but the viewport still scrolls (mouse or touch) for long screens.
  */
-export function ScreenPreview({
-  slug,
-  steps,
-  step,
-  device = "phone",
-  fitHeight = false,
-}: {
-  slug: string;
-  steps: FunnelStepDef[];
-  step: FunnelStepDef;
-  /** The device to draw. The gallery's thumbnails keep the default, a phone. */
-  device?: Device;
-  /**
-   * Fit the box's height as well as its width: the parent must give the box a definite height
-   * (the editor's preview panel). Without it the phone fits the width only, and the web frame
-   * gets a fixed height.
-   */
-  fitHeight?: boolean;
-}) {
+export function ScreenPreview(props: ScreenPreviewProps) {
+  const { slug, steps, step, device = "phone" } = props;
+  const fitHeight = props.fitHeight ?? false;
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const isPhone = device === "phone";
@@ -76,7 +81,7 @@ export function ScreenPreview({
   );
 
   if (!isPhone) {
-    return <div className={`w-full ${fitHeight ? "h-full" : "h-[600px]"}`}>{frame}</div>;
+    return <div className="h-full w-full">{frame}</div>;
   }
 
   const { width, height } = FRAME_SIZE.phone;

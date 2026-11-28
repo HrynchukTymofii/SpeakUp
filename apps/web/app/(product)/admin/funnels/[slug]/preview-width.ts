@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 /*
@@ -12,25 +12,33 @@ import { z } from "zod";
 export const PREVIEW_WIDTH = {
   min: 360,
   default: 480,
-  /** The screen list keeps at least this much of the window. */
+  /** The screen list keeps at least this much of the row. */
   listMin: 480,
+  /** The splitter between list and panel: `w-6` plus `mx-2` on each side (funnel-editor.tsx). */
+  splitter: 40,
 } as const;
 
 const KEY = "speakup.funnel-preview-width";
 const EVENT = "speakup:funnel-preview-width";
-// The server can't know the window: this one gives the default width, so hydration agrees.
-const SERVER_WINDOW_WIDTH = PREVIEW_WIDTH.default + PREVIEW_WIDTH.listMin;
+// The server can't measure the row: this one gives the default width, so hydration agrees.
+const SERVER_ROW_WIDTH = PREVIEW_WIDTH.listMin + PREVIEW_WIDTH.splitter + PREVIEW_WIDTH.default;
 const storedSchema = z.string().trim().min(1).pipe(z.coerce.number());
 // Used when storage throws (blocked site data), so resizing still works on this page.
 let unsaved: number = PREVIEW_WIDTH.default;
 
-/** The widest the panel may be in a window this wide; never below the minimum. */
-export function previewWidthMax(windowWidth: number): number {
-  return Math.max(PREVIEW_WIDTH.min, windowWidth - PREVIEW_WIDTH.listMin);
+/**
+ * The widest the panel may be in a row this wide (the flex row holding list, splitter and panel,
+ * already net of the page padding and any scrollbar), so the list keeps `listMin`. A row too
+ * narrow for `min` + splitter + `listMin` still gives the panel its minimum: the list is
+ * `min-w-0`, so it shrinks below 480 px instead of the row overflowing. The editor only shows from
+ * `lg` (1024 px), which leaves a row of at least ~940 px, so that is a safety net.
+ */
+export function previewWidthMax(rowWidth: number): number {
+  return Math.max(PREVIEW_WIDTH.min, rowWidth - PREVIEW_WIDTH.splitter - PREVIEW_WIDTH.listMin);
 }
 
-export function clampPreviewWidth(width: number, windowWidth: number): number {
-  return Math.round(Math.min(Math.max(width, PREVIEW_WIDTH.min), previewWidthMax(windowWidth)));
+export function clampPreviewWidth(width: number, rowWidth: number): number {
+  return Math.round(Math.min(Math.max(width, PREVIEW_WIDTH.min), previewWidthMax(rowWidth)));
 }
 
 /** A stored width, or null when there is none or it isn't a finite number. */
@@ -56,41 +64,60 @@ function subscribeStored(onChange: () => void) {
   };
 }
 
-function subscribeWindow(onChange: () => void) {
-  window.addEventListener("resize", onChange);
-  return () => window.removeEventListener("resize", onChange);
+/** The row's width, measured after each commit and whenever it or the window resizes. */
+function useRowWidth(el: HTMLElement | null): number {
+  // Starts at the server's guess so hydration agrees; the layout effect measures before paint.
+  const [width, setWidth] = useState<number>(SERVER_ROW_WIDTH);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [el]);
+  return width;
 }
 
 /**
- * The preview panel's width, clamped to this window (recomputed as it resizes), its limits, and a
- * setter that clamps and remembers. The server snapshot is the default width.
+ * The preview panel's width, clamped to the row it sits in (re-measured as that resizes), its
+ * limits, and a setter that clamps and remembers. The stored width itself is never overwritten by
+ * the clamp, so a wider window brings it back. The server snapshot is the default width.
  */
-export function usePreviewWidth(): {
+export function usePreviewWidth(row: HTMLElement | null): {
   width: number;
   min: number;
   max: number;
+  /** Clamps to the current limits. */
+  clamp: (width: number) => number;
+  /** Clamps and remembers. */
   setWidth: (width: number) => void;
 } {
   const stored = useSyncExternalStore(subscribeStored, readStored, () => PREVIEW_WIDTH.default);
-  const windowWidth = useSyncExternalStore(
-    subscribeWindow,
-    () => window.innerWidth,
-    () => SERVER_WINDOW_WIDTH,
+  const rowWidth = useRowWidth(row);
+  const clamp = useCallback((next: number) => clampPreviewWidth(next, rowWidth), [rowWidth]);
+  const setWidth = useCallback(
+    (next: number) => {
+      const width = clamp(next);
+      unsaved = width;
+      try {
+        window.localStorage.setItem(KEY, String(width));
+      } catch {
+        // Storage blocked: `unsaved` keeps the width for this page; it just isn't remembered.
+      }
+      window.dispatchEvent(new Event(EVENT));
+    },
+    [clamp],
   );
-  const setWidth = useCallback((next: number) => {
-    const width = clampPreviewWidth(next, window.innerWidth);
-    unsaved = width;
-    try {
-      window.localStorage.setItem(KEY, String(width));
-    } catch {
-      // Storage blocked: `unsaved` keeps the width for this page; it just isn't remembered.
-    }
-    window.dispatchEvent(new Event(EVENT));
-  }, []);
   return {
-    width: clampPreviewWidth(stored, windowWidth),
+    width: clamp(stored),
     min: PREVIEW_WIDTH.min,
-    max: previewWidthMax(windowWidth),
+    max: previewWidthMax(rowWidth),
+    clamp,
     setWidth,
   };
 }
