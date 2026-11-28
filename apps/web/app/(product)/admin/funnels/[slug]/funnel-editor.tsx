@@ -531,7 +531,9 @@ function ComputerOnly() {
  * Pinned at exactly where the panel starts on page load, so it never moves: below the admin
  * header (SiteHeader is h-14 plus a 1 px border = 57 px, the same number the test run fits its
  * frame under, try/try-funnel.tsx) and the page's top padding. The 2rem here MUST match `pt-8` on
- * the page's <main> (page.tsx): change both together. 1rem of air below, so it fits the window.
+ * the page's <main> (page.tsx), and the 1rem of air below it (the height takes 3rem off) MUST
+ * match its `lg:pb-4`: change them together. A sticky element can't leave its row, so with more
+ * padding below, the page would scroll past the row's end and carry the preview up.
  */
 const BELOW_HEADER =
   "sticky top-[calc(57px+env(safe-area-inset-top)+2rem)] h-[calc(100dvh-57px-env(safe-area-inset-top)-3rem)]";

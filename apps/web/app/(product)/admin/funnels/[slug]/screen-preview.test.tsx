@@ -160,6 +160,22 @@ describe("ScreenPreview", () => {
     expect(parseFloat(stage.style.height)).toBeCloseTo(700);
   });
 
+  it("draws nothing for the web while its box has no width, then fits once it has one", () => {
+    // Below `lg` the panel is display: none, so the box measures 0 wide: no Infinity height.
+    clientWidth = 0;
+    const { container } = render(
+      <ScreenPreview slug="spring" steps={steps} step={goal} device="web" fitHeight />,
+    );
+    const stage = scaledBox(container).firstElementChild as HTMLElement;
+    expect(stage.style.transform).toBe("scale(0)");
+    expect(stage.style.height).toBe("0px");
+    expect(scaledBox(container).style.height).toBe("0px");
+
+    clientWidth = 480;
+    act(() => observers.callback?.([], {} as ResizeObserver));
+    expectWebFits(container, { width: 480, height: BOX.height }, 0.375);
+  });
+
   it.each(["phone", "web"] as const)(
     "keeps the visitor header sticky at the top of the %s viewport",
     (device) => {

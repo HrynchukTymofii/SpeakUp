@@ -465,6 +465,26 @@ describe("FunnelEditor preview panel", () => {
     expect(screen.getByRole("separator", { name: "Resize preview" })).toHaveClass("sticky", pinned);
   });
 
+  it("ends the page where the pinned preview ends, so it never slides up at the bottom", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = await AdminFunnelEditorPage({ params: Promise.resolve({ slug: "spring" }) });
+    const { container } = render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
+    const panel = await previewPanel();
+    // jsdom has no layout: the classes must agree. The panel leaves 1rem below it (3rem less the
+    // 2rem on top), and a sticky element can't follow the page past its row: any more padding
+    // below the row is page scroll that carries the preview up with it.
+    expect(container.querySelector("main")).toHaveClass("lg:pb-4");
+    expect(panel).toHaveClass("h-[calc(100dvh-57px-env(safe-area-inset-top)-3rem)]");
+    // Nothing between the row and <main>'s padding adds space below the list either.
+    const row = panel.parentElement as HTMLElement;
+    const spaceBelow = /(^|\s)(lg:)?(m|p|mb|pb|my|py)-/;
+    for (let el: HTMLElement | null = row; el && el.tagName !== "MAIN"; el = el.parentElement) {
+      expect(el.className).not.toMatch(spaceBelow);
+    }
+    for (const column of row.children) expect(column.className).not.toMatch(spaceBelow);
+  });
+
   it("shows a computer-only screen instead of the editor below 1024 px", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
     renderEditor();
