@@ -339,7 +339,7 @@ the run, and the choice is remembered in this browser. The frame fills the windo
 admin header, so a long step scrolls inside the frame's screen while the visitor header stays at
 its top. Below 640 px there is no frame and no switch: the funnel fills the screen as it does for
 a visitor, and the dock floats above the sticky Continue button and behind the loader's question
-sheet, so it never covers a funnel control.
+sheet, so it stays clear of both; longer steps scroll under it at the right edge.
 
 The recording is real (it counts toward the per-IP daily limit and is analyzed), and so is
 checkout (pick the free plan). The admin is signed in, so the sign-up step skips the form and
