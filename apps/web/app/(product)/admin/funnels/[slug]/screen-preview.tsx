@@ -8,27 +8,92 @@ import { FunnelPreviewScope } from "@/funnel/funnel-context";
 import { FunnelProgressBar } from "@/funnel/funnel-shell";
 import { STEP_COMPONENTS } from "@/funnel/steps";
 import type { StepProps } from "@/funnel/steps/props";
-import { DEVICES } from "./device-frame";
+import { DeviceFrame, FRAME_SIZE, type Device } from "./device-frame";
+import { fitScale } from "./fit-scale";
 import { VisitorHeader } from "./visitor-header";
-
-/** The phone the preview draws, in CSS pixels: iPhone 12–16's viewport, the most common size. */
-export const PHONE = DEVICES.phone;
-/** Bezel around the screen, in the same unscaled pixels. */
-const BEZEL = 12;
-const FRAME_WIDTH = PHONE.width + 2 * BEZEL;
-const FRAME_HEIGHT = PHONE.height + 2 * BEZEL;
 
 const noop = () => {};
 
 /**
- * One screen of the funnel as visitors see it on a phone: the real page laid out at a real phone
- * viewport (header, progress bar, the funnel's own column), then scaled down as a whole to fit
- * the panel, so proportions and line breaks match the phone. The screen scrolls like the phone.
+ * One screen of the funnel as visitors see it, in the same frame as the test run: the visitor
+ * header, the progress bar and the funnel's own column, laid out at the device's real size.
+ *
+ * - Phone: the 414×868 framed phone, scaled down as a whole to fit the box (by width, and by
+ *   height too with `fitHeight`), so proportions and line breaks match a real phone.
+ * - Web: a browser window at real size (scale 1) that fills the box. The funnel is a narrow column
+ *   on desktop too, so there is nothing to shrink; `fitHeight` gives it the box's height,
+ *   otherwise it gets a fixed height of its own.
  *
  * Steps run in preview mode (FunnelPreviewScope): sample data, no API calls for the visitor's
- * session, no analytics, no store writes. `inert`: nothing can be tapped or focused.
+ * session, no analytics, no store writes. The content is `inert`: nothing can be tapped or
+ * focused, but the viewport still scrolls (mouse or touch) for long screens.
  */
 export function ScreenPreview({
+  slug,
+  steps,
+  step,
+  device = "phone",
+  fitHeight = false,
+}: {
+  slug: string;
+  steps: FunnelStepDef[];
+  step: FunnelStepDef;
+  /** The device to draw. The gallery's thumbnails keep the default, a phone. */
+  device?: Device;
+  /**
+   * Fit the box's height as well as its width: the parent must give the box a definite height
+   * (the editor's preview panel). Without it the phone fits the width only, and the web frame
+   * gets a fixed height.
+   */
+  fitHeight?: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const isPhone = device === "phone";
+  useLayoutEffect(() => {
+    const el = box.current;
+    // The web frame is never scaled, so there's nothing to measure.
+    if (!isPhone || !el || typeof ResizeObserver === "undefined") return;
+    const fit = () =>
+      setScale(
+        fitScale(
+          fitHeight
+            ? { width: el.clientWidth, height: el.clientHeight }
+            : { width: el.clientWidth },
+          FRAME_SIZE.phone,
+        ),
+      );
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isPhone, fitHeight]);
+
+  const frame = (
+    <DeviceFrame framed device={device} address={`/f/${slug}`} scrollResetKey={step.id}>
+      <PreviewContent slug={slug} steps={steps} step={step} />
+    </DeviceFrame>
+  );
+
+  if (!isPhone) {
+    return <div className={`w-full ${fitHeight ? "h-full" : "h-[600px]"}`}>{frame}</div>;
+  }
+
+  const { width, height } = FRAME_SIZE.phone;
+  return (
+    <div ref={box} className={`w-full ${fitHeight ? "h-full" : ""}`}>
+      {/* The space the scaled phone takes in the layout; the stage itself stays 414×868. */}
+      <div className="mx-auto" style={{ width: width * scale, height: height * scale }}>
+        <div style={{ width, height, transform: `scale(${scale})`, transformOrigin: "top left" }}>
+          {frame}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** What the viewport holds: the same pieces as the test run (try/try-funnel.tsx). */
+function PreviewContent({
   slug,
   steps,
   step,
@@ -37,70 +102,37 @@ export function ScreenPreview({
   steps: FunnelStepDef[];
   step: FunnelStepDef;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const fit = () => setScale(Math.min(1, el.clientWidth / FRAME_WIDTH));
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   const index = steps.findIndex((s) => s.id === step.id);
   const showProgress = PROGRESS_STEP_TYPES.has(step.type);
   const canGoBack = index > 0 && !NO_BACK_STEP_TYPES.has(step.type) && step.type !== "paywall";
-
   return (
-    <div ref={box} className="w-full">
+    <>
+      {/* The viewport's own child, so it stays put while a long screen scrolls, as on the site. */}
+      <div inert className="sticky top-0 z-20">
+        <VisitorHeader />
+      </div>
+      {/* The same column as the real funnel's layout (app/(product)/start/layout.tsx). */}
       <div
-        className="mx-auto"
-        style={{ width: FRAME_WIDTH * scale, height: FRAME_HEIGHT * scale }}
-        data-testid="phone"
+        inert
+        className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-5"
+        data-testid="live-preview"
       >
-        <div
-          className="rounded-[52px] bg-ink shadow-soft"
-          style={{
-            width: FRAME_WIDTH,
-            height: FRAME_HEIGHT,
-            padding: BEZEL,
-            transform: `scale(${scale})`,
-            transformOrigin: "top left",
-          }}
-        >
-          <div
-            // Scrollable by mouse or touch, never a keyboard stop: the screen inside is inert.
-            tabIndex={-1}
-            // translateZ: `position: fixed` inside a step (the loader's question sheet) is placed
-            // against this screen, not the editor page. The screen itself isn't inert, so the
-            // admin can still scroll a long screen (paywall, results); no scrollbar, like a phone.
-            className="flex h-full w-full flex-col overflow-x-hidden overflow-y-auto rounded-[40px] bg-page text-ink [scrollbar-width:none] [transform:translateZ(0)]"
-          >
-            <div inert className="flex min-h-full flex-col" data-testid="live-preview">
-              <VisitorHeader />
-              <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-5">
-                <FunnelPreviewScope slug={slug} steps={steps}>
-                  <div key={step.id} className="flex flex-1 flex-col gap-5">
-                    {showProgress && (
-                      <FunnelProgressBar
-                        value={progressOf(steps, step)}
-                        canGoBack={canGoBack}
-                        onBack={noop}
-                      />
-                    )}
-                    <div className="flex flex-1 flex-col">
-                      <LiveScreen step={step} />
-                    </div>
-                  </div>
-                </FunnelPreviewScope>
-              </div>
+        <FunnelPreviewScope slug={slug} steps={steps}>
+          <div key={step.id} className="flex flex-1 flex-col gap-5">
+            {showProgress && (
+              <FunnelProgressBar
+                value={progressOf(steps, step)}
+                canGoBack={canGoBack}
+                onBack={noop}
+              />
+            )}
+            <div className="flex flex-1 flex-col">
+              <LiveScreen step={step} />
             </div>
           </div>
-        </div>
+        </FunnelPreviewScope>
       </div>
-    </div>
+    </>
   );
 }
 

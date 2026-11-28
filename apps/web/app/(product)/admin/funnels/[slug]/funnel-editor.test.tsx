@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { PREVIEW_EXERCISE } from "@/funnel/preview-samples";
 import { FunnelEditor } from "./funnel-editor";
-import { PHONE } from "./screen-preview";
+import { FRAME_SIZE } from "./device-frame";
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
@@ -109,10 +109,13 @@ describe("FunnelEditor", () => {
     expect(preview).toHaveAttribute("inert");
     expect(within(preview).getByRole("heading", { name: NAME.goal })).toBeInTheDocument();
 
-    // Drawn at a real phone viewport, with the funnel's progress bar above the question.
-    const phone = screen.getByTestId("phone").firstElementChild as HTMLElement;
-    expect(phone.style.width).toBe(`${PHONE.width + 24}px`);
-    expect(phone.style.height).toBe(`${PHONE.height + 24}px`);
+    // Drawn in the framed phone at its real size, with the funnel's progress bar above the question.
+    const phone = preview.closest<HTMLElement>("[data-device]");
+    expect(phone).toHaveAttribute("data-device", "phone");
+    // jsdom has no layout (nor ResizeObserver), so the phone keeps scale 1: its box is the frame's.
+    const box = phone?.closest<HTMLElement>("[style*='scale(']")?.parentElement;
+    expect(box?.style.width).toBe(`${FRAME_SIZE.phone.width}px`);
+    expect(box?.style.height).toBe(`${FRAME_SIZE.phone.height}px`);
     expect(within(preview).getByRole("progressbar")).toBeInTheDocument();
 
     // Screens that act on their own are shown too, with sample data.
