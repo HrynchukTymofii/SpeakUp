@@ -348,10 +348,12 @@ a graph.
   screen ("needed to publish") and a paywall ("suggested"), or, when the funnel has one, that some
   paths miss it (the canvas's problems list names those paths).
 - **Save draft** stores the graph as a v2 draft, sent with the funnel's `updatedAt` as loaded.
-  It's always offered while there are unsaved changes; a draft without sign-up or a paywall saves.
-  The API refuses a draft that breaks a graph rule (a screen nothing leads to, an exit that goes
-  nowhere, a loop, an order rule on some path), so such a draft isn't sent: "Can't save yet: fix
-  the problems marked “Fix to save” on the canvas first." Visitors keep seeing the published
+  It's always offered while there are unsaved changes, and a half-built funnel saves: no sign-up
+  or paywall yet, a screen nothing leads to yet, an exit not connected yet, even a loop or an order
+  rule broken on some path (those are "Fix to publish"). Only a draft whose structure is broken
+  ("Fix to save": a field the schema refuses, a question key asked twice, no start) isn't sent:
+  "Can't save yet: fix the problems marked “Fix to save” on the canvas first." The inspector
+  never commits such a field, so in practice that's rare. Visitors keep seeing the published
   version until **Publish to visitors**, which bumps the version. Publish checks the saved draft
   first. Without a sign-up screen a pop-up says "You forgot to add a sign-up screen. You can't
   publish without it."; with one that some paths miss, "A path misses the sign-up screen" (both
@@ -413,10 +415,11 @@ definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) 
   close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
   a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
   layout of a funnel that had none.
-  **Validation** is on the canvas (`validation.ts`, from the shared draft schema and
-  `missingScreens`, so it's the API's own rules): a screen that breaks a graph rule (can't be
-  reached, an exit that goes nowhere, a question key asked twice, an order rule on some path, a
-  field the schema refuses) has a red border and "N problems"; so does the last screen of a path
+  **Validation** is on the canvas (`validation.ts`, from the shared draft schema,
+  `graphRuleIssues` and `missingScreens`, so it's the API's own rules): a screen whose structure
+  is broken ("Fix to save": a field the schema refuses, a question key asked twice) or that breaks
+  a graph rule ("Fix to publish": can't be reached, an exit that goes nowhere, part of a loop, an
+  order rule on some path) has a red border and "N problems"; so does the last screen of a path
   without a sign-up screen, and that path's edges are red. A path without a paywall is only a
   suggestion: its end screen has a dashed border and its edges are dashed. Each reason is in the
   screen's or edge's accessible name and in a tip shown on hover, focus or selection, introduced
@@ -482,6 +485,9 @@ paywall. It uses the saved draft when there is one (unsaved edits aren't include
 visitors see, so draft funnels can be tried too. A funnel with no screens yet shows "This funnel
 has no screens yet" and a link back to the editor instead; when only the saved draft is empty, it
 says "Your saved changes have no screens yet" and "Visitors still see the published version."
+A saved draft that's still half-built (it breaks a graph rule: a screen nothing leads to, an exit
+not connected, a loop) isn't played: "This draft can’t be tried yet", "Fix the problems marked in
+the editor to try this draft." and **Fix it in the editor**.
 A funnel without a paywall ends, like
 the paywall's "Continue with the free plan", at `/install` and then the app.
 

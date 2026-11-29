@@ -3,6 +3,7 @@
 import {
   FunnelDraftDefinitionV2Schema,
   FunnelNodeSchema,
+  graphRuleIssues,
   type FunnelDefinitionV2,
   type FunnelNodeDef,
 } from "@speakup/shared";
@@ -122,10 +123,19 @@ export function useNodeDraft({
   };
 }
 
-/** The funnel's own errors (the graph rules), by dotted path from the definition. */
+/**
+ * The funnel's own errors, by dotted path from the definition: its structure (the draft schema)
+ * and the graph rules (a rule on a variant reading an answer not asked on every path, say), which
+ * publishing needs.
+ */
 function funnelErrors(definition: FunnelDefinitionV2): Map<string, string> {
   const result = FunnelDraftDefinitionV2Schema.safeParse(definition);
-  return result.success ? new Map() : errorsOf(result.error.issues);
+  const errors = result.success ? new Map<string, string>() : errorsOf(result.error.issues);
+  for (const { path, message } of graphRuleIssues(definition)) {
+    const key = path.map(String).join(".");
+    if (!errors.has(key)) errors.set(key, message);
+  }
+  return errors;
 }
 
 /**

@@ -241,13 +241,22 @@ export function progressOf(
   const done = pathAt(path, current.id).filter((id) => counts(nodeOf(graph, id))).length;
   const limit = Object.keys(graph.nodes).length;
   const longest = new Map<string, number>();
+  // A draft may hold a loop (only published graphs are checked for them): a screen already on
+  // the way being followed counts as an end, so the search never goes round it.
+  const onWay = new Set<string>();
   const remainingFrom = (id: string, depth: number): number => {
     const known = longest.get(id);
     if (known !== undefined) return known;
-    if (depth > limit) return 0; // a loop in an unvalidated graph
+    if (depth > limit) return 0;
+    onWay.add(id);
     const after = graph.edges
       .filter((edge) => edge.from === id)
-      .map((edge) => (counts(nodeOf(graph, edge.to)) ? 1 : 0) + remainingFrom(edge.to, depth + 1));
+      .map((edge) =>
+        onWay.has(edge.to)
+          ? 0
+          : (counts(nodeOf(graph, edge.to)) ? 1 : 0) + remainingFrom(edge.to, depth + 1),
+      );
+    onWay.delete(id);
     const most = Math.max(0, ...after);
     longest.set(id, most);
     return most;

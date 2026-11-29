@@ -13,6 +13,7 @@ import {
   FunnelWriteGuardSchema,
   missingScreens,
   PublishableFunnelDefinitionSchema,
+  graphRuleIssues,
   RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
   StoredFunnelDefinitionSchema,
@@ -327,7 +328,11 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
     if (!editable.success) return "The saved changes are invalid";
-    if (screenCount(toV2(editable.data)) === 0) return "Add at least one screen before publishing.";
+    const graph = toV2(editable.data);
+    if (screenCount(graph) === 0) return "Add at least one screen before publishing.";
+    // A draft may be half-built (screens not connected yet, a loop…); what goes live may not.
+    const [rule] = graphRuleIssues(graph);
+    if (rule) return `Fix the problems marked in the editor before publishing: ${rule.message}`;
     const gap = signUpGap(editable.data);
     if (gap === "none") return "Add a sign-up screen before publishing.";
     if (gap === "some") {

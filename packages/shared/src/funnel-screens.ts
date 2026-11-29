@@ -8,7 +8,12 @@ import {
   type FunnelStepDef,
   type FunnelStepType,
 } from "./funnel-definition.js";
-import { FunnelDraftDefinitionV2Schema, toV2, type FunnelDefinitionV2 } from "./funnel-graph.js";
+import {
+  FunnelDraftDefinitionV2Schema,
+  graphRuleIssues,
+  toV2,
+  type FunnelDefinitionV2,
+} from "./funnel-graph.js";
 import { nodeExits } from "./funnel-templates.js";
 
 /**
@@ -164,10 +169,11 @@ const EditableListSchema = FunnelDraftDefinitionSchema.superRefine(({ steps }, c
 });
 
 /**
- * What the admin editor may save: a v2 graph that passes the graph rules (which hold the order
- * rules on every path), or a v1 list whose screens run in a working order. It may be empty, and
- * may lack screens publishing needs, so work in progress can always be kept. Serving stays on the
- * served schemas, so a stricter rule here never takes a funnel that's already live off the air.
+ * What the admin editor may save: a v2 graph with a sound structure (FunnelDraftDefinitionV2Schema:
+ * it may be half-built, with screens nothing leads to yet, exits not connected yet, even a loop or
+ * a broken order on some path), or a v1 list whose screens run in a working order. It may be empty,
+ * and may lack screens publishing needs, so work in progress can always be kept. Serving stays on
+ * the served schemas, so a stricter rule here never takes a funnel that's already live off the air.
  */
 export const EditableFunnelDefinitionSchema = z.discriminatedUnion("version", [
   EditableListSchema,
@@ -176,9 +182,10 @@ export const EditableFunnelDefinitionSchema = z.discriminatedUnion("version", [
 export type EditableFunnelDefinition = z.infer<typeof EditableFunnelDefinitionSchema>;
 
 /**
- * What may be published: an editable definition with at least one screen, whose every path
- * reaches a sign-up screen (missingScreens). A path without a paywall is only a warning the
- * editor shows.
+ * What may be published: an editable definition with at least one screen that passes the graph
+ * rules (graphRuleIssues: every exit connected once any is, no loops, every screen reachable, the
+ * order rules on every path), and whose every path reaches a sign-up screen (missingScreens). A
+ * path without a paywall is only a warning the editor shows.
  */
 export const PublishableFunnelDefinitionSchema = EditableFunnelDefinitionSchema.superRefine(
   (def, ctx) => {
@@ -187,6 +194,9 @@ export const PublishableFunnelDefinitionSchema = EditableFunnelDefinitionSchema.
     if (empty) {
       ctx.addIssue({ code: "custom", path, message: "Add at least one screen." });
       return;
+    }
+    if (def.version === 2) {
+      for (const issue of graphRuleIssues(def)) ctx.addIssue({ code: "custom", ...issue });
     }
     for (const { required, message } of missingScreens(def)) {
       if (required) ctx.addIssue({ code: "custom", path, message });

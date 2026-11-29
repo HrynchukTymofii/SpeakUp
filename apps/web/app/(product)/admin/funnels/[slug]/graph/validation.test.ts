@@ -94,7 +94,7 @@ describe("canvasProblems", () => {
     expect(byEdge.has("pitch:next")).toBe(false);
   });
 
-  it("puts the graph rules on the screen they're about, as blocking save", () => {
+  it("puts the graph rules on the screen they're about, as blocking publish (a draft saves)", () => {
     const def = funnel();
     def.nodes.lost = statement("Lost");
     // A paywall without sign-up before it.
@@ -102,12 +102,11 @@ describe("canvasProblems", () => {
     def.edges.push({ from: "interview", exit: "next", to: "checkout" });
     const { list, byNode } = canvasProblems(def);
     expect(byNode.get("lost")).toEqual([
-      expect.objectContaining({ blocks: "save", message: "Can't be reached from the start" }),
+      expect.objectContaining({ blocks: "publish", message: "Can't be reached from the start" }),
     ]);
-    expect(byNode.get("checkout")?.[0]).toMatchObject({ blocks: "save" });
+    expect(byNode.get("checkout")?.[0]).toMatchObject({ blocks: "publish" });
     expect(byNode.get("checkout")?.[0]?.message).toMatch(/^Needs the sign-up screen before it/);
-    // Problems that block saving come first in the list.
-    expect(list[0]?.blocks).toBe("save");
+    expect(list.every((p) => p.blocks !== "save")).toBe(true);
   });
 
   it("names the field when a problem is inside a screen's content", () => {
@@ -115,6 +114,8 @@ describe("canvasProblems", () => {
     def.nodes.pitch = statement("");
     const pitch = canvasProblems(def).byNode.get("pitch");
     expect(pitch?.[0]).toMatchObject({ blocks: "save", message: "Heading: Can't be empty" });
+    // Problems that block saving come first in the list.
+    expect(canvasProblems(def).list[0]?.blocks).toBe("save");
   });
 
   it("marks every edge of a loop, and lists the loop once for the whole funnel", () => {
@@ -122,9 +123,9 @@ describe("canvasProblems", () => {
     def.edges.push({ from: "interview", exit: "next", to: "pain" });
     const { list, byEdge } = canvasProblems(def);
     const loop = list.filter((p) => p.message.includes("loop"));
-    expect(loop).toEqual([expect.objectContaining({ nodeId: undefined, blocks: "save" })]);
-    expect(byEdge.get("interview:next")?.[0]?.blocks).toBe("save");
-    expect(byEdge.get("pain:interviews")?.[0]?.blocks).toBe("save");
+    expect(loop).toEqual([expect.objectContaining({ nodeId: undefined, blocks: "publish" })]);
+    expect(byEdge.get("interview:next")?.[0]?.blocks).toBe("publish");
+    expect(byEdge.get("pain:interviews")?.[0]?.blocks).toBe("publish");
     expect(byEdge.has("pitch:next")).toBe(false);
   });
 

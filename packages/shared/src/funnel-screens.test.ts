@@ -193,11 +193,26 @@ describe("EditableFunnelDefinitionSchema on graphs", () => {
     expect(EditableFunnelDefinitionSchema.safeParse(forked()).success).toBe(true);
   });
 
-  it("holds a graph to the graph rules, on its own paths", () => {
+  it("saves a graph that breaks the graph rules, which publishing then refuses", () => {
     const def = forked();
-    const broken = { ...def, edges: [...def.edges, { from: "done", exit: "next", to: "auth" }] };
-    const result = EditableFunnelDefinitionSchema.safeParse(broken);
-    expect(result.error?.issues.map((i) => i.path)).toEqual([["nodes", "auth"]]);
+    // Sign-up reached on one path without the recording before it (an order rule), and a screen
+    // nothing leads to.
+    const broken = {
+      ...def,
+      nodes: {
+        ...def.nodes,
+        stray: { template: "statement", content: { heading: "Hi", body: "B" } },
+      },
+      edges: [...def.edges, { from: "done", exit: "next", to: "auth" }],
+    };
+    expect(EditableFunnelDefinitionSchema.safeParse(broken).success).toBe(true);
+    const result = PublishableFunnelDefinitionSchema.safeParse(broken);
+    expect(result.error?.issues.map((i) => i.path)).toEqual(
+      expect.arrayContaining([
+        ["nodes", "auth"],
+        ["nodes", "stray"],
+      ]),
+    );
   });
 
   it("refuses a graph with screens but no start", () => {

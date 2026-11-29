@@ -6,6 +6,7 @@ import {
   FUNNEL_MAX_NODES,
   FunnelDefinitionV2Schema,
   FunnelDraftDefinitionV2Schema,
+  graphRuleIssues,
   ReadableFunnelDefinitionV2Schema,
   StoredFunnelDraftSchema,
   sessionAnswersSchema,
@@ -375,18 +376,64 @@ describe("FunnelDraftDefinitionV2Schema", () => {
     );
   });
 
-  it("holds a graph with screens to every graph rule", () => {
-    expect(FunnelDraftDefinitionV2Schema.safeParse(branching()).success).toBe(true);
-    expect(FunnelDraftDefinitionV2Schema.safeParse({ ...branching(), start: "" }).success).toBe(
-      false,
-    );
+  it("holds a draft to its structure only, so a half-built graph can be saved", () => {
+    const draft = (def: unknown) => FunnelDraftDefinitionV2Schema.safeParse(def).success;
+    const served = (def: unknown) => FunnelDefinitionV2Schema.safeParse(def).success;
+    expect(draft(branching())).toBe(true);
+
+    // An exit not connected yet (the other is), a screen nothing leads to, a loop, a broken
+    // order (a paywall before sign-up): work in progress, saved as it is, never served.
+    const open = {
+      ...branching(),
+      edges: branching().edges.filter((e) => !(e.from === "pain" && e.exit === "interviews")),
+    };
     const looped = {
       ...branching(),
-      edges: branching().edges.map((edge) =>
-        edge.from === "auth" ? { ...edge, to: "pain" } : edge,
-      ),
+      edges: branching().edges.map((e) => (e.from === "auth" ? { ...e, to: "pain" } : e)),
     };
-    expect(FunnelDraftDefinitionV2Schema.safeParse(looped).success).toBe(false);
+    const misordered = {
+      ...branching(),
+      edges: [
+        ...branching().edges.filter((e) => e.from !== "exercise" && e.from !== "auth"),
+        { from: "exercise", exit: "next", to: "paywall" },
+      ],
+    };
+    for (const halfBuilt of [open, looped, misordered]) {
+      expect(draft(halfBuilt)).toBe(true);
+      expect(served(halfBuilt)).toBe(false);
+      expect(graphRuleIssues(halfBuilt).length).toBeGreaterThan(0);
+    }
+    expect(graphRuleIssues(branching())).toEqual([]);
+    expect(graphRuleIssues(looped)).toEqual([
+      { path: ["edges"], message: "The screens form a loop: a funnel only goes forward" },
+    ]);
+
+    // Structure still holds: a start among the screens, edges between real screens and exits,
+    // one edge per exit, content that passes its template, valid group ids.
+    expect(draft({ ...branching(), start: "" })).toBe(false);
+    expect(draft({ ...branching(), start: "gone" })).toBe(false);
+    const edges = branching().edges;
+    expect(
+      draft({ ...branching(), edges: [...edges, { from: "pain", exit: "x", to: "pitch" }] }),
+    ).toBe(false);
+    expect(
+      draft({ ...branching(), edges: [...edges, { from: "pitch", exit: "next", to: "gone" }] }),
+    ).toBe(false);
+    expect(
+      draft({ ...branching(), edges: [...edges, { from: "pitch", exit: "next", to: "auth" }] }),
+    ).toBe(false);
+    expect(
+      draft({
+        ...branching(),
+        nodes: { ...branching().nodes, pitch: { template: "statement", content: {} } },
+      }),
+    ).toBe(false);
+    expect(
+      draft({
+        ...branching(),
+        nodes: { ...branching().nodes, pitch: { ...statementNode(), group: "A" } },
+      }),
+    ).toBe(false);
   });
 });
 

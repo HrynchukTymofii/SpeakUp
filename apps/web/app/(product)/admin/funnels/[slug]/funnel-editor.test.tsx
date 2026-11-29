@@ -270,18 +270,27 @@ describe("FunnelEditor", () => {
     expect(screen.getByText(/Visitors still see version 2/)).toBeInTheDocument();
   });
 
-  it("doesn't send a draft the API would refuse, and says why", async () => {
+  it("saves a half-built graph: a screen nothing leads to yet is work in progress", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal", "time"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
     renderEditor();
     await screen.findByRole("heading", { level: 1, name: "Spring" });
     // Nothing selected: the new screen is on its own, and nothing leads to it.
     await userEvent.click(screen.getByRole("button", { name: "Add screens" }));
     await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
+    // Marked as something to fix before publishing, not before saving.
+    expect(
+      await screen.findByRole("group", {
+        name: (name) => name.startsWith("New screen, Statement. Fix to publish:"),
+      }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    expect(api.saveFunnelDraft).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Can’t save yet: fix the problems marked “Fix to save” on the canvas first.",
-    );
+    const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
+    expect(Object.keys(sent.nodes)).toEqual(["goal", "time", "statement"]);
+    expect(sent.edges).toEqual([{ from: "goal", exit: "next", to: "time" }]);
+    expect(await screen.findByRole("button", { name: "Publish to visitors" })).toBeInTheDocument();
   });
 
   it("saves a funnel with no screens and lists what's missing", async () => {

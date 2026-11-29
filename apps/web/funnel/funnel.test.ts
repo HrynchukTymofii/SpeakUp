@@ -328,6 +328,47 @@ describe("engine: answers come from the visitor's path", () => {
   });
 });
 
+describe("engine on a looped graph (a half-built draft)", () => {
+  // Each question leads on or back to the start: a loop at every step, which only a draft can
+  // hold. The longest remaining path must not go round the loop.
+  const LOOPED: FunnelGraph = (() => {
+    const ids = Array.from({ length: 40 }, (_, i) => `s${i}`);
+    const nodes: FunnelGraph["nodes"] = {};
+    for (const id of ids) {
+      nodes[id] = {
+        template: "single_choice",
+        content: {
+          heading: id,
+          question: { key: id },
+          routeByAnswer: true,
+          options: [
+            { id: "on", value: "on", label: "On" },
+            { id: "back", value: "back", label: "Back" },
+          ],
+        },
+      };
+    }
+    const edges = ids.flatMap((id, i) => [
+      { from: id, exit: "on", to: ids[i + 1] ?? "s0" },
+      { from: id, exit: "back", to: "s0" },
+    ]);
+    return { version: 2, start: "s0", nodes, edges };
+  })();
+
+  it("finds the progress and the path without hanging", () => {
+    const ctx = contextOf(LOOPED, { answers: {}, topIssues: [] });
+    const at = nodeOf(LOOPED, "s0");
+    if (!at) throw new Error("s0");
+    const started = Date.now();
+    const value = progressOf(LOOPED, ["s0"], at, ctx);
+    expect(Date.now() - started).toBeLessThan(1000);
+    // The longest way on without going round: the 39 screens after s0, so 1 of 40.
+    expect(value).toBeCloseTo(1 / 40, 6);
+    const state = { ...empty, answers: { s0: "on", s1: "on", s2: "back" }, path: [] };
+    expect(resolvePath(LOOPED, state)).toEqual(["s0", "s1", "s2"]);
+  });
+});
+
 describe("progressOf on the default funnel", () => {
   it("grows step by step and is full on the paywall", () => {
     const ctx = contextOf(FUNNEL_GRAPH, empty);

@@ -1,5 +1,6 @@
 import {
   FunnelDraftDefinitionV2Schema,
+  graphRuleIssues,
   missingScreens,
   type FunnelDefinitionV2,
   type FunnelTemplateId,
@@ -11,10 +12,11 @@ import { SLOTS } from "./screen-inspector";
 import { nodeTitle } from "./templates";
 
 /**
- * What's wrong with a funnel, placed on the canvas (funnel builder phase 4, brief §3.4): the
- * graph rules the shared draft schema checks (the API refuses to save a draft that breaks them),
- * and the paths `missingScreens` finds without a sign-up screen (publishing is refused) or a
- * paywall (only a suggestion). The schema and missingScreens stay the rules; this only says where
+ * What's wrong with a funnel, placed on the canvas (funnel builder phase 4, brief §3.4): its
+ * structure, which the shared draft schema checks (the API refuses to save a draft that breaks
+ * it); the graph rules (`graphRuleIssues`: a draft may break them, publishing refuses); and the
+ * paths `missingScreens` finds without a sign-up screen (publishing is refused) or a paywall
+ * (only a suggestion). The schema and missingScreens stay the rules; this only says where
  * on the canvas each problem is.
  */
 
@@ -115,34 +117,41 @@ export function canvasProblems(def: FunnelDefinitionV2): CanvasProblems {
     return n ? nodeTitle(n) : id;
   };
 
-  const result = FunnelDraftDefinitionV2Schema.safeParse(def);
-  for (const issue of result.error?.issues ?? []) {
-    const [where, at, part, key] = issue.path;
-    const message = issueMessage(issue);
+  // The structure (what the API needs to save the draft), then the graph rules (what it needs
+  // to publish it: a draft may be half-built).
+  const saveIssues = (FunnelDraftDefinitionV2Schema.safeParse(def).error?.issues ?? []).map(
+    (issue) => ({ path: issue.path, message: issueMessage(issue), blocks: "save" as const }),
+  );
+  const publishIssues = graphRuleIssues(def).map((issue) => ({
+    ...issue,
+    blocks: "publish" as const,
+  }));
+  for (const { path, message, blocks } of [...saveIssues, ...publishIssues]) {
+    const [where, at, part, key] = path;
     const screen = where === "nodes" ? node(at) : undefined;
     if (screen && typeof at === "string") {
       const field = part === "content" ? fieldName(screen.template, String(key)) : undefined;
       const text = field ? `${field}: ${message}` : message;
-      mark(byNode, at, { blocks: "save", message: text });
-      list.push({ key: `save:${at}:${text}`, blocks: "save", message: text, nodeId: at });
+      mark(byNode, at, { blocks, message: text });
+      list.push({ key: `${blocks}:${at}:${text}`, blocks, message: text, nodeId: at });
       continue;
     }
     if (where === "edges" && typeof at === "number") {
       const edge = def.edges[at];
       const from = edge && node(edge.from) ? edge.from : undefined;
-      if (edge) mark(byEdge, `${edge.from}:${edge.exit}`, { blocks: "save", message });
-      list.push({ key: `save:edge:${at}:${message}`, blocks: "save", message, nodeId: from });
+      if (edge) mark(byEdge, `${edge.from}:${edge.exit}`, { blocks, message });
+      list.push({ key: `${blocks}:edge:${at}:${message}`, blocks, message, nodeId: from });
       continue;
     }
     // The whole funnel: no start, a loop, too many screens.
     list.push({
-      key: `save:${issue.path.join(".")}:${message}`,
-      blocks: "save",
+      key: `${blocks}:${path.join(".")}:${message}`,
+      blocks,
       message,
       nodeId: undefined,
     });
     if (where === "edges") {
-      for (const id of loopEdges(def)) mark(byEdge, id, { blocks: "save", message });
+      for (const id of loopEdges(def)) mark(byEdge, id, { blocks, message });
     }
   }
 

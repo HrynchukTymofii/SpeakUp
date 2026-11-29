@@ -231,7 +231,7 @@ describe("FunnelCanvas validation", () => {
     // No sign-up screen before the paywall.
     const paywall = await card("Paywall");
     expect(paywall).toHaveAccessibleName(
-      "Paywall, Paywall. Fix to save: Needs the sign-up screen before it on every path: checkout is tied to the account made at sign-up.",
+      "Paywall, Paywall. Fix to publish: Needs the sign-up screen before it on every path: checkout is tied to the account made at sign-up.",
     );
     expect(within(paywall).getByText("1 problem")).toBeInTheDocument();
     expect(within(paywall).getByRole("tooltip")).toHaveTextContent(

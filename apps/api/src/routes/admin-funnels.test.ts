@@ -654,6 +654,35 @@ describe("funnel editor: drafts and publishing", () => {
     expect(db.funnels[0]?.version).toBe(3);
   });
 
+  it("saves a half-built graph as a draft, and refuses to publish it", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    // An exit not connected yet, and a screen nothing leads to yet: work in progress.
+    const full = forked("exercise");
+    const halfBuilt = {
+      ...full,
+      nodes: {
+        ...full.nodes,
+        stray: { template: "statement", content: { heading: "Hi", body: "B" } },
+      },
+      edges: full.edges.filter((edge) => edge.exit !== "interviews"),
+    };
+    const saved = await saveDraft(app, halfBuilt);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ draft: halfBuilt, draftInvalid: false });
+    const read = await app.inject({ method: "GET", url: "/v1/admin/funnels/main", headers: ADMIN });
+    expect(read.json()).toMatchObject({ draft: halfBuilt, draftInvalid: false });
+
+    const res = await publish(app, saved.json().funnel.updatedAt);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatchObject({
+      code: "WRONG_STATE",
+      message:
+        'Fix the problems marked in the editor before publishing: Exit "interviews" goes nowhere',
+    });
+    expect(db.funnels[0]).toMatchObject({ version: 3, definition: DEFAULT_FUNNEL_DEFINITION });
+  });
+
   it("publishes the draft: visitors get it, the version goes up, the draft is cleared", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });

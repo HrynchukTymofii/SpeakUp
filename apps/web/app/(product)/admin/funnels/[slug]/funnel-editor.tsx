@@ -331,9 +331,9 @@ function Editor({
   const failed = save.error ?? publish.error ?? discard.error;
   const busy = save.isPending || publish.isPending || discard.isPending;
 
-  // Save is always offered: a draft without sign-up or a paywall saves. A draft the API would
-  // refuse (a graph rule broken: a screen nothing leads to, an exit that goes nowhere…) isn't
-  // sent; the canvas marks why ("Fix to save").
+  // Save is always offered, and a half-built funnel saves: no sign-up yet, a screen nothing leads
+  // to yet, an exit not connected yet (publishing refuses those, "Fix to publish"). Only a draft
+  // whose structure the API would refuse ("Fix to save") isn't sent.
   const requestSave = () => {
     if (FunnelDraftDefinitionV2Schema.safeParse(definition).success) {
       setRefusedSave(null);

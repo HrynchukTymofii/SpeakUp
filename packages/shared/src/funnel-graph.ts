@@ -336,25 +336,37 @@ function checkNode(id: string, node: FunnelNodeDef, issue: Issue): void {
 
 const intersect = <T>(a: Set<T>, b: Set<T>) => new Set([...a].filter((x) => b.has(x)));
 
+/** Where each exit leads: from → exit → to, for edges between real screens and exits only. */
+function exitTargets(def: FunnelDefinitionV2): Map<string, Map<string, string>> {
+  const { nodes, edges } = def;
+  const out = new Map<string, Map<string, string>>();
+  for (const edge of edges) {
+    const from = Object.hasOwn(nodes, edge.from) ? nodes[edge.from] : undefined;
+    if (!from || !Object.hasOwn(nodes, edge.to) || !nodeExits(from).includes(edge.exit)) continue;
+    const exits = out.get(edge.from) ?? new Map<string, string>();
+    if (!exits.has(edge.exit)) exits.set(edge.exit, edge.to);
+    out.set(edge.from, exits);
+  }
+  return out;
+}
+
 /**
- * The graph rules (SPEC §15.3): the start exists and reaches every screen; each exit has exactly
- * one edge (a screen with none connected ends the funnel, like a v1 list without a paywall); no
- * loops; and the v1 order rules hold on EVERY path: a screen's prerequisites (funnelFlowIssues)
- * and the app fields its `showIf` and its variants' rules read come before it on all paths into it.
+ * A graph's structure (SPEC §15.3), all a draft must have so it can be saved and edited: a start
+ * among its screens; edges between screens that exist, from exits their source has, one per exit;
+ * unique variant ids; each question key asked once; `savesTo` that fits its question. Content and
+ * ids are the node schema's. A draft may be half-built: see checkGraphRules.
  */
-function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
+function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path, message });
   const { nodes, edges, start } = def;
-  const ids = Object.keys(nodes);
   const node = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
 
-  if (ids.length === 0) return; // an empty draft: nothing to check yet
+  if (Object.keys(nodes).length === 0) return; // an empty draft: nothing to check yet
   if (!node(start)) {
     issue(["start"], start === "" ? "Choose a start screen" : `Start screen "${start}" not found`);
   }
 
-  // from → exit → to, keeping only edges that make sense.
-  const out = new Map<string, Map<string, string>>();
+  const seen = new Map<string, Set<string>>();
   edges.forEach((edge, i) => {
     const from = node(edge.from);
     if (!from) return issue(["edges", i, "from"], `Screen "${edge.from}" not found`);
@@ -362,23 +374,14 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
     if (!nodeExits(from).includes(edge.exit)) {
       return issue(["edges", i, "exit"], `"${edge.from}" has no exit "${edge.exit}"`);
     }
-    const exits = out.get(edge.from) ?? new Map<string, string>();
-    if (exits.has(edge.exit)) {
+    const exits = seen.get(edge.from) ?? new Set<string>();
+    if (exits.has(edge.exit))
       return issue(["edges", i], `Exit "${edge.exit}" has more than one edge`);
-    }
-    exits.set(edge.exit, edge.to);
-    out.set(edge.from, exits);
+    exits.add(edge.exit);
+    seen.set(edge.from, exits);
   });
-  const successors = (id: string) => [...new Set(out.get(id)?.values() ?? [])];
 
-  for (const [id, n] of Object.entries(nodes)) {
-    checkNode(id, n, issue);
-    const connected = out.get(id);
-    if (!connected) continue; // an end screen
-    for (const exit of nodeExits(n)) {
-      if (!connected.has(exit)) issue(["nodes", id], `Exit "${exit}" goes nowhere`);
-    }
-  }
+  for (const [id, n] of Object.entries(nodes)) checkNode(id, n, issue);
 
   // Each question key is asked once, so an answer always means one thing.
   const askedBy = new Map<string, string>();
@@ -391,6 +394,33 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
     }
     askedBy.set(info.question.key, info.nodeId);
     checkSavesTo(info, issue);
+  }
+}
+
+/**
+ * The graph rules (SPEC §15.3), which a funnel must pass to be published or served (a draft may
+ * break them while it's being built): each exit of a screen connected once any is (a screen with
+ * none connected ends the funnel, like a v1 list without a paywall); no loops; the start reaches
+ * every screen; and the v1 order rules hold on EVERY path: a screen's prerequisites
+ * (funnelFlowIssues) and the app fields its `showIf` and its variants' rules read come before it
+ * on all paths into it, and an app field is saved once on any path. Edges the structure refuses
+ * are left out, so this never reports them twice.
+ */
+function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
+  const { nodes, start } = def;
+  const ids = Object.keys(nodes);
+  const node = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
+  if (ids.length === 0) return;
+
+  const out = exitTargets(def);
+  const successors = (id: string) => [...new Set(out.get(id)?.values() ?? [])];
+
+  for (const [id, n] of Object.entries(nodes)) {
+    const connected = out.get(id);
+    if (!connected) continue; // an end screen
+    for (const exit of nodeExits(n)) {
+      if (!connected.has(exit)) issue(["nodes", id], `Exit "${exit}" goes nowhere`);
+    }
   }
 
   // Topological order (Kahn). Screens left over sit on a loop.
@@ -412,7 +442,7 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
     issue(["edges"], "The screens form a loop: a funnel only goes forward");
     return;
   }
-  if (!node(start)) return;
+  if (!node(start)) return; // the structure says so
 
   // What every path into a screen has passed (types, saved app fields), and what some path has.
   type Seen = { types: Set<string>; fields: Set<FunnelAnswerKey>; anyFields: Set<string> };
@@ -477,7 +507,19 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   }
 }
 
-/** A graph with at least `minNodes` screens; `start` names the first. Checked by checkGraph. */
+/**
+ * Why a graph can't be published or served yet (the graph rules: checkGraphRules), as paths into
+ * the definition and messages; empty when it can. A draft may break them; publishing can't.
+ */
+export function graphRuleIssues(
+  def: FunnelDefinitionV2,
+): { path: (string | number)[]; message: string }[] {
+  const found: { path: (string | number)[]; message: string }[] = [];
+  checkGraphRules(def, (path, message) => found.push({ path, message }));
+  return found;
+}
+
+/** A graph with at least `minNodes` screens; `start` names the first. */
 const graphObject = <S extends z.ZodType<string>>(start: S, minNodes: number) =>
   z.strictObject({
     version: z.literal(2),
@@ -492,19 +534,28 @@ const graphObject = <S extends z.ZodType<string>>(start: S, minNodes: number) =>
     edges: z.array(EdgeSchema).max(FUNNEL_MAX_NODES * 20),
   });
 
-/** What visitors are served: at least one screen, and a start that is one of them. */
-export const FunnelDefinitionV2Schema = graphObject(FunnelStepIdSchema, 1).superRefine(checkGraph);
+/**
+ * What visitors are served: at least one screen, a start that is one of them, and every graph
+ * rule.
+ */
+export const FunnelDefinitionV2Schema = graphObject(FunnelStepIdSchema, 1).superRefine(
+  (def, ctx) => {
+    checkStructure(def, ctx);
+    checkGraphRules(def, (path, message) => ctx.addIssue({ code: "custom", path, message }));
+  },
+);
 export type FunnelDefinitionV2 = z.infer<typeof FunnelDefinitionV2Schema>;
 
 /**
- * What an admin works on: the same rules, but it may have no screens yet (a new funnel starts
- * empty, with `start` ""). Mirrors FunnelDraftDefinitionSchema for lists. The type is the same
- * as FunnelDefinitionV2; only a graph with screens can be published or served.
+ * What an admin works on and saves: the structure only (checkStructure), so a funnel can be built
+ * bit by bit: no screens yet (a new funnel starts empty, with `start` ""), a screen nothing leads
+ * to yet, an exit not connected yet, even a loop or a broken order on some path. The graph rules
+ * (graphRuleIssues) are checked when it's published. The type is the same as FunnelDefinitionV2.
  */
 export const FunnelDraftDefinitionV2Schema = graphObject(
   z.union([FunnelStepIdSchema, z.literal("")]),
   0,
-).superRefine(checkGraph);
+).superRefine(checkStructure);
 export type FunnelDraftDefinitionV2 = z.infer<typeof FunnelDraftDefinitionV2Schema>;
 
 // ---------- Phase-2 nodes → template nodes ----------
