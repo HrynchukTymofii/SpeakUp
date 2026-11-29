@@ -72,3 +72,40 @@
     transition: none !important;
   }
 }
+
+/*
+ * Validation: a node's or edge's reasons, shown above the card (or below the edge's middle) on
+ * hover, keyboard focus and selection. Hidden otherwise, so the canvas stays calm.
+ */
+.funnel-canvas .funnel-problem-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  visibility: hidden;
+  pointer-events: none;
+}
+.funnel-canvas .funnel-edge-tip {
+  overflow: visible;
+  pointer-events: none;
+}
+.funnel-canvas .funnel-edge-tip .funnel-problem-tip {
+  position: static;
+}
+.funnel-canvas .react-flow__node:hover .funnel-problem-tip,
+.funnel-canvas .react-flow__node:focus-visible .funnel-problem-tip,
+.funnel-canvas .react-flow__node.selected .funnel-problem-tip,
+.funnel-canvas .react-flow__edge:hover .funnel-problem-tip,
+.funnel-canvas .react-flow__edge:focus-visible .funnel-problem-tip,
+.funnel-canvas .react-flow__edge.selected .funnel-problem-tip {
+  visibility: visible;
+}
+.funnel-canvas .react-flow__edge.has-problem .react-flow__edge-path {
+  stroke: var(--ink);
+  stroke-dasharray: 6 4;
+}
+.funnel-canvas .react-flow__edge.has-problem.is-blocking .react-flow__edge-path {
+  stroke: var(--danger);
+  stroke-dasharray: none;
+  stroke-width: 2;
+}

@@ -3,15 +3,19 @@
 import {
   Background,
   BackgroundVariant,
+  BaseEdge,
   Controls,
+  getBezierPath,
   Handle,
   MiniMap,
   Panel,
   Position,
   ReactFlow,
   applyNodeChanges,
+  useReactFlow,
   type Connection,
   type EdgeChange,
+  type EdgeProps,
   type IsValidConnection,
   type NodeChange,
   type NodeProps,
@@ -20,7 +24,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import "./funnel-canvas.css";
 import type { KeyboardEvent } from "react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Icon } from "@/components/icons";
 import type { GraphEditorProps } from "./editor-props";
 import {
@@ -32,11 +36,19 @@ import {
   removeNode,
   toFlow,
   withLayout,
+  type FlowProblem,
   type FunnelFlowEdge,
   type FunnelFlowNode,
   type ScreenFlowNode,
 } from "./model";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
+import {
+  blocksWord,
+  canvasProblems,
+  marksText,
+  type CanvasProblem,
+  type CanvasProblems,
+} from "./validation";
 
 /**
  * The funnel as a graph (funnel builder phase 4, brief §3.6): a card per screen, a handle per
@@ -47,12 +59,18 @@ import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates"
  * Keyboard: Tab reaches each card, handle and edge; Enter selects a card or edge, the arrow keys
  * move a selected card, Delete or Backspace removes it. To connect without a mouse, press Enter
  * on an exit's handle, then on the handle of the screen it should lead to.
+ *
+ * Validation (brief §3.4): screens and edges that break a rule are drawn red (a missing paywall,
+ * only a suggestion, is dashed), with the reason in their accessible name and in a tip on hover,
+ * focus or selection. The problems panel lists them all; picking one selects its screen and
+ * centres the canvas on it.
  */
 export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: GraphEditorProps) {
   // Screens without positions (a converted v1 chain) are drawn where the layout puts them; the
   // first move saves the whole layout, so nothing jumps afterwards.
   const laidOut = useMemo(() => withLayout(definition), [definition]);
-  const flow = useMemo(() => toFlow(laidOut), [laidOut]);
+  const problems = useMemo(() => canvasProblems(definition), [definition]);
+  const flow = useMemo(() => withProblems(toFlow(laidOut), problems), [laidOut, problems]);
 
   const [nodes, setNodes] = useState(() => withSelection(flow.nodes, selectedId, []));
   const [shown, setShown] = useState({ flow, selectedId });
@@ -65,11 +83,17 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const edges = useMemo(
     () =>
-      flow.edges.map((edge) => ({
-        ...edge,
-        selected: edge.id === selectedEdge,
-        ariaLabel: edgeLabel(laidOut, edge),
-      })),
+      flow.edges.map((edge) => {
+        const marks = edge.data?.problems ?? [];
+        const label = edgeLabel(laidOut, edge);
+        return {
+          ...edge,
+          type: "funnel",
+          selected: edge.id === selectedEdge,
+          className: problemClass(marks),
+          ariaLabel: marks.length > 0 ? `${label}. ${marksText(marks)}` : label,
+        };
+      }),
     [flow, laidOut, selectedEdge],
   );
 
@@ -125,6 +149,7 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
       nodes={nodes}
       edges={edges}
       nodeTypes={NODE_TYPES}
+      edgeTypes={EDGE_TYPES}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onDelete={onDelete}
@@ -147,6 +172,11 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
       <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
       <Controls showInteractive={false} />
       <MiniMap pannable zoomable ariaLabel="Funnel overview" />
+      {nodes.length > 0 && (
+        <Panel position="top-left">
+          <ProblemPanel problems={problems.list} onPick={onSelect} />
+        </Panel>
+      )}
       {nodes.length === 0 && (
         <Panel position="top-center">
           <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
@@ -159,6 +189,159 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
 }
 
 const DELETE_KEYS = ["Delete", "Backspace"];
+
+/** The nodes and edges with the problems on them. */
+function withProblems(
+  flow: { nodes: FunnelFlowNode[]; edges: FunnelFlowEdge[] },
+  problems: CanvasProblems,
+): { nodes: FunnelFlowNode[]; edges: FunnelFlowEdge[] } {
+  return {
+    nodes: flow.nodes.map((node) =>
+      node.type === "screen"
+        ? { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } }
+        : node,
+    ),
+    edges: flow.edges.map((edge) => {
+      const marks = problems.byEdge.get(edge.id);
+      return marks && edge.data ? { ...edge, data: { ...edge.data, problems: marks } } : edge;
+    }),
+  };
+}
+
+/** `has-problem`, plus `is-blocking` when it stops a save or a publish (red, not dashed). */
+function problemClass(marks: readonly FlowProblem[]): string | undefined {
+  if (marks.length === 0) return undefined;
+  return marks.some((m) => m.blocks !== null) ? "has-problem is-blocking" : "has-problem";
+}
+
+/** Whether to skip animation: asked for by the system, or nothing to ask (tests). */
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia !== "function"
+    ? true
+    : window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** The card's width (`w-60`) and a typical height, for centring a card not measured yet. */
+const CARD_SIZE = { width: 240, height: 160 };
+
+/**
+ * "N problems": a button that opens the list of everything to fix. Picking a problem about a
+ * screen selects that screen and centres the canvas on it; focus stays in the list.
+ */
+function ProblemPanel({
+  problems,
+  onPick,
+}: {
+  problems: readonly CanvasProblem[];
+  onPick: (id: string) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const { getNode, setCenter, getZoom } = useReactFlow<FunnelFlowNode, FunnelFlowEdge>();
+  if (problems.length === 0) {
+    return <p className="pill bg-sage text-on-pastel shadow-soft-sm">No problems</p>;
+  }
+  const blocking = problems.some((p) => p.blocks !== null);
+  const centre = (nodeId: string) => {
+    const node = getNode(nodeId);
+    if (!node) return;
+    const width = node.measured?.width ?? CARD_SIZE.width;
+    const height = node.measured?.height ?? CARD_SIZE.height;
+    void setCenter(node.position.x + width / 2, node.position.y + height / 2, {
+      zoom: Math.max(getZoom(), 0.8),
+      duration: prefersReducedMotion() ? 0 : 300,
+    });
+  };
+  return (
+    <div className="flex w-80 flex-col gap-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((was) => !was)}
+        className={`btn btn-sm min-h-11 w-fit shadow-soft-sm ${blocking ? "btn-primary" : "btn-secondary"}`}
+      >
+        {problems.length} {problems.length === 1 ? "problem" : "problems"}
+      </button>
+      {open && (
+        <ul
+          id={id}
+          aria-label="Problems"
+          className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto rounded-2xl border border-line bg-card p-2 shadow-soft-sm"
+        >
+          {problems.map((problem) => (
+            <li key={problem.key}>
+              <button
+                type="button"
+                disabled={problem.nodeId === undefined}
+                onClick={() => {
+                  if (problem.nodeId === undefined) return;
+                  onPick(problem.nodeId);
+                  centre(problem.nodeId);
+                }}
+                className="flex min-h-11 w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-card-2 disabled:cursor-default disabled:hover:bg-transparent"
+              >
+                <span
+                  className={`text-xs font-bold ${problem.blocks === null ? "text-muted" : "text-danger"}`}
+                >
+                  {blocksWord(problem.blocks)}
+                </span>
+                <span className="break-words text-ink">{problem.message}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The reasons a node or edge is marked, shown on hover, focus or selection (funnel-canvas.css). */
+function ProblemTip({ marks }: { marks: readonly FlowProblem[] }) {
+  return (
+    <div
+      role="tooltip"
+      className="funnel-problem-tip flex w-60 flex-col gap-1 rounded-xl border border-line bg-card p-2 text-xs text-ink shadow-soft-sm"
+    >
+      {marks.map((mark) => (
+        <p key={mark.message}>
+          <span className={`font-bold ${mark.blocks === null ? "text-muted" : "text-danger"}`}>
+            {blocksWord(mark.blocks)}:
+          </span>{" "}
+          {mark.message}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** An edge as React Flow draws it by default, plus the tip for its problems. */
+function FunnelEdge(props: EdgeProps<FunnelFlowEdge>) {
+  const [path, labelX, labelY] = getBezierPath(props);
+  const marks = props.data?.problems ?? [];
+  return (
+    <>
+      <BaseEdge
+        id={props.id}
+        path={path}
+        markerEnd={props.markerEnd}
+        interactionWidth={props.interactionWidth}
+      />
+      {marks.length > 0 && (
+        // Tips are HTML (wrapping text on a card), so they sit in a foreignObject on the edge.
+        <foreignObject
+          x={labelX - CARD_SIZE.width / 2}
+          y={labelY + 8}
+          width={CARD_SIZE.width}
+          height={CARD_SIZE.height}
+          className="funnel-edge-tip"
+        >
+          <ProblemTip marks={marks} />
+        </foreignObject>
+      )}
+    </>
+  );
+}
 
 /** The page's selection on the canvas's nodes, with the sizes React Flow measured last time. */
 function withSelection(
@@ -176,9 +359,10 @@ function withSelection(
 }
 
 function cardLabel(node: ScreenFlowNode): string {
-  const { node: screen, isStart } = node.data;
+  const { node: screen, isStart, problems = [] } = node.data;
   const kind = TEMPLATE_INFO[screen.template].name;
-  return `${nodeTitle(screen)}, ${kind}${isStart ? ", start" : ""}`;
+  const name = `${nodeTitle(screen)}, ${kind}${isStart ? ", start" : ""}`;
+  return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
 }
 
 /** "“Investors” on What's hard? leads to Pitches": what a screen reader says for an edge. */
@@ -202,19 +386,40 @@ function clickOnKey(event: KeyboardEvent<HTMLDivElement>) {
   event.currentTarget.click();
 }
 
+/** Red for a problem that blocks, dashed for a suggestion; a ring when selected. */
+function cardBorder(problems: readonly FlowProblem[], selected: boolean): string {
+  const ring = selected ? "ring-2 ring-ink" : "";
+  if (problems.some((p) => p.blocks !== null)) return `border-danger ${ring}`;
+  if (problems.length > 0) return `border-dashed border-ink ${ring}`;
+  return selected ? `border-ink ${ring}` : "border-line";
+}
+
+/** "2 problems" on a card; the reasons are in its name and its tip. */
+function ProblemBadge({ problems }: { problems: readonly FlowProblem[] }) {
+  if (problems.length === 0) return null;
+  const blocking = problems.some((p) => p.blocks !== null);
+  return (
+    <span className={`pill w-fit text-on-pastel ${blocking ? "bg-rose" : "bg-butter"}`}>
+      {problems.length} {problems.length === 1 ? "problem" : "problems"}
+    </span>
+  );
+}
+
 /** One screen on the canvas: what it is, what it saves, and a handle per exit. */
 function ScreenCard({ data, selected }: NodeProps<ScreenFlowNode>) {
-  const { node, exits, isStart } = data;
+  const { node, exits, isStart, problems = [] } = data;
   const info = TEMPLATE_INFO[node.template];
   const title = nodeTitle(node);
   const fields = savedFields(node);
   const variants = node.variants?.length ?? 0;
   return (
     <div
-      className={`relative flex w-60 flex-col gap-2 rounded-2xl border bg-card p-3 text-ink shadow-soft-sm ${
-        selected ? "border-ink ring-2 ring-ink" : "border-line"
-      }`}
+      className={`relative flex w-60 flex-col gap-2 rounded-2xl border-2 bg-card p-3 text-ink shadow-soft-sm ${cardBorder(
+        problems,
+        selected,
+      )}`}
     >
+      {problems.length > 0 && <ProblemTip marks={problems} />}
       <Handle
         type="target"
         position={Position.Left}
@@ -230,6 +435,7 @@ function ScreenCard({ data, selected }: NodeProps<ScreenFlowNode>) {
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted">{info.name}</span>
         {isStart && <span className="pill bg-ink text-card">Start</span>}
       </div>
+      <ProblemBadge problems={problems} />
       <p className="line-clamp-2 text-sm leading-snug font-bold break-words">{title}</p>
       {(fields.length > 0 || variants > 0) && (
         <div className="flex flex-wrap gap-1.5">
@@ -271,3 +477,4 @@ function ScreenCard({ data, selected }: NodeProps<ScreenFlowNode>) {
 
 /** Module-level so React Flow sees the same object every render. */
 const NODE_TYPES = { screen: ScreenCard };
+const EDGE_TYPES = { funnel: FunnelEdge };

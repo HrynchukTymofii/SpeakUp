@@ -390,6 +390,18 @@ and the selected screen, and reports every edit as a new definition through the 
   close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
   a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
   layout of a funnel that had none.
+  **Validation** is on the canvas (`validation.ts`, from the shared draft schema and
+  `missingScreens`, so it's the API's own rules): a screen that breaks a graph rule (can't be
+  reached, an exit that goes nowhere, a question key asked twice, an order rule on some path, a
+  field the schema refuses) has a red border and "N problems"; so does the last screen of a path
+  without a sign-up screen, and that path's edges are red. A path without a paywall is only a
+  suggestion: its end screen has a dashed border and its edges are dashed. Each reason is in the
+  screen's or edge's accessible name and in a tip shown on hover, focus or selection, introduced
+  by what it stops: "Fix to save", "Fix to publish" or "Suggested". The **N problems** button (top
+  left) opens the list of them all, those that block saving first, each missing-screen path
+  spelled out ("This path never reaches a sign-up screen: Record the speaking check → What's
+  hard? → Interviews"); picking one selects its screen and centres the canvas on it (without
+  animation for reduced motion). With nothing to fix it says "No problems".
 - **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
   template: heading, subtitle, body, the mascot's mood (or none), an image on this site with its
   alt text, the button label, lists of lines (takeaways, the loader's checklist), timings in

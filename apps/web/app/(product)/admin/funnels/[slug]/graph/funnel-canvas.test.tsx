@@ -203,3 +203,88 @@ describe("FunnelCanvas", () => {
     expect(next?.nodes.pitch?.position).toEqual({ x: from.x, y: from.y + 5 });
   });
 });
+
+/**
+ * After the recording, "Investors" go on to sign-up and the paywall; "Interviews" end the funnel
+ * without either. So the interview path can't be published, and the paywall node is fine.
+ */
+function withSignUp(): FunnelDefinitionV2 {
+  const def = funnel();
+  def.start = "record";
+  def.nodes = {
+    record: { template: "recording", content: {} },
+    ...def.nodes,
+    signup: { template: "auth_gate", content: {} },
+  };
+  def.edges = [
+    { from: "record", exit: "next", to: "pain" },
+    ...def.edges.filter((e) => e.from !== "pitch"),
+    { from: "pitch", exit: "next", to: "signup" },
+    { from: "signup", exit: "next", to: "paywall" },
+  ];
+  return def;
+}
+
+describe("FunnelCanvas validation", () => {
+  it("marks a screen that breaks a rule, with the reason on hover or focus", async () => {
+    setup();
+    // No sign-up screen before the paywall.
+    const paywall = await card("Paywall");
+    expect(paywall).toHaveAccessibleName(
+      "Paywall, Paywall. Fix to save: Needs the sign-up screen before it on every path: checkout is tied to the account made at sign-up.",
+    );
+    expect(within(paywall).getByText("1 problem")).toBeInTheDocument();
+    expect(within(paywall).getByRole("tooltip")).toHaveTextContent(
+      "Needs the sign-up screen before it on every path",
+    );
+    expect(within(await card("Pitches")).queryByRole("tooltip")).toBeNull();
+  });
+
+  it("marks the edges and the end of a path that misses sign-up", async () => {
+    setup(null, withSignUp());
+    const interview = await card("Interviews");
+    expect(within(interview).getByRole("tooltip")).toHaveTextContent(
+      "A path ends here without a sign-up screen",
+    );
+    const edge = screen.getByRole("group", {
+      name: (name) => name.startsWith("“Interviews” on What's hard? leads to Interviews"),
+    });
+    expect(edge).toHaveAccessibleName(
+      "“Interviews” on What's hard? leads to Interviews. Fix to publish: On a path without a sign-up screen. Suggested: On a path without a paywall",
+    );
+    expect(edge).toHaveClass("has-problem");
+    expect(
+      screen.getByRole("group", { name: "“Investors” on What's hard? leads to Pitches" }),
+    ).not.toHaveClass("has-problem");
+  });
+
+  it("lists the problems; picking one selects its screen and centres it", async () => {
+    const { onSelect, user } = setup(null, withSignUp());
+    await card("Interviews");
+    const toggle = screen.getByRole("button", { name: "2 problems" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const list = screen.getByRole("list", { name: "Problems" });
+    const items = within(list).getAllByRole("button");
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Fix to publish"),
+      expect.stringContaining("Suggested"),
+    ]);
+
+    const viewport = document.querySelector<HTMLElement>(".react-flow__viewport");
+    const before = viewport?.style.transform;
+    await user.click(items[0] as HTMLElement);
+    expect(onSelect).toHaveBeenLastCalledWith("interview");
+    expect(viewport?.style.transform).not.toBe(before);
+  });
+
+  it("says when there's nothing to fix", async () => {
+    const def = withSignUp();
+    def.edges.push({ from: "interview", exit: "next", to: "signup" });
+    setup(null, def);
+    await card("Interviews");
+    expect(screen.getByText("No problems")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /problems?$/ })).toBeNull();
+  });
+});

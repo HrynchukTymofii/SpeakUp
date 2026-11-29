@@ -185,12 +185,16 @@ export function splitGroupHandle(handle: string): { from: string; exit: string }
 
 // ---------- Definition → React Flow ----------
 
+/** A problem on a node or an edge (the canvas fills these in from validation.ts). */
+export type FlowProblem = { blocks: "save" | "publish" | null; message: string };
+
 export type ScreenNodeData = {
   node: FunnelNodeDef;
   exits: ExitInfo[];
   isStart: boolean;
   /** The group the screen is in, when it's in one (drawn expanded). */
   groupId: string | undefined;
+  problems?: readonly FlowProblem[];
 };
 export type GroupNodeData = {
   groupId: string;
@@ -205,7 +209,11 @@ export type ScreenFlowNode = Node<ScreenNodeData, "screen">;
 export type GroupFlowNode = Node<GroupNodeData, "branchGroup">;
 export type FunnelFlowNode = ScreenFlowNode | GroupFlowNode;
 /** `data` names the definition's edge, whatever the edge is drawn between. */
-export type FunnelFlowEdge = Edge<{ from: string; exit: string }>;
+export type FunnelFlowEdge = Edge<{
+  from: string;
+  exit: string;
+  problems?: readonly FlowProblem[];
+}>;
 
 const ORIGIN: XYPosition = { x: 0, y: 0 };
 
