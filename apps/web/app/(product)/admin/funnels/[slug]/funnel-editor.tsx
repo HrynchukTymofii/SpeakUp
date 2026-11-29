@@ -44,6 +44,7 @@ import { useEditorFits, useFunnelPresence } from "./presence";
 import { MissingScreens, usePublishGate } from "./publish-check";
 import { ScreenGallery } from "./screen-gallery";
 import { ScreenPreview } from "./screen-preview";
+import { VersionHistory, versionsKey } from "./version-history";
 
 /** 44 px tap targets for every control here (design-system.md). */
 const SMALL_BUTTON = "btn btn-sm min-h-11";
@@ -55,8 +56,11 @@ function errorText(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-/** The side panel beside the canvas: the selected screen's settings, or adding screens. */
-export type SidePanel = "screen" | "add";
+/**
+ * The side panel beside the canvas: the selected screen's settings, adding screens, or the
+ * version history.
+ */
+export type SidePanel = "screen" | "add" | "versions";
 
 /**
  * The editor fills the window below the admin header: the page's `pt-8` (2rem) above it and
@@ -405,16 +409,25 @@ function Editor({
             >
               Try it
             </Link>
-            {/* With the side panel open, its own tab adds screens. */}
+            {/* With the side panel open, its own tabs do these. */}
             {panel === null && (
-              <button
-                type="button"
-                className={`${SMALL_BUTTON} btn-secondary`}
-                onClick={() => onPanel("add")}
-              >
-                <Icon name="plus" className="size-4" />
-                Add screens
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`${SMALL_BUTTON} btn-secondary`}
+                  onClick={() => onPanel("add")}
+                >
+                  <Icon name="plus" className="size-4" />
+                  Add screens
+                </button>
+                <button
+                  type="button"
+                  className={`${SMALL_BUTTON} btn-secondary`}
+                  onClick={() => onPanel("versions")}
+                >
+                  Versions
+                </button>
+              </>
             )}
             {dirty && (
               <button
@@ -539,6 +552,21 @@ function Editor({
               onPanel={onPanel}
               slug={funnel.slug}
               graph={graphProps}
+              history={
+                <VersionHistory
+                  slug={funnel.slug}
+                  expectedUpdatedAt={funnel.updatedAt}
+                  dirty={dirty}
+                  onRolledBack={(data) => {
+                    focusAfterRemount(STATUS);
+                    onServerState(data);
+                    void queryClient.invalidateQueries({ queryKey: versionsKey(slug) });
+                    setAnnouncement(
+                      `Rolled back. Visitors now see version ${data.funnel.version}.`,
+                    );
+                  }}
+                />
+              }
               previewVariant={variant}
               onPreviewVariant={(id) => setPreviewing({ id: selected, variant: id })}
             />
@@ -572,6 +600,7 @@ function SidePanelView({
   onPanel,
   slug,
   graph,
+  history,
   previewVariant,
   onPreviewVariant,
 }: {
@@ -579,6 +608,8 @@ function SidePanelView({
   onPanel: (panel: SidePanel | null) => void;
   slug: string;
   graph: GraphEditorProps;
+  /** The version history, shown on the Versions tab. */
+  history: ReactNode;
   previewVariant: string | null;
   onPreviewVariant: (id: string | null) => void;
 }) {
@@ -597,12 +628,13 @@ function SidePanelView({
   );
   return (
     <aside
-      aria-label={panel === "screen" ? "Screen settings" : "Add screens"}
+      aria-label={PANEL_NAMES[panel]}
       className="flex w-80 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-card"
     >
       <div className="flex items-center gap-2 border-b border-line p-2">
         {tab("screen", "Screen")}
         {tab("add", "Add screens")}
+        {tab("versions", "Versions")}
         <button
           type="button"
           aria-label="Close the panel"
@@ -613,7 +645,9 @@ function SidePanelView({
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
-        {panel === "screen" ? (
+        {panel === "versions" ? (
+          history
+        ) : panel === "screen" ? (
           selectedId === null ? (
             <p className="text-sm text-muted">Select a screen on the canvas to edit it.</p>
           ) : (
@@ -668,6 +702,12 @@ function SidePanelView({
     </aside>
   );
 }
+
+const PANEL_NAMES: Record<SidePanel, string> = {
+  screen: "Screen settings",
+  add: "Add screens",
+  versions: "Versions",
+};
 
 function PanelSection({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();

@@ -30,6 +30,8 @@ const api = vi.hoisted(() => ({
   heartbeatFunnelPresence: vi.fn(),
   leaveFunnelPresence: vi.fn(),
   getFunnelPresence: vi.fn(),
+  getFunnelVersions: vi.fn(),
+  rollbackFunnel: vi.fn(),
 }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 // The preview renders real screens; some of them hold a router.
@@ -438,6 +440,34 @@ describe("FunnelEditor", () => {
     expect(await screen.findByText(/no longer pass today’s checks/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Publish to visitors" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discard changes" })).toBeEnabled();
+  });
+
+  it("rolls back to an older version from the version history", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time"), null, 2));
+    api.getFunnelVersions.mockResolvedValue({
+      versions: [
+        { version: 2, createdAt: "2026-11-02T10:00:00.000Z", screens: 2, current: true },
+        { version: 1, createdAt: "2026-11-01T10:00:00.000Z", screens: 1, current: false },
+      ],
+    });
+    api.rollbackFunnel.mockResolvedValue(
+      detail(graph("goal"), null, 3, "2026-11-05T10:00:00.000Z"),
+    );
+    renderEditor();
+    await userEvent.click(await screen.findByRole("button", { name: "Versions" }));
+    const panel = screen.getByRole("complementary", { name: "Versions" });
+    await userEvent.click(
+      await within(panel).findByRole("button", { name: "Roll back to version 1" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Publish version 1 again?" });
+    // Outside the editor, which is hidden below lg, like the publish pop-ups.
+    expect(dialog.closest("[data-editor]")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Publish version 1" }));
+    expect(api.rollbackFunnel).toHaveBeenCalledWith("spring", 1, "2026-11-02T10:00:00.000Z");
+    // The editor re-mounts with what visitors now see; the list is asked for again.
+    expect(await screen.findByText(/visitors see version 3/)).toBeInTheDocument();
+    expect(screen.getByText("Rolled back. Visitors now see version 3.")).toBeInTheDocument();
+    expect(api.getFunnelVersions.mock.calls.length).toBeGreaterThan(1);
   });
 
   it("shows a no-access screen on 403 and a not-found screen on 404", async () => {

@@ -317,13 +317,14 @@ a graph.
 
 - **Layout.** The editor fills the window below the admin header and the page doesn't scroll. On
   top: "All funnels", the funnel's name, its address, status and the version visitors see, and the
-  actions (**Try it**, **Add screens**, **Undo unsaved changes** / **Discard changes**, **Save
-  draft** / **Publish to visitors**) with a status line under them. Below: the **canvas** (most of
+  actions (**Try it**, **Add screens**, **Versions**, **Undo unsaved changes** / **Discard
+  changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the **canvas** (most of
   the width), the **side panel** when it's open, and the pinned **preview** on the right.
 - **Canvas.** The funnel as a graph (`FunnelCanvas`, below): a card per screen, a handle per exit,
   drag (or Enter on two handles) to connect, Delete to remove, groups, and the problems marked
   in red with an **N problems** list.
-- **Side panel** (320 px, with **Screen** and **Add screens** tabs and a close button). Selecting a
+- **Side panel** (320 px, with **Screen**, **Add screens** and **Versions** tabs and a close
+  button). Selecting a
   screen opens it on **Screen**: its content (`ScreenInspector`), **Question and routing**
   (`QuestionSettings`) and **Content variants** (`VariantsEditor`), whose **Preview** buttons switch
   the preview to that variant (the preview's subtitle names it). **Add screens** has the blank
@@ -332,6 +333,15 @@ a graph.
   puts a copy after the selected screen, and screens whose question the funnel already asks say
   "In this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in
   `packages/shared/src/funnel-screens.ts`.
+- **Versions** lists every published version, newest first: its number, when it was published,
+  how many screens it has, and **Current** on the one visitors get. Each older one has **Roll
+  back**, which asks "Publish version N again?" ("Visitors will see version N’s screens, published
+  as a new version. Your saved draft is kept.") with **Publish version N** and **Cancel**. Rolling
+  back publishes that version's graph as a new version (history is never rewritten), sent with
+  the funnel's `updatedAt` as loaded; the editor then shows what visitors now see and says
+  "Rolled back. Visitors now see version N." The API's refusal is shown as it says it ("Version 2
+  has no sign-up screen.", "changed somewhere else"). With unsaved changes Roll back is off ("Save
+  or undo your changes to roll back."), since rolling back reloads the editor.
 - **Empty funnels.** A new funnel starts with no screens: the canvas says "No screens yet." and the
   preview "Add a screen to preview it here." A funnel can be saved empty.
 - **Missing screens** are listed above the canvas as a note that never blocks Save: a sign-up

@@ -332,19 +332,18 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   published version also in `FunnelVersion`) and served at `/f/<slug>` as a graph (definition v2,
   §15.3), with the funnel, the version the session plays and first-touch UTM / referrer host saved
   on the funnel session. Questions have funnel-defined keys, checked per version by the API, and
-  can save to the fixed app fields; the API has version history and rollback. Admins (`ADMIN_CLERK_USER_IDS`) list funnels with
+  can save to the fixed app fields. Admins (`ADMIN_CLERK_USER_IDS`) list funnels with
   30-day numbers, take them live or offline, duplicate one into a draft at `/admin/funnels`, and
   create funnels (they start empty and save empty), and build them as a graph at
   `/admin/funnels/<slug>`: a canvas of screens and the edges between their exits (validation on
   the canvas, collapsible branch groups), each screen's content, questions, "Saves to" mapping,
   routing and content variants in a side panel, screens added from blank templates or the default
   funnel's, and a phone or desktop preview of the selected screen; saved as a v2 draft and
-  published. They try a funnel end to end at `/admin/funnels/<slug>/try`. The funnel cards show
+  published, with the version history and rollback. They try a funnel end to end at `/admin/funnels/<slug>/try`. The funnel cards show
   "who's editing" (admins with that funnel open in the editor, refreshed every 15 s); it warns, it
   doesn't lock. Publishing needs a sign-up screen on every path (the editor and the API both
   refuse without one); a missing paywall only warns, offering to add one. Still to build for the
   **graph builder** (epic #62), so a growth partner can build funnels with no developer:
-  - the version history and rollback in the editor (the API has them);
   - image upload (an asset id next to today's site paths);
   - a searchable screen library, with saved screens;
   - per-paywall Paddle plans (subscriptions with free or paid trials) and A/B split nodes;
