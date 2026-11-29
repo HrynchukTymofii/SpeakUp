@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_FUNNEL_DEFINITION } from "../funnel-default.js";
 import { FunnelSlugSchema } from "../funnel.js";
 import { toV2 } from "../funnel-graph.js";
-import { FunnelResponseSchema, FunnelStatusSchema } from "./funnels.js";
+import { FunnelResponseReadSchema, FunnelResponseSchema, FunnelStatusSchema } from "./funnels.js";
 
 describe("FunnelResponseSchema", () => {
   it("accepts a slug, a content revision and a valid v2 definition, not a v1 list", () => {
@@ -30,6 +30,23 @@ describe("FunnelResponseSchema", () => {
       FunnelResponseSchema.safeParse({ funnel: { slug: "Main/x", version: 1, definition } })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("FunnelResponseReadSchema", () => {
+  it("also reads a response from an API that still sends phase-2 (typed) nodes", () => {
+    const phase2 = {
+      version: 2,
+      start: "mic",
+      nodes: { mic: { type: "mic_permission" }, exercise: { type: "recording" } },
+      edges: [{ from: "mic", exit: "next", to: "exercise" }],
+    };
+    const body = { funnel: { slug: "promo", version: 2, definition: phase2 } };
+    expect(FunnelResponseSchema.safeParse(body).success).toBe(false);
+    expect(FunnelResponseReadSchema.parse(body).funnel.definition.nodes.mic).toEqual({
+      template: "mic_permission",
+      content: {},
+    });
   });
 });
 

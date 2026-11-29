@@ -421,16 +421,21 @@ const SPRING_V2: FunnelDefinitionV2 = {
   start: "pain",
   nodes: {
     pain: {
-      type: "single_choice",
-      title: "What's hardest?",
-      options: [
-        { value: "interviews", label: "Job interviews" },
-        { value: "small-talk", label: "Small talk" },
-      ],
-      question: { key: "pain", savesTo: { field: "goal", map: { interviews: "job-interviews" } } },
+      template: "single_choice",
+      content: {
+        heading: "What's hardest?",
+        options: [
+          { id: "interviews", value: "interviews", label: "Job interviews" },
+          { id: "small-talk", value: "small-talk", label: "Small talk" },
+        ],
+        question: {
+          key: "pain",
+          savesTo: { field: "goal", map: { interviews: "job-interviews" } },
+        },
+      },
     },
-    exercise: { type: "recording" },
-    auth: { type: "auth_gate" },
+    exercise: { template: "recording", content: {} },
+    auth: { template: "auth_gate", content: {} },
   },
   edges: [
     { from: "pain", exit: "next", to: "exercise" },
@@ -444,10 +449,12 @@ const SPRING_V3: FunnelDefinitionV2 = {
   nodes: {
     ...SPRING_V2.nodes,
     pain: {
-      type: "single_choice",
-      title: "What's hardest?",
-      options: [{ value: "calls", label: "Calls" }],
-      question: { key: "struggle" },
+      template: "single_choice",
+      content: {
+        heading: "What's hardest?",
+        options: [{ id: "calls", value: "calls", label: "Calls" }],
+        question: { key: "struggle" },
+      },
     },
   },
 };

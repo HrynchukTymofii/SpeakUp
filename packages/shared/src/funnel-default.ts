@@ -4,9 +4,9 @@ import type { FunnelDefinition } from "./funnel-definition.js";
 /**
  * The default SpeakUp web funnel (SPEC §15.2) as pure data. It lives here, not in apps/web, so
  * the web app (which renders it on /start and as the fallback for /f/main) and the database seed
- * (which stores it as the `main` funnel) use the same copy. Each step renders by `type` through
- * the component map in apps/web/funnel/steps/index.tsx; dynamic wording and options are names
- * resolved in apps/web/funnel/personalize.ts; `showIf` is a declarative rule.
+ * (which stores it as the `main` funnel) use the same copy. Each step becomes its screen template
+ * filled with this copy (`stepToNode`), drawn by apps/web/funnel/templates; dynamic wording and
+ * options are names resolved in apps/web/funnel/personalize.ts; `showIf` is a declarative rule.
  *
  * `satisfies` checks the shape at compile time; tests run the full schema (with its cross-field
  * checks), so the web bundle doesn't parse it at runtime.

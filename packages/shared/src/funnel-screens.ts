@@ -8,7 +8,7 @@ import {
 
 /**
  * The screens the funnel editor can add to a funnel (funnel builder part 4). Screens are code: a
- * developer adds a new one here (and, for a new type, its component in apps/web/funnel/steps).
+ * developer adds a new one here (and, for a new template, its renderer in apps/web/funnel/templates).
  * Admins only choose which of them a funnel shows and in what order. Today the library is every
  * screen of the bundled default funnel.
  */

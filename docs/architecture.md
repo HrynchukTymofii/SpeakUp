@@ -206,11 +206,15 @@ The step pages get the funnel they show from a `FunnelProvider` (`apps/web/funne
 its slug, the version played (`Funnel.version`), the graph (definition v2; a v1 list goes through
 `toV2()`) and base path. Each step page is a node (`<basePath>/<nodeId>`); the engine
 (`apps/web/funnel/engine.ts`) follows the edge of the exit the visitor took and keeps their path
-in the store for Back and the deep-link guard. `/start` passes the bundled
+in the store for Back and the deep-link guard. A node is a screen template filled with content
+(`packages/shared/src/funnel-templates.ts`): `FunnelScreen` (`apps/web/funnel/templates/`) merges
+the visitor's matching content variant into it and draws it with the template's renderer. The
+runtime, the editor's preview and the test run all draw screens this way. `/start` passes the bundled
 default funnel `main` (`packages/shared/src/funnel-default.ts`) and never calls the API for it.
 `/f/<slug>` loads the live definition once per visit in the server layout
 (`app/(product)/f/[slug]/layout.tsx` → `apps/web/funnel/load-funnel.ts`: `GET /v1/funnels/:slug`,
-3 s timeout, cached 60 s, validated by `FunnelResponseSchema`), so moving between steps neither
+3 s timeout, cached 60 s, validated by `FunnelResponseReadSchema`, which also upgrades phase-2
+typed nodes from an API not yet deployed), so moving between steps neither
 refetches it nor remounts the provider. An unknown or draft slug is a 404; any other API failure
 shows `app/(product)/f/error.tsx` (a mascot and "Try again", which refetches from the server). That
 boundary sits one level up because a segment's own error.tsx can't catch its layout's errors.

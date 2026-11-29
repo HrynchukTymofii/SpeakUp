@@ -490,7 +490,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (!stored.success || !graph) {
         throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} is no longer valid.`);
       }
-      if (!Object.values(graph.nodes).some((node) => node.type === "auth_gate")) {
+      if (!Object.values(graph.nodes).some((node) => node.template === "auth_gate")) {
         throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} has no sign-up screen.`);
       }
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FunnelDefinitionV2Schema } from "../funnel-graph.js";
+import { FunnelDefinitionV2Schema, ReadableFunnelDefinitionV2Schema } from "../funnel-graph.js";
 import { FunnelSlugSchema } from "../funnel.js";
 
 /** `Funnel.status` in the DB: only `live` funnels are served to visitors. */
@@ -19,6 +19,17 @@ export const FunnelResponseSchema = z.object({
   }),
 });
 export type FunnelResponse = z.infer<typeof FunnelResponseSchema>;
+
+/**
+ * The same response as the web app reads it: a graph whose nodes are still phase-2 (typed)
+ * screens, from an API not yet deployed or a cached response, is upgraded to template nodes.
+ * The API sends with FunnelResponseSchema (a preprocess can't be encoded).
+ */
+export const FunnelResponseReadSchema = z.object({
+  funnel: FunnelResponseSchema.shape.funnel.extend({
+    definition: ReadableFunnelDefinitionV2Schema,
+  }),
+});
 
 /**
  * GET /v1/funnels/:slug?version=N — an immutable published version (`FunnelVersion`), for a
