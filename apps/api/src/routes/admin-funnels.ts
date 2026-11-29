@@ -12,6 +12,7 @@ import {
   FunnelSlugSchema,
   FunnelWriteGuardSchema,
   missingScreens,
+  offeredPlanIds,
   PublishableFunnelDefinitionSchema,
   graphRuleIssues,
   RollbackFunnelBodySchema,
@@ -30,6 +31,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
 import { servableDefinition } from "../services/funnel-versions.js";
+import { plansByIds } from "../services/plans.js";
 
 const STATS_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -327,6 +329,23 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   }
 
   /**
+   * Visitors can only buy what's on sale: a paywall offering a plan that doesn't exist or was
+   * archived (issue #71) isn't published, nor rolled back to.
+   */
+  async function assertPlansOnSale(graph: FunnelDefinitionV2, what: string) {
+    const { ids } = offeredPlanIds(graph);
+    if (ids.length === 0) return;
+    const onSale = new Set((await plansByIds(db, ids)).map((plan) => plan.id));
+    if (ids.some((id) => !onSale.has(id))) {
+      throw new AppError(
+        409,
+        ErrorCode.WRONG_STATE,
+        `${what} offers a plan that isn't on sale any more. Pick its plans again.`,
+      );
+    }
+  }
+
+  /**
    * A live funnel's sessions pin `Funnel.version`, so its FunnelVersion row must exist. Publish and
    * createDraft write it; this heals a funnel stored without one (e.g. copied before they did).
    */
@@ -505,6 +524,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (!draft.success) {
         throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(stored));
       }
+      await assertPlansOnSale(toV2(draft.data), "Its paywall");
       // Publishes exactly the draft this admin saw (a v1 draft saved before graphs goes live as
       // the graph it plays as); two publishes at once bump the version once.
       const detail = await publishVersion(slug, request.body.expectedUpdatedAt, toV2(draft.data), {
@@ -575,6 +595,8 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
             : `Version ${version} has paths that don't reach a sign-up screen.`,
         );
       }
+
+      await assertPlansOnSale(graph, `Version ${version}'s paywall`);
 
       // Published as a graph, even when the old version was stored as a v1 list.
       const detail = await publishVersion(slug, expectedUpdatedAt, graph);

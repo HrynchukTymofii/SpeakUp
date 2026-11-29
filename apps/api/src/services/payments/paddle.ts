@@ -42,10 +42,32 @@ const STATUS: Record<PaddleSubscriptionData["status"], SubscriptionStatus> = {
 
 const CustomDataSchema = z.object({ userId: z.string().min(1) });
 
+/** Paddle's "not found" (a mistyped id): any other failure is thrown, not reported as missing. */
+const isNotFound = (err: unknown) =>
+  typeof err === "object" && err !== null && "code" in err && err.code === "not_found";
+
+type Period = { interval: "day" | "week" | "month" | "year"; frequency: number };
+
+/**
+ * What the plan catalog keeps of a Paddle price: how often it bills and its free trial. Null for
+ * a price that can't be sold as a plan: archived, or one-time (subscriptions only, brief §3.6b).
+ */
+export function priceTerms(price: {
+  status: string;
+  billingCycle: Period | null;
+  trialPeriod: Period | null;
+}): { billing: Period; trial: Period | null } | null {
+  if (price.status !== "active" || !price.billingCycle) return null;
+  const period = ({ interval, frequency }: Period) => ({ interval, frequency });
+  return {
+    billing: period(price.billingCycle),
+    trial: price.trialPeriod ? period(price.trialPeriod) : null,
+  };
+}
+
 export function createPaddleProvider(opts: {
   apiKey: string;
   webhookSecret: string;
-  priceIdProMonthly: string;
   environment: "sandbox" | "production";
 }): PaymentProvider {
   const paddle = new Paddle(opts.apiKey, {
@@ -55,13 +77,33 @@ export function createPaddleProvider(opts: {
   return {
     source: "paddle",
 
-    plans: () => [{ id: "pro_monthly", priceId: opts.priceIdProMonthly }],
-
-    createCheckout: (user) => ({
-      priceId: opts.priceIdProMonthly,
+    createCheckout: (user, sale) => ({
+      priceId: sale.priceId,
+      discountId: sale.discountId,
       customData: { userId: user.id },
       customerEmail: user.email,
     }),
+
+    async describePrice(priceId) {
+      let price;
+      try {
+        price = await paddle.prices.get(priceId);
+      } catch (err) {
+        if (isNotFound(err)) return null;
+        throw err;
+      }
+      return priceTerms(price);
+    },
+
+    async discountUsable(discountId) {
+      try {
+        const discount = await paddle.discounts.get(discountId);
+        return discount.status === "active" && discount.enabledForCheckout;
+      } catch (err) {
+        if (isNotFound(err)) return false;
+        throw err;
+      }
+    },
 
     async getPortalUrl({ providerCustomerId, providerSubscriptionId }) {
       const session = await paddle.customerPortalSessions.create(providerCustomerId, [
@@ -91,7 +133,7 @@ export function createPaddleProvider(opts: {
 
       const data = event.data as PaddleSubscriptionData;
       const custom = CustomDataSchema.safeParse(data.customData);
-      const priceIds = data.items.map((item) => item.price?.id);
+      const priceIds = data.items.flatMap((item) => (item.price ? [item.price.id] : []));
       return {
         kind: "subscription",
         ...base,
@@ -99,8 +141,7 @@ export function createPaddleProvider(opts: {
           providerSubscriptionId: data.id,
           providerCustomerId: data.customerId,
           userId: custom.success ? custom.data.userId : null,
-          // Only our Pro price grants Pro; anything else sold in the account doesn't.
-          plan: priceIds.includes(opts.priceIdProMonthly) ? "pro" : "free",
+          priceIds,
           status: STATUS[data.status],
           currentPeriodEnd: data.currentBillingPeriod
             ? new Date(data.currentBillingPeriod.endsAt)

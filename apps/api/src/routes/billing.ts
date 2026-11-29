@@ -1,5 +1,6 @@
 import type { DbClient } from "@speakup/db";
 import {
+  BillingPlansQuerySchema,
   BillingPlansResponseSchema,
   CheckoutBodySchema,
   CheckoutResponseSchema,
@@ -11,6 +12,7 @@ import { currentUser } from "../plugins/auth.js";
 import { AppError } from "../plugins/error-handler.js";
 import { getEntitlements, latestSubscription } from "../services/entitlements.js";
 import type { PaymentProvider } from "../services/payments/types.js";
+import { checkoutPlan, plansByIds, pricingPlans } from "../services/plans.js";
 
 /** Billing keys missing (local dev without Paddle): a clear 503 instead of a crash. */
 function requireProvider(payments: PaymentProvider | null): PaymentProvider {
@@ -20,16 +22,28 @@ function requireProvider(payments: PaymentProvider | null): PaymentProvider {
   return payments;
 }
 
-/** Public: the plans on sale (the pricing page previews localized prices with these ids). */
+/**
+ * Public: the plans on sale. /pricing gets its plans; a funnel paywall asks for its own (`?ids=`).
+ * Pages preview each price with Paddle.js, localized, so no price is hard-coded anywhere.
+ */
 export const billingPublicRoutes: FastifyPluginAsyncZod<{
+  db: DbClient;
   payments: PaymentProvider | null;
-}> = async (app, { payments }) => {
+  legacyPriceId: string;
+}> = async (app, { db, payments, legacyPriceId }) => {
   app.get(
     "/billing/plans",
-    { schema: { response: { 200: BillingPlansResponseSchema } } },
-    async () => ({
-      plans: requireProvider(payments).plans(),
-    }),
+    {
+      schema: {
+        querystring: BillingPlansQuerySchema,
+        response: { 200: BillingPlansResponseSchema },
+      },
+    },
+    async (request) => {
+      requireProvider(payments);
+      const { ids } = request.query;
+      return { plans: ids ? await plansByIds(db, ids) : await pricingPlans(db, legacyPriceId) };
+    },
   );
 };
 
@@ -38,11 +52,15 @@ export const billingRoutes: FastifyPluginAsyncZod<{
   db: DbClient;
   payments: PaymentProvider | null;
   limits: { free: number; pro: number };
-}> = async (app, { db, payments, limits }) => {
+  legacyPriceId: string;
+}> = async (app, { db, payments, limits, legacyPriceId }) => {
   /**
    * Data for Paddle.js to open the checkout. We don't grant anything here: the user becomes Pro
    * only when Paddle's webhook says the subscription is active (never trust the client's
    * "payment succeeded" redirect — SPEC §8).
+   *
+   * Only a plan offered to this user is sold (services/plans.ts `checkoutPlan`); the price and
+   * any intro discount come from the catalog, never from the client.
    */
   app.post(
     "/billing/checkout",
@@ -54,8 +72,19 @@ export const billingRoutes: FastifyPluginAsyncZod<{
       if (plan === "pro") {
         throw new AppError(409, ErrorCode.WRONG_STATE, "You already have SpeakUp Pro");
       }
-      request.log.info({ userId: user.id, plan: request.body.plan }, "checkout started");
-      return provider.createCheckout(user, request.body.plan);
+      const body = request.body;
+      // Web builds from before the catalog ask for "pro_monthly": the first /pricing plan.
+      const planId =
+        "planId" in body ? body.planId : (await pricingPlans(db, legacyPriceId))[0]?.id;
+      const sale = planId ? await checkoutPlan(db, user.id, planId, legacyPriceId) : null;
+      if (!sale) {
+        throw new AppError(404, ErrorCode.NOT_FOUND, "This plan isn't on sale");
+      }
+      request.log.info({ userId: user.id, planId: sale.id }, "checkout started");
+      return provider.createCheckout(user, {
+        priceId: sale.priceId,
+        discountId: sale.discountId,
+      });
     },
   );
 

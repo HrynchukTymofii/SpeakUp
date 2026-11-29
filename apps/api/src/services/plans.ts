@@ -1,0 +1,137 @@
+import type { DbClient } from "@speakup/db";
+import {
+  LEGACY_PLAN_ID,
+  offeredPlanIds,
+  type AdminPlan,
+  type BillingPeriod,
+  type PlanId,
+  type SellablePlan,
+} from "@speakup/shared";
+import { sessionDefinition } from "./funnel-versions.js";
+
+/*
+ * The plan catalog (issue #71, brief §3.6b): which Paddle prices are sold where. Prices, cycles
+ * and trials live in Paddle; this decides which plan a page offers and which a buyer may check
+ * out. With no plan on /pricing (or before the migration has run), the env price is sold as the
+ * plan `pro_monthly`, exactly as before the catalog.
+ */
+
+type Db = DbClient;
+
+export type PlanRow = {
+  id: string;
+  name: string;
+  label: string | null;
+  paddlePriceId: string;
+  paddleDiscountId: string | null;
+  billingInterval: string;
+  billingFrequency: number;
+  trialInterval: string | null;
+  trialFrequency: number | null;
+  showOnPricing: boolean;
+  pricingOrder: number;
+  archivedAt: Date | null;
+};
+
+/** Prisma's "table does not exist": the API is deployed but the catalog migration hasn't run. */
+export const isMissingTable = (err: unknown) =>
+  typeof err === "object" && err !== null && "code" in err && err.code === "P2021";
+
+/** Catalog rows, or none before the migration has run (the env price is sold meanwhile). */
+async function rows(db: Db, where: object, orderBy?: object): Promise<PlanRow[]> {
+  try {
+    return await db.billingPlan.findMany({ where, ...(orderBy && { orderBy }) });
+  } catch (err) {
+    if (isMissingTable(err)) return [];
+    throw err;
+  }
+}
+
+const period = (interval: string, frequency: number) => ({ interval, frequency }) as BillingPeriod;
+
+export function toSellable(row: PlanRow): SellablePlan {
+  return {
+    id: row.id,
+    name: row.name,
+    label: row.label,
+    priceId: row.paddlePriceId,
+    discountId: row.paddleDiscountId,
+  };
+}
+
+export function toAdminPlan(row: PlanRow): AdminPlan {
+  return {
+    ...toSellable(row),
+    billing: period(row.billingInterval, row.billingFrequency),
+    trial:
+      row.trialInterval && row.trialFrequency
+        ? period(row.trialInterval, row.trialFrequency)
+        : null,
+    showOnPricing: row.showOnPricing,
+    pricingOrder: row.pricingOrder,
+    archived: row.archivedAt !== null,
+  };
+}
+
+/** The plan sold before the catalog: the env price, monthly. */
+export const legacyPlan = (priceId: string): SellablePlan => ({
+  id: LEGACY_PLAN_ID,
+  name: "SpeakUp Pro",
+  label: null,
+  priceId,
+  discountId: null,
+});
+
+/** What /pricing (and a paywall without its own plans) sells, in order. */
+export async function pricingPlans(db: Db, legacyPriceId: string): Promise<SellablePlan[]> {
+  const shown = await rows(db, { showOnPricing: true, archivedAt: null }, [
+    { pricingOrder: "asc" },
+    { createdAt: "asc" },
+  ]);
+  return shown.length > 0 ? shown.map(toSellable) : [legacyPlan(legacyPriceId)];
+}
+
+/** The named plans that are on sale, in the order asked; unknown and archived ones left out. */
+export async function plansByIds(db: Db, ids: readonly PlanId[]): Promise<SellablePlan[]> {
+  const found = await rows(db, { id: { in: [...ids] }, archivedAt: null });
+  return ids.flatMap((id) => {
+    const row = found.find((r) => r.id === id);
+    return row ? [toSellable(row)] : [];
+  });
+}
+
+/**
+ * Every price whose subscription is Pro: every catalog plan's, archived ones included (their
+ * subscribers keep renewing at it), and the env price.
+ */
+export async function proPriceIds(db: Db, legacyPriceId: string): Promise<Set<string>> {
+  const all = await rows(db, {});
+  return new Set([legacyPriceId, ...all.map((row) => row.paddlePriceId)]);
+}
+
+/**
+ * The plan a signed-in user may check out: one on /pricing, or one offered by a paywall of the
+ * funnel version their (latest claimed) funnel session played. Null for any other plan, so a
+ * visitor can't buy a cheaper plan no page offered them.
+ */
+export async function checkoutPlan(
+  db: Db,
+  userId: string,
+  planId: PlanId,
+  legacyPriceId: string,
+): Promise<SellablePlan | null> {
+  const pricing = await pricingPlans(db, legacyPriceId);
+  const onPricing = pricing.find((plan) => plan.id === planId);
+  if (onPricing) return onPricing;
+
+  const session = await db.funnelSession.findFirst({
+    where: { userId, funnelId: { not: null } },
+    orderBy: { claimedAt: "desc" },
+    select: { funnelId: true, funnelVersion: true },
+  });
+  if (!session) return null;
+  const { ids } = offeredPlanIds(await sessionDefinition(db, session));
+  if (!ids.includes(planId)) return null;
+  const [plan] = await plansByIds(db, [planId]);
+  return plan ?? null;
+}
