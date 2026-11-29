@@ -49,3 +49,13 @@ export function planTerms({
   if (steps.length === 0) return { price, per, note: null };
   return { price, per, note: `${steps.join(", then ")}, then ${price} per ${per}` };
 }
+
+/**
+ * A catalog plan's schedule as the admin pages say it, from what Paddle said when it was saved:
+ * "Every week · 3 days free".
+ */
+export function scheduleText(billing: Period, trial: Period | null): string {
+  const every = `Every ${periodText(billing)}`;
+  if (!trial) return every;
+  return `${every} · ${periodText(trial).replace(/^(day|week|month|year)$/, "1 $1")} free`;
+}

@@ -2,6 +2,8 @@ import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   AdminScreensResponseSchema,
+  AdminPlanResponseSchema,
+  AdminPlansResponseSchema,
   AdminFunnelResponseSchema,
   AdminFunnelVersionsResponseSchema,
   AdminFunnelsResponseSchema,
@@ -23,6 +25,10 @@ import {
   type AdminFunnelDetailResponse,
   type AdminFunnelPresenceResponse,
   type AdminScreensResponse,
+  type AdminPlanResponse,
+  type AdminPlansResponse,
+  type CreatePlanBody,
+  type UpdatePlanBody,
   type AdminFunnelResponse,
   type AdminFunnelVersionsResponse,
   type EditableFunnelDefinition,
@@ -244,6 +250,25 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ version, expectedUpdatedAt }) },
       ),
+
+    // Plan catalog (admins only): what paywalls and /pricing sell.
+    getAdminPlans: (): Promise<AdminPlansResponse> =>
+      request("/v1/admin/plans", AdminPlansResponseSchema),
+    createPlan: (body: CreatePlanBody): Promise<AdminPlanResponse> =>
+      request("/v1/admin/plans", AdminPlanResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    updatePlan: (id: string, body: UpdatePlanBody): Promise<AdminPlanResponse> =>
+      request(`/v1/admin/plans/${encodeURIComponent(id)}`, AdminPlanResponseSchema, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    archivePlan: (id: string, archived: boolean): Promise<AdminPlanResponse> =>
+      request(`/v1/admin/plans/${encodeURIComponent(id)}/archive`, AdminPlanResponseSchema, {
+        method: "POST",
+        body: JSON.stringify({ archived }),
+      }),
 
     // Screen library: every funnel's screens, and the team's stars (answers are 204).
     getAdminScreens: (): Promise<AdminScreensResponse> =>

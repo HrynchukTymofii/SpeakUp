@@ -107,6 +107,9 @@ export function FunnelsView() {
           Each funnel has its own link for an ad or audience. Drafts aren’t visible to visitors.
           Numbers cover the last 30 days. Open “Edit screens” to change a funnel’s screens.
         </p>
+        <Link href="/admin/plans" className="link mt-2 inline-flex min-h-11 items-center font-bold">
+          Plans: what the paywalls sell
+        </Link>
       </div>
       <div role="group" aria-label="Show" className="flex gap-2">
         {(["funnels", "library"] as const).map((t) => (

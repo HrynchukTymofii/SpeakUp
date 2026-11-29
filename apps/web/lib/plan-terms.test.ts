@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planTerms, periodText } from "./plan-terms";
+import { periodText, planTerms, scheduleText } from "./plan-terms";
 
 const week = { interval: "week" as const, frequency: 1 };
 
@@ -53,5 +53,14 @@ describe("planTerms", () => {
       per: "week",
       note: null,
     });
+  });
+});
+
+describe("scheduleText", () => {
+  it("says how often a plan bills and its free trial", () => {
+    expect(scheduleText(week, null)).toBe("Every week");
+    expect(
+      scheduleText({ interval: "year", frequency: 1 }, { interval: "day", frequency: 7 }),
+    ).toBe("Every year · 7 days free");
   });
 });
