@@ -323,6 +323,11 @@ new screen there.
   admin saved meanwhile, Save, Publish and Discard are refused with "changed somewhere else";
   reload to see their version. A saved draft that no longer passes newer checks is flagged and
   can be discarded or replaced.
+- **Who has it open.** The editor tells other admins you have the funnel open: a heartbeat when
+  it loads, every 30 s and when the tab is shown again, and a leave when you go back to the list or
+  close the tab (a keepalive request on `pagehide`; a lost one expires after 75 s). Saving doesn't
+  count as leaving. Nothing is sent below 1024 px, where the editor isn't shown, or when the funnel
+  didn't load, and a failed heartbeat never shows anything here.
 - **Preview** shows the selected screen in a phone frame or a desktop browser frame (the
   **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
   progress bar and the funnel's column. The phone is laid out at a 390 × 844 viewport and scaled
