@@ -317,12 +317,17 @@ paywall); their content, their questions and where each answer leads are data th
 A funnel stored as a v1 list (from before graphs) opens as the chain it plays as and is saved as
 a graph.
 
-- **Layout.** The editor fills the window below the admin header and the page doesn't scroll. On
-  top: "All funnels", the funnel's name, its address, status and the version visitors see, and the
-  actions (**Try it**, **Add screens**, **Versions**, **Undo unsaved changes** / **Discard
-  changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the
-  **canvas** (most of the width) and the pinned **preview** on the right. There is no side panel:
-  screens are edited in a pop-up.
+- **Layout.** From 1024 px the editor is the whole window, over the admin header, and the page
+  doesn't scroll: the **board** (the canvas) and the **preview** on the right. There is no header
+  bar. Floating over the board's top-left corner, in small text: **All funnels**, the funnel's
+  name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
+  **Save** (while there are unsaved changes; "Save draft" to screen readers) or **Publish**
+  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **Add
+  screen**, and **Undo unsaved changes** / **Discard changes**. The status line, the discard
+  question, errors and a folded **Missing screens** note sit under them. The problems list and
+  **Add union** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
+  the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
+  the funnel open is shown on the funnel list (the editor sends the heartbeat, below).
 - **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
   showing its real template, a wire handle per option and per Continue, drag (or Enter on two
   handles) to connect, Delete to remove, groups, and the problems marked in red with an **N
@@ -365,7 +370,7 @@ a graph.
   or paywall yet, a screen nothing leads to yet, an exit not connected yet, even a loop or an order
   rule broken on some path (those are "Fix to publish"). Only a draft whose structure is broken
   ("Fix to save": a field the schema refuses, a question key asked twice, no start) isn't sent:
-  "Can't save yet: fix the problems marked “Fix to save” on the canvas first." The inspector
+  "Can't save yet: fix the problems marked “Fix to save” on the board first." The inspector
   never commits such a field, so in practice that's rare. Visitors keep seeing the published
   version until **Publish to visitors**, which bumps the version. Publish checks the saved draft
   first. Without a sign-up screen a pop-up says "You forgot to add a sign-up screen. You can't
@@ -388,7 +393,10 @@ a graph.
   shown, or when the funnel didn't load, and a failed heartbeat never shows anything here. A `403`
   stops the heartbeat; a `404` (an API not yet deployed with presence) doesn't, so it starts
   working once the API catches up.
-- **Preview** shows the selected screen (else the first) of the graph being edited, unsaved
+- **Preview** (hidden and shown again with the arrow tab on its left edge, which stays at the
+  board's right edge while it's hidden; the choice is remembered in this browser,
+  `preview-shown.ts`, and the server render always shows it so hydration agrees) shows the
+  selected screen (else the first) of the graph being edited, unsaved
   changes included, through its template, in a phone frame or a desktop browser frame (the
   **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
   progress bar (as on the shortest path from the start) and the funnel's column. The phone is laid

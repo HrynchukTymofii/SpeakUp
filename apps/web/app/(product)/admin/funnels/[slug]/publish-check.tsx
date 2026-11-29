@@ -19,12 +19,13 @@ export function MissingScreens({ definition }: { definition: FunnelDefinitionV2 
   const missing = missingScreens(definition);
   if (missing.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card-2 p-4 text-sm">
-      <p className="flex items-center gap-2 font-bold">
-        <Icon name="question" className="size-4" />
+    // Folded by default: a note floating over the board, opened when wanted.
+    <details className="max-w-sm rounded-xl border border-line bg-card px-3 py-2 text-xs shadow-soft-sm">
+      <summary className="flex min-h-7 cursor-pointer items-center gap-1.5 font-bold">
+        <Icon name="question" className="size-3.5" />
         Missing screens
-      </p>
-      <ul className="flex flex-col gap-2">
+      </summary>
+      <ul className="mt-1 flex flex-col gap-2">
         {missing.map(({ type, required, message }) => (
           <li key={type} className="flex flex-col gap-0.5">
             <span className="font-bold">
@@ -37,7 +38,7 @@ export function MissingScreens({ definition }: { definition: FunnelDefinitionV2 
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }
 

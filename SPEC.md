@@ -335,12 +335,12 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   can save to the fixed app fields. Admins (`ADMIN_CLERK_USER_IDS`) list funnels with
   30-day numbers, take them live or offline, duplicate one into a draft at `/admin/funnels`, and
   create funnels (they start empty and save empty), and build them as a graph at
-  `/admin/funnels/<slug>`: a board of screens, each drawn as a small phone of its real template,
+  `/admin/funnels/<slug>`: a full-window board of screens, each drawn as a small phone of its real template,
   and the wires from each option and Continue to the screen (or the variation of it) they lead
   to, variation stacks, union nodes wired from earlier options (validation on the board,
   collapsible branch groups), each screen's content, questions, "Saves to" mapping,
   routing and variations in an edit pop-up, screens added from blank templates or the default
-  funnel's, and a phone or desktop preview of the selected screen; saved as a v2 draft and
+  funnel's, and a phone or desktop preview of the selected screen that can be hidden; saved as a v2 draft and
   published, with the version history and rollback. They try a funnel end to end at `/admin/funnels/<slug>/try`. The funnel cards show
   "who's editing" (admins with that funnel open in the editor, refreshed every 15 s); it warns, it
   doesn't lock. Publishing needs a sign-up screen on every path (the editor and the API both

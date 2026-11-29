@@ -36,6 +36,8 @@ const PATHS = {
   retry: "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4",
   check: "M5 12.5 10 17.5 19 7",
   refresh: "M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4",
+  chevronLeft: "M15 6l-6 6 6 6",
+  chevronRight: "M9 6l6 6-6 6",
   arrowLeft: "M19 12H5m6-6-6 6 6 6",
   arrowUp: "M12 19V5m-6 6 6-6 6 6",
   arrowDown: "M12 5v14m-6-6 6 6 6-6",

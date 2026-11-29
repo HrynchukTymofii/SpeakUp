@@ -308,7 +308,7 @@ describe("FunnelEditor", () => {
     expect(screen.queryByRole("button", { name: "Save draft" })).not.toBeInTheDocument();
 
     await select(NAME.goal);
-    await userEvent.click(screen.getByRole("button", { name: "Add screens" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add screen" }));
     await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
@@ -338,7 +338,7 @@ describe("FunnelEditor", () => {
     renderEditor();
     await screen.findByRole("heading", { level: 1, name: "Spring" });
     // Nothing selected: the new screen is on its own, and nothing leads to it.
-    await userEvent.click(screen.getByRole("button", { name: "Add screens" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add screen" }));
     await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
     // Marked as something to fix before publishing, not before saving.
     expect(
@@ -596,6 +596,30 @@ describe("FunnelEditor", () => {
 });
 
 describe("FunnelEditor preview panel", () => {
+  it("hides and shows the preview with the tab on its edge, and remembers it", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    const { unmount } = renderEditor();
+    await previewPanel();
+    const hide = screen.getByRole("button", { name: "Hide preview" });
+    expect(hide).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(hide);
+    expect(screen.queryByRole("heading", { name: "Preview" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "Resize preview" })).not.toBeInTheDocument();
+    const show = screen.getByRole("button", { name: "Show preview" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    expect(show).toHaveFocus();
+    expect(localStorage.getItem("speakup.funnel-preview-shown")).toBe("false");
+
+    // Opened again later: still hidden.
+    unmount();
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    expect(screen.getByRole("button", { name: "Show preview" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show preview" }));
+    expect(await previewPanel()).toBeInTheDocument();
+    expect(localStorage.getItem("speakup.funnel-preview-shown")).toBe("true");
+  });
+
   it("switches the preview to desktop and remembers it for the test run too", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     renderEditor();
@@ -713,31 +737,36 @@ describe("FunnelEditor preview panel", () => {
     expect(splitter).toHaveAttribute("aria-valuenow", "516");
   });
 
-  it("puts the title and actions above the row of canvas and preview", async () => {
-    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+  it("floats the funnel's name and small actions over the board, with no header bar", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time"), graph("goal", "time")));
     renderEditor();
     const title = await screen.findByRole("heading", { level: 1, name: "Spring" });
-    const panel = await previewPanel();
-    const row = panel.parentElement as HTMLElement;
-    expect(row).not.toContainElement(title);
-    expect(row).not.toContainElement(screen.getByRole("link", { name: "Try it" }));
-    expect(row).toContainElement(screen.getByRole("application", { name: "Funnel canvas" }));
-    expect(row).toContainElement(screen.getByRole("separator", { name: "Resize preview" }));
+    const board = screen.getByRole("region", { name: "Funnel graph" });
+    const actions = screen.getByRole("group", { name: "Funnel actions" });
+    // Over the board, top left: the name, status and version, and the actions next to them.
+    expect(board).toContainElement(title);
+    expect(board).toContainElement(actions);
+    expect(board).toContainElement(screen.getByText(/Live · visitors see version 2/));
+    for (const name of ["Publish to visitors", "Versions", "Add screen"]) {
+      expect(within(actions).getByRole("button", { name })).toHaveClass("btn-sm");
+    }
+    expect(within(actions).getByRole("link", { name: "Try it" })).toHaveClass("btn-sm");
+    expect(screen.getByRole("link", { name: "All funnels" })).toBeInTheDocument();
+    // The preview isn't on the board.
+    expect(board).not.toContainElement(await previewPanel());
   });
 
-  it("fills the window below the admin header, so nothing scrolls the page", async () => {
+  it("fills the whole window with the board and the preview, so nothing scrolls the page", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const page = await AdminFunnelEditorPage({ params: Promise.resolve({ slug: "spring" }) });
     const { container } = render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
     const panel = await previewPanel();
-    // jsdom has no layout: the classes must agree. 57 px of header, then `pt-8` (2rem) above the
-    // editor and `lg:pb-4` (1rem) below it.
-    expect(container.querySelector("main")).toHaveClass("pt-8", "lg:pb-4");
+    // jsdom has no layout: the classes must agree. From lg up the editor covers the window.
     const editor = container.querySelector("[data-editor]");
-    expect(editor).toHaveClass("lg:h-[calc(100dvh-57px-env(safe-area-inset-top)-3rem)]");
-    // The row takes what's left and doesn't grow past it; the preview fills its height.
-    expect(panel.parentElement).toHaveClass("min-h-0", "flex-1");
+    expect(editor).toHaveClass("lg:fixed", "lg:inset-0", "bg-page");
+    // The preview fills the editor's height.
+    expect(panel).toHaveClass("h-full");
   });
 
   it("shows a computer-only screen instead of the editor below 1024 px", async () => {
@@ -815,9 +844,9 @@ describe("FunnelEditor preview panel, as its row resizes", () => {
     globalThis.ResizeObserver = original;
   });
 
-  /** The row holding the canvas, the side panel, the splitter and the preview. */
+  /** The row holding the board, the splitter and the preview. */
   function row(): HTMLElement {
-    const el = screen.getByRole("separator", { name: "Resize preview" }).parentElement;
+    const el = screen.getByRole("region", { name: "Funnel graph" }).parentElement;
     if (!el) throw new Error("no row");
     return el;
   }

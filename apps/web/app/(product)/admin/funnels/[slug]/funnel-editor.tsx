@@ -38,6 +38,7 @@ import { FunnelCanvas } from "./graph/funnel-canvas";
 import { ScreenDialog } from "./graph/screen-dialog";
 import { TemplatePicker, blankNode, insertAfter } from "./graph/template-picker";
 import { useFunnelPreviewDevice } from "./preview-device";
+import { usePreviewShown } from "./preview-shown";
 import { usePreviewWidth } from "./preview-width";
 import { useEditorFits, useFunnelPresence } from "./presence";
 import { MissingScreens, usePublishGate } from "./publish-check";
@@ -47,6 +48,11 @@ import { VersionHistory, versionsKey } from "./version-history";
 
 /** 44 px tap targets for every control here (design-system.md). */
 const SMALL_BUTTON = "btn btn-sm min-h-11";
+/**
+ * The actions floating over the board: small, so the board keeps the room (the editor is for a
+ * computer with a pointer, from 1024 px).
+ */
+const HUD_BUTTON = "btn btn-sm min-h-9 px-3 text-xs";
 
 const detailKey = (slug: string) => ["admin-funnel", slug];
 
@@ -59,11 +65,11 @@ function errorText(error: unknown): string {
 type Modal = "add" | "versions";
 
 /**
- * The editor fills the window below the admin header: the page's `pt-8` (2rem) above it and
- * `lg:pb-4` (1rem) below it (page.tsx) are the 3rem taken off; change them together. The page
- * itself never scrolls, so the canvas and the preview stay put, each scrolling inside itself.
+ * From `lg` up the editor is the whole window, over the admin header: the board and the preview,
+ * with no header bar. The page itself never scrolls; the board pans and the preview scrolls
+ * inside itself.
  */
-const EDITOR_HEIGHT = "lg:h-[calc(100dvh-57px-env(safe-area-inset-top)-3rem)]";
+const EDITOR_WINDOW = "lg:fixed lg:inset-0 lg:z-40 lg:flex";
 
 /**
  * Funnel editor (funnel builder phase 4, brief §3.6): the funnel as a graph. The board edits the
@@ -101,7 +107,7 @@ export function FunnelEditor({ slug }: { slug: string }) {
        * loaded. CSS decides, so the server render is already right (no flash on hydration), and
        * `display: none` keeps the hidden editor out of the tab order.
        */}
-      <div data-editor className={`hidden flex-col gap-4 lg:flex ${EDITOR_HEIGHT}`}>
+      <div data-editor className={`hidden flex-col bg-page ${EDITOR_WINDOW}`}>
         {detail.isPending ? (
           <p className="text-muted">Loading…</p>
         ) : detail.isError ? (
@@ -361,109 +367,112 @@ function Editor({
     onSelect: select,
   };
 
-  // FunnelEditor's wrapper hides it below `lg`. The title and actions on top, then the row of
-  // board and preview filling the rest of the window.
+  // FunnelEditor's wrapper hides it below `lg` and makes it the whole window from there: the board,
+  // with the funnel's name and actions floating over its top-left corner, and the preview.
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-8 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Link
-            href="/admin/funnels"
-            onClick={confirmLeave}
-            className="link -my-3 inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-bold"
-          >
-            <Icon name="arrowLeft" className="size-4" />
-            All funnels
-          </Link>
-          <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] break-words">
-            {funnel.name}
-          </h1>
-          <p className="text-sm text-muted">
-            /f/{funnel.slug} · {funnel.status === "live" ? "Live" : "Draft"} · visitors see version{" "}
-            {funnel.version}
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-col items-end gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-3">
+    <div ref={setRow} className="flex min-h-0 w-full flex-1">
+      <section aria-label="Funnel graph" className="relative min-w-0 flex-1">
+        <FunnelCanvas {...graphProps} slug={funnel.slug} onOpen={setEditing} />
+        <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-24rem)] flex-col items-start gap-1.5">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl bg-page/85 py-1 pr-1 pl-2 backdrop-blur-sm">
             <Link
-              href={`/admin/funnels/${funnel.slug}/try`}
+              href="/admin/funnels"
               onClick={confirmLeave}
-              aria-describedby={`${ids}-status`}
-              className={`${SMALL_BUTTON} btn-secondary`}
+              className="link inline-flex min-h-9 items-center gap-1 text-xs font-bold"
             >
-              Try it
+              <Icon name="arrowLeft" className="size-3.5" />
+              All funnels
             </Link>
-            <button
-              type="button"
-              className={`${SMALL_BUTTON} btn-secondary`}
-              onClick={() => setModal("add")}
-            >
-              <Icon name="plus" className="size-4" />
-              Add screens
-            </button>
-            <button
-              type="button"
-              className={`${SMALL_BUTTON} btn-secondary`}
-              onClick={() => setModal("versions")}
-            >
-              Versions
-            </button>
-            {dirty && (
+            <div className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted">
+              <h1 className="truncate text-sm font-bold text-ink">{funnel.name}</h1>
+              <span className="whitespace-nowrap">
+                /f/{funnel.slug} · {funnel.status === "live" ? "Live" : "Draft"} · visitors see
+                version {funnel.version}
+              </span>
+            </div>
+            <div role="group" aria-label="Funnel actions" className="flex flex-wrap gap-1.5">
+              {dirty && (
+                <button
+                  type="button"
+                  aria-label="Save draft"
+                  className={`${HUD_BUTTON} btn-primary`}
+                  disabled={busy}
+                  onClick={requestSave}
+                >
+                  Save
+                </button>
+              )}
+              {!dirty && detail.draft && (
+                <button
+                  ref={registerKey(PUBLISH)}
+                  type="button"
+                  aria-label="Publish to visitors"
+                  className={`${HUD_BUTTON} btn-primary`}
+                  disabled={busy}
+                  onClick={requestPublish}
+                >
+                  Publish
+                </button>
+              )}
+              <Link
+                href={`/admin/funnels/${funnel.slug}/try`}
+                onClick={confirmLeave}
+                aria-describedby={`${ids}-status`}
+                className={`${HUD_BUTTON} btn-secondary`}
+              >
+                Try it
+              </Link>
               <button
                 type="button"
-                className={`${SMALL_BUTTON} btn-secondary`}
-                disabled={busy}
-                onClick={() => {
-                  setDefinition(saved);
-                  setRefusedSave(null);
-                  focusNext(STATUS);
-                  setAnnouncement("Unsaved changes undone.");
-                }}
+                className={`${HUD_BUTTON} btn-secondary`}
+                onClick={() => setModal("versions")}
               >
-                Undo unsaved changes
+                Versions
               </button>
-            )}
-            {!dirty && funnel.hasDraft && !confirmDiscard && (
-              <button
-                ref={registerKey(DISCARD)}
-                type="button"
-                className={`${SMALL_BUTTON} btn-secondary`}
-                disabled={busy}
-                onClick={() => {
-                  setConfirmDiscard(true);
-                  focusNext(CONFIRM_DISCARD);
-                }}
-              >
-                Discard changes
-              </button>
-            )}
-            {dirty && (
               <button
                 type="button"
-                className={`${SMALL_BUTTON} btn-primary`}
-                disabled={busy}
-                onClick={requestSave}
+                className={`${HUD_BUTTON} btn-secondary`}
+                onClick={() => setModal("add")}
               >
-                Save draft
+                <Icon name="plus" className="size-3.5" />
+                Add screen
               </button>
-            )}
-            {!dirty && detail.draft && (
-              <button
-                ref={registerKey(PUBLISH)}
-                type="button"
-                className={`${SMALL_BUTTON} btn-primary`}
-                disabled={busy}
-                onClick={requestPublish}
-              >
-                Publish to visitors
-              </button>
-            )}
+              {dirty && (
+                <button
+                  type="button"
+                  className={`${HUD_BUTTON} btn-secondary`}
+                  disabled={busy}
+                  onClick={() => {
+                    setDefinition(saved);
+                    setRefusedSave(null);
+                    focusNext(STATUS);
+                    setAnnouncement("Unsaved changes undone.");
+                  }}
+                >
+                  Undo unsaved changes
+                </button>
+              )}
+              {!dirty && funnel.hasDraft && !confirmDiscard && (
+                <button
+                  ref={registerKey(DISCARD)}
+                  type="button"
+                  className={`${HUD_BUTTON} btn-secondary`}
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmDiscard(true);
+                    focusNext(CONFIRM_DISCARD);
+                  }}
+                >
+                  Discard changes
+                </button>
+              )}
+            </div>
           </div>
           <p
             ref={registerKey(STATUS)}
             id={`${ids}-status`}
             tabIndex={-1}
-            className="text-right text-sm text-muted"
+            className="pointer-events-auto rounded-lg bg-page/85 px-2 text-xs text-muted"
           >
             {dirty
               ? "You have unsaved changes. Try it uses the saved screens."
@@ -475,17 +484,17 @@ function Editor({
           </p>
           {confirmDiscard && (
             <div
-              className="flex flex-wrap items-center justify-end gap-3"
+              className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl bg-card p-2 shadow-soft-sm"
               role="group"
               aria-label="Discard"
             >
-              <p className="text-sm font-medium">
+              <p className="px-1 text-xs font-medium">
                 Throw away the saved changes and go back to version {funnel.version}?
               </p>
               <button
                 ref={registerKey(CONFIRM_DISCARD)}
                 type="button"
-                className={`${SMALL_BUTTON} btn-primary`}
+                className={`${HUD_BUTTON} btn-primary`}
                 disabled={busy}
                 onClick={() => discard.mutate()}
               >
@@ -493,7 +502,7 @@ function Editor({
               </button>
               <button
                 type="button"
-                className={`${SMALL_BUTTON} btn-secondary`}
+                className={`${HUD_BUTTON} btn-secondary`}
                 onClick={() => {
                   setConfirmDiscard(false);
                   focusNext(DISCARD);
@@ -504,29 +513,28 @@ function Editor({
             </div>
           )}
           {refusedSave === definition && (
-            <p role="alert" className="text-right text-sm font-medium text-danger">
-              Can’t save yet: fix the problems marked “Fix to save” on the canvas first.
+            <p
+              role="alert"
+              className="pointer-events-auto rounded-lg bg-card px-2 py-1 text-xs font-medium text-danger shadow-soft-sm"
+            >
+              Can’t save yet: fix the problems marked “Fix to save” on the board first.
             </p>
           )}
           {failed && (
-            <p role="alert" className="text-right text-sm font-medium text-danger">
+            <p
+              role="alert"
+              className="pointer-events-auto rounded-lg bg-card px-2 py-1 text-xs font-medium text-danger shadow-soft-sm"
+            >
               {errorText(failed)}
             </p>
           )}
+          <div className="pointer-events-auto">
+            <MissingScreens definition={definition} />
+          </div>
         </div>
-      </div>
-      <MissingScreens definition={definition} />
-
-      <div ref={setRow} className="flex min-h-0 flex-1">
-        <section
-          aria-label="Funnel graph"
-          className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-line"
-        >
-          <FunnelCanvas {...graphProps} slug={funnel.slug} onOpen={setEditing} />
-        </section>
-        {/* Shown even with nothing to preview, so the canvas keeps its width as screens come and go. */}
-        <PreviewPanel row={row} slug={funnel.slug} definition={definition} nodeId={shown} />
-      </div>
+      </section>
+      {/* Shown even with nothing to preview, so the board keeps its width as screens come and go. */}
+      <PreviewPanel row={row} slug={funnel.slug} definition={definition} nodeId={shown} />
       {/*
        * Painted from <body>, outside FunnelEditor's `hidden lg:flex` wrapper: if the window
        * shrank below lg while it's open, a modal inside it would vanish and leave the page inert.
@@ -685,6 +693,8 @@ function PreviewPanel({
 }) {
   const ids = useId();
   const [device, setDevice] = useFunnelPreviewDevice();
+  // Hidden with the arrow tab on its edge, and remembered (preview-shown.ts).
+  const [open, setOpen] = usePreviewShown();
   const { width: savedWidth, min, max, clamp, setWidth } = usePreviewWidth(row);
   // The drag under way; `width` is its latest width, read when it ends (a render may not have
   // happened since the last pointermove, so the state below can lag).
@@ -763,60 +773,76 @@ function PreviewPanel({
   };
 
   return (
-    <>
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize preview"
-        aria-controls={`${ids}-panel`}
-        aria-valuenow={width}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        tabIndex={0}
-        onKeyDown={onKeyDown}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onLostPointerCapture={endDrag}
-        // A 24 px hit area around a 1 px line; touch-none so a touch drag resizes, not scrolls.
-        className="group mx-2 flex w-6 shrink-0 cursor-col-resize touch-none justify-center rounded-full"
+    <div className="relative flex h-full shrink-0 bg-card">
+      {/* Over the board's right edge, so it stays reachable while the preview is hidden. */}
+      <button
+        type="button"
+        aria-label={open ? "Hide preview" : "Show preview"}
+        title={open ? "Hide preview" : "Show preview"}
+        aria-expanded={open}
+        aria-controls={open ? `${ids}-panel` : undefined}
+        onClick={() => setOpen(!open)}
+        className="absolute top-1/2 right-full z-10 flex h-14 w-6 -translate-y-1/2 items-center justify-center rounded-l-xl border border-r-0 border-line bg-card text-ink shadow-soft-sm hover:bg-card-2"
       >
-        <div
-          className={`h-full w-px group-hover:bg-ink group-focus-visible:bg-ink ${dragging ? "bg-ink" : "bg-line-2"}`}
-        />
-      </div>
-      <section
-        id={`${ids}-panel`}
-        aria-labelledby={`${ids}-heading`}
-        style={{ width }}
-        className="flex shrink-0 flex-col gap-3"
-      >
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id={`${ids}-heading`} className="text-xl font-bold tracking-[-0.01em]">
-              Preview
-            </h2>
-            <DeviceSwitch device={device} onChange={setDevice} className="flex gap-1" />
-          </div>
-          <p className="text-sm text-muted">Sample answers. Nothing is saved or sent.</p>
-        </div>
-        <div className="min-h-0 flex-1">
-          {nodeId !== null ? (
-            <ScreenPreview
-              slug={slug}
-              definition={definition}
-              nodeId={nodeId}
-              device={device}
-              fitHeight
+        <Icon name={open ? "chevronRight" : "chevronLeft"} className="size-4" strokeWidth={2.4} />
+      </button>
+      {open && (
+        <>
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize preview"
+            aria-controls={`${ids}-panel`}
+            aria-valuenow={width}
+            aria-valuemin={min}
+            aria-valuemax={max}
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+            // A 24 px hit area around a 1 px line; touch-none so a touch drag resizes, not scrolls.
+            className="group mx-2 flex w-6 shrink-0 cursor-col-resize touch-none justify-center rounded-full"
+          >
+            <div
+              className={`h-full w-px group-hover:bg-ink group-focus-visible:bg-ink ${dragging ? "bg-ink" : "bg-line-2"}`}
             />
-          ) : (
-            <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-line-2 p-6 text-center">
-              <p className="text-sm text-muted">Add a screen to preview it here.</p>
+          </div>
+          <section
+            id={`${ids}-panel`}
+            aria-labelledby={`${ids}-heading`}
+            style={{ width }}
+            className="flex h-full shrink-0 flex-col gap-3 py-4 pr-4"
+          >
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id={`${ids}-heading`} className="text-xl font-bold tracking-[-0.01em]">
+                  Preview
+                </h2>
+                <DeviceSwitch device={device} onChange={setDevice} className="flex gap-1" />
+              </div>
+              <p className="text-sm text-muted">Sample answers. Nothing is saved or sent.</p>
             </div>
-          )}
-        </div>
-      </section>
-    </>
+            <div className="min-h-0 flex-1">
+              {nodeId !== null ? (
+                <ScreenPreview
+                  slug={slug}
+                  definition={definition}
+                  nodeId={nodeId}
+                  device={device}
+                  fitHeight
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-line-2 p-6 text-center">
+                  <p className="text-sm text-muted">Add a screen to preview it here.</p>
+                </div>
+              )}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
   );
 }

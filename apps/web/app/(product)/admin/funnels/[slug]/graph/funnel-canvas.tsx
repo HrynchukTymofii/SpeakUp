@@ -422,12 +422,11 @@ export function FunnelCanvas({
           <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
           <Controls showInteractive={false} />
           <MiniMap pannable zoomable ariaLabel="Funnel overview" />
-          {nodes.length > 0 && (
-            <Panel position="top-left">
+          {/* Top right: the page floats the funnel's name and actions over the top left. */}
+          <Panel position="top-right" className="flex flex-wrap items-start justify-end gap-2">
+            {nodes.length > 0 && (
               <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
-            </Panel>
-          )}
-          <Panel position="top-right" className="flex gap-2">
+            )}
             {screensPicked.length > 1 && (
               <button
                 type="button"
@@ -643,7 +642,7 @@ function ProblemPanel({
     });
   };
   return (
-    <div className="flex w-80 flex-col gap-2">
+    <div className="flex w-80 flex-col items-end gap-2">
       <button
         type="button"
         aria-expanded={open}
