@@ -67,9 +67,11 @@ state is kept in the browser so a reload resumes where the visitor left off. The
 Each screen is a template (question, multiple choice, slider, statement, video, plan loader, and
 the fixed microphone, recording, sign-up, results, plan and paywall screens) filled with content:
 its heading and copy, an optional mascot mood or image, its options and button label. The look
-comes from the template, so every funnel stays on the design system. A screen can have **content
-variants**: other copy for visitors whose earlier answers match a rule (for example a different
-heading for people who want to pitch). A multiple-choice screen either just continues, or **routes
+comes from the template, so every funnel stays on the design system. A screen can have **variations**:
+other copy for some visitors (for example a different heading for people who want to pitch). A
+visitor sees the variation the option they picked is wired to, else the one a **union** of options
+they all picked earlier points at (the union with the most options wins), else one whose rule their
+answers match, else the screen's default. A multiple-choice screen either just continues, or **routes
 by the pick** (the first rule naming any picked option decides the next screen, otherwise "else").
 `/start` always renders that bundled definition. `/f/<slug>` renders the live `Funnel` row with
 that slug from the database (seeded: `main`); `/f/main` falls back to the bundled copy when the API

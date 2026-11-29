@@ -181,7 +181,7 @@ describe("content variants", () => {
     edges: [{ from: "pick-goal", exit: "next", to: "tip" }],
   };
 
-  function renderTip(goal: string) {
+  function renderTip(goal: string, definition = withVariant) {
     useFunnelStore.setState({
       funnelSlug: "test",
       funnelVersion: 4,
@@ -190,7 +190,7 @@ describe("content variants", () => {
     });
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <FunnelProvider slug="test" version={4} definition={withVariant} basePath="/f/test">
+        <FunnelProvider slug="test" version={4} definition={definition} basePath="/f/test">
           <FunnelShell stepId="tip" />
         </FunnelProvider>
       </QueryClientProvider>,
@@ -207,6 +207,33 @@ describe("content variants", () => {
       step: "tip",
       index: 1,
       variant_id: "pitchers",
+    });
+  });
+
+  it("shows the variation the visitor's wire points at, over a matching rule", async () => {
+    const tip = withVariant.nodes.tip;
+    if (!tip || tip.template !== "statement") throw new Error("fixture");
+    renderTip("pitching", {
+      ...withVariant,
+      nodes: {
+        ...withVariant.nodes,
+        tip: {
+          ...tip,
+          variants: [
+            ...(tip.variants ?? []),
+            { id: "wired", content: { heading: "Straight from the wire" } },
+          ],
+        },
+      },
+      edges: [{ from: "pick-goal", exit: "next", to: "tip", variant: "wired" }],
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Straight from the wire" }),
+    ).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith("funnel_step_viewed", {
+      step: "tip",
+      index: 1,
+      variant_id: "wired",
     });
   });
 

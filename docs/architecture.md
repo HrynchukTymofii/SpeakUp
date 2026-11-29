@@ -208,7 +208,8 @@ its slug, the version played (`Funnel.version`), the graph (definition v2; a v1 
 (`apps/web/funnel/engine.ts`) follows the edge of the exit the visitor took and keeps their path
 in the store for Back and the deep-link guard. A node is a screen template filled with content
 (`packages/shared/src/funnel-templates.ts`): `FunnelScreen` (`apps/web/funnel/templates/`) merges
-the visitor's matching content variant into it and draws it with the template's renderer. The
+the visitor's variation into it (`pickVariant`: the wire they came through, a union of options they
+picked, a rule, else the default) and draws it with the template's renderer. The
 runtime, the editor's preview and the test run all draw screens this way. `/start` passes the bundled
 default funnel `main` (`packages/shared/src/funnel-default.ts`) and never calls the API for it.
 `/f/<slug>` loads the live definition once per visit in the server layout
