@@ -409,6 +409,16 @@ and the selected screen, and reports every edit as a new definition through the 
   rest. Switching either kind of routing on or off keeps the new exits leading where the screen
   led. A loader's yes/no questions are listed with their text and when they're asked (% loaded),
   and can be added or removed.
+- **`VariantsEditor`**: the selected screen's content variants, other copy for visitors whose
+  earlier answers match a rule (the first that matches is shown). Each has an id (it's in
+  analytics), a rule built from conditions that must all hold (an app field saved by a screen
+  leading here; is / is not, includes for lists, is answered / isn't answered; a value from the
+  field's own list), and **Change …** switches for the slots a variant may change (copy and looks,
+  never options, questions or timing), each starting from the screen's own copy. A rule more
+  complex than the builder draws (any, not, nesting) is kept as written, with **Replace with a
+  simple rule**. **Preview** shows a variant in the page's preview (`previewVariant` /
+  `onPreviewVariant`). A screen whose copy is built in has no variants; one with no earlier
+  question that saves an answer can't add any yet.
 
 ### Test run (`/admin/funnels/<slug>/try`)
 

@@ -37,11 +37,11 @@ import { FIELD_NAMES } from "./templates";
 type Kind = "single" | "multi" | "number";
 
 const MULTI_FIELDS: readonly FunnelAnswerKey[] = MultiAnswerKeySchema.options;
-const kindOfField = (field: FunnelAnswerKey): Kind =>
+export const kindOfField = (field: FunnelAnswerKey): Kind =>
   MULTI_FIELDS.includes(field) ? "multi" : field === "self-rating" ? "number" : "single";
 
 /** The values each app field holds (FunnelAnswers), with their labels; the slider's is a number. */
-const FIELD_VALUES: Record<FunnelAnswerKey, readonly FunnelOption[]> = {
+export const FIELD_VALUES: Record<FunnelAnswerKey, readonly FunnelOption[]> = {
   goal: FUNNEL_OPTIONS.goal,
   situations: FUNNEL_OPTIONS.situations,
   language: FUNNEL_OPTIONS.language,
