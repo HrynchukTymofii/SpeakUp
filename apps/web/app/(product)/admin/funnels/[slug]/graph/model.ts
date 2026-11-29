@@ -91,14 +91,26 @@ function liveEdges(def: FunnelDefinitionV2): FunnelEdge[] {
 
 // ---------- Groups ----------
 
-/**
- * Which screens are in which collapsible group (screen id → group id). A screen is in one group at
- * most. Kept beside the definition for now; the definition stores it once groups are saved.
+/*
+ * A collapsible group is the screens whose `group` (in the definition, layout only) has the same
+ * id. A screen is in one group at most. Whether a group is drawn collapsed is the canvas's view,
+ * not the funnel's.
  */
-export type GroupMembership = Readonly<Record<string, string>>;
 
 /** The canvas node that stands for a collapsed group. `:` can't appear in a screen id. */
 export const groupNodeId = (groupId: string) => `group:${groupId}`;
+
+/** The screen without a group. */
+function withoutGroup(node: FunnelNodeDef): FunnelNodeDef {
+  const { group: _group, ...rest } = node;
+  void _group;
+  return rest as FunnelNodeDef;
+}
+
+/** The ids of the groups this funnel has. */
+export function groupIds(def: FunnelDefinitionV2): string[] {
+  return [...new Set(Object.values(def.nodes).flatMap((node) => (node.group ? [node.group] : [])))];
+}
 
 /**
  * Puts the known screens among `ids` into a new group (moving any that were in another one).
@@ -106,29 +118,32 @@ export const groupNodeId = (groupId: string) => `group:${groupId}`;
  */
 export function groupNodes(
   def: FunnelDefinitionV2,
-  membership: GroupMembership,
   ids: readonly string[],
-): { membership: GroupMembership; groupId: string } | null {
+): { def: FunnelDefinitionV2; groupId: string } | null {
   const members = [...new Set(ids)].filter((id) => hasNode(def, id));
   if (members.length === 0) return null;
-  const groupId = uniqueId(new Set(Object.values(membership)), "group");
-  const next: Record<string, string> = { ...membership };
-  for (const id of members) next[id] = groupId;
-  return { membership: next, groupId };
+  const groupId = uniqueId(new Set(groupIds(def)), "group");
+  const nodes = { ...def.nodes };
+  for (const id of members) {
+    const node = nodes[id];
+    if (node) nodes[id] = { ...node, group: groupId };
+  }
+  return { def: { ...def, nodes }, groupId };
 }
 
-/** The membership without `groupId`: its screens are on the canvas on their own again. */
-export function ungroup(membership: GroupMembership, groupId: string): GroupMembership {
-  return Object.fromEntries(Object.entries(membership).filter(([, group]) => group !== groupId));
+/** The definition without `groupId`: its screens are on the canvas on their own again. */
+export function ungroup(def: FunnelDefinitionV2, groupId: string): FunnelDefinitionV2 {
+  const nodes = Object.fromEntries(
+    Object.entries(def.nodes).map(([id, node]) => [
+      id,
+      node.group === groupId ? withoutGroup(node) : node,
+    ]),
+  );
+  return { ...def, nodes };
 }
 
-/** The membership without screens the funnel no longer has. */
-export function pruneGroups(def: FunnelDefinitionV2, membership: GroupMembership): GroupMembership {
-  return Object.fromEntries(Object.entries(membership).filter(([id]) => hasNode(def, id)));
-}
-
-const membersOf = (def: FunnelDefinitionV2, membership: GroupMembership, groupId: string) =>
-  Object.keys(def.nodes).filter((id) => membership[id] === groupId);
+const membersOf = (def: FunnelDefinitionV2, groupId: string) =>
+  Object.keys(def.nodes).filter((id) => def.nodes[id]?.group === groupId);
 
 /** Counting stops here: a collapsed group only needs to say "many". */
 const PATHS_MAX = 999;
@@ -140,10 +155,9 @@ const PATHS_MAX = 999;
  */
 export function groupSummary(
   def: FunnelDefinitionV2,
-  membership: GroupMembership,
   groupId: string,
 ): { members: string[]; paths: number } {
-  const members = membersOf(def, membership, groupId);
+  const members = membersOf(def, groupId);
   const inside = new Set(members);
   const edges = liveEdges(def);
   const target = (from: string, exit: string) =>
@@ -204,6 +218,10 @@ export type GroupNodeData = {
   isStart: boolean;
   /** One per member exit that leaves the group; ids are `<screen id>:<exit>` (splitGroupHandle). */
   exits: ExitInfo[];
+  /** The members' titles, in the same order (the canvas fills these in). */
+  titles?: string[];
+  /** The members' problems, each naming its screen (the canvas fills these in). */
+  problems?: readonly FlowProblem[];
 };
 export type ScreenFlowNode = Node<ScreenNodeData, "screen">;
 export type GroupFlowNode = Node<GroupNodeData, "branchGroup">;
@@ -226,18 +244,17 @@ function groupPosition(def: FunnelDefinitionV2, members: readonly string[]): XYP
 
 /**
  * The canvas for a definition: one node per screen (at its `position`; lay the definition out
- * first with `withLayout`) and one edge per connected exit, its handle the exit's id. A collapsed
- * group is drawn as one node instead of its screens: edges inside it are hidden, edges into it end
- * at it, and edges out of it start at it, from a handle per member exit.
+ * first with `withLayout`) and one edge per connected exit, its handle the exit's id. A group in
+ * `collapsed` is drawn as one node instead of its screens: edges inside it are hidden, edges into
+ * it end at it, and edges out of it start at it, from a handle per member exit.
  */
 export function toFlow(
   def: FunnelDefinitionV2,
-  view: { groups?: GroupMembership; collapsed?: ReadonlySet<string> } = {},
+  view: { collapsed?: ReadonlySet<string> } = {},
 ): { nodes: FunnelFlowNode[]; edges: FunnelFlowEdge[] } {
-  const groups = view.groups ?? {};
   const collapsed = view.collapsed ?? new Set<string>();
   const hiddenIn = (id: string) => {
-    const group = groups[id];
+    const group = nodeAt(def, id)?.group;
     return group !== undefined && collapsed.has(group) ? group : undefined;
   };
   const edges = liveEdges(def);
@@ -251,13 +268,13 @@ export function toFlow(
         id,
         type: "screen",
         position: node.position ?? ORIGIN,
-        data: { node, exits: exitsOf(node), isStart: id === def.start, groupId: groups[id] },
+        data: { node, exits: exitsOf(node), isStart: id === def.start, groupId: node.group },
       });
       continue;
     }
     if (drawnGroups.has(group)) continue;
     drawnGroups.add(group);
-    const { members, paths } = groupSummary(def, groups, group);
+    const { members, paths } = groupSummary(def, group);
     const inside = new Set(members);
     const exits = members.flatMap((member) => {
       const memberNode = nodeAt(def, member);
@@ -304,17 +321,17 @@ const round = ({ x, y }: XYPosition): XYPosition => ({ x: Math.round(x), y: Math
 export function applyPositions(
   def: FunnelDefinitionV2,
   moves: readonly { id: string; position: XYPosition }[],
-  groups: GroupMembership = {},
 ): FunnelDefinitionV2 {
   const nodes = { ...def.nodes };
+  const groups = groupIds(def);
   for (const { id, position } of moves) {
-    const groupId = Object.values(groups).find((group) => groupNodeId(group) === id);
+    const groupId = groups.find((group) => groupNodeId(group) === id);
     if (groupId === undefined) {
       const node = Object.hasOwn(nodes, id) ? nodes[id] : undefined;
       if (node) nodes[id] = { ...node, position: round(position) };
       continue;
     }
-    const members = membersOf({ ...def, nodes }, groups, groupId);
+    const members = membersOf({ ...def, nodes }, groupId);
     const from = groupPosition({ ...def, nodes }, members);
     for (const member of members) {
       const node = nodes[member];
@@ -530,8 +547,8 @@ const COPY_OFFSET = 40;
 
 /**
  * A copy of a screen with a new id, placed beside the original and connected to nothing. Its
- * question keys are renamed (a question is asked once per funnel); everything else is copied.
- * Null for an unknown screen.
+ * question keys are renamed (a question is asked once per funnel) and it's in no group;
+ * everything else is copied. Null for an unknown screen.
  */
 export function duplicateNode(
   def: FunnelDefinitionV2,
@@ -546,7 +563,8 @@ export function duplicateNode(
     keys.add(next);
     return next;
   };
-  const copy = structuredClone(original);
+  // Beside the original, not in its group: a collapsed group would hide the copy at once.
+  const copy = structuredClone(withoutGroup(original));
   switch (copy.template) {
     case "single_choice":
     case "multi_choice":

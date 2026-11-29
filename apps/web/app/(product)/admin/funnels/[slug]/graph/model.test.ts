@@ -19,7 +19,6 @@ import {
   exitsOf,
   groupNodes,
   groupNodeId,
-  type GroupMembership,
   groupSummary,
   newNodeId,
   removeNode,
@@ -81,11 +80,17 @@ function branching(): FunnelDefinitionV2 {
 }
 
 /** groupNodes, for screens the funnel has. */
-function group(def: FunnelDefinitionV2, membership: GroupMembership, ids: string[]) {
-  const grouped = groupNodes(def, membership, ids);
+function group(def: FunnelDefinitionV2, ids: string[]) {
+  const grouped = groupNodes(def, ids);
   if (!grouped) throw new Error("nothing grouped");
   return grouped;
 }
+
+/** Which group each screen is in, as the definition stores it. */
+const groupsOf = (def: FunnelDefinitionV2) =>
+  Object.fromEntries(
+    Object.entries(def.nodes).flatMap(([id, node]) => (node.group ? [[id, node.group]] : [])),
+  );
 
 const valid = (def: FunnelDefinitionV2) =>
   FunnelDraftDefinitionV2Schema.safeParse(def).error?.issues ?? [];
@@ -204,16 +209,14 @@ describe("layout", () => {
     const def = autoLayout(branching());
     const moved = applyPositions(def, [{ id: "pitch", position: { x: 10.4, y: 20.6 } }]);
     expect(moved.nodes.pitch?.position).toEqual({ x: 10, y: 21 });
-    const { membership, groupId } = group(def, {}, ["pitch", "interview"]);
-    const from = toFlow(def, { groups: membership, collapsed: new Set([groupId]) }).nodes.find(
-      (n) => n.id === groupNodeId(groupId),
+    const grouped = group(def, ["pitch", "interview"]);
+    const from = toFlow(grouped.def, { collapsed: new Set([grouped.groupId]) }).nodes.find(
+      (n) => n.id === groupNodeId(grouped.groupId),
     );
     if (!from) throw new Error("no group node");
-    const shifted = applyPositions(
-      def,
-      [{ id: from.id, position: { x: from.position.x + 100, y: from.position.y } }],
-      membership,
-    );
+    const shifted = applyPositions(grouped.def, [
+      { id: from.id, position: { x: from.position.x + 100, y: from.position.y } },
+    ]);
     expect(shifted.nodes.pitch?.position?.x).toBe((def.nodes.pitch?.position?.x ?? 0) + 100);
     expect(shifted.nodes.interview?.position?.x).toBe(
       (def.nodes.interview?.position?.x ?? 0) + 100,
@@ -304,35 +307,54 @@ describe("connecting exits", () => {
 });
 
 describe("groups", () => {
-  it("groups screens, and ungroups them", () => {
-    const { membership, groupId } = group(branching(), {}, ["pain", "pitch", "interview"]);
-    expect(membership).toEqual({ pain: groupId, pitch: groupId, interview: groupId });
-    expect(ungroup(membership, groupId)).toEqual({});
-    // A screen is in one group at most: grouping it again moves it.
-    const again = group(branching(), membership, ["pitch", "exercise"]);
-    expect(again.membership.pitch).toBe(again.groupId);
-    expect(again.membership.pain).toBe(groupId);
-    expect(again.groupId).not.toBe(groupId);
+  it("groups screens in the definition, and ungroups them", () => {
+    const { def, groupId } = group(branching(), ["pain", "pitch", "interview"]);
+    expect(groupId).toBe("group");
+    expect(groupsOf(def)).toEqual({ pain: "group", pitch: "group", interview: "group" });
+    // The graph is otherwise the same, and still passes the schema.
+    expect(def.edges).toEqual(branching().edges);
+    expect(valid(def)).toEqual([]);
+    expect(groupsOf(ungroup(def, groupId))).toEqual({});
+    expect(Object.hasOwn(ungroup(def, groupId).nodes.pain ?? {}, "group")).toBe(false);
+    // A screen is in one group at most: grouping it again moves it, under a new id.
+    const again = group(def, ["pitch", "exercise"]);
+    expect(again.groupId).toBe("group-2");
+    expect(groupsOf(again.def)).toEqual({
+      pain: "group",
+      pitch: "group-2",
+      interview: "group",
+      exercise: "group-2",
+    });
   });
 
   it("ignores unknown screens", () => {
-    const { membership } = group(branching(), {}, ["pitch", "gone"]);
-    expect(Object.keys(membership)).toEqual(["pitch"]);
-    expect(groupNodes(branching(), {}, ["gone"])).toBeNull();
+    const { def } = group(branching(), ["pitch", "gone"]);
+    expect(Object.keys(groupsOf(def))).toEqual(["pitch"]);
+    expect(groupNodes(branching(), ["gone"])).toBeNull();
+  });
+
+  it("puts a copy of a grouped screen beside the group, not in it", () => {
+    const { def } = group(withLayout(branching()), ["pitch", "interview"]);
+    const copy = duplicateNode(def, "pitch");
+    expect(copy && copy.def.nodes[copy.id]?.group).toBeUndefined();
+  });
+
+  it("forgets a removed screen's group with the screen", () => {
+    const { def, groupId } = group(branching(), ["pitch", "interview"]);
+    expect(groupSummary(removeNode(def, "pitch"), groupId).members).toEqual(["interview"]);
   });
 
   it("counts the paths through a branch group", () => {
-    const { membership, groupId } = group(branching(), {}, ["pain", "pitch", "interview"]);
-    expect(groupSummary(branching(), membership, groupId)).toEqual({
+    const { def, groupId } = group(branching(), ["pain", "pitch", "interview"]);
+    expect(groupSummary(def, groupId)).toEqual({
       members: ["pain", "pitch", "interview"],
       paths: 2,
     });
   });
 
   it("draws a collapsed group as one node, with the edges in and out rerouted", () => {
-    const def = withLayout(branching());
-    const { membership, groupId } = group(def, {}, ["pain", "pitch", "interview"]);
-    const { nodes, edges } = toFlow(def, { groups: membership, collapsed: new Set([groupId]) });
+    const { def, groupId } = group(withLayout(branching()), ["pain", "pitch", "interview"]);
+    const { nodes, edges } = toFlow(def, { collapsed: new Set([groupId]) });
     const groupNode = nodes.find((n) => n.id === groupNodeId(groupId));
     expect(groupNode).toMatchObject({
       type: "branchGroup",
@@ -348,14 +370,15 @@ describe("groups", () => {
     expect(splitGroupHandle("next")).toBeNull();
     expect(edges.some((e) => e.source === "pain")).toBe(false);
     // Expanded, the members are drawn and tagged with their group.
-    const open = toFlow(def, { groups: membership, collapsed: new Set() });
+    const open = toFlow(def, { collapsed: new Set() });
     expect(open.nodes.find((n) => n.id === "pitch")?.data.groupId).toBe(groupId);
+    // Without a view, every group is drawn expanded.
+    expect(toFlow(def).nodes.some((n) => n.id === "pitch")).toBe(true);
   });
 
   it("reroutes an edge into a collapsed group to the group node", () => {
-    const def = withLayout(branching());
-    const { membership, groupId } = group(def, {}, ["exercise", "auth"]);
-    const { edges } = toFlow(def, { groups: membership, collapsed: new Set([groupId]) });
+    const { def, groupId } = group(withLayout(branching()), ["exercise", "auth"]);
+    const { edges } = toFlow(def, { collapsed: new Set([groupId]) });
     expect(edges.filter((e) => e.target === groupNodeId(groupId)).map((e) => e.id)).toEqual([
       "pitch:next",
       "interview:next",

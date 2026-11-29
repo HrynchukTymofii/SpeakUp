@@ -23,8 +23,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./funnel-canvas.css";
-import type { KeyboardEvent } from "react";
-import { useId, useMemo, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { createContext, use, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import type { GraphEditorProps } from "./editor-props";
 import {
@@ -33,12 +33,18 @@ import {
   connect,
   disconnect,
   exitsOf,
+  groupIds,
+  groupNodeId,
+  groupNodes,
   removeNode,
+  splitGroupHandle,
   toFlow,
+  ungroup,
   withLayout,
   type FlowProblem,
   type FunnelFlowEdge,
   type FunnelFlowNode,
+  type GroupFlowNode,
   type ScreenFlowNode,
 } from "./model";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
@@ -53,32 +59,86 @@ import {
 /**
  * The funnel as a graph (funnel builder phase 4, brief §3.6): a card per screen, a handle per
  * exit on its right, edges for where each exit leads. Controlled: the definition comes in, every
- * edit (connect, delete, move) goes out as a new definition through the graph model, and the
- * selection is the page's. React Flow only holds what's in flight: measured sizes and a drag.
+ * edit (connect, delete, move, group) goes out as a new definition through the graph model, and
+ * the selection is the page's. React Flow only holds what's in flight: measured sizes, a drag,
+ * and several screens picked at once.
  *
- * Keyboard: Tab reaches each card, handle and edge; Enter selects a card or edge, the arrow keys
- * move a selected card, Delete or Backspace removes it. To connect without a mouse, press Enter
- * on an exit's handle, then on the handle of the screen it should lead to.
+ * Keyboard: Tab reaches each card, handle and edge; Enter selects a card or edge (Control or
+ * Command + Enter adds a card to the selection), the arrow keys move a selected card, Delete or
+ * Backspace removes it. To connect without a mouse, press Enter on an exit's handle, then on the
+ * handle of the screen it should lead to.
  *
  * Validation (brief §3.4): screens and edges that break a rule are drawn red (a missing paywall,
  * only a suggestion, is dashed), with the reason in their accessible name and in a tip on hover,
  * focus or selection. The problems panel lists them all; picking one selects its screen and
  * centres the canvas on it.
+ *
+ * Groups: pick a choice and its branch screens, then Group. A group is drawn collapsed, as one
+ * "Conditional: N paths" node whose exits are the ways out of the group; Expand draws its screens
+ * in place again (Collapse on any of them folds it back). Which group is in which screen is in the
+ * definition; whether it's collapsed is only this view's, and every group starts collapsed. A
+ * screen selected from elsewhere (the problems list, the page) opens its group.
  */
 export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: GraphEditorProps) {
   // Screens without positions (a converted v1 chain) are drawn where the layout puts them; the
   // first move saves the whole layout, so nothing jumps afterwards.
   const laidOut = useMemo(() => withLayout(definition), [definition]);
   const problems = useMemo(() => canvasProblems(definition), [definition]);
-  const flow = useMemo(() => withProblems(toFlow(laidOut), problems), [laidOut, problems]);
 
-  const [nodes, setNodes] = useState(() => withSelection(flow.nodes, selectedId, []));
-  const [shown, setShown] = useState({ flow, selectedId });
-  if (shown.flow !== flow || shown.selectedId !== selectedId) {
-    // A new definition or selection from the page: redraw, keeping what React Flow measured.
-    setShown({ flow, selectedId });
-    setNodes(withSelection(flow.nodes, selectedId, nodes));
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const groupOf = (id: string | null) =>
+    id !== null && Object.hasOwn(definition.nodes, id) ? definition.nodes[id]?.group : undefined;
+  const openGroup = groupOf(selectedId);
+  const collapsedKey = groupIds(definition)
+    .filter((group) => !expanded.has(group) && group !== openGroup)
+    .join(" ");
+  const flow = useMemo(() => {
+    const collapsed = new Set(collapsedKey.split(" ").filter(Boolean));
+    return withProblems(laidOut, toFlow(laidOut, { collapsed }), problems);
+  }, [laidOut, collapsedKey, problems]);
+
+  // What's picked on the canvas: the page's selection, or several nodes (to group them). `page` is
+  // the selection this was made for; a new one from the page replaces what's picked.
+  const [picked, setPicked] = useState(() => ({
+    ids: selectedId === null ? [] : [selectedId],
+    page: selectedId,
+  }));
+  let pickedIds = picked.ids;
+  if (picked.page !== selectedId) {
+    pickedIds = selectedId === null ? [] : [selectedId];
+    setPicked({ ids: pickedIds, page: selectedId });
   }
+
+  const [nodes, setNodes] = useState(() => withSelection(flow.nodes, pickedIds, []));
+  const [shown, setShown] = useState({ flow, pickedIds });
+  if (shown.flow !== flow || shown.pickedIds !== pickedIds) {
+    // A new definition, view or selection: redraw, keeping what React Flow measured.
+    setShown({ flow, pickedIds });
+    setNodes(withSelection(flow.nodes, pickedIds, nodes));
+  }
+
+  // Expanding or collapsing replaces a node with others: focus goes to the one that took its
+  // place, once React Flow has drawn it (it measures new nodes, which re-renders this).
+  const focusTarget = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusTarget.current;
+    if (id === null) return;
+    const el = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
+    if (!el) return;
+    focusTarget.current = null;
+    el.focus();
+  });
+  const setFocusNode = (id: string) => {
+    focusTarget.current = id;
+  };
+
+  /** Picks exactly these nodes; the page edits a screen only when it's the one picked. */
+  const pick = (ids: string[]) => {
+    const only = ids.length === 1 ? ids[0] : undefined;
+    const page = only !== undefined && Object.hasOwn(definition.nodes, only) ? only : null;
+    setPicked({ ids, page });
+    if (page !== selectedId) onSelect(page);
+  };
 
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const edges = useMemo(
@@ -105,10 +165,14 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
         current,
       ),
     );
-    const picked = changes.find((change) => change.type === "select" && change.selected);
-    if (picked && "id" in picked) onSelect(picked.id);
-    else if (changes.some((c) => c.type === "select" && !c.selected && c.id === selectedId)) {
-      onSelect(null);
+    const selects = changes.flatMap((change) => (change.type === "select" ? [change] : []));
+    if (selects.length > 0) {
+      const next = new Set(pickedIds);
+      for (const change of selects) {
+        if (change.selected) next.add(change.id);
+        else next.delete(change.id);
+      }
+      pick([...next]);
     }
     // A finished drag or a keyboard move: positions go into the definition.
     const moves = changes.flatMap((change) =>
@@ -132,75 +196,176 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
     for (const node of gone) next = removeNode(next, node.id);
     for (const edge of cut) if (edge.data) next = disconnect(next, edge.data.from, edge.data.exit);
     onChange(next);
-    if (gone.some((node) => node.id === selectedId)) onSelect(null);
+    if (gone.length > 0) pick(pickedIds.filter((id) => !gone.some((node) => node.id === id)));
   };
 
-  const exitOf = (c: Connection | FunnelFlowEdge) => c.sourceHandle ?? "";
-  const isValidConnection: IsValidConnection<FunnelFlowEdge> = (c) =>
-    canConnect(definition, c.source, exitOf(c), c.target);
+  // A collapsed group's handle names the member exit it stands for; nothing connects into a group
+  // node (which of its screens would it be?).
+  const exitOf = (c: Connection | FunnelFlowEdge) => {
+    const handle = c.sourceHandle ?? "";
+    if (!c.source.startsWith("group:")) return { from: c.source, exit: handle };
+    return splitGroupHandle(handle) ?? { from: c.source, exit: handle };
+  };
+  const isValidConnection: IsValidConnection<FunnelFlowEdge> = (c) => {
+    const { from, exit } = exitOf(c);
+    return canConnect(definition, from, exit, c.target);
+  };
   const onConnect = (c: Connection) => {
-    if (isValidConnection(c)) onChange(connect(definition, c.source, exitOf(c), c.target));
+    const { from, exit } = exitOf(c);
+    if (isValidConnection(c)) onChange(connect(definition, from, exit, c.target));
+  };
+
+  const screensPicked = pickedIds.filter((id) => Object.hasOwn(definition.nodes, id));
+  const groupPicked = () => {
+    const grouped = groupNodes(laidOut, screensPicked);
+    if (!grouped) return;
+    onChange(grouped.def);
+    // New groups start collapsed: the screens it holds give way to its node.
+    setExpanded((was) => without(was, grouped.groupId));
+    const node = groupNodeId(grouped.groupId);
+    pick([node]);
+    setFocusNode(node);
+  };
+  const actions: GroupActions = {
+    expand(groupId) {
+      setExpanded((was) => new Set([...was, groupId]));
+      const first = Object.keys(definition.nodes).find((id) => groupOf(id) === groupId);
+      if (first !== undefined) setFocusNode(first);
+    },
+    collapse(groupId) {
+      setExpanded((was) => without(was, groupId));
+      if (pickedIds.some((id) => groupOf(id) === groupId)) pick([]);
+      setFocusNode(groupNodeId(groupId));
+    },
+    ungroup(groupId) {
+      setExpanded((was) => without(was, groupId));
+      onChange(ungroup(definition, groupId));
+      const first = Object.keys(definition.nodes).find((id) => groupOf(id) === groupId);
+      if (first !== undefined) setFocusNode(first);
+    },
+  };
+
+  // Where a screen is drawn: its own card, else the node of the group it's collapsed in. Picking
+  // a problem opens that group (the screen is selected), and the card is then drawn at the same
+  // place the definition says.
+  const positionOf = (id: string) => {
+    const own = nodes.find((n) => n.id === id);
+    if (own) return own;
+    const at = laidOut.nodes[id]?.position;
+    return at === undefined ? undefined : { position: at, measured: undefined };
   };
 
   return (
-    <ReactFlow<FunnelFlowNode, FunnelFlowEdge>
-      aria-label="Funnel canvas"
-      className="funnel-canvas"
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={NODE_TYPES}
-      edgeTypes={EDGE_TYPES}
-      onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onDelete={onDelete}
-      onConnect={onConnect}
-      isValidConnection={isValidConnection}
-      // One screen at a time is edited; selecting several comes with groups.
-      selectionKeyCode={null}
-      multiSelectionKeyCode={null}
-      deleteKeyCode={DELETE_KEYS}
-      nodesFocusable
-      edgesFocusable
-      connectOnClick
-      autoPanOnNodeFocus
-      disableKeyboardA11y={false}
-      fitView
-      fitViewOptions={{ maxZoom: 1 }}
-      minZoom={0.2}
-      colorMode="light"
-    >
-      <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
-      <Controls showInteractive={false} />
-      <MiniMap pannable zoomable ariaLabel="Funnel overview" />
-      {nodes.length > 0 && (
-        <Panel position="top-left">
-          <ProblemPanel problems={problems.list} onPick={onSelect} />
-        </Panel>
-      )}
-      {nodes.length === 0 && (
-        <Panel position="top-center">
-          <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
-            No screens yet.
-          </p>
-        </Panel>
-      )}
-    </ReactFlow>
+    <GroupActionsContext value={actions}>
+      <ReactFlow<FunnelFlowNode, FunnelFlowEdge>
+        aria-label="Funnel canvas"
+        className="funnel-canvas"
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onDelete={onDelete}
+        onConnect={onConnect}
+        isValidConnection={isValidConnection}
+        // Shift + drag draws a selection box; Control or Command adds to the selection.
+        selectionKeyCode="Shift"
+        multiSelectionKeyCode={MULTI_SELECT_KEYS}
+        deleteKeyCode={DELETE_KEYS}
+        nodesFocusable
+        edgesFocusable
+        connectOnClick
+        autoPanOnNodeFocus
+        disableKeyboardA11y={false}
+        fitView
+        fitViewOptions={{ maxZoom: 1 }}
+        minZoom={0.2}
+        colorMode="light"
+      >
+        <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
+        <Controls showInteractive={false} />
+        <MiniMap pannable zoomable ariaLabel="Funnel overview" />
+        {nodes.length > 0 && (
+          <Panel position="top-left">
+            <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
+          </Panel>
+        )}
+        {screensPicked.length > 1 && (
+          <Panel position="top-right">
+            <button
+              type="button"
+              className="btn btn-sm min-h-11 btn-primary shadow-soft-sm"
+              onClick={groupPicked}
+            >
+              Group {screensPicked.length} screens
+            </button>
+          </Panel>
+        )}
+        {nodes.length === 0 && (
+          <Panel position="top-center">
+            <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
+              No screens yet.
+            </p>
+          </Panel>
+        )}
+      </ReactFlow>
+    </GroupActionsContext>
   );
+}
+
+const MULTI_SELECT_KEYS = ["Meta", "Control"];
+
+const without = (set: ReadonlySet<string>, item: string) =>
+  new Set([...set].filter((x) => x !== item));
+
+/** What a group's node and its expanded screens can do to it. */
+type GroupActions = {
+  expand: (groupId: string) => void;
+  collapse: (groupId: string) => void;
+  ungroup: (groupId: string) => void;
+};
+const GroupActionsContext = createContext<GroupActions | null>(null);
+
+function useGroupActions(): GroupActions {
+  const actions = use(GroupActionsContext);
+  if (!actions) throw new Error("A group node must be drawn by FunnelCanvas");
+  return actions;
 }
 
 const DELETE_KEYS = ["Delete", "Backspace"];
 
-/** The nodes and edges with the problems on them. */
+/**
+ * The nodes and edges with the problems on them. A collapsed group shows its screens' problems,
+ * each naming its screen, and names the screen each of its exits leaves from.
+ */
 function withProblems(
+  def: GraphEditorProps["definition"],
   flow: { nodes: FunnelFlowNode[]; edges: FunnelFlowEdge[] },
   problems: CanvasProblems,
 ): { nodes: FunnelFlowNode[]; edges: FunnelFlowEdge[] } {
+  const title = (id: string) => {
+    const node = Object.hasOwn(def.nodes, id) ? def.nodes[id] : undefined;
+    return node ? nodeTitle(node) : id;
+  };
   return {
-    nodes: flow.nodes.map((node) =>
-      node.type === "screen"
-        ? { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } }
-        : node,
-    ),
+    nodes: flow.nodes.map((node): FunnelFlowNode => {
+      if (node.type === "screen") {
+        return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
+      }
+      const marks = node.data.members.flatMap((id) =>
+        (problems.byNode.get(id) ?? []).map((m) => ({
+          ...m,
+          message: `${title(id)}: ${m.message}`,
+        })),
+      );
+      const exits = node.data.exits.map((exit) => {
+        const from = splitGroupHandle(exit.id)?.from;
+        return from === undefined ? exit : { ...exit, label: `${title(from)}: ${exit.label}` };
+      });
+      const titles = node.data.members.map(title);
+      return { ...node, data: { ...node.data, exits, titles, problems: marks } };
+    }),
     edges: flow.edges.map((edge) => {
       const marks = problems.byEdge.get(edge.id);
       return marks && edge.data ? { ...edge, data: { ...edge.data, problems: marks } } : edge;
@@ -231,19 +396,22 @@ const CARD_SIZE = { width: 240, height: 160 };
 function ProblemPanel({
   problems,
   onPick,
+  positionOf,
 }: {
   problems: readonly CanvasProblem[];
   onPick: (id: string) => void;
+  /** Where a screen is drawn: its card, or its collapsed group's node (which picking opens). */
+  positionOf: (id: string) => Pick<FunnelFlowNode, "position" | "measured"> | undefined;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const { getNode, setCenter, getZoom } = useReactFlow<FunnelFlowNode, FunnelFlowEdge>();
+  const { setCenter, getZoom } = useReactFlow<FunnelFlowNode, FunnelFlowEdge>();
   if (problems.length === 0) {
     return <p className="pill bg-sage text-on-pastel shadow-soft-sm">No problems</p>;
   }
   const blocking = problems.some((p) => p.blocks !== null);
   const centre = (nodeId: string) => {
-    const node = getNode(nodeId);
+    const node = positionOf(nodeId);
     if (!node) return;
     const width = node.measured?.width ?? CARD_SIZE.width;
     const height = node.measured?.height ?? CARD_SIZE.height;
@@ -343,19 +511,36 @@ function FunnelEdge(props: EdgeProps<FunnelFlowEdge>) {
   );
 }
 
-/** The page's selection on the canvas's nodes, with the sizes React Flow measured last time. */
+/** What's picked on the canvas's nodes, with the sizes React Flow measured last time. */
 function withSelection(
   next: FunnelFlowNode[],
-  selectedId: string | null,
+  picked: readonly string[],
   previous: FunnelFlowNode[],
 ): FunnelFlowNode[] {
   const measured = new Map(previous.map((node) => [node.id, node.measured]));
   return next.map((node) => ({
     ...node,
-    selected: node.id === selectedId,
+    selected: picked.includes(node.id),
     measured: measured.get(node.id),
-    ariaLabel: node.type === "screen" ? cardLabel(node) : undefined,
+    // A group is ungrouped with its button: Delete would remove every screen in it.
+    deletable: node.type === "screen",
+    ariaLabel: node.type === "screen" ? cardLabel(node) : groupLabel(node),
   }));
+}
+
+/** "Conditional: 2 paths, 3 screens: What's hard?, Pitches, Interviews, start". */
+function groupLabel(node: GroupFlowNode): string {
+  const { paths, isStart, problems = [] } = node.data;
+  const name = `${pathsText(paths)}, ${membersText(node)}${isStart ? ", start" : ""}`;
+  return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
+}
+
+const pathsText = (paths: number) => `Conditional: ${paths} ${paths === 1 ? "path" : "paths"}`;
+
+/** "3 screens: What's hard?, Pitches, Interviews", from the titles the exits don't carry. */
+function membersText(node: GroupFlowNode): string {
+  const titles = node.data.titles ?? node.data.members;
+  return `${titles.length} ${titles.length === 1 ? "screen" : "screens"}: ${titles.join(", ")}`;
 }
 
 function cardLabel(node: ScreenFlowNode): string {
@@ -369,7 +554,11 @@ function cardLabel(node: ScreenFlowNode): string {
 function edgeLabel(def: GraphEditorProps["definition"], edge: FunnelFlowEdge): string {
   const from =
     edge.data && Object.hasOwn(def.nodes, edge.data.from) ? def.nodes[edge.data.from] : undefined;
-  const to = Object.hasOwn(def.nodes, edge.target) ? def.nodes[edge.target] : undefined;
+  // Named for the screen it really leads to, also when that's inside a collapsed group.
+  const toId =
+    def.edges.find((e) => e.from === edge.data?.from && e.exit === edge.data.exit)?.to ??
+    edge.target;
+  const to = Object.hasOwn(def.nodes, toId) ? def.nodes[toId] : undefined;
   const exit = from && exitsOf(from).find((e) => e.id === edge.data?.exit);
   return `“${exit?.label ?? edge.data?.exit}” on ${from ? nodeTitle(from) : edge.source} leads to ${to ? nodeTitle(to) : edge.target}`;
 }
@@ -437,6 +626,7 @@ function ScreenCard({ data, selected }: NodeProps<ScreenFlowNode>) {
       </div>
       <ProblemBadge problems={problems} />
       <p className="line-clamp-2 text-sm leading-snug font-bold break-words">{title}</p>
+      {data.groupId !== undefined && <InGroup groupId={data.groupId} />}
       {(fields.length > 0 || variants > 0) && (
         <div className="flex flex-wrap gap-1.5">
           {fields.map((field) => (
@@ -451,30 +641,96 @@ function ScreenCard({ data, selected }: NodeProps<ScreenFlowNode>) {
           )}
         </div>
       )}
-      {exits.length === 0 ? (
-        <p className="text-xs text-muted">Ends the funnel</p>
-      ) : (
-        <ul className="-mr-3 flex flex-col gap-1 border-t border-line pt-2">
-          {exits.map((exit) => (
-            <li key={exit.id} className="relative flex min-h-6 items-center justify-end pr-5">
-              <span className="truncate text-xs font-medium text-muted">{exit.label}</span>
-              <Handle
-                type="source"
-                id={exit.id}
-                position={Position.Right}
-                role="button"
-                tabIndex={0}
-                aria-label={`Connect exit “${exit.label}”`}
-                onKeyDown={clickOnKey}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Exits exits={exits} />
+    </div>
+  );
+}
+
+/** A handle per exit, labelled; "Ends the funnel" when there are none. */
+function Exits({ exits }: { exits: readonly { id: string; label: string }[] }) {
+  if (exits.length === 0) return <p className="text-xs text-muted">Ends the funnel</p>;
+  return (
+    <ul className="-mr-3 flex flex-col gap-1 border-t border-line pt-2">
+      {exits.map((exit) => (
+        <li key={exit.id} className="relative flex min-h-6 items-center justify-end pr-5">
+          <span className="truncate text-xs font-medium text-muted">{exit.label}</span>
+          <Handle
+            type="source"
+            id={exit.id}
+            position={Position.Right}
+            role="button"
+            tabIndex={0}
+            aria-label={`Connect exit “${exit.label}”`}
+            onKeyDown={clickOnKey}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Buttons on a card. They're the card's own controls, so a press neither drags the card (`nodrag`)
+ * nor reaches the card's Enter, which would select it.
+ */
+function CardButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onKeyDown={(event) => event.stopPropagation()}
+      className="nodrag btn btn-sm min-h-11 flex-1 btn-secondary"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** On a screen of an expanded group: which group, and Collapse. */
+function InGroup({ groupId }: { groupId: string }) {
+  const { collapse } = useGroupActions();
+  return (
+    <div className="flex items-center gap-2 rounded-xl bg-card-2 p-1 pl-2">
+      <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted">In a group</span>
+      <CardButton onClick={() => collapse(groupId)}>Collapse</CardButton>
+    </div>
+  );
+}
+
+/** A collapsed group: how many paths run through it, its screens, and its ways out. */
+function GroupCard({ data, selected }: NodeProps<GroupFlowNode>) {
+  const { groupId, paths, isStart, exits, problems = [] } = data;
+  const { expand, ungroup: ungroupIt } = useGroupActions();
+  const node = { data } as GroupFlowNode;
+  return (
+    <div
+      className={`relative flex w-60 flex-col gap-2 rounded-2xl border-2 bg-card-2 p-3 text-ink shadow-soft-sm ${cardBorder(
+        problems,
+        selected,
+      )}`}
+    >
+      {problems.length > 0 && <ProblemTip marks={problems} />}
+      {/* Edges into the group end here; nothing new can connect to it. */}
+      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-sky text-on-pastel">
+          <Icon name="listCheck" className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted">Group</span>
+        {isStart && <span className="pill bg-ink text-card">Start</span>}
+      </div>
+      <ProblemBadge problems={problems} />
+      <p className="text-sm leading-snug font-bold">{pathsText(paths)}</p>
+      <p className="line-clamp-2 text-xs break-words text-muted">{membersText(node)}</p>
+      <div className="flex gap-2">
+        <CardButton onClick={() => expand(groupId)}>Expand</CardButton>
+        <CardButton onClick={() => ungroupIt(groupId)}>Ungroup</CardButton>
+      </div>
+      <Exits exits={exits} />
     </div>
   );
 }
 
 /** Module-level so React Flow sees the same object every render. */
-const NODE_TYPES = { screen: ScreenCard };
+const NODE_TYPES = { screen: ScreenCard, branchGroup: GroupCard };
 const EDGE_TYPES = { funnel: FunnelEdge };

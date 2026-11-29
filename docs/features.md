@@ -402,6 +402,17 @@ and the selected screen, and reports every edit as a new definition through the 
   spelled out ("This path never reaches a sign-up screen: Record the speaking check → What's
   hard? → Interviews"); picking one selects its screen and centres the canvas on it (without
   animation for reduced motion). With nothing to fix it says "No problems".
+  **Groups** fold a branch away: select several screens (Control or Command + click or + Enter,
+  or Shift + drag a box) and press **Group N screens** (top right). A group is drawn collapsed, as
+  one card saying "Conditional: N paths" (the paths from where visitors enter it to where they
+  leave it), its screens, and a handle for each way out, named for the screen it leaves
+  ("Interviews: Continue"), which can be connected like any exit; nothing connects into a group
+  card. **Expand** draws its screens in place, each saying "In a group" with **Collapse**;
+  **Ungroup** dissolves it.
+  Membership is saved with the funnel (`group` on each screen); whether a group is collapsed isn't,
+  and every group starts collapsed. A collapsed group shows its screens' problems, each naming its
+  screen, and a screen selected from elsewhere (the problems list) opens its group. A copy of a
+  grouped screen isn't in the group. Delete doesn't remove a group card.
 - **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
   template: heading, subtitle, body, the mascot's mood (or none), an image on this site with its
   alt text, the button label, lists of lines (takeaways, the loader's checklist), timings in

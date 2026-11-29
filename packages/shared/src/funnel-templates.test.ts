@@ -277,3 +277,28 @@ describe("content variants", () => {
     expect(withVariant("recording", {}, { heading: "Hi" })).toBe(false);
   });
 });
+
+describe("editor layout", () => {
+  const statement = { template: "statement", content: { heading: "Hi", body: "There" } };
+
+  it("keeps where the editor draws a screen and the group it's collapsed into", () => {
+    const node = FunnelNodeSchema.parse({
+      ...statement,
+      position: { x: 10, y: -20 },
+      group: "pricing-branch",
+    });
+    expect(node.position).toEqual({ x: 10, y: -20 });
+    expect(node.group).toBe("pricing-branch");
+    expect(FunnelNodeSchema.parse(statement).group).toBeUndefined();
+  });
+
+  it("only takes a short id for a group", () => {
+    const parses = (group: unknown) => FunnelNodeSchema.safeParse({ ...statement, group }).success;
+    expect(parses("group-2")).toBe(true);
+    expect(parses("")).toBe(false);
+    expect(parses("Group")).toBe(false);
+    expect(parses("a:b")).toBe(false);
+    expect(parses("x".repeat(65))).toBe(false);
+    expect(parses(3)).toBe(false);
+  });
+});

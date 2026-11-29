@@ -288,3 +288,136 @@ describe("FunnelCanvas validation", () => {
     expect(screen.queryByRole("button", { name: /problems?$/ })).toBeNull();
   });
 });
+
+/** The canvas with the page's part played: it keeps the definition and the selection. */
+function host(initial: FunnelDefinitionV2, initialSelected: string | null = null) {
+  const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
+  const onSelect = vi.fn<(id: string | null) => void>();
+  function Host() {
+    const [def, setDef] = useState(initial);
+    const [selected, setSelected] = useState(initialSelected);
+    return (
+      <FunnelCanvas
+        definition={def}
+        onChange={(next) => {
+          setDef(next);
+          onChange(next);
+        }}
+        selectedId={selected}
+        onSelect={(id) => {
+          setSelected(id);
+          onSelect(id);
+        }}
+      />
+    );
+  }
+  render(
+    <div style={{ width: 1000, height: 700 }}>
+      <Host />
+    </div>,
+  );
+  return { onChange, onSelect, user: userEvent.setup() };
+}
+
+/** `funnel()` with the question and its two branches in one group. */
+function grouped(): FunnelDefinitionV2 {
+  const def = funnel();
+  for (const id of ["pain", "pitch", "interview"]) {
+    const node = def.nodes[id];
+    if (node) def.nodes[id] = { ...node, group: "branch" };
+  }
+  return def;
+}
+
+const groupCard = () =>
+  screen.findByRole("group", { name: (name) => name.startsWith("Conditional: ") });
+
+describe("FunnelCanvas groups", () => {
+  it("selects several screens with Control and groups them, collapsed", async () => {
+    const { onChange, onSelect, user } = host(funnel());
+    (await card("What's hard?")).focus();
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenLastCalledWith("pain");
+    expect(screen.queryByRole("button", { name: /^Group / })).toBeNull();
+    for (const title of ["Pitches", "Interviews"]) {
+      (await card(title)).focus();
+      await user.keyboard("{Control>}{Enter}{/Control}");
+    }
+    // Several screens: none of them is edited on its own.
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+    await user.click(screen.getByRole("button", { name: "Group 3 screens" }));
+
+    const next = onChange.mock.lastCall?.[0];
+    expect(next && Object.entries(next.nodes).map(([id, n]) => [id, n.group])).toEqual([
+      ["pain", "group"],
+      ["pitch", "group"],
+      ["interview", "group"],
+      ["paywall", undefined],
+    ]);
+    const node = await groupCard();
+    // Interviews' Continue isn't connected yet: a path without a paywall, now in the group.
+    expect(node).toHaveAccessibleName(
+      "Conditional: 2 paths, 3 screens: What's hard?, Pitches, Interviews, start. Suggested: Interviews: A path ends here without a paywall",
+    );
+    expect(screen.queryByRole("group", { name: /^Pitches, / })).toBeNull();
+    // The edge out of the group starts at it, and is named for the screen it really leaves.
+    expect(
+      screen.getByRole("group", { name: "“Continue” on Pitches leads to Paywall" }),
+    ).toBeInTheDocument();
+    expect(node).toHaveFocus();
+  });
+
+  it("expands a group in place and collapses it again", async () => {
+    const { user } = host(grouped());
+    const node = await groupCard();
+    expect(within(node).getByText("Conditional: 2 paths")).toBeInTheDocument();
+    await user.click(within(node).getByRole("button", { name: "Expand" }));
+    const pain = await card("What's hard?");
+    expect(pain).toHaveFocus();
+    expect(screen.queryByRole("group", { name: /^Conditional: / })).toBeNull();
+
+    await user.click(within(await card("Pitches")).getByRole("button", { name: "Collapse" }));
+    expect(await groupCard()).toHaveFocus();
+    expect(screen.queryByRole("group", { name: /^Pitches, / })).toBeNull();
+  });
+
+  it("ungroups", async () => {
+    const { onChange, user } = host(grouped());
+    await user.click(within(await groupCard()).getByRole("button", { name: "Ungroup" }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next && Object.values(next.nodes).some((n) => n.group)).toBe(false);
+    expect(await card("Pitches")).toBeInTheDocument();
+  });
+
+  it("opens the group of a screen selected from elsewhere", async () => {
+    host(grouped(), "pitch");
+    expect(await card("Pitches")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Conditional: / })).toBeNull();
+  });
+
+  it("connects an exit of a collapsed group", async () => {
+    const { onChange, user } = host(grouped());
+    const node = await groupCard();
+    await user.click(
+      within(node).getByRole("button", { name: "Connect exit “Interviews: Continue”" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Connect to “Paywall”" }));
+    expect(onChange.mock.lastCall?.[0].edges).toContainEqual({
+      from: "interview",
+      exit: "next",
+      to: "paywall",
+    });
+  });
+
+  it("shows the problems of the screens inside a collapsed group", async () => {
+    const def = grouped();
+    def.nodes.pitch = { template: "statement", content: { heading: "", body: "Body" } };
+    def.nodes.pitch.group = "branch";
+    host(def);
+    const node = await groupCard();
+    expect(within(node).getByText("2 problems")).toBeInTheDocument();
+    expect(within(node).getByRole("tooltip")).toHaveTextContent(
+      "Fix to save: Statement: Heading: Can't be empty",
+    );
+  });
+});
