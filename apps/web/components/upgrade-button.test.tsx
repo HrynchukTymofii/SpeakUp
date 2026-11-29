@@ -15,6 +15,7 @@ vi.hoisted(() => {
 
 const api = { getMe: vi.fn(), startCheckout: vi.fn() };
 const paddle = vi.hoisted(() => ({
+  open: vi.fn(),
   listeners: [] as Array<(event: unknown) => void>,
   emit(event: unknown) {
     paddle.listeners.forEach((listener) => listener(event));
@@ -27,7 +28,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/start/paywall" }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 vi.mock("@/lib/paddle", () => ({
   paddleConfigured: () => true,
-  getPaddle: () => Promise.resolve({ Checkout: { open: vi.fn() } }),
+  getPaddle: () => Promise.resolve({ Checkout: { open: paddle.open } }),
   onPaddleEvent: (listener: (event: unknown) => void) => {
     paddle.listeners.push(listener);
     return () => {
@@ -43,7 +44,7 @@ vi.mock("@/lib/pwa/install-events", () => ({
 
 const me = (plan: "free" | "pro") => ({ entitlements: { plan } });
 
-function renderButton(ui: ReactNode = <UpgradeButton placement="funnel" />) {
+function renderButton(ui: ReactNode = <UpgradeButton placement="funnel" planId="weekly" />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
@@ -51,10 +52,36 @@ function renderButton(ui: ReactNode = <UpgradeButton placement="funnel" />) {
 beforeEach(() => {
   api.getMe.mockReset();
   api.startCheckout.mockReset();
+  paddle.open.mockReset();
   track.mockReset();
 });
 
 describe("UpgradeButton", () => {
+  it("buys the chosen plan, with its paid intro, and waits while plans load", async () => {
+    api.getMe.mockResolvedValue(me("free"));
+    api.startCheckout.mockResolvedValue({
+      priceId: "pri_weekly",
+      discountId: "dsc_intro",
+      customData: { userId: "user_1" },
+      customerEmail: null,
+    });
+    const { rerender } = renderButton(<UpgradeButton placement="funnel" planId={null} />);
+    expect(await screen.findByRole("button", { name: "Upgrade to Pro" })).toBeDisabled();
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <UpgradeButton placement="funnel" planId="weekly" />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Upgrade to Pro" }));
+    expect(api.startCheckout).toHaveBeenCalledWith("weekly");
+    expect(paddle.open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [{ priceId: "pri_weekly", quantity: 1 }],
+        discountId: "dsc_intro",
+      }),
+    );
+  });
+
   it("offers the upgrade to a free user", async () => {
     api.getMe.mockResolvedValue(me("free"));
     renderButton();
@@ -114,7 +141,7 @@ describe("UpgradeButton", () => {
   async function payAndActivate(placement: "pricing" | "funnel", onActivated = vi.fn()) {
     api.getMe.mockResolvedValueOnce(me("free")).mockResolvedValue(me("pro"));
     api.startCheckout.mockResolvedValue({ priceId: "pri_1", customData: {} });
-    renderButton(<UpgradeButton placement={placement} onActivated={onActivated} />);
+    renderButton(<UpgradeButton placement={placement} planId="weekly" onActivated={onActivated} />);
     await userEvent.click(await screen.findByRole("button", { name: "Upgrade to Pro" }));
     act(() => paddle.emit({ name: "checkout.completed", data: {} }));
     expect(await screen.findByText(/You’re on SpeakUp Pro/)).toBeInTheDocument();

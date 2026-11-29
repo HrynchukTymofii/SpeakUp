@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ProPrice } from "@/components/pro-price";
-import { UpgradeButton } from "@/components/upgrade-button";
+import { PlanCheckout } from "@/components/plan-options";
 import { installHref } from "@/lib/pwa/install-href";
 import { useMe } from "@/lib/use-me";
 import { track } from "../analytics";
@@ -67,8 +66,8 @@ export function PlanStep({ step, content, ctx, onNext }: StepProps<"plan_summary
 }
 
 /**
- * Paywall (SPEC §15.2 step 18), laid out like the reference: plan recap, what's included, the Pro
- * plan with Paddle's localized price, ONE primary button, "cancel anytime", and a visible free
+ * Paywall (SPEC §15.2 step 18), laid out like the reference: plan recap, what's included, the
+ * plans it offers (1–4, from the plan catalog) with Paddle's localized prices, ONE primary button, "cancel anytime", and a visible free
  * option. No countdowns, no fake discounts. The visitor is signed in here (after the auth step),
  * so the checkout is tied to their account.
  *
@@ -76,7 +75,7 @@ export function PlanStep({ step, content, ctx, onNext }: StepProps<"plan_summary
  * to the app: the end of the funnel is when someone is most likely to keep SpeakUp on their home
  * screen. `/install` skips itself when the app is already installed.
  */
-export function PaywallStep({ ctx }: StepProps<"paywall">) {
+export function PaywallStep({ content, ctx }: StepProps<"paywall">) {
   const router = useRouter();
   const plan = buildPlan(ctx.answers);
   const me = useMe();
@@ -104,18 +103,14 @@ export function PaywallStep({ ctx }: StepProps<"paywall">) {
         ))}
       </ul>
 
-      <Card className="flex items-center justify-between border-0 bg-ink text-page">
-        <span className="flex flex-col">
-          <span className="font-display text-lg font-semibold">SpeakUp Pro</span>
-          <span className="text-sm font-medium text-page/60">Billed monthly</span>
-        </span>
-        <span className="text-right font-display text-2xl font-semibold">
-          <ProPrice fallback="…" />
-          <span className="font-sans text-sm font-medium text-page/60">/month</span>
-        </span>
-      </Card>
-
-      <UpgradeButton placement="funnel" onActivated={() => router.push(installHref("purchase"))} />
+      {/* This paywall's own plans (the editor's paywall settings), else the /pricing plans. */}
+      <PlanCheckout
+        placement="funnel"
+        ids={content.plans?.ids}
+        preselected={content.plans?.preselected}
+        highlighted={content.plans?.highlighted}
+        onActivated={() => router.push(installHref("purchase"))}
+      />
       <div className="-mt-3 flex flex-col gap-1">
         <p className="text-center text-xs text-muted">Renews automatically. Cancel anytime.</p>
         <CheckoutTerms />

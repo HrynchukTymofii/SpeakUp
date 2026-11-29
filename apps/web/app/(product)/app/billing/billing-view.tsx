@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
-import { UpgradeButton } from "@/components/upgrade-button";
+import { PlanCheckout } from "@/components/plan-options";
 import { useApi } from "@/lib/use-api";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -100,7 +100,7 @@ export function BillingView() {
               See pricing
             </Link>
           </p>
-          <UpgradeButton placement="pricing" />
+          <PlanCheckout placement="pricing" />
         </section>
       )}
     </>

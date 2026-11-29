@@ -35,6 +35,13 @@ const api = vi.hoisted(() => ({
   getFunnelVersions: vi.fn(),
   rollbackFunnel: vi.fn(),
   getAdminScreens: vi.fn(),
+  // The paywall's preview sells the /pricing plans.
+  // A plain function, not a mock: resetAllMocks would drop its answer after the first test.
+  getBillingPlans: async () => ({
+    plans: [
+      { id: "pro_monthly", name: "SpeakUp Pro", label: null, priceId: "p", discountId: null },
+    ],
+  }),
   setScreenStar: vi.fn(),
 }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
@@ -49,7 +56,6 @@ vi.mock("@clerk/nextjs", () => ({
   SignUp: () => null,
 }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
-vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
 
 // The canvas (React Flow) only shows nodes it has measured: jsdom gets a fixed size for everything.
 stubFlowLayout();

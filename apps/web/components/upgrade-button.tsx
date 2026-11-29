@@ -32,10 +32,13 @@ const ACTIVATION_TIMEOUT_MS = 60_000;
  */
 export function UpgradeButton({
   placement,
+  planId,
   className = "",
   onActivated,
 }: {
   placement: "pricing" | "funnel" | "lesson";
+  /** The plan to buy (components/plan-options.tsx); null while the plans load. */
+  planId: string | null;
   className?: string;
   onActivated?: () => void;
 }) {
@@ -103,14 +106,17 @@ export function UpgradeButton({
   );
 
   const start = async () => {
+    if (!planId) return;
     setPhase("opening");
     setMessage(null);
     track("checkout_started", { placement });
     try {
-      const [paddle, checkout] = await Promise.all([getPaddle(), api.startCheckout()]);
+      const [paddle, checkout] = await Promise.all([getPaddle(), api.startCheckout(planId)]);
       if (!paddle) throw new Error("Paddle.js unavailable");
       paddle.Checkout.open({
         items: [{ priceId: checkout.priceId, quantity: 1 }],
+        // A paid intro: the plan's Paddle discount, from the API's catalog.
+        ...(checkout.discountId && { discountId: checkout.discountId }),
         customData: checkout.customData,
         ...(checkout.customerEmail && { customer: { email: checkout.customerEmail } }),
         settings: { displayMode: "overlay", theme: "light" },
@@ -183,7 +189,7 @@ export function UpgradeButton({
       <button
         type="button"
         onClick={() => void start()}
-        disabled={phase === "opening" || phase === "activating"}
+        disabled={!planId || phase === "opening" || phase === "activating"}
         className={`${base} bg-peach text-on-pastel shadow-peach hover:bg-peach-2`}
       >
         {phase === "opening"

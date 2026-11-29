@@ -155,12 +155,17 @@ export function createApiClient(getToken: GetToken) {
         method: "POST",
         body: JSON.stringify({ guestToken }),
       }),
-    getBillingPlans: (): Promise<BillingPlansResponse> =>
-      request("/v1/billing/plans", BillingPlansResponseSchema),
-    startCheckout: (): Promise<CheckoutResponse> =>
+    /** The /pricing plans, or with `ids` a funnel paywall's own (unknown/archived left out). */
+    getBillingPlans: (ids?: readonly string[]): Promise<BillingPlansResponse> =>
+      request(
+        `/v1/billing/plans${ids && ids.length > 0 ? `?ids=${encodeURIComponent(ids.join(","))}` : ""}`,
+        BillingPlansResponseSchema,
+      ),
+    /** Checkout data for one plan; the API sells it only if a page offered it to this user. */
+    startCheckout: (planId: string): Promise<CheckoutResponse> =>
       request("/v1/billing/checkout", CheckoutResponseSchema, {
         method: "POST",
-        body: JSON.stringify({ plan: "pro_monthly" }),
+        body: JSON.stringify({ planId }),
       }),
     openPortal: (): Promise<PortalResponse> =>
       request("/v1/billing/portal", PortalResponseSchema, { method: "POST" }),
