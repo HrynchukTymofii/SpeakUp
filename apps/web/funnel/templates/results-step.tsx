@@ -22,12 +22,17 @@ const STAGES = [
   "Writing your feedback",
 ] as const;
 
-/** Counts up from 0 to `to` with an ease-out, skipped for reduced motion. */
+/**
+ * Counts up from 0 to `to` with an ease-out, skipped for reduced motion and in a still preview
+ * (the editor's board and screen library draw many screens and run no animations).
+ */
 function useCountUp(to: number, durationMs = 1200): number {
   const [value, setValue] = useState(0);
+  const still = useIsFunnelStill();
   useEffect(() => {
-    // Reduced motion: jump straight to the final number (one frame, no animation).
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : durationMs;
+    // Reduced motion or still: jump straight to the final number (one frame, no animation).
+    const duration =
+      still || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : durationMs;
     let raf = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -37,7 +42,7 @@ function useCountUp(to: number, durationMs = 1200): number {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [to, durationMs]);
+  }, [to, durationMs, still]);
   return value;
 }
 

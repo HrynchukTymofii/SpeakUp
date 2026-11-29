@@ -308,6 +308,16 @@ days, sessions started and how many signed up.
   other tab's next heartbeat. It's a heads-up, not a lock: if two admins save, the second is still
   refused with "changed somewhere else".
 - **Try it** opens a test run (below).
+- **Library** (a tab next to **Funnels**) is the screen library (brief §3.6a): every screen of
+  every funnel's current graph (its saved draft, else what visitors see; unions aren't screens) as
+  a grid of small phones, two side by side at 375 px, rendered only once scrolled to. Search finds
+  a screen by its name (else its heading) or its funnel; a template filter and a **Starred**
+  filter narrow it; starred screens come first, then by name. Each card links to the funnel the
+  screen is in ("In Spring sale") and has a star button: stars are the team's, shared by every
+  admin, and a star shows at once and is undone if the API refuses it. There's no separate "save
+  to library": every screen is in it, and it's added to a funnel from the editor, as a copy.
+  Before the stars migration has run, nothing is starred and starring says it couldn't. Saving a
+  draft unstars the screens it no longer has.
 
 ### Funnel editor (`/admin/funnels/<slug>`)
 
@@ -347,11 +357,20 @@ a graph.
   There is no rule builder: wires and unions on the board decide which variation a visitor sees
   (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
   **Done** (or Escape) closes it and focus goes back to the board.
-- **Add screens** opens a pop-up with the blank templates (`TemplatePicker`) and, under
-  **Ready-made screens** (shown on request, since each is rendered live), the default funnel's
-  screens as small phone previews, grouped by kind; **Add** puts a copy after the selected screen,
-  selects it and closes the pop-up, and screens whose question the funnel already asks say "In
-  this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in `packages/shared/src/funnel-screens.ts`.
+- **Add screen** opens the **screen library** on the left of the board (`LibraryPanel`, brief
+  §3.6a; the button shows it's open, and closing the panel puts focus back on it). It has a search
+  bar and two tabs: **Templates**, a blank screen of each template, grouped (questions; copy and
+  lesson; speaking check; sign-up and paywall) with a line on what each is for; and **Screens**,
+  every screen of every funnel (from `GET /v1/admin/screens`, fetched when the tab opens), starred
+  first, then by name, each with its template and funnel, a **Starred** filter and a star button
+  (stars are the team's, shared by every admin). Every entry is the real screen drawn small, held
+  still and rendered only once scrolled to. **Click** an entry to add it after the selected screen
+  (see `insertAfter` below), or **drag** it onto the board to drop it there, not connected. The
+  panel stays open for the next one. A library screen is added as a **copy** (`copyScreen`): the
+  same content, variations and name, with question keys this funnel doesn't ask yet (where the
+  answer is saved stays), so editing it changes nothing in the funnel it came from.
+- A screen's **name** (its pop-up's "Name in the library") is how the board and the library call
+  it; left empty, it's called by its heading. Names are an editor label: visitors never see them.
 - **JSON** opens a pop-up with the draft being edited (unsaved changes included) as JSON, in a
   monospace text box. **Apply** checks it as Save does (`parseDraftJson`: it must parse, then
   pass the shared draft schema, `FunnelDraftDefinitionV2Schema`); if it passes it replaces the
@@ -532,14 +551,12 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
 - **`ScreenDialog`**: the pop-up above. A variation's tab writes only into that variation
   (`variants[i].content`), through the same schema check as every form; a screen whose copy is
   built in can't have variations.
-- **`TemplatePicker`** ("New screen"): a blank screen of any template, grouped (questions; copy
-  and lesson; speaking check; sign-up and paywall), each with a line on what it's for. A blank
-  screen has placeholder copy that already passes its schema and a question key no screen of the
-  funnel uses yet. It's added one column after the selected screen and selected: in a chain (the
+- **`blankNode` / `insertAfter`** (`templates-blank.ts`): a blank screen has placeholder copy that
+  already passes its schema and a question key no screen of the funnel uses yet. A screen added
+  from the library goes one column after the selected screen and is selected: in a chain (the
   screen has one exit, already connected) it goes in between, so the funnel stays connected; else
   the selected screen's first open exit leads to it, if it has one. With nothing selected it's
-  added on its own, and it becomes the start of an empty funnel. The searchable library of
-  ready-made screens is phase 5 (SPEC §12).
+  added on its own, and it becomes the start of an empty funnel.
 
 ### Test run (`/admin/funnels/<slug>/try`)
 

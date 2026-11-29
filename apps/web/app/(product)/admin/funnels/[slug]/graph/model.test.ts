@@ -313,6 +313,13 @@ describe("editing nodes", () => {
     expect(full.def.edges).toEqual(base.edges);
   });
 
+  it("adds a screen dropped on the board where it was dropped, not connected", () => {
+    const base = autoLayout(branching());
+    const { def, id } = addNode(base, statement("Dropped"), { at: { x: -500, y: 900 } });
+    expect(def.nodes[id]?.position).toEqual({ x: -500, y: 900 });
+    expect(def.edges).toEqual(base.edges);
+  });
+
   it("removes a screen with its edges; removing the start picks the next one", () => {
     const def = removeNode(branching(), "exercise");
     expect(def.nodes.exercise).toBeUndefined();

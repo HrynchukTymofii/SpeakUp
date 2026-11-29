@@ -35,6 +35,17 @@ describe("ScreenInspector", () => {
     expect(screen.getByText("Select a screen on the canvas to edit it.")).toBeInTheDocument();
   });
 
+  it("names the screen for the library; left empty, it's called by its heading", async () => {
+    const { last, user } = setup("goal");
+    const name = screen.getByRole("textbox", { name: "Name in the library" });
+    expect(name).toHaveValue("");
+    expect(name).toHaveAttribute("placeholder", "What's your goal?");
+    await user.type(name, "Goal question");
+    expect(last()?.nodes.goal?.name).toBe("Goal question");
+    await user.clear(name);
+    expect(last()?.nodes.goal).not.toHaveProperty("name");
+  });
+
   it("edits the heading and subtitle", async () => {
     const { last, user } = setup("goal");
     const heading = screen.getByRole("textbox", { name: "Heading" });
@@ -156,6 +167,8 @@ describe("ScreenInspector", () => {
     setup("paywall");
     expect(screen.getByRole("heading", { name: "Paywall" })).toBeInTheDocument();
     expect(screen.getByText(/built in/)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).toBeNull();
+    // Only its name in the library can be changed.
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: "Name in the library" })).toBeInTheDocument();
   });
 });

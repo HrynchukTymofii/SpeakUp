@@ -665,13 +665,13 @@ function freeSpot(def: FunnelDefinitionV2, x: number, y: number): XYPosition {
 /**
  * Adds a screen and returns it with its new id. The first screen becomes the start. With `after`,
  * it goes one column right of that screen and, if that screen has an exit not connected yet, the
- * first such exit leads to it. Without, it goes below the others (or is left for `withLayout` in a
- * funnel not laid out yet).
+ * first such exit leads to it. With `at` (dropped on the board), it goes there, not connected.
+ * Otherwise it goes below the others (or is left for `withLayout` in a funnel not laid out yet).
  */
 export function addNode(
   def: FunnelDefinitionV2,
   node: FunnelNodeDef,
-  options: { after?: string } = {},
+  options: { after?: string; at?: XYPosition } = {},
 ): { def: FunnelDefinitionV2; id: string } {
   const id = newNodeId(def, node.template);
   const others = Object.values(def.nodes).flatMap((n) => (n.position ? [n.position] : []));
@@ -679,7 +679,9 @@ export function addNode(
   const after = afterId === undefined ? undefined : nodeAt(def, afterId);
 
   let position: XYPosition | undefined;
-  if (after?.position) {
+  if (options.at) {
+    position = options.at;
+  } else if (after?.position) {
     position = freeSpot(def, after.position.x + COLUMN_GAP, after.position.y);
   } else if (Object.keys(def.nodes).length === 0) {
     position = ORIGIN;

@@ -557,6 +557,53 @@ export class FakeDb {
     },
   };
 
+  /** The screen library's starred screens (ScreenStar rows). */
+  screenStars: { funnelId: string; nodeId: string; createdAt: Date }[] = [];
+  /** Every screenStar call throws Prisma's P2021, as before the migration has run. */
+  screenStarTableMissing = false;
+
+  private screenStarGuard() {
+    if (this.screenStarTableMissing) {
+      throw Object.assign(new Error("The table `public.ScreenStar` does not exist"), {
+        code: "P2021",
+      });
+    }
+  }
+
+  screenStar = {
+    findMany: async () => {
+      this.screenStarGuard();
+      return this.screenStars.map(({ funnelId, nodeId }) => ({ funnelId, nodeId }));
+    },
+    /** Mirrors the (funnelId, nodeId) primary key: a second star of a screen changes nothing. */
+    upsert: async ({
+      where,
+    }: {
+      where: { funnelId_nodeId: { funnelId: string; nodeId: string } };
+    }) => {
+      this.screenStarGuard();
+      const { funnelId, nodeId } = where.funnelId_nodeId;
+      if (!this.screenStars.some((s) => s.funnelId === funnelId && s.nodeId === nodeId)) {
+        this.screenStars.push({ funnelId, nodeId, createdAt: new Date() });
+      }
+    },
+    /** `{ funnelId, nodeId }` (one screen) or `{ funnelId, nodeId: { notIn } }` (the rest). */
+    deleteMany: async ({
+      where,
+    }: {
+      where: { funnelId: string; nodeId: string | { notIn: string[] } };
+    }) => {
+      this.screenStarGuard();
+      const { funnelId, nodeId } = where;
+      const doomed = (s: FakeDb["screenStars"][number]) =>
+        s.funnelId === funnelId &&
+        (typeof nodeId === "string" ? s.nodeId === nodeId : !nodeId.notIn.includes(s.nodeId));
+      const before = this.screenStars.length;
+      this.screenStars = this.screenStars.filter((s) => !doomed(s));
+      return { count: before - this.screenStars.length };
+    },
+  };
+
   /**
    * Both Prisma transaction forms: an array of (already running) fake ops, or an interactive
    * callback that gets the client. The fake can't roll back — tests don't rely on rollback.

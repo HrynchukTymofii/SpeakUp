@@ -1,6 +1,7 @@
 import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
+  AdminScreensResponseSchema,
   AdminFunnelResponseSchema,
   AdminFunnelVersionsResponseSchema,
   AdminFunnelsResponseSchema,
@@ -21,6 +22,7 @@ import {
   PracticeExercisesResponseSchema,
   type AdminFunnelDetailResponse,
   type AdminFunnelPresenceResponse,
+  type AdminScreensResponse,
   type AdminFunnelResponse,
   type AdminFunnelVersionsResponse,
   type EditableFunnelDefinition,
@@ -237,6 +239,14 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ version, expectedUpdatedAt }) },
       ),
+
+    // Screen library: every funnel's screens, and the team's stars (answers are 204).
+    getAdminScreens: (): Promise<AdminScreensResponse> =>
+      request("/v1/admin/screens", AdminScreensResponseSchema),
+    setScreenStar: async (slug: string, nodeId: string, starred: boolean): Promise<void> => {
+      const path = `/v1/admin/screens/${encodeURIComponent(slug)}/${encodeURIComponent(nodeId)}/star`;
+      await send(path, { method: starred ? "PUT" : "DELETE" });
+    },
 
     // Funnel presence: the editor tells other admins it has a funnel open (answers are 204).
     heartbeatFunnelPresence: async (slug: string): Promise<void> => {

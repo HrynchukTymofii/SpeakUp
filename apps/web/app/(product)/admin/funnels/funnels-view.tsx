@@ -18,6 +18,7 @@ import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { editingText } from "./editing-text";
+import { LibraryView } from "./library-view";
 import { FUNNEL_PRESENCE_QUERY_KEY } from "./presence-query";
 
 const QUERY_KEY = ["admin-funnels"];
@@ -40,6 +41,8 @@ function errorText(error: unknown): string {
  */
 export function FunnelsView() {
   const api = useApi();
+  // Funnels, or the screen library: every funnel's screens (brief §3.6a).
+  const [tab, setTab] = useState<"funnels" | "library">("funnels");
   const funnels = useQuery({
     queryKey: QUERY_KEY,
     queryFn: () => api.getAdminFunnels(),
@@ -105,14 +108,33 @@ export function FunnelsView() {
           Numbers cover the last 30 days. Open “Edit screens” to change a funnel’s screens.
         </p>
       </div>
-      <NewFunnel />
-      <ul className="flex flex-col gap-4">
-        {funnels.data.funnels.map((funnel) => (
-          <li key={funnel.slug}>
-            <FunnelCard funnel={funnel} editors={editorsBySlug.get(funnel.slug) ?? []} />
-          </li>
+      <div role="group" aria-label="Show" className="flex gap-2">
+        {(["funnels", "library"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={tab === t}
+            onClick={() => setTab(t)}
+            className={`${SMALL_BUTTON} ${tab === t ? "btn-primary" : "btn-secondary"}`}
+          >
+            {t === "funnels" ? "Funnels" : "Library"}
+          </button>
         ))}
-      </ul>
+      </div>
+      {tab === "library" ? (
+        <LibraryView />
+      ) : (
+        <>
+          <NewFunnel />
+          <ul className="flex flex-col gap-4">
+            {funnels.data.funnels.map((funnel) => (
+              <li key={funnel.slug}>
+                <FunnelCard funnel={funnel} editors={editorsBySlug.get(funnel.slug) ?? []} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

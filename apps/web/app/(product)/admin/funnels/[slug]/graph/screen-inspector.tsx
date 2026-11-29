@@ -2,6 +2,7 @@
 
 import {
   FunnelMascotMoodSchema,
+  isUnionNode,
   type FunnelMascotMood,
   type FunnelNodeDef,
   type FunnelTemplateOption,
@@ -166,6 +167,15 @@ export function ScreenInspector({
         </h2>
         <p className="text-sm break-words text-muted">{nodeTitle(node)}</p>
       </div>
+      <TextField
+        label="Name in the library"
+        hint="How the board and the screen library call this screen. Left empty, it’s the heading."
+        value={node.name ?? ""}
+        // Empty is left out, so the screen is called by its heading again.
+        onChange={(next) => draft.update(withName(node, next))}
+        placeholder={nodeTitle(withName(node, ""))}
+        error={draft.errorAt("name")}
+      />
       {slots.length === 0 ? (
         <p className="text-sm text-muted">
           This screen&apos;s copy is built in: there&apos;s nothing to edit here.
@@ -197,6 +207,15 @@ export function ScreenInspector({
       )}
     </div>
   );
+}
+
+/** The screen with this name in the library; an empty one is left out (it's called by its heading). */
+function withName(node: FunnelNodeDef, name: string): FunnelNodeDef {
+  if (isUnionNode(node)) return node;
+  const named: FunnelNodeDef = { ...node };
+  if (name === "") delete named.name;
+  else named.name = name;
+  return named;
 }
 
 /** One slot's field. Shared with a variation's tab (screen-dialog.tsx), which writes into it. */

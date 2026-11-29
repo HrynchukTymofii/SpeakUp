@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AdminFunnel } from "@speakup/shared";
+import type { AdminFunnel, AdminScreen } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -29,9 +29,14 @@ const api = vi.hoisted(() => ({
   duplicateFunnel: vi.fn(),
   createFunnel: vi.fn(),
   getFunnelPresence: vi.fn(),
+  getAdminScreens: vi.fn(),
+  setScreenStar: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/admin/funnels",
+}));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 
 beforeEach(() => {
@@ -288,5 +293,82 @@ describe("FunnelsView", () => {
     await act(() => vi.advanceTimersByTimeAsync(15_000));
     expect(api.getFunnelPresence).toHaveBeenCalledTimes(2);
     expect(await screen.findByText("Tim is editing")).toBeVisible();
+  });
+});
+
+describe("FunnelsView: Library tab", () => {
+  const screens: AdminScreen[] = [
+    {
+      funnel: { slug: "main", name: "Main funnel" },
+      nodeId: "welcome",
+      starred: false,
+      node: { template: "statement", content: { heading: "Welcome in", body: "Hi" } },
+    },
+    {
+      funnel: { slug: "spring", name: "Spring sale" },
+      nodeId: "goal",
+      starred: true,
+      node: {
+        template: "single_choice",
+        name: "Goal question",
+        content: {
+          heading: "What's your goal?",
+          question: { key: "goal" },
+          options: [
+            { id: "a", value: "a", label: "A" },
+            { id: "b", value: "b", label: "B" },
+          ],
+        },
+      },
+    },
+  ];
+
+  async function openLibrary() {
+    api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
+    api.getAdminScreens.mockResolvedValue({ screens });
+    renderView();
+    await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+    return screen.findByRole("list", { name: "Screens" });
+  }
+
+  it("shows every funnel's screens, starred first, each drawn and linked to its funnel", async () => {
+    const list = await openLibrary();
+    expect(screen.getByRole("button", { name: "Library" })).toHaveAttribute("aria-pressed", "true");
+    // The funnel list and "New funnel" give way to the library.
+    expect(screen.queryByRole("heading", { name: "Main funnel" })).toBeNull();
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Goal question");
+    expect(
+      within(items[0] as HTMLElement).getByRole("link", { name: "In Spring sale" }),
+    ).toHaveAttribute("href", "/admin/funnels/spring");
+    expect(items[1]).toHaveTextContent("Welcome in");
+    expect(within(list).getAllByTestId("screen-thumb")).toHaveLength(2);
+  });
+
+  it("filters by search, template and stars", async () => {
+    const list = await openLibrary();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Template" }), "statement");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Template" }), "");
+    await userEvent.click(screen.getByRole("button", { name: "Starred" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search screens" }), "welcome");
+    expect(screen.getByText("No screen matches.")).toBeInTheDocument();
+  });
+
+  it("stars a screen for the team", async () => {
+    await openLibrary();
+    // As the API does: the next listing has the star.
+    api.setScreenStar.mockImplementation(async () => {
+      api.getAdminScreens.mockResolvedValue({
+        screens: screens.map((s) => (s.nodeId === "welcome" ? { ...s, starred: true } : s)),
+      });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Star “Welcome in”" }));
+    expect(api.setScreenStar).toHaveBeenCalledWith("main", "welcome", true);
+    expect(screen.getByRole("button", { name: "Star “Welcome in”" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });

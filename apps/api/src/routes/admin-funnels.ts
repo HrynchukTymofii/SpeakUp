@@ -25,6 +25,7 @@ import {
   type FunnelDefinitionV2,
   type FunnelDraftDefinition,
 } from "@speakup/shared";
+import type { FastifyBaseLogger } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
@@ -76,7 +77,7 @@ const EMPTY_GRAPH: FunnelDefinitionV2 = { version: 2, start: "", nodes: {}, edge
  * A stored definition or draft (raw JSON: a v1 list or a v2 graph, possibly empty) as a v2 graph,
  * or null when it no longer passes today's rules. Rows written before graphs hold v1 lists.
  */
-function readGraph(stored: unknown): FunnelDefinitionV2 | null {
+export function readGraph(stored: unknown): FunnelDefinitionV2 | null {
   const draft = StoredFunnelDraftSchema.safeParse(stored);
   if (draft.success) return toV2(draft.data);
   // A published graph whose nodes still have the phase-2 shape is upgraded on read.
@@ -220,6 +221,27 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       });
     });
     return toDetail(await findFunnel(slug));
+  }
+
+  /**
+   * Unstars the screens a saved draft no longer has (screen library, #70), so a screen added later
+   * with the same id doesn't inherit the star. Best effort: the draft is already saved, and a
+   * leftover star only lists nothing (the library skips stars without a screen).
+   */
+  async function dropStarsOfRemovedScreens(
+    slug: string,
+    nodeIds: string[],
+    log: FastifyBaseLogger,
+  ) {
+    try {
+      const funnel = await db.funnel.findUnique({ where: { slug }, select: { id: true } });
+      if (!funnel) return;
+      await db.screenStar.deleteMany({
+        where: { funnelId: funnel.id, nodeId: { notIn: nodeIds } },
+      });
+    } catch (err) {
+      log.warn({ err, slug }, "screen library: couldn't drop stars of removed screens");
+    }
   }
 
   async function findFunnel(slug: string) {
@@ -431,10 +453,10 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       const { definition, expectedUpdatedAt } = request.body;
       publishedDefinition(await findFunnel(slug));
       // Stored as a graph whatever the editor sent, so everything written from now on is v2.
-      const detail = await writeIfUnchanged(slug, expectedUpdatedAt, {
-        draftDefinition: toV2(definition),
-      });
+      const draft = toV2(definition);
+      const detail = await writeIfUnchanged(slug, expectedUpdatedAt, { draftDefinition: draft });
       request.log.info({ slug }, "funnel draft saved");
+      await dropStarsOfRemovedScreens(slug, Object.keys(draft.nodes), request.log);
       return detail;
     },
   );
