@@ -419,6 +419,14 @@ and the selected screen, and reports every edit as a new definition through the 
   simple rule**. **Preview** shows a variant in the page's preview (`previewVariant` /
   `onPreviewVariant`). A screen whose copy is built in has no variants; one with no earlier
   question that saves an answer can't add any yet.
+- **`TemplatePicker`** ("New screen"): a blank screen of any template, grouped (questions; copy
+  and lesson; speaking check; sign-up and paywall), each with a line on what it's for. A blank
+  screen has placeholder copy that already passes its schema and a question key no screen of the
+  funnel uses yet. It's added one column after the selected screen and selected: in a chain (the
+  screen has one exit, already connected) it goes in between, so the funnel stays connected; else
+  the selected screen's first open exit leads to it, if it has one. With nothing selected it's
+  added on its own, and it becomes the start of an empty funnel. The searchable library of
+  ready-made screens is phase 5 (SPEC §12).
 
 ### Test run (`/admin/funnels/<slug>/try`)
 
