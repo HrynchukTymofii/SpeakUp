@@ -1,15 +1,17 @@
 import type {
   FunnelAnswers,
   FunnelDefinitionV2,
-  FunnelNodeDef,
+  FunnelNodeOf,
   FunnelSessionAnswers,
+  FunnelTemplateId,
 } from "@speakup/shared";
 
 /**
  * Funnel engine types (SPEC §15.3). A funnel is data: a definition v2 graph (`packages/shared`,
- * funnel-graph.ts) whose nodes are screens, and each node `type` maps to one component
- * (`steps/index.tsx`). Nothing here is a function, so a definition can be stored as JSON; dynamic
- * parts are names resolved by `personalize.ts`.
+ * funnel-graph.ts) whose nodes are screens, each a template filled with content
+ * (funnel-templates.ts); each template maps to one renderer (`templates/index.tsx`). Nothing here
+ * is a function, so a definition can be stored as JSON; dynamic parts are names resolved by
+ * `personalize.ts`.
  */
 
 export type AnswerKey = keyof FunnelAnswers;
@@ -22,7 +24,7 @@ export type FunnelGraph = FunnelDefinitionV2;
 export interface FunnelContext {
   /**
    * The app's view of the answers (`toAppAnswers`: only answers saved to app fields, as app
-   * values). Personalized copy, `{{answer:…}}` text and `showIf` rules read this.
+   * values). Personalized copy, `{{answer:…}}` text, `showIf` rules and variants read this.
    */
   answers: FunnelAnswers;
   /** The visitor's answers by the funnel's own question keys (what a question shows as picked). */
@@ -32,9 +34,11 @@ export interface FunnelContext {
 }
 
 /** One node of the graph with its id (the record key, also the URL segment). */
-export type FunnelNode = FunnelNodeDef & { id: string };
+export type FunnelNode<T extends FunnelTemplateId = FunnelTemplateId> = FunnelNodeOf<T> & {
+  id: string;
+};
 
 /** Steps are graph nodes; the name stays, since each one is a step the visitor goes through. */
 export type FunnelStep = FunnelNode;
 
-export type StepType = FunnelStep["type"];
+export type StepType = FunnelTemplateId;

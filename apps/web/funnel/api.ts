@@ -4,7 +4,7 @@ import {
   CreateFunnelSessionResponseSchema,
   ExerciseResponseSchema,
   FunnelAttemptStatusResponseSchema,
-  FunnelResponseSchema,
+  FunnelResponseReadSchema,
   type CreateAttemptResponse,
   type CreateFunnelSessionBody,
   type CreateFunnelAttemptBody,
@@ -45,7 +45,7 @@ export const funnelApi = {
   getFunnelVersion: (slug: string, version: number) =>
     guestRequest(
       `/v1/funnels/${encodeURIComponent(slug)}?version=${version}`,
-      FunnelResponseSchema,
+      FunnelResponseReadSchema,
     ),
 
   /**

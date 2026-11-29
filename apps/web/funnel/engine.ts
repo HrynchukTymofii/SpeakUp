@@ -1,6 +1,7 @@
 import {
-  NEXT_EXIT,
-  nodeExits,
+  exitTaken,
+  nodeContent,
+  skippedExit,
   toAppAnswers,
   type FunnelRule,
   type FunnelSessionAnswers,
@@ -79,12 +80,12 @@ function isAnswered(value: unknown): boolean {
 
 /** Whether a node's requirement is met, so the visitor may move past it. */
 export function isStepDone(step: FunnelNode, state: EngineState): boolean {
-  switch (step.type) {
+  switch (step.template) {
     case "single_choice":
     case "slider":
-      return state.answers[step.question.key] !== undefined;
+      return state.answers[step.content.question.key] !== undefined;
     case "multi_choice":
-      return isAnswered(state.answers[step.question.key]);
+      return isAnswered(state.answers[step.content.question.key]);
     case "recording":
       return state.attemptId !== null && state.completed.includes(step.id);
     case "auth_gate":
@@ -96,14 +97,12 @@ export function isStepDone(step: FunnelNode, state: EngineState): boolean {
   }
 }
 
-/** The exit the visitor took out of a node: their answer on a routing choice, else "next". */
-function exitTaken(node: FunnelNode, answers: FunnelSessionAnswers): string | undefined {
-  const exits = nodeExits(node);
-  if (node.type === "single_choice" && node.routeByAnswer) {
-    const answer = answers[node.question.key];
-    return typeof answer === "string" && exits.includes(answer) ? answer : undefined;
-  }
-  return exits.includes(NEXT_EXIT) ? NEXT_EXIT : undefined;
+/**
+ * What a node shows this visitor: its content with the first variant whose rule matches their
+ * answers merged in, and that variant's id (for the screen-view event).
+ */
+export function screenContent<N extends FunnelNode>(node: N, ctx: FunnelContext) {
+  return nodeContent(node, (rule) => matchesRule(rule, ctx));
 }
 
 function edgeTarget(graph: FunnelGraph, from: string, exit: string | undefined) {
@@ -113,7 +112,7 @@ function edgeTarget(graph: FunnelGraph, from: string, exit: string | undefined) 
 
 /**
  * From node `id`, the first node that applies: `id` itself if its `showIf` holds, else whatever
- * its "next" (or first) exit leads to, and so on. Undefined at the end of the funnel. Bounded by
+ * the exit a skipped node is passed through (`skippedExit`) leads to, and so on. Undefined at the end of the funnel. Bounded by
  * the node count, so even an unvalidated definition with a loop can't hang the page.
  */
 function firstApplying(graph: FunnelGraph, id: string | undefined, ctx: FunnelContext) {
@@ -123,7 +122,7 @@ function firstApplying(graph: FunnelGraph, id: string | undefined, ctx: FunnelCo
     const node = nodeOf(graph, at);
     if (!node) return undefined;
     if (matchesRule(node.showIf, ctx)) return node;
-    at = edgeTarget(graph, at, nodeExits(node)[0]);
+    at = edgeTarget(graph, at, skippedExit(node));
   }
   return undefined;
 }
@@ -197,7 +196,7 @@ export function previousNode(graph: FunnelGraph, path: string[], id: string) {
   const at = path.indexOf(id);
   for (let i = (at === -1 ? path.length : at) - 1; i >= 0; i--) {
     const node = nodeOf(graph, path[i] ?? "");
-    if (node && node.type !== "loader_with_questions") return node;
+    if (node && node.template !== "loader_with_questions") return node;
   }
   return undefined;
 }
@@ -214,7 +213,7 @@ export function progressOf(
   ctx: FunnelContext,
 ): number {
   const counts = (node: FunnelNode | undefined) =>
-    node !== undefined && PROGRESS_STEP_TYPES.has(node.type) && matchesRule(node.showIf, ctx);
+    node !== undefined && PROGRESS_STEP_TYPES.has(node.template) && matchesRule(node.showIf, ctx);
   if (!counts(current)) return 1;
 
   const done = pathAt(path, current.id).filter((id) => counts(nodeOf(graph, id))).length;

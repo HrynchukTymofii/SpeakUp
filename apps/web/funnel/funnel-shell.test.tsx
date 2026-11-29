@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { FUNNEL_OPTIONS, type FunnelDefinition } from "@speakup/shared";
+import { FUNNEL_OPTIONS, type FunnelDefinition, type FunnelDefinitionV2 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { track } from "./analytics";
 import { funnelApi } from "./api";
 import { FunnelProvider } from "./funnel-context";
 import { FunnelShell } from "./funnel-shell";
-import { AuthStep } from "./steps/auth-step";
+import { AuthStep } from "./templates/auth-step";
 import { useFunnelStore } from "./store";
 
 /**
@@ -21,6 +22,10 @@ vi.hoisted(() => {
 });
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock("./analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./analytics")>()),
+  track: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 vi.mock("./api", () => ({
@@ -147,12 +152,78 @@ describe("FunnelShell", () => {
   });
 });
 
+describe("content variants", () => {
+  /** `tip` has other copy for pitchers: the goal is asked on `pick-goal`, before it. */
+  const withVariant: FunnelDefinitionV2 = {
+    version: 2,
+    start: "pick-goal",
+    nodes: {
+      "pick-goal": {
+        template: "single_choice",
+        content: {
+          heading: "Test goal question",
+          question: { key: "goal", savesTo: { field: "goal" } },
+          options: FUNNEL_OPTIONS.goal.map((o) => ({ id: o.value, ...o })),
+        },
+      },
+      tip: {
+        template: "statement",
+        content: { heading: "Practice helps", body: "A little every day." },
+        variants: [
+          {
+            id: "pitchers",
+            when: { answer: "goal", op: "equals", value: "pitching" },
+            content: { heading: "Pitches are rehearsed" },
+          },
+        ],
+      },
+    },
+    edges: [{ from: "pick-goal", exit: "next", to: "tip" }],
+  };
+
+  function renderTip(goal: string) {
+    useFunnelStore.setState({
+      funnelSlug: "test",
+      funnelVersion: 4,
+      answers: { goal },
+      path: ["pick-goal"],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <FunnelProvider slug="test" version={4} definition={withVariant} basePath="/f/test">
+          <FunnelShell stepId="tip" />
+        </FunnelProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("shows the variant the earlier answers match, and reports it on the screen view", async () => {
+    renderTip("pitching");
+    expect(
+      await screen.findByRole("heading", { name: "Pitches are rehearsed" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("A little every day.")).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith("funnel_step_viewed", {
+      step: "tip",
+      index: 1,
+      variant_id: "pitchers",
+    });
+  });
+
+  it("shows the base content, with no variant_id, when no variant matches", async () => {
+    renderTip("meetings");
+    expect(await screen.findByRole("heading", { name: "Practice helps" })).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith("funnel_step_viewed", { step: "tip", index: 1 });
+  });
+});
+
 describe("AuthStep", () => {
   it("returns to <basePath>/auth after sign-up", async () => {
     render(
       inFunnel(
         <AuthStep
-          step={{ id: "auth", type: "auth_gate" }}
+          step={{ id: "auth", template: "auth_gate", content: {} }}
+          content={{}}
           ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
           onNext={vi.fn()}
         />,

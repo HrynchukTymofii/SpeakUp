@@ -64,6 +64,13 @@ state is kept in the browser so a reload resumes where the visitor left off. The
 [`packages/shared/src/funnel-default.ts`](../packages/shared/src/funnel-default.ts) exports
 `DEFAULT_FUNNEL_DEFINITION`, a JSON-safe list of steps checked by `FunnelDefinitionSchema`
 (`packages/shared`) — add, remove or reorder steps there. Conditions are declarative rules and text can insert earlier answers (`{{answer:goal}}`).
+Each screen is a template (question, multiple choice, slider, statement, video, plan loader, and
+the fixed microphone, recording, sign-up, results, plan and paywall screens) filled with content:
+its heading and copy, an optional mascot mood or image, its options and button label. The look
+comes from the template, so every funnel stays on the design system. A screen can have **content
+variants**: other copy for visitors whose earlier answers match a rule (for example a different
+heading for people who want to pitch). A multiple-choice screen either just continues, or **routes
+by the pick** (the first rule naming any picked option decides the next screen, otherwise "else").
 `/start` always renders that bundled definition. `/f/<slug>` renders the live `Funnel` row with
 that slug from the database (seeded: `main`); `/f/main` falls back to the bundled copy when the API
 is unavailable. Both share the visitor's saved progress for `main`.
@@ -302,9 +309,10 @@ days, sessions started and how many signed up.
 
 ### Funnel editor (`/admin/funnels/<slug>`)
 
-A funnel is a list of screens. The screens themselves are code (questions, reflections, the
-mini-lesson, the recording, sign-up, results, the plan loader, plan, paywall); the editor only
-chooses which of them a funnel shows and in what order. The library of screens is the default
+A funnel is a list of screens. The screens' templates are code (questions, statements, the
+mini-lesson, the recording, sign-up, results, the plan loader, plan, paywall) and their content is
+data; the editor only chooses which of the library's screens a funnel shows and in what order
+(editing content, variants and routing comes with the graph builder). The library of screens is the default
 funnel's (`FUNNEL_SCREEN_LIBRARY` in `packages/shared/src/funnel-screens.ts`): a developer adds a
 new screen there.
 

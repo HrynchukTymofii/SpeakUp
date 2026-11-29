@@ -34,7 +34,8 @@ const INSTALL_THEN_APP = "/install?from=funnel&next=%2Fapp";
 function renderPaywall() {
   return render(
     <PaywallStep
-      step={{ id: "paywall", type: "paywall" }}
+      step={{ id: "paywall", template: "paywall", content: {} }}
+      content={{}}
       ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
       onNext={vi.fn()}
     />,

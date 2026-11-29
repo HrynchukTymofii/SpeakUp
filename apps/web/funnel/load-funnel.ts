@@ -2,7 +2,7 @@ import {
   DEFAULT_FUNNEL_DEFINITION,
   DEFAULT_FUNNEL_REVISION,
   DEFAULT_FUNNEL_SLUG,
-  FunnelResponseSchema,
+  FunnelResponseReadSchema,
   FunnelSlugSchema,
   toV2,
   type FunnelResponse,
@@ -11,7 +11,8 @@ import { publicEnv } from "@/lib/env";
 
 /**
  * Server-only: loads the funnel `/f/<slug>` renders, in its RSC layout. The definition is validated
- * here (FunnelDefinitionV2Schema via FunnelResponseSchema) so the browser gets only checked data.
+ * here (FunnelDefinitionV2Schema via FunnelResponseReadSchema) so the browser gets only checked
+ * data.
  */
 
 export type LoadedFunnel = { kind: "ok"; funnel: FunnelResponse["funnel"] } | { kind: "not_found" };
@@ -64,6 +65,6 @@ async function fetchFunnel(slug: string, fetchImpl: typeof fetch): Promise<Loade
   });
   if (res.status === 404) return { kind: "not_found" };
   if (!res.ok) throw new Error(`GET /v1/funnels/${slug} failed with ${res.status}`);
-  const { funnel } = FunnelResponseSchema.parse(await res.json());
+  const { funnel } = FunnelResponseReadSchema.parse(await res.json());
   return { kind: "ok", funnel };
 }

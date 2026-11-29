@@ -1,13 +1,12 @@
 "use client";
 
 import { stepToNode, toV2, type FunnelStepDef } from "@speakup/shared";
-import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "@/funnel/config";
 import { contextOf, progressOf } from "@/funnel/engine";
 import { FunnelPreviewScope } from "@/funnel/funnel-context";
 import { FunnelProgressBar } from "@/funnel/funnel-shell";
-import { STEP_COMPONENTS } from "@/funnel/steps";
-import type { StepProps } from "@/funnel/steps/props";
+import { FunnelScreen } from "@/funnel/templates";
 import { DEVICES, DeviceFrame, FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
 import { VisitorHeader } from "./visitor-header";
@@ -121,8 +120,9 @@ function PreviewContent({
   step: FunnelStepDef;
 }) {
   const index = steps.findIndex((s) => s.id === step.id);
-  const showProgress = PROGRESS_STEP_TYPES.has(step.type);
-  const canGoBack = index > 0 && !NO_BACK_STEP_TYPES.has(step.type) && step.type !== "paywall";
+  const { template } = stepToNode(step);
+  const showProgress = PROGRESS_STEP_TYPES.has(template);
+  const canGoBack = index > 0 && !NO_BACK_STEP_TYPES.has(template) && template !== "paywall";
   return (
     <>
       {/* The viewport's own child, so it stays put while a long screen scrolls, as on the site. */}
@@ -162,13 +162,11 @@ function listProgress(steps: FunnelStepDef[], step: FunnelStepDef) {
   return progressOf(graph, path, { ...stepToNode(step), id: step.id }, ctx);
 }
 
+/** The screen through its template, as the runtime draws it (no answers yet: base content). */
 function LiveScreen({ step }: { step: FunnelStepDef }) {
-  // Same widening as FunnelShell's StepView: the map pairs each type with its component.
-  const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<typeof step.type>>;
-  const node = { ...stepToNode(step), id: step.id };
   return (
-    <Component
-      step={node as never}
+    <FunnelScreen
+      step={{ ...stepToNode(step), id: step.id }}
       ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
       onNext={noop}
     />

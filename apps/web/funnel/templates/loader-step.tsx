@@ -24,14 +24,14 @@ const curve = (t: number) => {
  * that ticks off, pausing at set points for a yes/no question in a bottom sheet. The answers are
  * real (saved to the profile) — the loader itself is pacing, not a computation.
  */
-export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questions">) {
+export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_with_questions">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const preview = useIsFunnelPreview();
   const [pct, setPct] = useState(0);
   const [answers, setAnswers] = useState<FunnelSessionAnswers>(() => {
     // Questions answered on an earlier visit aren't asked again.
     const known: FunnelSessionAnswers = {};
-    for (const q of step.questions) {
+    for (const q of content.questions) {
       const value = ctx.questionAnswers[q.question.key];
       if (value) known[q.question.key] = value;
     }
@@ -40,7 +40,7 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
   const elapsed = useRef(0); // animation time so far, kept across question pauses
   const finished = useRef(false);
 
-  const pending = step.questions.find(
+  const pending = content.questions.find(
     (q) => pct >= q.atPct && answers[q.question.key] === undefined,
   );
 
@@ -49,15 +49,15 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      elapsed.current = Math.min(step.durationMs, elapsed.current + (now - last));
+      elapsed.current = Math.min(content.durationMs, elapsed.current + (now - last));
       last = now;
-      const p = curve(elapsed.current / step.durationMs) * 100;
+      const p = curve(elapsed.current / content.durationMs) * 100;
       setPct(p);
-      const waiting = step.questions.some(
+      const waiting = content.questions.some(
         (q) => p >= q.atPct && answers[q.question.key] === undefined,
       );
       if (waiting) return; // stop here; the question sheet opens
-      if (elapsed.current < step.durationMs) {
+      if (elapsed.current < content.durationMs) {
         raf = requestAnimationFrame(tick);
       } else if (!finished.current) {
         finished.current = true;
@@ -77,7 +77,7 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [pending, answers, step, markCompleted, onNext, preview]);
+  }, [pending, answers, step.id, content, markCompleted, onNext, preview]);
 
   // The preview can't be tapped: show each question for a moment, then answer it locally.
   useEffect(() => {
@@ -89,19 +89,19 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
     return () => clearTimeout(timer);
   }, [preview, pending]);
 
-  const ticked = Math.floor((pct / 100) * step.checklist.length);
+  const ticked = Math.floor((pct / 100) * content.checklist.length);
   // Answers given in this loader aren't saved until it finishes, but a later question may quote one.
   const ownAnswers = toAppAnswers(
     { version: 2, start: step.id, nodes: { [step.id]: step }, edges: [] },
     answers,
   );
-  const questionTitle = pending && renderText(pending.title, { ...ctx.answers, ...ownAnswers });
+  const questionTitle = pending && renderText(pending.heading, { ...ctx.answers, ...ownAnswers });
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-7 py-8">
       <Mascot mood={pct >= 100 ? "happy" : "thinking"} size={120} />
       <h1 className="text-center font-display text-[28px] leading-tight font-semibold text-balance">
-        {renderText(step.title, ctx.answers)}
+        {renderText(content.heading, ctx.answers)}
       </h1>
       <div className="w-full">
         <p className="mb-3 text-center font-display text-5xl font-semibold text-brand tabular-nums">
@@ -112,7 +112,7 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
         </div>
       </div>
       <ul className="card flex w-full flex-col gap-3.5">
-        {step.checklist.map((item, i) => (
+        {content.checklist.map((item, i) => (
           <li key={item} className="flex items-center gap-3">
             <span
               aria-hidden

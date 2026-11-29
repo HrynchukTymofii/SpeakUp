@@ -11,6 +11,7 @@ import {
   previousNode,
   progressOf,
   resolvePath,
+  startNode,
   type EngineState,
 } from "./engine";
 import { funnelExerciseKey } from "./query-keys";
@@ -133,30 +134,34 @@ const BRANCHING: FunnelGraph = {
   start: "pain",
   nodes: {
     pain: {
-      type: "single_choice",
-      title: "What's hardest?",
-      routeByAnswer: true,
-      options: [
-        { value: "investors", label: "Investors" },
-        { value: "interviews", label: "Interviews" },
-      ],
-      question: { key: "pain", savesTo: { field: "goal", map: { investors: "pitching" } } },
+      template: "single_choice",
+      content: {
+        heading: "What's hardest?",
+        routeByAnswer: true,
+        options: [
+          { id: "investors", value: "investors", label: "Investors" },
+          { id: "interviews", value: "interviews", label: "Interviews" },
+        ],
+        question: { key: "pain", savesTo: { field: "goal", map: { investors: "pitching" } } },
+      },
     },
-    pitch: { type: "reflection", content: { title: "Pitches", body: "Out loud." } },
+    pitch: { template: "statement", content: { heading: "Pitches", body: "Out loud." } },
     interview: {
-      type: "multi_choice",
-      title: "Which ones?",
-      options: [{ value: "panel", label: "Panel" }],
-      question: { key: "kind" },
+      template: "multi_choice",
+      content: {
+        heading: "Which ones?",
+        options: [{ id: "panel", value: "panel", label: "Panel" }],
+        question: { key: "kind" },
+      },
     },
     tip: {
-      type: "reflection",
-      content: { title: "Tip", body: "Breathe." },
+      template: "statement",
+      content: { heading: "Tip", body: "Breathe." },
       showIf: { answer: "goal", op: "equals", value: "pitching" },
     },
-    exercise: { type: "recording" },
-    auth: { type: "auth_gate" },
-    paywall: { type: "paywall" },
+    exercise: { template: "recording", content: {} },
+    auth: { template: "auth_gate", content: {} },
+    paywall: { template: "paywall", content: {} },
   },
   edges: [
     { from: "pain", exit: "investors", to: "pitch" },
@@ -403,5 +408,57 @@ describe("registries", () => {
   it("OPTIONS_PROVIDERS.focusFromTopIssues = focusOptions(topIssues)", () => {
     const ctx: FunnelContext = { answers: {}, questionAnswers: {}, topIssues: ["pauses", "voice"] };
     expect(OPTIONS_PROVIDERS.focusFromTopIssues(ctx)).toEqual(focusOptions(ctx.topIssues));
+  });
+});
+
+/** `kinds` routes by the pick: any team setting → `team`, anything else → `solo`. */
+const ROUTED: FunnelGraph = {
+  version: 2,
+  start: "kinds",
+  nodes: {
+    kinds: {
+      template: "multi_choice",
+      content: {
+        heading: "When is it hardest?",
+        question: { key: "kinds" },
+        options: [
+          { id: "calls", value: "calls", label: "Calls" },
+          { id: "standups", value: "standups", label: "Stand-ups" },
+          { id: "reviews", value: "reviews", label: "Reviews" },
+        ],
+        route: { rules: [{ exit: "team", when: ["standups", "reviews"] }] },
+      },
+    },
+    team: { template: "statement", content: { heading: "Teams", body: "Together." } },
+    solo: { template: "statement", content: { heading: "Solo", body: "Alone." } },
+    exercise: { template: "recording", content: {} },
+  },
+  edges: [
+    { from: "kinds", exit: "team", to: "team" },
+    { from: "kinds", exit: "else", to: "solo" },
+    { from: "team", exit: "next", to: "exercise" },
+    { from: "solo", exit: "next", to: "exercise" },
+  ],
+};
+
+describe("engine on a multiple choice that routes by the pick", () => {
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(ROUTED).error?.issues ?? []).toEqual([]);
+  });
+
+  it("goes where the first matching rule says, else to the else exit", () => {
+    const pick = (kinds: string[]) => nextNode(ROUTED, "kinds", { ...empty, answers: { kinds } });
+    expect(pick(["calls", "reviews"])?.id).toBe("team");
+    expect(pick(["calls"])?.id).toBe("solo");
+  });
+
+  it("passes a skipped routing screen through else", () => {
+    const kinds = ROUTED.nodes.kinds;
+    if (!kinds) throw new Error("fixture");
+    const skipped: FunnelGraph = {
+      ...ROUTED,
+      nodes: { ...ROUTED.nodes, kinds: { ...kinds, showIf: { answer: "goal", op: "answered" } } },
+    };
+    expect(startNode(skipped, empty)?.id).toBe("solo");
   });
 });
