@@ -5,7 +5,9 @@ import { FUNNEL_OPTIONS } from "./funnel.js";
 import {
   FUNNEL_MAX_NODES,
   FunnelDefinitionV2Schema,
+  FunnelDraftDefinitionV2Schema,
   ReadableFunnelDefinitionV2Schema,
+  StoredFunnelDraftSchema,
   sessionAnswersSchema,
   StoredFunnelDefinitionSchema,
   toAppAnswers,
@@ -360,6 +362,45 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
     for (let i = 0; i <= FUNNEL_MAX_NODES; i++) nodes[`n${i}`] = screen("mic_permission");
     const def = { version: 2, start: "n0", nodes, edges: [] };
     expect(issues(def)).toContain(`A funnel has at most ${FUNNEL_MAX_NODES} screens`);
+  });
+});
+
+describe("FunnelDraftDefinitionV2Schema", () => {
+  it("accepts an empty graph (a new funnel), which visitors can't be served", () => {
+    const empty = { version: 2, start: "", nodes: {}, edges: [] };
+    expect(FunnelDraftDefinitionV2Schema.safeParse(empty).success).toBe(true);
+    expect(FunnelDefinitionV2Schema.safeParse(empty).success).toBe(false);
+    expect(FunnelDraftDefinitionV2Schema.safeParse(toV2({ version: 1, steps: [] })).success).toBe(
+      true,
+    );
+  });
+
+  it("holds a graph with screens to every graph rule", () => {
+    expect(FunnelDraftDefinitionV2Schema.safeParse(branching()).success).toBe(true);
+    expect(FunnelDraftDefinitionV2Schema.safeParse({ ...branching(), start: "" }).success).toBe(
+      false,
+    );
+    const looped = {
+      ...branching(),
+      edges: branching().edges.map((edge) =>
+        edge.from === "auth" ? { ...edge, to: "pain" } : edge,
+      ),
+    };
+    expect(FunnelDraftDefinitionV2Schema.safeParse(looped).success).toBe(false);
+  });
+});
+
+describe("StoredFunnelDraftSchema", () => {
+  it("reads a v1 list draft and a v2 graph draft, both possibly empty", () => {
+    for (const draft of [
+      { version: 1, steps: [] },
+      DEFAULT_FUNNEL_DEFINITION,
+      { version: 2, start: "", nodes: {}, edges: [] },
+      branching(),
+    ]) {
+      expect(StoredFunnelDraftSchema.safeParse(draft).success).toBe(true);
+    }
+    expect(StoredFunnelDraftSchema.safeParse({ version: 3 }).success).toBe(false);
   });
 });
 

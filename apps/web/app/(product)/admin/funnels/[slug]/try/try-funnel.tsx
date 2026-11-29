@@ -1,5 +1,6 @@
 "use client";
 
+import { toV2 } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -65,9 +66,11 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   }
 
   const { funnel, draft, definition, draftInvalid } = detail.data;
-  const runs = draft ?? definition;
+  // A v1 list (from an API not yet serving graphs) plays as the chain it converts to.
+  const runs = toV2(draft ?? definition);
+  const runsEmpty = Object.keys(runs.nodes).length === 0;
   // An emptied draft of a published funnel: the run is empty, but visitors aren't.
-  const onlyDraftEmpty = runs.steps.length === 0 && definition.steps.length > 0;
+  const onlyDraftEmpty = runsEmpty && Object.keys(toV2(definition).nodes).length > 0;
   const basePath = `/admin/funnels/${slug}/try`;
   const startOver = () => {
     // A fresh visitor: no answers, recording or claim from an earlier run of this funnel.
@@ -96,7 +99,7 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
            * the bottom); in a frame it fills the viewport instead.
            */}
           <div className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-1 flex-col px-4 pt-5 sm:min-h-auto">
-            {runs.steps.length === 0 ? (
+            {runsEmpty ? (
               // A new funnel starts empty; the funnel itself would wait forever for a first step.
               <div className="flex flex-col items-center gap-5 pt-10 text-center">
                 <Mascot mood="thinking" size={96} />

@@ -10,19 +10,21 @@ import {
   FunnelDefinitionSchema,
   FunnelRuleSchema,
   FunnelStepIdSchema,
+  FunnelDraftDefinitionSchema,
   isAllowedAnswerValue,
   LoaderStepSchema,
   MultiChoiceStepSchema,
+  NEEDS_BEFORE,
   ReflectionStepSchema,
   ruleKeys,
   SingleChoiceStepSchema,
   SliderStepSchema,
+  TYPE_NAMES,
   VideoLessonStepSchema,
   type FunnelAnswerKey,
   type FunnelDraftDefinition,
   type FunnelStepDef,
 } from "./funnel-definition.js";
-import { NEEDS_BEFORE, TYPE_NAMES } from "./funnel-screens.js";
 import {
   FunnelNodeSchema,
   FunnelQuestionSchema,
@@ -40,8 +42,8 @@ import {
  * names its own key (`question.key`) and, optionally, which app field the answer fills
  * (`question.savesTo`).
  *
- * v1 lists are still stored and edited (the list editor saves v1 until the graph editor exists);
- * everything that runs a funnel converts with `toV2` first.
+ * v1 lists may still be stored (rows saved before the graph editor) and are still accepted from
+ * an editor; everything that runs or edits a funnel converts them with `toV2` first.
  */
 
 /** Most screens in one funnel; a funnel stays readable well below this. */
@@ -339,7 +341,10 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   const ids = Object.keys(nodes);
   const node = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
 
-  if (!node(start)) issue(["start"], `Start screen "${start}" not found`);
+  if (ids.length === 0) return; // an empty draft: nothing to check yet
+  if (!node(start)) {
+    issue(["start"], start === "" ? "Choose a start screen" : `Start screen "${start}" not found`);
+  }
 
   // from → exit → to, keeping only edges that make sense.
   const out = new Map<string, Map<string, string>>();
@@ -465,21 +470,35 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   }
 }
 
-export const FunnelDefinitionV2Schema = z
-  .strictObject({
+/** A graph with at least `minNodes` screens; `start` names the first. Checked by checkGraph. */
+const graphObject = <S extends z.ZodType<string>>(start: S, minNodes: number) =>
+  z.strictObject({
     version: z.literal(2),
-    start: FunnelStepIdSchema,
+    start,
     nodes: z
       .record(FunnelStepIdSchema, FunnelNodeSchema)
-      .refine((nodes) => Object.keys(nodes).length >= 1, "Add at least one screen")
+      .refine((nodes) => Object.keys(nodes).length >= minNodes, "Add at least one screen")
       .refine(
         (nodes) => Object.keys(nodes).length <= FUNNEL_MAX_NODES,
         `A funnel has at most ${FUNNEL_MAX_NODES} screens`,
       ),
     edges: z.array(EdgeSchema).max(FUNNEL_MAX_NODES * 20),
-  })
-  .superRefine(checkGraph);
+  });
+
+/** What visitors are served: at least one screen, and a start that is one of them. */
+export const FunnelDefinitionV2Schema = graphObject(FunnelStepIdSchema, 1).superRefine(checkGraph);
 export type FunnelDefinitionV2 = z.infer<typeof FunnelDefinitionV2Schema>;
+
+/**
+ * What an admin works on: the same rules, but it may have no screens yet (a new funnel starts
+ * empty, with `start` ""). Mirrors FunnelDraftDefinitionSchema for lists. The type is the same
+ * as FunnelDefinitionV2; only a graph with screens can be published or served.
+ */
+export const FunnelDraftDefinitionV2Schema = graphObject(
+  z.union([FunnelStepIdSchema, z.literal("")]),
+  0,
+).superRefine(checkGraph);
+export type FunnelDraftDefinitionV2 = z.infer<typeof FunnelDraftDefinitionV2Schema>;
 
 // ---------- Phase-2 nodes → template nodes ----------
 
@@ -602,6 +621,17 @@ export const StoredFunnelDefinitionSchema = z.union([
   ReadableFunnelDefinitionV2Schema,
 ]);
 export type StoredFunnelDefinition = z.infer<typeof StoredFunnelDefinitionSchema>;
+
+/**
+ * What `Funnel.draftDefinition` may hold, and what the editor may be sent: a v1 list or a v2
+ * graph, either possibly empty. No preprocess (unlike the stored definition), so the API can
+ * also encode it: drafts are only ever saved with template nodes. Read with `toV2`.
+ */
+export const StoredFunnelDraftSchema = z.discriminatedUnion("version", [
+  FunnelDraftDefinitionSchema,
+  FunnelDraftDefinitionV2Schema,
+]);
+export type StoredFunnelDraft = z.infer<typeof StoredFunnelDraftSchema>;
 
 // ---------- v1 → v2 ----------
 

@@ -18,10 +18,11 @@ import {
   RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
   StoredFunnelDefinitionSchema,
+  toV2,
   UpdateFunnelStatusBodySchema,
   type AdminFunnel,
+  type FunnelDefinitionV2,
   type FunnelDraftDefinition,
-  type FunnelStepDef,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -57,8 +58,9 @@ const isUniqueViolation = (err: unknown) =>
 
 const slugParams = z.object({ slug: FunnelSlugSchema });
 
-const lacksSignUp = (steps: readonly FunnelStepDef[]) =>
-  missingScreens(steps).some((screen) => screen.type === "auth_gate");
+/** Some path (or every one) never reaches a sign-up screen. */
+const lacksSignUp = (definition: FunnelDraftDefinition | FunnelDefinitionV2) =>
+  missingScreens(definition).some((screen) => screen.type === "auth_gate");
 
 type FunnelUpdate = Parameters<DbClient["funnel"]["updateMany"]>[0]["data"];
 type DbOrTx = Pick<DbClient, "funnel">;
@@ -269,7 +271,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
           : "This funnel's definition is invalid",
       );
     }
-    if (lacksSignUp(served.data.steps)) {
+    if (lacksSignUp(served.data)) {
       throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel has no sign-up screen.");
     }
   }
@@ -298,8 +300,10 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
     if (!editable.success) return "The saved changes are invalid";
-    if (editable.data.steps.length === 0) return "Add at least one screen before publishing.";
-    if (lacksSignUp(editable.data.steps)) return "Add a sign-up screen before publishing.";
+    if (Object.keys(toV2(editable.data).nodes).length === 0) {
+      return "Add at least one screen before publishing.";
+    }
+    if (lacksSignUp(editable.data)) return "Add a sign-up screen before publishing.";
     return "The saved changes are invalid";
   }
 

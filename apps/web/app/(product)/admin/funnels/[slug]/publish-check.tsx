@@ -15,7 +15,7 @@ const SCREEN_NAMES: Record<MissingScreen["type"], string> = {
  * blocks anything: a draft saves without them, and only publishing needs the required ones.
  */
 export function MissingScreens({ steps }: { steps: readonly FunnelStepDef[] }) {
-  const missing = missingScreens(steps);
+  const missing = missingScreens({ version: 1, steps: [...steps] });
   if (missing.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card-2 p-4 text-sm">
@@ -59,7 +59,9 @@ export function usePublishGate({
   const close = () => setAsking(null);
 
   const requestPublish = () => {
-    const missing = new Set(missingScreens(steps).map(({ type }) => type));
+    const missing = new Set(
+      missingScreens({ version: 1, steps: [...steps] }).map(({ type }) => type),
+    );
     if (missing.has("auth_gate")) setAsking("auth_gate");
     else if (missing.has("paywall")) setAsking("paywall");
     else onPublish();

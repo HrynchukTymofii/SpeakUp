@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FUNNEL_DEFINITION } from "./funnel-default.js";
 import type { FunnelStepDef } from "./funnel-definition.js";
+import { toV2, type FunnelDefinitionV2 } from "./funnel-graph.js";
 import {
   EditableFunnelDefinitionSchema,
   FUNNEL_SCREEN_LIBRARY,
@@ -15,6 +16,51 @@ const screen = (id: string) => {
   return found;
 };
 const order = (...ids: string[]): FunnelStepDef[] => ids.map(screen);
+const list = (...ids: string[]) => ({ version: 1 as const, steps: order(...ids) });
+
+const system = (template: "recording" | "auth_gate" | "paywall") =>
+  ({ template, content: {} }) as const;
+
+/**
+ * `pain` routes by answer: "investors" goes through the recording, sign-up and the paywall;
+ * "interviews" skips straight to an end screen, `done` (or, with "exercise", joins the first path).
+ */
+function forked(interviews: "done" | "exercise" = "done"): FunnelDefinitionV2 {
+  const done = {
+    template: "statement",
+    content: { heading: "Thanks", body: "That's all." },
+  } as const;
+  return {
+    version: 2,
+    start: "pain",
+    nodes: {
+      pain: {
+        template: "single_choice",
+        content: {
+          heading: "Pick one",
+          question: { key: "pain" },
+          routeByAnswer: true,
+          options: [
+            { id: "investors", value: "investors", label: "Investors" },
+            { id: "interviews", value: "interviews", label: "Interviews" },
+          ],
+        },
+      },
+      exercise: system("recording"),
+      auth: system("auth_gate"),
+      paywall: system("paywall"),
+      ...(interviews === "done" ? { done } : {}),
+    },
+    edges: [
+      { from: "pain", exit: "investors", to: "exercise" },
+      { from: "pain", exit: "interviews", to: interviews },
+      { from: "exercise", exit: "next", to: "auth" },
+      { from: "auth", exit: "next", to: "paywall" },
+    ],
+  };
+}
+
+const EMPTY_GRAPH: FunnelDefinitionV2 = { version: 2, start: "", nodes: {}, edges: [] };
 
 describe("FUNNEL_SCREEN_LIBRARY", () => {
   it("has unique ids, so a screen can be added to a funnel at most once", () => {
@@ -66,15 +112,43 @@ describe("EditableFunnelDefinitionSchema on drafts", () => {
 
 describe("missingScreens", () => {
   it("requires a sign-up screen and suggests a paywall", () => {
-    expect(missingScreens(order("goal", "exercise"))).toEqual([
-      { type: "auth_gate", required: true, message: expect.stringContaining("sign-up") },
-      { type: "paywall", required: false, message: expect.stringContaining("paywall") },
+    expect(missingScreens(list("goal", "exercise"))).toEqual([
+      { type: "auth_gate", required: true, message: expect.stringContaining("sign-up"), paths: [] },
+      { type: "paywall", required: false, message: expect.stringContaining("paywall"), paths: [] },
     ]);
-    expect(missingScreens([])).toHaveLength(2);
+    expect(missingScreens(list())).toHaveLength(2);
+    expect(missingScreens(EMPTY_GRAPH)).toHaveLength(2);
   });
 
-  it("finds nothing missing in the default funnel", () => {
-    expect(missingScreens(DEFAULT_FUNNEL_DEFINITION.steps)).toEqual([]);
+  it("finds nothing missing in the default funnel, as a list or a graph", () => {
+    expect(missingScreens(DEFAULT_FUNNEL_DEFINITION)).toEqual([]);
+    expect(missingScreens(toV2(DEFAULT_FUNNEL_DEFINITION))).toEqual([]);
+    expect(missingScreens(forked("exercise"))).toEqual([]);
+  });
+
+  it("checks every path: names the paths that miss a screen the funnel has elsewhere", () => {
+    expect(missingScreens(forked())).toEqual([
+      {
+        type: "auth_gate",
+        required: true,
+        message: expect.stringContaining("sign-up"),
+        paths: [["pain", "done"]],
+      },
+      {
+        type: "paywall",
+        required: false,
+        message: expect.stringContaining("paywall"),
+        paths: [["pain", "done"]],
+      },
+    ]);
+  });
+
+  it("ends a path at an exit that isn't connected yet, and survives a loop", () => {
+    const def = forked("exercise");
+    const open = { ...def, edges: def.edges.filter((edge) => edge.exit !== "interviews") };
+    expect(missingScreens(open).map(({ paths }) => paths)).toEqual([[["pain"]], [["pain"]]]);
+    const loop = { ...open, edges: [...open.edges, { from: "auth", exit: "next", to: "pain" }] };
+    expect(() => missingScreens(loop)).not.toThrow();
   });
 });
 
@@ -101,5 +175,34 @@ describe("PublishableFunnelDefinitionSchema", () => {
 
   it("still refuses a broken order", () => {
     expect(publishable("auth", "exercise").success).toBe(false);
+  });
+
+  it("takes a graph: refuses it empty or with a path that skips sign-up", () => {
+    expect(PublishableFunnelDefinitionSchema.safeParse(EMPTY_GRAPH).success).toBe(false);
+    const result = PublishableFunnelDefinitionSchema.safeParse(forked());
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ path: ["nodes"], message: expect.stringContaining("sign-up") }),
+    ]);
+    expect(PublishableFunnelDefinitionSchema.safeParse(forked("exercise")).success).toBe(true);
+  });
+});
+
+describe("EditableFunnelDefinitionSchema on graphs", () => {
+  it("accepts an empty graph and a graph that isn't publishable yet", () => {
+    expect(EditableFunnelDefinitionSchema.safeParse(EMPTY_GRAPH).success).toBe(true);
+    expect(EditableFunnelDefinitionSchema.safeParse(forked()).success).toBe(true);
+  });
+
+  it("holds a graph to the graph rules, on its own paths", () => {
+    const def = forked();
+    const broken = { ...def, edges: [...def.edges, { from: "done", exit: "next", to: "auth" }] };
+    const result = EditableFunnelDefinitionSchema.safeParse(broken);
+    expect(result.error?.issues.map((i) => i.path)).toEqual([["nodes", "auth"]]);
+  });
+
+  it("refuses a graph with screens but no start", () => {
+    expect(EditableFunnelDefinitionSchema.safeParse({ ...forked(), start: "" }).success).toBe(
+      false,
+    );
   });
 });

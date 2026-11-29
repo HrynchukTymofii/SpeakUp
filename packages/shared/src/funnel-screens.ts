@@ -1,10 +1,15 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { DEFAULT_FUNNEL_DEFINITION } from "./funnel-default.js";
 import {
   FunnelDraftDefinitionSchema,
+  NEEDS_BEFORE,
+  TYPE_NAMES,
+  type FunnelDraftDefinition,
   type FunnelStepDef,
   type FunnelStepType,
 } from "./funnel-definition.js";
+import { FunnelDraftDefinitionV2Schema, toV2, type FunnelDefinitionV2 } from "./funnel-graph.js";
+import { nodeExits } from "./funnel-templates.js";
 
 /**
  * The screens the funnel editor can add to a funnel (funnel builder part 4). Screens are code: a
@@ -13,30 +18,6 @@ import {
  * screen of the bundled default funnel.
  */
 export const FUNNEL_SCREEN_LIBRARY: readonly FunnelStepDef[] = DEFAULT_FUNNEL_DEFINITION.steps;
-
-/** A screen of this type needs a screen of one of `needs` somewhere before it. */
-export const NEEDS_BEFORE: Partial<
-  Record<FunnelStepType, { needs: FunnelStepType; why: string }[]>
-> = {
-  auth_gate: [{ needs: "recording", why: "sign-up saves the recording made before it" }],
-  results: [{ needs: "recording", why: "results show the recording made before it" }],
-  paywall: [{ needs: "auth_gate", why: "checkout is tied to the account made at sign-up" }],
-};
-
-export const TYPE_NAMES: Record<FunnelStepType, string> = {
-  single_choice: "question",
-  multi_choice: "question",
-  slider: "slider",
-  reflection: "reflection",
-  video_lesson: "mini-lesson",
-  mic_permission: "microphone screen",
-  recording: "recording screen",
-  auth_gate: "sign-up screen",
-  results: "results screen",
-  loader_with_questions: "plan loader",
-  plan_summary: "plan summary",
-  paywall: "paywall",
-};
 
 /**
  * Orders that pass FunnelDefinitionSchema but break for visitors: a screen that relies on one
@@ -62,65 +43,153 @@ export function funnelFlowIssues(
   return issues;
 }
 
-/** A screen a funnel should have, and whether it can be published without it. */
+/**
+ * A screen every path of a funnel should reach, and whether it can be published without it.
+ * `paths`: some paths that miss it (node ids from the start to where the path ends, at most
+ * MISSING_PATHS_SHOWN), so the editor can point at them; empty when the funnel has no such
+ * screen at all.
+ */
 export type MissingScreen = {
   type: Extract<FunnelStepType, "auth_gate" | "paywall">;
   required: boolean;
   message: string;
+  paths: string[][];
 };
 
+/** How many of the paths missing a screen are named; a funnel can have very many paths. */
+export const MISSING_PATHS_SHOWN = 5;
+
 /**
- * Sign-up is required: without it nobody gets an account, so the funnel can't keep a visitor's
- * recording or sell them a plan. A paywall is only suggested: without one the funnel ends in the
- * app on the free plan, the same exit as "Continue with the free plan".
+ * Sign-up is required on every path: without it a visitor gets no account, so the funnel can't
+ * keep their recording or sell them a plan. A paywall is only suggested: a path without one ends
+ * in the app on the free plan, the same exit as "Continue with the free plan".
  */
-const EXPECTED_SCREENS: readonly MissingScreen[] = [
+const EXPECTED_SCREENS: readonly (Pick<MissingScreen, "type" | "required"> & {
+  absent: string;
+  onSomePaths: string;
+})[] = [
   {
     type: "auth_gate",
     required: true,
-    message:
+    absent:
       "No sign-up screen. Visitors need one to create an account, so you can't publish without it.",
+    onSomePaths:
+      "Some paths don't reach a sign-up screen. Visitors on them can't create an account, so you can't publish until every path has one.",
   },
   {
     type: "paywall",
     required: false,
-    message: "No paywall. Visitors will go straight to the app on the free plan.",
+    absent: "No paywall. Visitors will go straight to the app on the free plan.",
+    onSomePaths:
+      "Some paths have no paywall. Visitors on them go straight to the app on the free plan.",
   },
 ];
 
-/** The expected screens this funnel doesn't have, in the order above. */
-export function missingScreens(steps: readonly FunnelStepDef[]): MissingScreen[] {
-  const types = new Set(steps.map((step) => step.type));
-  return EXPECTED_SCREENS.filter(({ type }) => !types.has(type)).map((screen) => ({ ...screen }));
+/** Stops a path search on a looped draft (refused anyway) from running away. */
+const PATH_SEARCH_BUDGET = 10_000;
+
+/**
+ * Up to `limit` paths from the start that never pass a screen of `template`. A path ends at a
+ * screen with no exits or with an exit not connected yet. Works on any draft, loops included.
+ */
+function pathsWithout(def: FunnelDefinitionV2, template: string, limit: number): string[][] {
+  const { nodes, edges, start } = def;
+  const node = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
+  if (!node(start)) return [];
+
+  const out = new Map<string, Map<string, string>>();
+  for (const { from, exit, to } of edges) {
+    if (!node(from) || !node(to)) continue;
+    const exits = out.get(from) ?? new Map<string, string>();
+    if (!exits.has(exit)) exits.set(exit, to);
+    out.set(from, exits);
+  }
+  /** Where each exit leads; undefined where the path ends. */
+  const targets = (id: string): (string | undefined)[] => {
+    const n = node(id);
+    return n ? nodeExits(n).map((exit) => out.get(id)?.get(exit)) : [];
+  };
+
+  // escapes(id): some path from `id` to an end avoids the template.
+  const memo = new Map<string, boolean>();
+  const onStack = new Set<string>();
+  const escapes = (id: string): boolean => {
+    const known = memo.get(id);
+    if (known !== undefined) return known;
+    if (node(id)?.template === template || onStack.has(id)) return false;
+    onStack.add(id);
+    const next = targets(id);
+    const result = next.length === 0 || next.some((to) => to === undefined || escapes(to));
+    onStack.delete(id);
+    memo.set(id, result);
+    return result;
+  };
+
+  // Steps only into screens that escape, so every step leads to a path: cheap even when the
+  // funnel has very many paths.
+  const paths: string[][] = [];
+  let budget = PATH_SEARCH_BUDGET;
+  const walk = (id: string, before: string[]) => {
+    if (paths.length >= limit || budget-- <= 0) return;
+    const path = [...before, id];
+    const next = targets(id);
+    if (next.length === 0 || next.includes(undefined)) paths.push(path);
+    for (const to of new Set(next)) {
+      if (to !== undefined && !path.includes(to) && escapes(to)) walk(to, path);
+    }
+  };
+  if (escapes(start)) walk(start, []);
+  return paths.slice(0, limit);
 }
 
 /**
- * What the admin editor may save: a valid definition whose screens also run in a working order.
- * It may be empty, and may lack screens publishing needs, so work in progress can always be kept.
- * Serving stays on FunnelDefinitionSchema, so a stricter rule here never takes a funnel that's
- * already live off the air.
+ * The expected screens this funnel doesn't reach on every path, in the order above. A v1 list is
+ * checked as the chain it plays as (`toV2`).
  */
-export const EditableFunnelDefinitionSchema = FunnelDraftDefinitionSchema.superRefine(
-  ({ steps }, ctx) => {
-    for (const { index, message } of funnelFlowIssues(steps)) {
-      ctx.addIssue({ code: "custom", path: ["steps", index], message });
-    }
-  },
-);
+export function missingScreens(def: FunnelDraftDefinition | FunnelDefinitionV2): MissingScreen[] {
+  const graph = toV2(def);
+  const templates = new Set(Object.values(graph.nodes).map((node) => node.template));
+  return EXPECTED_SCREENS.flatMap(({ type, required, absent, onSomePaths }) => {
+    if (!templates.has(type)) return [{ type, required, message: absent, paths: [] }];
+    const paths = pathsWithout(graph, type, MISSING_PATHS_SHOWN);
+    return paths.length === 0 ? [] : [{ type, required, message: onSomePaths, paths }];
+  });
+}
+
+/** A v1 list the editor may save: valid, and its screens run in a working order. */
+const EditableListSchema = FunnelDraftDefinitionSchema.superRefine(({ steps }, ctx) => {
+  for (const { index, message } of funnelFlowIssues(steps)) {
+    ctx.addIssue({ code: "custom", path: ["steps", index], message });
+  }
+});
+
+/**
+ * What the admin editor may save: a v2 graph that passes the graph rules (which hold the order
+ * rules on every path), or a v1 list whose screens run in a working order. It may be empty, and
+ * may lack screens publishing needs, so work in progress can always be kept. Serving stays on the
+ * served schemas, so a stricter rule here never takes a funnel that's already live off the air.
+ */
+export const EditableFunnelDefinitionSchema = z.discriminatedUnion("version", [
+  EditableListSchema,
+  FunnelDraftDefinitionV2Schema,
+]);
 export type EditableFunnelDefinition = z.infer<typeof EditableFunnelDefinitionSchema>;
 
 /**
- * What may be published: an editable definition with at least one screen and every required
- * screen (missingScreens). A missing paywall is only a warning the editor shows.
+ * What may be published: an editable definition with at least one screen, whose every path
+ * reaches a sign-up screen (missingScreens). A path without a paywall is only a warning the
+ * editor shows.
  */
 export const PublishableFunnelDefinitionSchema = EditableFunnelDefinitionSchema.superRefine(
-  ({ steps }, ctx) => {
-    if (steps.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["steps"], message: "Add at least one screen." });
+  (def, ctx) => {
+    const path = [def.version === 1 ? "steps" : "nodes"];
+    const empty = def.version === 1 ? def.steps.length === 0 : Object.keys(def.nodes).length === 0;
+    if (empty) {
+      ctx.addIssue({ code: "custom", path, message: "Add at least one screen." });
       return;
     }
-    for (const { required, message } of missingScreens(steps)) {
-      if (required) ctx.addIssue({ code: "custom", path: ["steps"], message });
+    for (const { required, message } of missingScreens(def)) {
+      if (required) ctx.addIssue({ code: "custom", path, message });
     }
   },
 );

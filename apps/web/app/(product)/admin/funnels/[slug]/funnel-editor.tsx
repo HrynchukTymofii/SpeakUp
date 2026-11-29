@@ -5,6 +5,7 @@ import {
   FUNNEL_SCREEN_LIBRARY,
   type AdminFunnelDetailResponse,
   type FunnelStepDef,
+  type StoredFunnelDraft,
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -41,6 +42,13 @@ function errorText(error: unknown): string {
   if (error instanceof ApiClientError && error.status < 500) return error.message;
   return "Something went wrong. Please try again.";
 }
+
+/**
+ * The screens of a v1 list. This editor only edits lists: a v2 graph has no list to show, so it
+ * reads as empty here until the graph editor replaces this one (funnel builder phase 4).
+ */
+const listSteps = (def: StoredFunnelDraft | null): FunnelStepDef[] =>
+  def?.version === 1 ? def.steps : [];
 
 /** The paywall [Add paywall] puts at the end of the funnel. */
 const LIBRARY_PAYWALL = FUNNEL_SCREEN_LIBRARY.find((s) => s.type === "paywall");
@@ -176,7 +184,7 @@ function Editor({
   const queryClient = useQueryClient();
   const ids = useId();
   const { funnel } = detail;
-  const saved = (detail.draft ?? detail.definition).steps;
+  const saved = listSteps(detail.draft ?? detail.definition);
   const [steps, setSteps] = useState<FunnelStepDef[]>(saved);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // The gallery renders every library screen live: only while it's open. An empty funnel has
@@ -298,7 +306,7 @@ function Editor({
   // Publish checks the saved draft, which is what goes live: sign-up is required, a paywall is
   // offered. [Add paywall] only edits the list; the admin saves and publishes as usual.
   const { requestPublish, dialog } = usePublishGate({
-    steps: detail.draft?.steps ?? [],
+    steps: listSteps(detail.draft),
     onPublish: () => publish.mutate(),
     onAddPaywall: () => {
       const paywall = steps.find((s) => s.type === "paywall");
