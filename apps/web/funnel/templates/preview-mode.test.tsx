@@ -166,6 +166,21 @@ describe("funnel screens in the editor preview", () => {
     expectUntouched();
   });
 
+  it("a still report (the board, the screen library) doesn't count its score up", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "performance"] });
+    const before = window.matchMedia;
+    // Motion allowed: a playing preview would count up from 0.
+    window.matchMedia = () => ({ matches: false }) as MediaQueryList;
+    try {
+      renderPreview("results", { still: true });
+      act(() => vi.advanceTimersToNextFrame());
+      expect(screen.getByText(String(PREVIEW_RESULT.overallScore))).toBeInTheDocument();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      window.matchMedia = before;
+    }
+  });
+
   it("a still mini-lesson (the editor's board) runs no countdown and mounts no video", () => {
     vi.useFakeTimers();
     renderPreview("video", { still: true });
