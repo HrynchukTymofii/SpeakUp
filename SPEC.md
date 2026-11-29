@@ -340,7 +340,8 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   to, variation stacks, union nodes wired from earlier options (validation on the board,
   collapsible branch groups), each screen's content, questions, "Saves to" mapping,
   routing and variations in an edit pop-up, screens added from blank templates or the default
-  funnel's, and a phone or desktop preview of the selected screen that can be hidden; saved as a v2 draft and
+  funnel's, the draft viewed and edited as JSON (checked by the draft schema before it's applied),
+  and a phone or desktop preview of the selected screen that can be hidden; saved as a v2 draft and
   published, with the version history and rollback. They try a funnel end to end at `/admin/funnels/<slug>/try`. The funnel cards show
   "who's editing" (admins with that funnel open in the editor, refreshed every 15 s); it warns, it
   doesn't lock. Publishing needs a sign-up screen on every path (the editor and the API both

@@ -363,6 +363,57 @@ describe("FunnelEditor", () => {
     expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
   });
 
+  it("shows the draft as JSON, and applies a valid edit as unsaved changes", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    await userEvent.click(screen.getByRole("button", { name: "JSON" }));
+    const dialog = screen.getByRole("dialog", { name: "Funnel JSON" });
+    const text = within(dialog).getByRole("textbox", { name: "The draft, as JSON" });
+    expect(text).toHaveClass("font-mono");
+    const shown = JSON.parse((text as HTMLTextAreaElement).value) as FunnelDefinitionV2;
+    expect(shown).toMatchObject({ version: 2, start: "goal" });
+
+    const time = shown.nodes.time;
+    if (time?.template !== "single_choice") throw new Error("time");
+    shown.nodes.time = { ...time, content: { ...time.content, heading: "Minutes a day?" } };
+    fireEvent.change(text, { target: { value: JSON.stringify(shown, null, 2) } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await card("Minutes a day?")).toBeInTheDocument();
+    expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
+    expect(api.saveFunnelDraft).not.toHaveBeenCalled();
+  });
+
+  it("refuses JSON that isn't a valid draft, with the errors' paths; Cancel discards", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    await userEvent.click(screen.getByRole("button", { name: "JSON" }));
+    const dialog = screen.getByRole("dialog", { name: "Funnel JSON" });
+    const text = within(dialog).getByRole("textbox", { name: "The draft, as JSON" });
+    const original = (text as HTMLTextAreaElement).value;
+
+    fireEvent.change(text, { target: { value: "{ nope" } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(/isn't valid JSON/);
+
+    const broken = JSON.parse(original) as FunnelDefinitionV2;
+    const time = broken.nodes.time;
+    if (time?.template !== "single_choice") throw new Error("time");
+    broken.nodes.time = { ...time, content: { ...time.content, heading: "" } };
+    fireEvent.change(text, { target: { value: JSON.stringify(broken) } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "nodes.time.content.heading: Can't be empty",
+    );
+    expect(text).toHaveAccessibleDescription(/Can't be empty/);
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
+  });
+
   it("saves a funnel with no screens and lists what's missing", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal")));
     api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>

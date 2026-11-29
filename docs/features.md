@@ -322,8 +322,8 @@ a graph.
   bar. Floating over the board's top-left corner, in small text: **All funnels**, the funnel's
   name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
   **Save** (while there are unsaved changes; "Save draft" to screen readers) or **Publish**
-  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **Add
-  screen**, and **Undo unsaved changes** / **Discard changes**. The status line, the discard
+  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **JSON**,
+  **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line, the discard
   question, errors and a folded **Missing screens** note sit under them. The problems list and
   **Add union** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
   the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
@@ -351,6 +351,13 @@ a graph.
   screens as small phone previews, grouped by kind; **Add** puts a copy after the selected screen,
   selects it and closes the pop-up, and screens whose question the funnel already asks say "In
   this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in `packages/shared/src/funnel-screens.ts`.
+- **JSON** opens a pop-up with the draft being edited (unsaved changes included) as JSON, in a
+  monospace text box. **Apply** checks it as Save does (`parseDraftJson`: it must parse, then
+  pass the shared draft schema, `FunnelDraftDefinitionV2Schema`); if it passes it replaces the
+  editor's working definition, unsaved, like any other edit (Save, then Publish, as usual).
+  Otherwise nothing changes and the errors are listed under the box, each with its path
+  ("nodes.time.content.heading: Can't be empty", or "This isn't valid JSON: …"). **Cancel** (or
+  Escape) discards the text.
 - **Versions** opens a pop-up listing every published version, newest first: its number, when it was published,
   how many screens it has, and **Current** on the one visitors get. Each older one has **Roll
   back**, which asks "Publish version N again?" ("Visitors will see version N’s screens, published

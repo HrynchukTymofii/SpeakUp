@@ -35,6 +35,7 @@ import { useApi } from "@/lib/use-api";
 import { DeviceSwitch } from "./device-switch";
 import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
+import { JsonDialog } from "./graph/json-dialog";
 import { ScreenDialog } from "./graph/screen-dialog";
 import { TemplatePicker, blankNode, insertAfter } from "./graph/template-picker";
 import { useFunnelPreviewDevice } from "./preview-device";
@@ -61,8 +62,11 @@ function errorText(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-/** The pop-ups over the board other than a screen's: adding screens, or the version history. */
-type Modal = "add" | "versions";
+/**
+ * The pop-ups over the board other than a screen's: adding screens, the version history, or the
+ * funnel as JSON.
+ */
+type Modal = "add" | "versions" | "json";
 
 /**
  * From `lg` up the editor is the whole window, over the admin header: the board and the preview,
@@ -432,6 +436,13 @@ function Editor({
               <button
                 type="button"
                 className={`${HUD_BUTTON} btn-secondary`}
+                onClick={() => setModal("json")}
+              >
+                JSON
+              </button>
+              <button
+                type="button"
+                className={`${HUD_BUTTON} btn-secondary`}
                 onClick={() => setModal("add")}
               >
                 <Icon name="plus" className="size-3.5" />
@@ -564,6 +575,19 @@ function Editor({
                 select(id);
                 setModal(null);
               },
+            }}
+            onClose={() => setModal(null)}
+          />,
+          document.body,
+        )}
+      {modal === "json" &&
+        createPortal(
+          <JsonDialog
+            definition={definition}
+            onApply={(next) => {
+              setDefinition(next);
+              setModal(null);
+              setAnnouncement("JSON applied. Save to keep it.");
             }}
             onClose={() => setModal(null)}
           />,
