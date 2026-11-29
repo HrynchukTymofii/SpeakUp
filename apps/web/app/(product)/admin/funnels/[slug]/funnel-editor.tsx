@@ -274,6 +274,8 @@ function Editor({
   const onServerState = (data: AdminFunnelDetailResponse) => {
     queryClient.setQueryData(detailKey(slug), data);
     void queryClient.invalidateQueries({ queryKey: ["admin-funnels"] });
+    // The screen library lists saved screens: a save can add, rename or remove some.
+    void queryClient.invalidateQueries({ queryKey: screensKey });
   };
   const save = useMutation({
     // Sent with the state it was loaded at, so a save made elsewhere meanwhile is refused (409).

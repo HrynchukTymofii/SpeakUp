@@ -298,6 +298,7 @@ erDiagram
   FunnelSession ||--o{ Attempt : "anonymous baseline"
   Funnel ||--o{ FunnelSession : "is shown in"
   Funnel ||--o{ FunnelPresence : "is being edited by"
+  Funnel ||--o{ ScreenStar : "has starred screens"
   Funnel ||--o{ FunnelVersion : "was published as"
   Course ||--o{ Lesson : contains
   Lesson ||--o{ Exercise : contains
@@ -337,6 +338,10 @@ erDiagram
   `packages/shared`) are filtered out on read and deleted lazily by the next heartbeat, so no cron
   job cleans the table. Rows are deleted with their funnel (`ON DELETE CASCADE`). Heartbeats never
   write `Funnel`, so they don't bump its `updatedAt`.
+- `ScreenStar` marks a screen of the screen library as the team's favourite: one row per funnel
+  and node id (the primary key). Screens aren't stored twice: a screen is a node of its funnel's
+  current graph. Every editor write drops the stars of screens that graph no longer has; rows go
+  with their funnel (`ON DELETE CASCADE`).
 - `WebhookEvent` exists only for webhook idempotency.
 - Full schema: [`packages/db/prisma/schema.prisma`](../packages/db/prisma/schema.prisma).
 
