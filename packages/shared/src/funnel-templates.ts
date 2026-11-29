@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PaywallPlansSchema } from "./billing-plans.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
 import {
   FunnelAnswerKeySchema,
@@ -281,7 +282,8 @@ export const FUNNEL_TEMPLATES = {
   results: template({}, z.strictObject({}), next),
   plan_summary: template(planSlots, z.strictObject(planSlots), next),
   // Nobody gets past the paywall.
-  paywall: template({}, z.strictObject({}), () => []),
+  // The plans it offers aren't a slot: a variation can't change them (A/B tests use a split).
+  paywall: template({}, z.strictObject({ plans: PaywallPlansSchema.optional() }), () => []),
 };
 
 export type FunnelTemplateId = keyof typeof FUNNEL_TEMPLATES;

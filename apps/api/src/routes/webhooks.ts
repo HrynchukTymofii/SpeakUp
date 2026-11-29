@@ -4,6 +4,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { AppError } from "../plugins/error-handler.js";
 import { WebhookSignatureError, type PaymentProvider } from "../services/payments/types.js";
 import { processWebhookEvent } from "../services/payments/webhook-processor.js";
+import { proPriceIds } from "../services/plans.js";
 
 /**
  * `POST /v1/webhooks/paddle` (SPEC §8). No Clerk auth: Paddle proves itself with a signature.
@@ -15,7 +16,9 @@ import { processWebhookEvent } from "../services/payments/webhook-processor.js";
 export const webhookRoutes: FastifyPluginAsync<{
   db: DbClient;
   payments: PaymentProvider | null;
-}> = async (app, { db, payments }) => {
+  /** The env price (PADDLE_PRICE_ID_PRO_MONTHLY): Pro, like every catalog plan's. */
+  legacyPriceId: string;
+}> = async (app, { db, payments, legacyPriceId }) => {
   app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body, done) => {
     done(null, body);
   });
@@ -40,7 +43,13 @@ export const webhookRoutes: FastifyPluginAsync<{
       throw err;
     }
 
-    const outcome = await processWebhookEvent(db, payments.source, event, request.log);
+    const outcome = await processWebhookEvent(
+      db,
+      payments.source,
+      event,
+      request.log,
+      await proPriceIds(db, legacyPriceId),
+    );
     request.log.info(
       { eventId: event.eventId, eventType: event.eventType, outcome },
       "paddle webhook handled",

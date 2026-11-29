@@ -337,6 +337,10 @@ erDiagram
   `packages/shared`) are filtered out on read and deleted lazily by the next heartbeat, so no cron
   job cleans the table. Rows are deleted with their funnel (`ON DELETE CASCADE`). Heartbeats never
   write `Funnel`, so they don't bump its `updatedAt`.
+- `BillingPlan` is the plan catalog (issue #71): a name, badge and order for a Paddle price
+  (unique) and an optional Paddle discount, with the billing period and free trial Paddle reported
+  when it was saved. Rows are archived (`archivedAt`), never deleted, so a renewal at an old price
+  is still recognised as Pro.
 - `WebhookEvent` exists only for webhook idempotency.
 - Full schema: [`packages/db/prisma/schema.prisma`](../packages/db/prisma/schema.prisma).
 

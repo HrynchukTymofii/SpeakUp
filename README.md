@@ -121,7 +121,9 @@ checkout; **Paddle's webhook** — not the browser — makes an account Pro.
 
 1. Create a sandbox account at https://sandbox-vendors.paddle.com.
 2. **Catalog → Products**: create "SpeakUp Pro" with a monthly recurring price → copy the price id
-   into `PADDLE_PRICE_ID_PRO_MONTHLY`.
+   into `PADDLE_PRICE_ID_PRO_MONTHLY`. That price is sold while no plan of the plan catalog is
+   shown on /pricing, and stays Pro for its subscribers after. More plans (weekly, yearly, free
+   trials set on the Paddle price, paid intros as Paddle discounts) are added on `/admin/plans`.
 3. **Developer tools → Authentication**: create an API key → `PADDLE_API_KEY`; create a
    client-side token → `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`.
 4. **Checkout → Checkout settings**: set the default payment link to `http://localhost:3000`.

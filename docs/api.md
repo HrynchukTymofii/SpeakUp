@@ -264,21 +264,25 @@ Admins only: a Clerk session whose user id is in `ADMIN_CLERK_USER_IDS`. Anyone 
 gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Responses are
 `Cache-Control: no-store`.
 
-| Method | Path                                | Auth  | Description                                                                                                             |
-| ------ | ----------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/admin/funnels`                 | admin | Every funnel, drafts included: `{ "funnels": [{ slug, name, status, version, updatedAt, hasDraft, sessions30d }] }`     |
-| POST   | `/v1/admin/funnels`                 | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (an empty graph), version 1                  |
-| PATCH  | `/v1/admin/funnels/:slug/status`    | admin | Body `{ "status": "live" \| "draft" }` → `{ "funnel": … }`                                                              |
-| POST   | `/v1/admin/funnels/:slug/duplicate` | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the published screens (none if never published)          |
-| GET    | `/v1/admin/funnels/:slug`           | admin | The editor's view: `{ "funnel": …, "definition": …, "draft": … \| null, "draftInvalid" }`                               |
-| PUT    | `/v1/admin/funnels/:slug/draft`     | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them |
-| DELETE | `/v1/admin/funnels/:slug/draft`     | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                               |
-| POST   | `/v1/admin/funnels/:slug/publish`   | admin | Body `{ "expectedUpdatedAt" }`. The draft becomes `definition`, `version` + 1, the draft is cleared → the editor's view |
-| GET    | `/v1/admin/funnels/:slug/versions`  | admin | Version history, newest first: `{ "versions": [{ version, createdAt, screens, current }] }`                             |
-| POST   | `/v1/admin/funnels/:slug/rollback`  | admin | Body `{ version, expectedUpdatedAt }`. Publishes that version's definition again as a new version → the editor's view   |
-| PUT    | `/v1/admin/funnels/:slug/presence`  | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                   |
-| DELETE | `/v1/admin/funnels/:slug/presence`  | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                           |
-| GET    | `/v1/admin/funnel-presence`         | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor     |
+| Method | Path                                | Auth  | Description                                                                                                                                                                                                                |
+| ------ | ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/admin/funnels`                 | admin | Every funnel, drafts included: `{ "funnels": [{ slug, name, status, version, updatedAt, hasDraft, sessions30d }] }`                                                                                                        |
+| POST   | `/v1/admin/funnels`                 | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (an empty graph), version 1                                                                                                                     |
+| PATCH  | `/v1/admin/funnels/:slug/status`    | admin | Body `{ "status": "live" \| "draft" }` → `{ "funnel": … }`                                                                                                                                                                 |
+| POST   | `/v1/admin/funnels/:slug/duplicate` | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the published screens (none if never published)                                                                                                             |
+| GET    | `/v1/admin/funnels/:slug`           | admin | The editor's view: `{ "funnel": …, "definition": …, "draft": … \| null, "draftInvalid" }`                                                                                                                                  |
+| PUT    | `/v1/admin/funnels/:slug/draft`     | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them                                                                                                    |
+| DELETE | `/v1/admin/funnels/:slug/draft`     | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                                                                                                                                  |
+| POST   | `/v1/admin/funnels/:slug/publish`   | admin | Body `{ "expectedUpdatedAt" }`. The draft becomes `definition`, `version` + 1, the draft is cleared → the editor's view                                                                                                    |
+| GET    | `/v1/admin/funnels/:slug/versions`  | admin | Version history, newest first: `{ "versions": [{ version, createdAt, screens, current }] }`                                                                                                                                |
+| POST   | `/v1/admin/funnels/:slug/rollback`  | admin | Body `{ version, expectedUpdatedAt }`. Publishes that version's definition again as a new version → the editor's view                                                                                                      |
+| PUT    | `/v1/admin/funnels/:slug/presence`  | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                                                                                                                      |
+| DELETE | `/v1/admin/funnels/:slug/presence`  | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                                                                                                                              |
+| GET    | `/v1/admin/funnel-presence`         | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor                                                                                                        |
+| GET    | `/v1/admin/plans`                   | admin | The plan catalog, archived last: `{ "plans": [{ id, name, label, priceId, discountId, billing, trial, showOnPricing, pricingOrder, archived }] }`                                                                          |
+| POST   | `/v1/admin/plans`                   | admin | Body `{ name, label, priceId, discountId, showOnPricing, pricingOrder }` → `201 { "plan": … }`. `400` when Paddle has no active recurring price (or usable discount) with that id; `409` if a plan already sells the price |
+| PATCH  | `/v1/admin/plans/:id`               | admin | Any of `{ name, label, discountId, showOnPricing, pricingOrder }` (never the price) → `{ "plan": … }`; `404` unknown plan                                                                                                  |
+| POST   | `/v1/admin/plans/:id/archive`       | admin | Body `{ "archived" }` → `{ "plan": … }`. `409` while a funnel's draft or published paywall offers the plan                                                                                                                 |
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
@@ -396,14 +400,16 @@ per-IP daily limit (`429 RATE_LIMITED`). The claim is idempotent for the same us
 
 ## Billing
 
-| Method | Path                   | Auth             | Description                                                                                                                                                                                                                                        |
-| ------ | ---------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/billing/plans`    | —                | Plans on sale: `{ "plans": [{ "id": "pro_monthly", "priceId": "pri_…" }] }`                                                                                                                                                                        |
-| POST   | `/v1/billing/checkout` | user             | Body `{ "plan": "pro_monthly" }` → `{ priceId, customData: { userId }, customerEmail }` for Paddle.js. `409` if already Pro                                                                                                                        |
-| POST   | `/v1/billing/portal`   | user             | `{ "url": "…" }` — one-time link to Paddle's customer portal. `404` without a subscription                                                                                                                                                         |
-| POST   | `/v1/webhooks/paddle`  | Paddle signature | Subscription events (`subscription.created/activated/updated/canceled/past_due/paused`); other events are recorded and ignored. `200 { "received": true }` once handled, including duplicates; a processing error answers `500`, so Paddle retries |
+| Method | Path                   | Auth             | Description                                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/billing/plans`    | —                | The /pricing plans, in order: `{ "plans": [{ id, name, label, priceId, discountId }] }` (the env price as `pro_monthly` while no plan is on /pricing). `?ids=a,b` (1–4): a paywall's plans instead, in that order, without unknown or archived ones                                                      |
+| POST   | `/v1/billing/checkout` | user             | Body `{ "planId" }` (or the legacy `{ "plan": "pro_monthly" }`, which buys the first /pricing plan) → `{ priceId, discountId, customData: { userId }, customerEmail }` for Paddle.js. `404` for a plan not on /pricing nor offered by a paywall of a funnel the buyer came through; `409` if already Pro |
+| POST   | `/v1/billing/portal`   | user             | `{ "url": "…" }` — one-time link to Paddle's customer portal. `404` without a subscription                                                                                                                                                                                                               |
+| POST   | `/v1/webhooks/paddle`  | Paddle signature | Subscription events (`subscription.created/activated/updated/canceled/past_due/paused`); other events are recorded and ignored. `200 { "received": true }` once handled, including duplicates; a processing error answers `500`, so Paddle retries                                                       |
 
-All billing endpoints answer `503 NOT_CONFIGURED` when the server has no Paddle keys.
+All billing endpoints answer `503 NOT_CONFIGURED` when the server has no Paddle keys; the admin
+plan routes also do before the plan catalog's migration has run. Publishing a funnel (or rolling
+back to a version) whose paywall offers a plan that isn't on sale answers `409 WRONG_STATE`.
 
 ## Conventions
 

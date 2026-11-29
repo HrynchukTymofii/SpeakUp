@@ -32,6 +32,7 @@ export const testEnv: Env = parseEnv({
   S3_BUCKET: "test-bucket",
   FREE_DAILY_ANALYSES: "3",
   PRO_DAILY_ANALYSES: "50",
+  PADDLE_PRICE_ID_PRO_MONTHLY: "pri_test_monthly",
 });
 
 function fakeExercise(slug: string, type: "read_aloud" | "free_speech") {
@@ -290,6 +291,13 @@ export class FakeDb {
   } & FunnelSessionOrigin)[] = [];
 
   funnelSession = {
+    /** A user's claimed sessions that played a funnel, latest claimed first (`take` honoured). */
+    findMany: async ({ where, take }: { where: { userId: string }; take?: number }) =>
+      this.funnelSessions
+        .filter((s) => s.userId === where.userId && s.funnelId)
+        .sort((a, b) => (b.claimedAt?.getTime() ?? 0) - (a.claimedAt?.getTime() ?? 0))
+        .slice(0, take)
+        .map((s) => ({ funnelId: s.funnelId, funnelVersion: s.funnelVersion })),
     create: async ({
       data,
     }: {
@@ -604,6 +612,102 @@ export class FakeDb {
     },
   };
 
+  /** The plan catalog (BillingPlan rows). */
+  billingPlans: {
+    id: string;
+    name: string;
+    label: string | null;
+    paddlePriceId: string;
+    paddleDiscountId: string | null;
+    billingInterval: string;
+    billingFrequency: number;
+    trialInterval: string | null;
+    trialFrequency: number | null;
+    showOnPricing: boolean;
+    pricingOrder: number;
+    archivedAt: Date | null;
+    createdAt: Date;
+  }[] = [];
+  /** Every billingPlan call throws Prisma's P2021, as before the migration has run. */
+  billingPlanTableMissing = false;
+
+  private planGuard() {
+    if (this.billingPlanTableMissing) {
+      throw Object.assign(new Error("The table `public.BillingPlan` does not exist"), {
+        code: "P2021",
+      });
+    }
+  }
+
+  /** A catalog plan with defaults, for tests to push into `billingPlans`. */
+  static plan(over: Partial<FakeDb["billingPlans"][number]> & { id: string }) {
+    return {
+      name: over.id,
+      label: null,
+      paddlePriceId: `pri_${over.id}`,
+      paddleDiscountId: null,
+      billingInterval: "month",
+      billingFrequency: 1,
+      trialInterval: null,
+      trialFrequency: null,
+      showOnPricing: false,
+      pricingOrder: 0,
+      archivedAt: null,
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+      ...over,
+    };
+  }
+
+  billingPlan = {
+    /**
+     * The `where` forms services/plans.ts and the admin routes use: `{}`, `{ id: { in } }`,
+     * `showOnPricing`, `archivedAt: null`. Ordered by `pricingOrder`, then `createdAt`.
+     */
+    findMany: async ({
+      where = {},
+    }: {
+      where?: { id?: { in: string[] }; showOnPricing?: boolean; archivedAt?: null };
+    } = {}) => {
+      this.planGuard();
+      return this.billingPlans
+        .filter(
+          (p) =>
+            (where.id === undefined || where.id.in.includes(p.id)) &&
+            (where.showOnPricing === undefined || p.showOnPricing === where.showOnPricing) &&
+            (!("archivedAt" in where) || p.archivedAt === null),
+        )
+        .sort(
+          (a, b) =>
+            a.pricingOrder - b.pricingOrder || a.createdAt.getTime() - b.createdAt.getTime(),
+        );
+    },
+    findUnique: async ({ where }: { where: { id: string } }) => {
+      this.planGuard();
+      return this.billingPlans.find((p) => p.id === where.id) ?? null;
+    },
+    /** Mirrors the unique `paddlePriceId`: a second plan for a price throws Prisma's P2002. */
+    create: async ({
+      data,
+    }: {
+      data: Omit<FakeDb["billingPlans"][number], "id" | "createdAt" | "archivedAt">;
+    }) => {
+      this.planGuard();
+      if (this.billingPlans.some((p) => p.paddlePriceId === data.paddlePriceId)) {
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      }
+      const row = FakeDb.plan({ ...data, id: `plan${this.nextId++}`, createdAt: new Date() });
+      this.billingPlans.push(row);
+      return row;
+    },
+    update: async ({ where, data }: { where: { id: string }; data: object }) => {
+      this.planGuard();
+      const row = this.billingPlans.find((p) => p.id === where.id);
+      if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
+      Object.assign(row, data);
+      return row;
+    },
+  };
+
   /**
    * Both Prisma transaction forms: an array of (already running) fake ops, or an interactive
    * callback that gets the client. The fake can't roll back — tests don't rely on rollback.
@@ -796,15 +900,28 @@ export class FakeStorage implements Storage {
  */
 export class FakePayments implements PaymentProvider {
   readonly source = "paddle" as const;
-  plans() {
-    return [{ id: "pro_monthly" as const, priceId: "pri_test_monthly" }];
-  }
-  createCheckout(user: { id: string; email: string | null }) {
+  /** Prices Paddle "has": active and recurring unless a test says otherwise. */
+  prices = new Map<string, Awaited<ReturnType<PaymentProvider["describePrice"]>>>([
+    ["pri_test_monthly", { billing: { interval: "month", frequency: 1 }, trial: null }],
+  ]);
+  /** Discounts Paddle "has" that can be used at checkout. */
+  discounts = new Set<string>();
+  createCheckout(
+    user: { id: string; email: string | null },
+    sale: { priceId: string; discountId: string | null },
+  ) {
     return {
-      priceId: "pri_test_monthly",
+      priceId: sale.priceId,
+      discountId: sale.discountId,
       customData: { userId: user.id },
       customerEmail: user.email,
     };
+  }
+  async describePrice(priceId: string) {
+    return this.prices.get(priceId) ?? null;
+  }
+  async discountUsable(discountId: string) {
+    return this.discounts.has(discountId);
   }
   async getPortalUrl({ providerCustomerId }: { providerCustomerId: string }) {
     return `https://sandbox-customer-portal.paddle.com/${providerCustomerId}`;

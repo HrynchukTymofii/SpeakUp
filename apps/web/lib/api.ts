@@ -2,6 +2,9 @@ import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   AdminScreensResponseSchema,
+  LEGACY_PLAN_ID,
+  AdminPlanResponseSchema,
+  AdminPlansResponseSchema,
   AdminFunnelResponseSchema,
   AdminFunnelVersionsResponseSchema,
   AdminFunnelsResponseSchema,
@@ -23,6 +26,10 @@ import {
   type AdminFunnelDetailResponse,
   type AdminFunnelPresenceResponse,
   type AdminScreensResponse,
+  type AdminPlanResponse,
+  type AdminPlansResponse,
+  type CreatePlanBody,
+  type UpdatePlanBody,
   type AdminFunnelResponse,
   type AdminFunnelVersionsResponse,
   type EditableFunnelDefinition,
@@ -155,12 +162,20 @@ export function createApiClient(getToken: GetToken) {
         method: "POST",
         body: JSON.stringify({ guestToken }),
       }),
-    getBillingPlans: (): Promise<BillingPlansResponse> =>
-      request("/v1/billing/plans", BillingPlansResponseSchema),
-    startCheckout: (): Promise<CheckoutResponse> =>
+    /** The /pricing plans, or with `ids` a funnel paywall's own (unknown/archived left out). */
+    getBillingPlans: (ids?: readonly string[]): Promise<BillingPlansResponse> =>
+      request(
+        `/v1/billing/plans${ids && ids.length > 0 ? `?ids=${encodeURIComponent(ids.join(","))}` : ""}`,
+        BillingPlansResponseSchema,
+      ),
+    /**
+     * Checkout data for one plan; the API sells it only if a page offered it to this user. The
+     * legacy plan is asked for the old way, which the API from before the catalog accepts too.
+     */
+    startCheckout: (planId: string): Promise<CheckoutResponse> =>
       request("/v1/billing/checkout", CheckoutResponseSchema, {
         method: "POST",
-        body: JSON.stringify({ plan: "pro_monthly" }),
+        body: JSON.stringify(planId === LEGACY_PLAN_ID ? { plan: LEGACY_PLAN_ID } : { planId }),
       }),
     openPortal: (): Promise<PortalResponse> =>
       request("/v1/billing/portal", PortalResponseSchema, { method: "POST" }),
@@ -239,6 +254,25 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ version, expectedUpdatedAt }) },
       ),
+
+    // Plan catalog (admins only): what paywalls and /pricing sell.
+    getAdminPlans: (): Promise<AdminPlansResponse> =>
+      request("/v1/admin/plans", AdminPlansResponseSchema),
+    createPlan: (body: CreatePlanBody): Promise<AdminPlanResponse> =>
+      request("/v1/admin/plans", AdminPlanResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    updatePlan: (id: string, body: UpdatePlanBody): Promise<AdminPlanResponse> =>
+      request(`/v1/admin/plans/${encodeURIComponent(id)}`, AdminPlanResponseSchema, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    archivePlan: (id: string, archived: boolean): Promise<AdminPlanResponse> =>
+      request(`/v1/admin/plans/${encodeURIComponent(id)}/archive`, AdminPlanResponseSchema, {
+        method: "POST",
+        body: JSON.stringify({ archived }),
+      }),
 
     // Screen library: every funnel's screens, and the team's stars (answers are 204).
     getAdminScreens: (): Promise<AdminScreensResponse> =>

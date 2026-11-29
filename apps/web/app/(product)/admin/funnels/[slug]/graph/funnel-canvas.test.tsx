@@ -22,7 +22,6 @@ vi.mock("@clerk/nextjs", () => ({
   SignUp: () => null,
 }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
-vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
 
 stubFlowLayout();
 

@@ -1,13 +1,12 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { createPaddleProvider } from "./paddle.js";
+import { createPaddleProvider, priceTerms } from "./paddle.js";
 import { WebhookSignatureError } from "./types.js";
 
 const SECRET = "pdl_ntfset_test_secret";
 const provider = createPaddleProvider({
   apiKey: "pdl_sdbx_apikey_test",
   webhookSecret: SECRET,
-  priceIdProMonthly: "pri_pro",
   environment: "sandbox",
 });
 
@@ -82,7 +81,7 @@ describe("Paddle provider: webhook verification + normalization", () => {
         providerSubscriptionId: "sub_01test",
         providerCustomerId: "ctm_01test",
         userId: "user_1",
-        plan: "pro",
+        priceIds: ["pri_pro"],
         status: "active",
         currentPeriodEnd: new Date("2026-12-18T10:00:00.000Z"),
       },
@@ -112,14 +111,15 @@ describe("Paddle provider: webhook verification + normalization", () => {
     );
   });
 
-  it("maps paused → canceled (no access) and a foreign price → free", async () => {
+  it("maps paused → canceled (no access) and reports the prices it bills", async () => {
     const paused = paddleEvent({ eventType: "subscription.paused", status: "paused" });
     const e1 = await provider.verifyAndParseWebhook(paused, { "paddle-signature": sign(paused) });
     expect(e1.kind === "subscription" && e1.subscription.status).toBe("canceled");
 
     const other = paddleEvent({ priceId: "pri_something_else" });
     const e2 = await provider.verifyAndParseWebhook(other, { "paddle-signature": sign(other) });
-    expect(e2.kind === "subscription" && e2.subscription.plan).toBe("free");
+    // Whether that price grants Pro is the plan catalog's call (webhook-processor.ts).
+    expect(e2.kind === "subscription" && e2.subscription.priceIds).toEqual(["pri_something_else"]);
   });
 
   it("missing customData.userId → userId null (recorded, not applied)", async () => {
@@ -156,10 +156,32 @@ describe("Paddle provider: webhook verification + normalization", () => {
   });
 
   it("checkout data carries our user id as customData", () => {
-    expect(provider.createCheckout({ id: "user_1", email: "a@b.c" }, "pro_monthly")).toEqual({
+    const sale = { priceId: "pri_pro", discountId: "dsc_intro" };
+    expect(provider.createCheckout({ id: "user_1", email: "a@b.c" }, sale)).toEqual({
       priceId: "pri_pro",
+      discountId: "dsc_intro",
       customData: { userId: "user_1" },
       customerEmail: "a@b.c",
     });
+  });
+});
+
+describe("priceTerms", () => {
+  const week = { interval: "week" as const, frequency: 1 };
+  const days = { interval: "day" as const, frequency: 3 };
+
+  it("keeps how often an active recurring price bills, and its free trial", () => {
+    expect(priceTerms({ status: "active", billingCycle: week, trialPeriod: days })).toEqual({
+      billing: week,
+      trial: days,
+    });
+    expect(
+      priceTerms({ status: "active", billingCycle: week, trialPeriod: null })?.trial,
+    ).toBeNull();
+  });
+
+  it("refuses a one-time or archived price: only subscriptions are sold", () => {
+    expect(priceTerms({ status: "active", billingCycle: null, trialPeriod: null })).toBeNull();
+    expect(priceTerms({ status: "archived", billingCycle: week, trialPeriod: null })).toBeNull();
   });
 });

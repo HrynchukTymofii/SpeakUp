@@ -1,15 +1,17 @@
 "use client";
 
-import { ProPrice } from "@/components/pro-price";
 import { Mascot } from "@/components/mascot";
-import { UpgradeButton } from "@/components/upgrade-button";
+import { PlanCheckout } from "@/components/plan-options";
 import { PRO_FEATURES } from "@/funnel/plans";
 import { CheckoutTerms } from "@/components/checkout-terms";
 import { Icon } from "@/components/icons";
 
 const FREE_FEATURES = ["The speaking check", "Lesson 1", "3 speaking analyses a day"];
 
-/** Free vs Pro (SPEC §11 /pricing). The price comes from Paddle; nothing is hard-coded here. */
+/**
+ * Free vs Pro (SPEC §11 /pricing). Pro offers the plan catalog's /pricing plans; their prices,
+ * periods and trials come from Paddle, nothing is hard-coded here.
+ */
 export function PricingView() {
   return (
     <>
@@ -29,18 +31,12 @@ export function PricingView() {
           <Features items={FREE_FEATURES} />
         </section>
         <section className="flex flex-col gap-5 rounded-[28px] bg-ink p-6 text-page shadow-soft">
-          <div className="flex flex-col gap-2">
-            <h2 className="font-display text-xl font-semibold">Pro</h2>
-            <p className="font-display text-5xl font-semibold">
-              <ProPrice fallback="…" />
-              <span className="font-sans text-base font-medium text-page/60"> / month</span>
-            </p>
-          </div>
+          <h2 className="font-display text-xl font-semibold">Pro</h2>
           <Features items={PRO_FEATURES} />
           <div className="mt-auto">
-            <UpgradeButton placement="pricing" />
+            <PlanCheckout placement="pricing" tone="dark" />
             <p className="mt-3 text-center text-xs text-page/60">
-              Renews monthly. Cancel anytime. Paddle is our reseller and handles taxes.
+              Renews automatically. Cancel anytime. Paddle is our reseller and handles taxes.
             </p>
             <CheckoutTerms className="mt-1 text-page/60" />
           </div>

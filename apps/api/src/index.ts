@@ -62,7 +62,6 @@ async function main(): Promise<void> {
       ? createPaddleProvider({
           apiKey: env.PADDLE_API_KEY,
           webhookSecret: env.PADDLE_WEBHOOK_SECRET,
-          priceIdProMonthly: env.PADDLE_PRICE_ID_PRO_MONTHLY,
           environment: env.PADDLE_ENV,
         })
       : null;

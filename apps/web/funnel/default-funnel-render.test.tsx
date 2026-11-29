@@ -12,14 +12,22 @@ vi.hoisted(() => {
 });
 vi.mock("./analytics", () => ({ track: vi.fn(), setUserProperties: vi.fn() }));
 vi.mock("./api", () => ({ funnelApi: {} }));
-vi.mock("@/lib/use-api", () => ({ useApi: () => ({}) }));
+vi.mock("@/lib/use-api", () => ({
+  useApi: () => ({
+    getBillingPlans: async () => ({
+      plans: [
+        { id: "pro_monthly", name: "SpeakUp Pro", label: null, priceId: "pri_1", discountId: null },
+      ],
+    }),
+  }),
+}));
+vi.mock("@/lib/paddle", () => ({ getPaddle: async () => null }));
 vi.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: false }),
   SignUp: () => <p>Clerk form</p>,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
-vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
 vi.mock("@/components/upgrade-button", () => ({ UpgradeButton: () => <button>Upgrade</button> }));
 vi.mock("@/components/checkout-terms", () => ({ CheckoutTerms: () => null }));
 

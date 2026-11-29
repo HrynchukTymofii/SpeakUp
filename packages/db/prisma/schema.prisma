@@ -198,6 +198,28 @@ model ScreenStar {
   @@id([funnelId, nodeId])
 }
 
+// A sellable plan of the admin's catalog (issue #71, brief §3.6b): a name for a Paddle price.
+// What it costs, how often it bills and any free trial live in Paddle; `billing*` and `trial*` are
+// what Paddle said when the plan was saved (for the admin's lists). A paid intro is a Paddle
+// discount applied at checkout. Plans are archived, never deleted: a subscription keeps renewing
+// at its price, and the webhook must still recognise that price as Pro.
+model BillingPlan {
+  id               String    @id @default(cuid())
+  name             String
+  label            String? // a badge: "Best value"
+  paddlePriceId    String    @unique
+  paddleDiscountId String?
+  billingInterval  String // day | week | month | year
+  billingFrequency Int
+  trialInterval    String?
+  trialFrequency   Int?
+  showOnPricing    Boolean   @default(false) // sold on /pricing and in the app
+  pricingOrder     Int       @default(0)
+  archivedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
 model Attempt {
   id              String         @id @default(cuid())
   userId          String? // null while anonymous (funnel baseline); set on claim
