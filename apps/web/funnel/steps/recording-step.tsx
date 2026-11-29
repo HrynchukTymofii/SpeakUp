@@ -39,14 +39,14 @@ function submitError(err: unknown): string {
  * max 45 s) → review (play back / re-record / submit). Submit = Turnstile token → create the
  * attempt → upload straight to S3 → submit. The analysis starts now, while they sign up.
  */
-export function RecordingStep({ step, onNext }: StepProps<"recording">) {
-  const { guestToken, attemptId, completed, setAttemptId, markCompleted, answers } =
-    useFunnelStore();
+export function RecordingStep({ step, ctx, onNext }: StepProps<"recording">) {
+  const { guestToken, attemptId, completed, setAttemptId, markCompleted } = useFunnelStore();
   const preview = useIsFunnelPreview();
   const alreadyDone = !preview && attemptId !== null && completed.includes(step.id);
 
   const exercise = useQuery({
-    queryKey: funnelExerciseKey(answers.goal),
+    // The goal app field: the server picks the check by it too (whatever question saved it).
+    queryKey: funnelExerciseKey(ctx.answers.goal),
     queryFn: () => funnelApi.getExercise(guestToken ?? ""),
     enabled: !preview && guestToken !== null && !alreadyDone,
     staleTime: Infinity,

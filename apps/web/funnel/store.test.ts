@@ -42,20 +42,30 @@ describe("useFunnelStore", () => {
     });
   });
 
-  it("re-entering the same funnel keeps progress, even at a newer content revision", () => {
+  it("re-entering the same funnel keeps progress and the version its session started on", () => {
     state().enterFunnel("main", 1);
     fillProgress();
+    state().setPath(["goal", "lesson"]);
 
+    // Version 2 was published meanwhile: this visitor's session keeps playing version 1.
     state().enterFunnel("main", 2);
 
     expect(state()).toMatchObject({
       funnelSlug: "main",
-      funnelVersion: 2,
+      funnelVersion: 1,
       answers: { goal: "meetings" },
       completed: ["lesson"],
+      path: ["goal", "lesson"],
       guestToken: "guest-token",
       attemptId: "attempt-1",
     });
+  });
+
+  it("before a session exists, re-entering takes the newer version", () => {
+    state().enterFunnel("main", 1);
+    state().setAnswers({ goal: "meetings" });
+    state().enterFunnel("main", 2);
+    expect(state()).toMatchObject({ funnelVersion: 2, answers: { goal: "meetings" } });
   });
 
   it("migrates a v1 saved state to funnelSlug main", async () => {

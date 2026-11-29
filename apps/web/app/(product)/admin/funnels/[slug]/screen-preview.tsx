@@ -1,9 +1,9 @@
 "use client";
 
-import type { FunnelStepDef } from "@speakup/shared";
+import { stepToNode, toV2, type FunnelStepDef } from "@speakup/shared";
 import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "@/funnel/config";
-import { progressOf } from "@/funnel/engine";
+import { contextOf, progressOf } from "@/funnel/engine";
 import { FunnelPreviewScope } from "@/funnel/funnel-context";
 import { FunnelProgressBar } from "@/funnel/funnel-shell";
 import { STEP_COMPONENTS } from "@/funnel/steps";
@@ -139,7 +139,7 @@ function PreviewContent({
           <div key={step.id} className="flex flex-1 flex-col gap-5">
             {showProgress && (
               <FunnelProgressBar
-                value={progressOf(steps, step)}
+                value={listProgress(steps, step)}
                 canGoBack={canGoBack}
                 onBack={noop}
               />
@@ -154,8 +154,23 @@ function PreviewContent({
   );
 }
 
+/** The progress bar on a list's screen: the same engine, on the list as a chain of screens. */
+function listProgress(steps: FunnelStepDef[], step: FunnelStepDef) {
+  const graph = toV2({ version: 1, steps });
+  const path = steps.slice(0, steps.indexOf(step) + 1).map((s) => s.id);
+  const ctx = contextOf(graph, { answers: {}, topIssues: [] });
+  return progressOf(graph, path, { ...stepToNode(step), id: step.id }, ctx);
+}
+
 function LiveScreen({ step }: { step: FunnelStepDef }) {
   // Same widening as FunnelShell's StepView: the map pairs each type with its component.
   const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<typeof step.type>>;
-  return <Component step={step as never} ctx={{ answers: {}, topIssues: [] }} onNext={noop} />;
+  const node = { ...stepToNode(step), id: step.id };
+  return (
+    <Component
+      step={node as never}
+      ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
+      onNext={noop}
+    />
+  );
 }

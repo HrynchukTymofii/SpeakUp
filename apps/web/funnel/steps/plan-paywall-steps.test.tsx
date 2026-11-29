@@ -35,7 +35,7 @@ function renderPaywall() {
   return render(
     <PaywallStep
       step={{ id: "paywall", type: "paywall" }}
-      ctx={{ answers: {}, topIssues: [] }}
+      ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
       onNext={vi.fn()}
     />,
   );

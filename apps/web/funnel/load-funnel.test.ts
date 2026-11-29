@@ -1,7 +1,8 @@
 import {
   DEFAULT_FUNNEL_DEFINITION,
   DEFAULT_FUNNEL_REVISION,
-  type FunnelDefinition,
+  toV2,
+  type FunnelDefinitionV2,
 } from "@speakup/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadFunnel } from "./load-funnel";
@@ -11,11 +12,11 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL = "http://api.test";
 });
 
-/** A one-step funnel: valid, and clearly not the bundled default. */
-const ADS_DEFINITION: FunnelDefinition = {
+/** A one-step funnel (as the API sends it, a v2 graph): valid, and clearly not the default. */
+const ADS_DEFINITION: FunnelDefinitionV2 = toV2({
   version: 1,
   steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 1),
-};
+});
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -27,7 +28,11 @@ const fetchReturning = (response: Response | Error) =>
 
 const bundledMain = {
   kind: "ok",
-  funnel: { slug: "main", version: DEFAULT_FUNNEL_REVISION, definition: DEFAULT_FUNNEL_DEFINITION },
+  funnel: {
+    slug: "main",
+    version: DEFAULT_FUNNEL_REVISION,
+    definition: toV2(DEFAULT_FUNNEL_DEFINITION),
+  },
 };
 
 afterEach(() => vi.restoreAllMocks());

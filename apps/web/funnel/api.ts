@@ -4,6 +4,7 @@ import {
   CreateFunnelSessionResponseSchema,
   ExerciseResponseSchema,
   FunnelAttemptStatusResponseSchema,
+  FunnelResponseSchema,
   type CreateAttemptResponse,
   type CreateFunnelSessionBody,
   type CreateFunnelAttemptBody,
@@ -40,6 +41,13 @@ async function guestRequest<S extends z.ZodType | null>(
 }
 
 export const funnelApi = {
+  /** A published version of a funnel (immutable), for a visitor whose session is pinned to it. */
+  getFunnelVersion: (slug: string, version: number) =>
+    guestRequest(
+      `/v1/funnels/${encodeURIComponent(slug)}?version=${version}`,
+      FunnelResponseSchema,
+    ),
+
   /**
    * The body (funnel shown + first-touch attribution) is optional: without it the request is
    * sent with no body at all, exactly like before funnels lived in the database.

@@ -1,20 +1,34 @@
 "use client";
 
-import type { FunnelDefinition } from "@speakup/shared";
-import { createContext, useContext, useLayoutEffect, type ReactNode } from "react";
+import {
+  toV2,
+  type FunnelDefinitionV2,
+  type FunnelDraftDefinition,
+  type FunnelStepDef,
+} from "@speakup/shared";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { publicEnv } from "@/lib/env";
 import { setEventContext } from "./analytics";
+import { funnelApi } from "./api";
 import { readAttribution } from "./attribution";
 import { FunnelPreviewContext } from "./preview";
 import { useFunnelStore } from "./store";
-import type { FunnelStep } from "./types";
+import type { FunnelGraph } from "./types";
 
-/** The funnel a page renders: which one (for the session and analytics), its steps and its URLs. */
+/** The funnel a page renders: which one (for the session and analytics), its graph and its URLs. */
 export interface FunnelContextValue {
   slug: string;
-  /** Content revision shown (`Funnel.version`), not the definition's schema format. */
+  /** Content revision played (`Funnel.version`), not the definition's schema format. */
   version: number;
-  steps: FunnelStep[];
+  graph: FunnelGraph;
   /** Step URLs are `${basePath}/<stepId>`: "/start" or "/f/<slug>". */
   basePath: string;
   /** An admin's test run: the guest session isn't linked to the funnel or attributed. */
@@ -38,10 +52,46 @@ function ownHosts(): string[] {
 }
 
 /**
+ * The definition this visitor plays. Normally the one the page loaded; but a visitor whose guest
+ * session started on an older version keeps playing that one (the API checks their answers
+ * against it), so it is fetched by version. If that fails, the loaded one is used.
+ */
+function usePlayedFunnel(
+  slug: string,
+  loaded: { version: number; graph: FunnelGraph },
+  storeKey: string,
+  testRun: boolean,
+) {
+  const pinned = useFunnelStore((s) =>
+    !testRun && s.funnelSlug === storeKey && s.guestToken ? s.funnelVersion : null,
+  );
+  const wanted = pinned !== null && pinned !== loaded.version ? pinned : null;
+  const [fetched, setFetched] = useState<{ version: number; graph: FunnelGraph | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (wanted === null) return;
+    let live = true;
+    funnelApi
+      .getFunnelVersion(slug, wanted)
+      .then(({ funnel }) => live && setFetched({ version: wanted, graph: funnel.definition }))
+      .catch(() => live && setFetched({ version: wanted, graph: null }));
+    return () => {
+      live = false;
+    };
+  }, [slug, wanted]);
+
+  if (wanted === null) return loaded;
+  if (fetched?.version !== wanted) return null; // still loading
+  return fetched.graph ? { version: wanted, graph: fetched.graph } : loaded;
+}
+
+/**
  * Makes one funnel definition available to the shell and the steps. Before any step mounts it
  * points the persisted store at this funnel (a different funnel starts fresh), records first-touch
  * attribution from the landing URL, and tags analytics events with the funnel. Children render
- * only after that, so the guest session is created for this funnel with its attribution.
+ * only after that, so the guest session is created for this funnel with its attribution. A v1
+ * list is converted to the graph the engine walks (`toV2`).
  */
 export function FunnelProvider({
   slug,
@@ -53,7 +103,7 @@ export function FunnelProvider({
 }: {
   slug: string;
   version: number;
-  definition: FunnelDefinition;
+  definition: FunnelDraftDefinition | FunnelDefinitionV2;
   basePath: string;
   /** An admin's test run (`/admin/funnels/<slug>/try`): events carry `test_run: true`. */
   testRun?: boolean;
@@ -62,6 +112,9 @@ export function FunnelProvider({
   // Steps render only once the store belongs to this funnel, never with another funnel's state.
   const storeKey = funnelStoreKey(slug, testRun);
   const entered = useFunnelStore((s) => s.funnelSlug === storeKey);
+  const loaded = useMemo(() => ({ version, graph: toV2(definition) }), [version, definition]);
+  const played = usePlayedFunnel(slug, loaded, storeKey, testRun);
+  const playedVersion = played?.version ?? version;
 
   // Layout effect: runs before the children's effects (guest session, step redirects) and before
   // paint. Attribution comes after enterFunnel, which clears it when the funnel changes (a new
@@ -78,14 +131,15 @@ export function FunnelProvider({
     }
     setEventContext({
       funnel_id: slug,
-      funnel_version: version,
+      funnel_version: playedVersion,
       // Lets the Amplitude charts leave out admins trying a funnel before launch.
       ...(testRun ? { test_run: true } : {}),
     });
     return () => setEventContext(null);
-  }, [slug, version, testRun, storeKey]);
+  }, [slug, version, playedVersion, testRun, storeKey]);
 
-  const value = { slug, version, steps: definition.steps, basePath, testRun };
+  if (!played) return <div className="flex-1" aria-busy />;
+  const value = { slug, version: played.version, graph: played.graph, basePath, testRun };
   return (
     <FunnelContext.Provider value={value}>
       {entered ? children : <div className="flex-1" aria-busy />}
@@ -104,10 +158,12 @@ export function FunnelPreviewScope({
   children,
 }: {
   slug: string;
-  steps: FunnelStep[];
+  /** The editor's screens, as a list (the list editor still edits v1). */
+  steps: FunnelStepDef[];
   children: ReactNode;
 }) {
-  const value = { slug, version: 0, steps, basePath: `/f/${slug}`, testRun: false };
+  const graph = useMemo(() => toV2({ version: 1, steps }), [steps]);
+  const value = { slug, version: 0, graph, basePath: `/f/${slug}`, testRun: false };
   return (
     <FunnelContext.Provider value={value}>
       <FunnelPreviewContext.Provider value>{children}</FunnelPreviewContext.Provider>

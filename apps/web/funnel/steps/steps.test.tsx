@@ -39,7 +39,11 @@ function renderStep(id: string, ctx: Partial<FunnelContext> = {}) {
   const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<FunnelStep["type"]>>;
   const onNext = vi.fn();
   const view = render(
-    <Component step={step as never} ctx={{ answers: {}, topIssues: [], ...ctx }} onNext={onNext} />,
+    <Component
+      step={step as never}
+      ctx={{ answers: {}, questionAnswers: {}, topIssues: [], ...ctx }}
+      onNext={onNext}
+    />,
   );
   return { ...view, onNext };
 }
@@ -210,7 +214,11 @@ function renderDef(step: FunnelStep, ctx: Partial<FunnelContext> = {}) {
   const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<FunnelStep["type"]>>;
   const onNext = vi.fn();
   const view = render(
-    <Component step={step as never} ctx={{ answers: {}, topIssues: [], ...ctx }} onNext={onNext} />,
+    <Component
+      step={step as never}
+      ctx={{ answers: {}, questionAnswers: {}, topIssues: [], ...ctx }}
+      onNext={onNext}
+    />,
   );
   return { ...view, onNext };
 }
@@ -219,7 +227,7 @@ describe("{{answer:…}} placeholders in configured copy", () => {
   const timeStep: FunnelStep = {
     id: "time",
     type: "single_choice",
-    answerKey: "time",
+    question: { key: "time", savesTo: { field: "time" } },
     title: "Practice for {{answer:goal|your goal}}?",
     options: [{ value: "5", label: "5 minutes" }],
   };
@@ -293,10 +301,14 @@ describe("loader questions", () => {
       checklist: [],
       durationMs: 200,
       questions: [
-        { atPct: 1, answerKey: "practice-now", title: "Practice right after this?" },
+        {
+          atPct: 1,
+          question: { key: "practice-now", savesTo: { field: "practice-now" } },
+          title: "Practice right after this?",
+        },
         {
           atPct: 2,
-          answerKey: "reminders",
+          question: { key: "reminders", savesTo: { field: "reminders" } },
           title: "You said {{answer:practice-now|nothing}}. Want reminders?",
         },
       ],
@@ -333,7 +345,13 @@ describe("loader questions", () => {
       title: "Building your plan",
       checklist: [],
       durationMs: 200,
-      questions: [{ atPct: 1, answerKey: "practice-now", title: "Practice right after this?" }],
+      questions: [
+        {
+          atPct: 1,
+          question: { key: "practice-now", savesTo: { field: "practice-now" } },
+          title: "Practice right after this?",
+        },
+      ],
     });
     const sheet = await screen.findByRole("dialog", { name: "Practice right after this?" });
     expect(sheet.className).toContain("env(safe-area-inset-bottom)");

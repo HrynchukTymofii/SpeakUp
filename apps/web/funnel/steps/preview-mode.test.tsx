@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "../analytics";
 import { funnelApi } from "../api";
-import { FUNNEL_STEPS } from "../config";
+import { FUNNEL_DEFINITION, FUNNEL_STEPS } from "../config";
 import { FunnelPreviewScope } from "../funnel-context";
 import { PREVIEW_EXERCISE, PREVIEW_RESULT } from "../preview-samples";
 import { useFunnelStore } from "../store";
@@ -73,8 +73,12 @@ function renderPreview(type: FunnelStep["type"]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <FunnelPreviewScope slug="main" steps={FUNNEL_STEPS}>
-        <Component step={step as never} ctx={{ answers: {}, topIssues: [] }} onNext={onNext} />
+      <FunnelPreviewScope slug="main" steps={FUNNEL_DEFINITION.steps}>
+        <Component
+          step={step as never}
+          ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
+          onNext={onNext}
+        />
       </FunnelPreviewScope>
     </QueryClientProvider>,
   );
