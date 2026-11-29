@@ -129,4 +129,21 @@ describe("Dialog", () => {
     expect(mascot).toHaveClass("mascot-happy");
     expect(mascot).toHaveAttribute("aria-hidden", "true");
   });
+
+  it("is wide when asked, for a form with a preview beside it", () => {
+    render(
+      <>
+        <Dialog open onClose={() => {}} title="Small">
+          <button type="button">Got it</button>
+        </Dialog>
+        <Dialog open onClose={() => {}} title="Edit screen" wide>
+          <button type="button">Done</button>
+        </Dialog>
+      </>,
+    );
+    expect(screen.getByRole("dialog", { name: "Small" })).toHaveClass("w-[min(100%_-_2rem,28rem)]");
+    expect(screen.getByRole("dialog", { name: "Edit screen" })).toHaveClass(
+      "w-[min(100%_-_2rem,64rem)]",
+    );
+  });
 });

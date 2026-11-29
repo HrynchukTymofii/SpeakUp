@@ -154,6 +154,12 @@ async function select(title: string) {
   await userEvent.keyboard("{Enter}");
 }
 
+/** Opens a screen in the pop-up the way a keyboard user does: select it, press Enter again. */
+async function open(title: string) {
+  await select(title);
+  await userEvent.keyboard("{Enter}");
+}
+
 /** Removes a screen with the keyboard: select its card, press Delete. */
 async function remove(title: string) {
   await select(title);
@@ -167,7 +173,8 @@ async function previewPanel() {
   if (!panel) throw new Error("no preview panel");
   return panel;
 }
-const preview = () => screen.getByTestId("live-preview");
+/** The page's preview (an open pop-up has its own, after it in the page). */
+const preview = () => screen.getAllByTestId("live-preview")[0] as HTMLElement;
 
 describe("FunnelEditor", () => {
   it("draws the funnel as a graph and previews the first screen as visitors see it", async () => {
@@ -194,31 +201,42 @@ describe("FunnelEditor", () => {
     expect(preview()).toHaveAttribute("inert");
     expect(within(preview()).getByRole("heading", { name: NAME.goal })).toBeInTheDocument();
     expect(within(preview()).getByRole("progressbar")).toBeInTheDocument();
-    // Nothing selected yet: no side panel.
+    // Nothing opened: no pop-up, and no side panel any more.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 
-  it("opens the selected screen's settings and previews it, with sample data", async () => {
+  it("previews a selected screen, and opens it in a pop-up on Enter or a double-click", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "mic", "exercise")));
     renderEditor();
 
     await select(NAME.exercise);
-    const panel = screen.getByRole("complementary", { name: "Screen settings" });
-    expect(within(panel).getByRole("heading", { name: "Speaking check" })).toBeInTheDocument();
-    expect(within(panel).getByRole("heading", { name: "Question and routing" })).toBeVisible();
-    expect(within(panel).getByRole("heading", { name: "Content variants" })).toBeVisible();
-    // Screens that act on their own are shown with sample data.
+    // Selecting previews it, with sample data; it doesn't open anything yet.
     expect(within(preview()).getByText(PREVIEW_EXERCISE.prompt)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    await userEvent.click(within(panel).getByRole("button", { name: "Close the panel" }));
-    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    // Enter on the selected screen opens it.
+    await userEvent.keyboard("{Enter}");
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    // Outside the editor, which is hidden below lg, like the publish pop-ups.
+    expect(dialog.closest("[data-editor]")).toBeNull();
+    expect(within(dialog).getByRole("heading", { name: "Speaking check" })).toBeInTheDocument();
+    expect(within(dialog).getByText(/copy is built in/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Question and routing" })).toBeVisible();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // A double-click opens one too.
+    fireEvent.doubleClick(await card(NAME.goal));
+    expect(screen.getByRole("dialog", { name: "Edit screen" })).toBeInTheDocument();
   });
 
-  it("edits the selected screen, and the preview and the canvas follow", async () => {
+  it("edits a screen in the pop-up, and the preview and the board follow", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     renderEditor();
-    await select(NAME.time);
-    const heading = screen.getByRole("textbox", { name: "Heading" });
+    await open(NAME.time);
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    const heading = within(dialog).getByRole("textbox", { name: "Heading" });
     await userEvent.clear(heading);
     await userEvent.type(heading, "Minutes a day?");
     expect(within(preview()).getByRole("heading", { name: "Minutes a day?" })).toBeInTheDocument();
@@ -226,16 +244,58 @@ describe("FunnelEditor", () => {
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
   });
 
-  it("previews a content variant picked in the side panel", async () => {
-    api.getAdminFunnel.mockResolvedValue(detail(testFunnel()));
+  it("says where each option is wired, next to its arrows", async () => {
+    const def = testFunnel();
+    const goal = def.nodes.goal;
+    if (goal?.template !== "single_choice") throw new Error("goal");
+    def.nodes.goal = { ...goal, content: { ...goal.content, routeByAnswer: true } };
+    def.edges = [
+      { from: "goal", exit: "pitching", to: "intro", variant: "default" },
+      ...def.edges.filter((e) => e.from !== "goal"),
+    ];
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), def));
     renderEditor();
-    await select("Let's start");
-    await userEvent.click(screen.getByRole("button", { name: "Preview variant 1" }));
-    expect(within(preview()).getByRole("heading", { name: "Pitch time" })).toBeInTheDocument();
-    expect(screen.getByText(/Variant “pitch”/)).toBeInTheDocument();
-    // Another screen shows its own copy.
-    await select("Slow down");
-    expect(screen.queryByText(/Variant “pitch”/)).not.toBeInTheDocument();
+    await open("What's your goal?");
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    const options = within(dialog).getByRole("list", { name: "Options" });
+    expect(within(options).getByText("→ Let's start · Default variation")).toBeInTheDocument();
+    expect(within(options).getByText("not connected")).toBeInTheDocument();
+    expect(within(options).getByRole("button", { name: "Move “Pitching” down" })).toBeVisible();
+  });
+
+  it("edits a screen's variations in tabs: add, make default, remove", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), testFunnel()));
+    renderEditor();
+    await open("Let's start");
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    const tabs = within(dialog).getByRole("group", { name: "Variations" });
+    // The phase-3 variation, and the default the editor gave the screen.
+    expect(within(tabs).getByRole("button", { name: "default · Default" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(tabs).getByRole("button", { name: "pitch" }));
+    expect(within(dialog).getByRole("textbox", { name: "Heading" })).toHaveValue("Pitch time");
+    // The pop-up's own preview shows the variation being edited.
+    expect(
+      within(within(dialog).getByTestId("live-preview")).getByRole("heading", {
+        name: "Pitch time",
+      }),
+    ).toBeInTheDocument();
+    // No rule builder: wires decide which variation a visitor sees.
+    expect(within(dialog).queryByText(/Shown when/)).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add variation" }));
+    expect(within(tabs).getByRole("button", { name: "variation" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Make default" }));
+    expect(within(tabs).getByRole("button", { name: "variation · Default" })).toBeInTheDocument();
+    await userEvent.click(within(tabs).getByRole("button", { name: "pitch" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove variation" }));
+    expect(within(tabs).queryByRole("button", { name: "pitch" })).toBeNull();
+    expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
   });
 
   it("adds a screen after the selected one and saves the draft as a graph", async () => {
@@ -426,10 +486,10 @@ describe("FunnelEditor", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
-    // Selected: its settings are open.
-    expect(screen.getByRole("complementary", { name: "Screen settings" })).toHaveTextContent(
-      "Paywall",
-    );
+    // Selected: the preview shows it.
+    expect(
+      within(preview()).getByRole("button", { name: "Continue with the free plan" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Added the paywall. Save, then publish.")).toBeInTheDocument();
   });
 
@@ -474,7 +534,7 @@ describe("FunnelEditor", () => {
     );
     renderEditor();
     await userEvent.click(await screen.findByRole("button", { name: "Versions" }));
-    const panel = screen.getByRole("complementary", { name: "Versions" });
+    const panel = screen.getByRole("dialog", { name: "Versions" });
     await userEvent.click(
       await within(panel).findByRole("button", { name: "Roll back to version 1" }),
     );
@@ -653,7 +713,7 @@ describe("FunnelEditor preview panel", () => {
     expect(splitter).toHaveAttribute("aria-valuenow", "516");
   });
 
-  it("puts the title and actions above the row of canvas, side panel and preview", async () => {
+  it("puts the title and actions above the row of canvas and preview", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     renderEditor();
     const title = await screen.findByRole("heading", { level: 1, name: "Spring" });
@@ -663,8 +723,6 @@ describe("FunnelEditor preview panel", () => {
     expect(row).not.toContainElement(screen.getByRole("link", { name: "Try it" }));
     expect(row).toContainElement(screen.getByRole("application", { name: "Funnel canvas" }));
     expect(row).toContainElement(screen.getByRole("separator", { name: "Resize preview" }));
-    await select(NAME.goal);
-    expect(row).toContainElement(screen.getByRole("complementary", { name: "Screen settings" }));
   });
 
   it("fills the window below the admin header, so nothing scrolls the page", async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { FunnelDefinitionV2 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render as renderDom, screen, within } from "@testing-library/react";
+import { fireEvent, render as renderDom, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactElement } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -208,6 +208,32 @@ describe("FunnelCanvas", () => {
     (await card("Pitches")).focus();
     await user.keyboard("{Enter}");
     expect(onSelect).toHaveBeenLastCalledWith("pitch");
+  });
+
+  it("opens a screen that's already selected, on Enter or a double-click", async () => {
+    const onOpen = vi.fn<(id: string) => void>();
+    const onSelect = vi.fn<(id: string | null) => void>();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={funnel()}
+          onChange={() => {}}
+          selectedId="pitch"
+          onSelect={onSelect}
+          onOpen={onOpen}
+        />
+      </div>,
+    );
+    const user = userEvent.setup();
+    // Enter on a screen that isn't selected only selects it.
+    (await card("Interviews")).focus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).not.toHaveBeenCalled();
+    (await card("Pitches")).focus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenLastCalledWith("pitch");
+    fireEvent.doubleClick(await card("Interviews"));
+    expect(onOpen).toHaveBeenLastCalledWith("interview");
   });
 
   it("removes the selected screen with Delete", async () => {

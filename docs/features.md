@@ -320,23 +320,33 @@ a graph.
 - **Layout.** The editor fills the window below the admin header and the page doesn't scroll. On
   top: "All funnels", the funnel's name, its address, status and the version visitors see, and the
   actions (**Try it**, **Add screens**, **Versions**, **Undo unsaved changes** / **Discard
-  changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the **canvas** (most of
-  the width), the **side panel** when it's open, and the pinned **preview** on the right.
+  changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the
+  **canvas** (most of the width) and the pinned **preview** on the right. There is no side panel:
+  screens are edited in a pop-up.
 - **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
   showing its real template, a wire handle per option and per Continue, drag (or Enter on two
   handles) to connect, Delete to remove, groups, and the problems marked in red with an **N
   problems** list.
-- **Side panel** (320 px, with **Screen**, **Add screens** and **Versions** tabs and a close
-  button). Selecting a
-  screen opens it on **Screen**: its content (`ScreenInspector`), **Question and routing**
-  (`QuestionSettings`) and **Content variants** (`VariantsEditor`), whose **Preview** buttons switch
-  the preview to that variant (the preview's subtitle names it). **Add screens** has the blank
-  templates (`TemplatePicker`) and, under **Ready-made screens** (shown on request, since each is
-  rendered live), the default funnel's screens as small phone previews, grouped by kind; **Add**
-  puts a copy after the selected screen, and screens whose question the funnel already asks say
-  "In this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in
-  `packages/shared/src/funnel-screens.ts`.
-- **Versions** lists every published version, newest first: its number, when it was published,
+- **Selecting and editing.** A click (or Enter) selects a screen and previews it. A click or Enter
+  on the screen that's already selected, or a double-click, opens it in a big pop-up
+  (`ScreenDialog`, the shared `Dialog` at 64rem): its content (`ScreenInspector`), **Question and
+  routing** (`QuestionSettings`, with **Saves to** and its mapping), and beside them the screen as
+  visitors see it. Each option keeps its up and down arrows and says where it's wired ("→
+  Recording", "→ Plan · Default variation", "→ Plan (Continue)" when every answer goes on the same
+  way, or "not connected"). A screen with variations gets a tab per variation (the default
+  marked "· Default"); the default's tab edits the screen itself, any other tab only the copy and
+  look slots that variation changes (each showing the default's copy until it's changed), and the
+  pop-up's preview shows the tab's variation. **Add variation** (a copy of the screen's copy; the
+  first one also adds the default), **Make default** and **Remove variation** edit the stack.
+  There is no rule builder: wires and unions on the board decide which variation a visitor sees
+  (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
+  **Done** (or Escape) closes it and focus goes back to the board.
+- **Add screens** opens a pop-up with the blank templates (`TemplatePicker`) and, under
+  **Ready-made screens** (shown on request, since each is rendered live), the default funnel's
+  screens as small phone previews, grouped by kind; **Add** puts a copy after the selected screen,
+  selects it and closes the pop-up, and screens whose question the funnel already asks say "In
+  this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in `packages/shared/src/funnel-screens.ts`.
+- **Versions** opens a pop-up listing every published version, newest first: its number, when it was published,
   how many screens it has, and **Current** on the one visitors get. Each older one has **Roll
   back**, which asks "Publish version N again?" ("Visitors will see version N’s screens, published
   as a new version. Your saved draft is kept.") with **Publish version N** and **Cancel**. Rolling
@@ -387,8 +397,8 @@ a graph.
   bar included) to the panel's width, so dragging the panel wider makes it bigger, up to real
   size. Either scrolls like the real screen. Drag the splitter left of the preview to resize it
   (or focus the splitter and use the arrow keys: Left widens, Right narrows, Shift for bigger
-  steps, Home / End for the limits). The width stays between 320 px and what leaves the canvas and
-  side panel 560 px of the row, measured as the page resizes (scrollbar and page padding
+  steps, Home / End for the limits). The width stays between 320 px and what leaves the canvas 560
+  px of the row, measured as the page resizes (scrollbar and page padding
   excluded); where there isn't room for both, the preview keeps 320 px and the canvas gets
   narrower, even mid-drag. The width is remembered in this browser once a drag ends or a key is
   pressed; where the browser won't store it, it still holds until the page is left. The device
@@ -498,16 +508,9 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   rest. Switching either kind of routing on or off keeps the new exits leading where the screen
   led. A loader's yes/no questions are listed with their text and when they're asked (% loaded),
   and can be added or removed.
-- **`VariantsEditor`**: the selected screen's content variants, other copy for visitors whose
-  earlier answers match a rule (the first that matches is shown). Each has an id (it's in
-  analytics), a rule built from conditions that must all hold (an app field saved by a screen
-  leading here; is / is not, includes for lists, is answered / isn't answered; a value from the
-  field's own list), and **Change …** switches for the slots a variant may change (copy and looks,
-  never options, questions or timing), each starting from the screen's own copy. A rule more
-  complex than the builder draws (any, not, nesting) is kept as written, with **Replace with a
-  simple rule**. **Preview** shows a variant in the page's preview (`previewVariant` /
-  `onPreviewVariant`). A screen whose copy is built in has no variants; one with no earlier
-  question that saves an answer can't add any yet.
+- **`ScreenDialog`**: the pop-up above. A variation's tab writes only into that variation
+  (`variants[i].content`), through the same schema check as every form; a screen whose copy is
+  built in can't have variations.
 - **`TemplatePicker`** ("New screen"): a blank screen of any template, grouped (questions; copy
   and lesson; speaking check; sign-up and paywall), each with a line on what it's for. A blank
   screen has placeholder copy that already passes its schema and a question key no screen of the

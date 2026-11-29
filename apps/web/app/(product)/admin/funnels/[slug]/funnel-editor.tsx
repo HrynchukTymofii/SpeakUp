@@ -24,10 +24,10 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
-  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { BackLink } from "@/components/back-link";
+import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
@@ -35,10 +35,8 @@ import { useApi } from "@/lib/use-api";
 import { DeviceSwitch } from "./device-switch";
 import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
-import { QuestionSettings } from "./graph/question-settings";
-import { ScreenInspector } from "./graph/screen-inspector";
+import { ScreenDialog } from "./graph/screen-dialog";
 import { TemplatePicker, blankNode, insertAfter } from "./graph/template-picker";
-import { VariantsEditor } from "./graph/variants-editor";
 import { useFunnelPreviewDevice } from "./preview-device";
 import { usePreviewWidth } from "./preview-width";
 import { useEditorFits, useFunnelPresence } from "./presence";
@@ -57,25 +55,22 @@ function errorText(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-/**
- * The side panel beside the canvas: the selected screen's settings, adding screens, or the
- * version history.
- */
-export type SidePanel = "screen" | "add" | "versions";
+/** The pop-ups over the board other than a screen's: adding screens, or the version history. */
+type Modal = "add" | "versions";
 
 /**
  * The editor fills the window below the admin header: the page's `pt-8` (2rem) above it and
  * `lg:pb-4` (1rem) below it (page.tsx) are the 3rem taken off; change them together. The page
- * itself never scrolls, so the canvas, the side panel and the preview stay put, each scrolling
- * inside itself.
+ * itself never scrolls, so the canvas and the preview stay put, each scrolling inside itself.
  */
 const EDITOR_HEIGHT = "lg:h-[calc(100dvh-57px-env(safe-area-inset-top)-3rem)]";
 
 /**
- * Funnel editor (funnel builder phase 4, brief §3.6): the funnel as a graph. The canvas edits the
- * screens and where each exit leads; the side panel edits the selected screen (content, questions
- * and routing, variants) or adds screens; the preview shows the selected screen as visitors see
- * it. Changes are saved as a v2 draft that visitors don't see until it's published.
+ * Funnel editor (funnel builder phase 4, brief §3.6): the funnel as a graph. The board edits the
+ * screens and where each option leads; selecting a screen previews it, opening it (Enter or a
+ * click on the selected screen, a double-click) edits it in a pop-up (content, questions and
+ * routing, variations). Changes are saved as a v2 draft that visitors don't see until it's
+ * published.
  */
 export function FunnelEditor({ slug }: { slug: string }) {
   const api = useApi();
@@ -94,7 +89,6 @@ export function FunnelEditor({ slug }: { slug: string }) {
   useFunnelPresence(slug, detail.isSuccess && editorFits);
   // Kept here so they survive the Editor re-mounting after a save.
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panel, setPanel] = useState<SidePanel | null>(null);
   const [announcement, setAnnouncement] = useState("");
   // Save / publish / discard re-mount the Editor: where focus goes in the new one.
   const [focusAfterRemount, setFocusAfterRemount] = useState<string | null>(null);
@@ -120,8 +114,6 @@ export function FunnelEditor({ slug }: { slug: string }) {
             detail={detail.data}
             selectedId={selectedId}
             onSelect={setSelectedId}
-            panel={panel}
-            onPanel={setPanel}
             announce={setAnnouncement}
             initialFocus={focusAfterRemount}
             focusAfterRemount={setFocusAfterRemount}
@@ -214,9 +206,7 @@ function Editor({
   slug,
   detail,
   selectedId,
-  onSelect,
-  panel,
-  onPanel,
+  onSelect: select,
   announce: setAnnouncement,
   initialFocus,
   focusAfterRemount,
@@ -225,8 +215,6 @@ function Editor({
   detail: AdminFunnelDetailResponse;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  panel: SidePanel | null;
-  onPanel: (panel: SidePanel | null) => void;
   /** Read out by screen readers: what a save, publish or addition just did. */
   announce: (message: string) => void;
   initialFocus: string | null;
@@ -247,12 +235,10 @@ function Editor({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // The definition a Save was refused for: the message goes once the funnel changes.
   const [refusedSave, setRefusedSave] = useState<FunnelDefinitionV2 | null>(null);
-  // Which variant the preview shows, for the screen it was picked on.
-  const [previewing, setPreviewing] = useState<{ id: string | null; variant: string | null }>({
-    id: null,
-    variant: null,
-  });
-  // The row of canvas, side panel, splitter and preview: the preview's width limits come from its
+  // The screen open in the pop-up, and the other pop-up open, if any.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [modal, setModal] = useState<Modal | null>(null);
+  // The row of canvas, splitter and preview: the preview's width limits come from its
   // width. Held in state, not a ref: the panel measures it in a layout effect, which runs before
   // this parent's refs are attached.
   const [row, setRow] = useState<HTMLDivElement | null>(null);
@@ -263,7 +249,6 @@ function Editor({
   const selected = has(selectedId) ? selectedId : null;
   // The preview shows the selected screen, else the first one.
   const shown = selected ?? (has(definition.start) ? definition.start : null);
-  const variant = previewing.id === selected ? previewing.variant : null;
 
   // Every action that hides its own button would drop keyboard focus to <body>: put it on the
   // control that comes next. A plain Map held in state (never replaced), so ref callbacks can fill
@@ -283,12 +268,6 @@ function Editor({
   const registerKey = (key: string) => (el: HTMLElement | null) => {
     if (el) controls.set(key, el);
     else controls.delete(key);
-  };
-
-  /** Selecting a screen opens its settings, unless the side panel shows something else. */
-  const select = (id: string | null) => {
-    onSelect(id);
-    if (id !== null && panel === null) onPanel("screen");
   };
 
   // Leaving inside the app skips the browser's beforeunload check: ask here instead.
@@ -383,7 +362,7 @@ function Editor({
   };
 
   // FunnelEditor's wrapper hides it below `lg`. The title and actions on top, then the row of
-  // canvas, side panel and preview filling the rest of the window.
+  // board and preview filling the rest of the window.
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-8 gap-y-3">
@@ -414,26 +393,21 @@ function Editor({
             >
               Try it
             </Link>
-            {/* With the side panel open, its own tabs do these. */}
-            {panel === null && (
-              <>
-                <button
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-secondary`}
-                  onClick={() => onPanel("add")}
-                >
-                  <Icon name="plus" className="size-4" />
-                  Add screens
-                </button>
-                <button
-                  type="button"
-                  className={`${SMALL_BUTTON} btn-secondary`}
-                  onClick={() => onPanel("versions")}
-                >
-                  Versions
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              className={`${SMALL_BUTTON} btn-secondary`}
+              onClick={() => setModal("add")}
+            >
+              <Icon name="plus" className="size-4" />
+              Add screens
+            </button>
+            <button
+              type="button"
+              className={`${SMALL_BUTTON} btn-secondary`}
+              onClick={() => setModal("versions")}
+            >
+              Versions
+            </button>
             {dirty && (
               <button
                 type="button"
@@ -544,47 +518,14 @@ function Editor({
       <MissingScreens definition={definition} />
 
       <div ref={setRow} className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 gap-3">
-          <section
-            aria-label="Funnel graph"
-            className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-line"
-          >
-            <FunnelCanvas {...graphProps} slug={funnel.slug} />
-          </section>
-          {panel !== null && (
-            <SidePanelView
-              panel={panel}
-              onPanel={onPanel}
-              slug={funnel.slug}
-              graph={graphProps}
-              history={
-                <VersionHistory
-                  slug={funnel.slug}
-                  expectedUpdatedAt={funnel.updatedAt}
-                  dirty={dirty}
-                  onRolledBack={(data) => {
-                    focusAfterRemount(STATUS);
-                    onServerState(data);
-                    void queryClient.invalidateQueries({ queryKey: versionsKey(slug) });
-                    setAnnouncement(
-                      `Rolled back. Visitors now see version ${data.funnel.version}.`,
-                    );
-                  }}
-                />
-              }
-              previewVariant={variant}
-              onPreviewVariant={(id) => setPreviewing({ id: selected, variant: id })}
-            />
-          )}
-        </div>
+        <section
+          aria-label="Funnel graph"
+          className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-line"
+        >
+          <FunnelCanvas {...graphProps} slug={funnel.slug} onOpen={setEditing} />
+        </section>
         {/* Shown even with nothing to preview, so the canvas keeps its width as screens come and go. */}
-        <PreviewPanel
-          row={row}
-          slug={funnel.slug}
-          definition={definition}
-          nodeId={shown}
-          variant={variant}
-        />
+        <PreviewPanel row={row} slug={funnel.slug} definition={definition} nodeId={shown} />
       </div>
       {/*
        * Painted from <body>, outside FunnelEditor's `hidden lg:flex` wrapper: if the window
@@ -592,137 +533,114 @@ function Editor({
        * The state stays here; `dialog` is null until Publish asks, so the server never renders it.
        */}
       {dialog && createPortal(dialog, document.body)}
+      {editing !== null &&
+        has(editing) &&
+        createPortal(
+          <ScreenDialog
+            slug={funnel.slug}
+            definition={definition}
+            onChange={setDefinition}
+            nodeId={editing}
+            onClose={() => setEditing(null)}
+          />,
+          document.body,
+        )}
+      {modal === "add" &&
+        createPortal(
+          <AddScreens
+            slug={funnel.slug}
+            graph={{
+              ...graphProps,
+              // Adding selects the new screen and closes the pop-up, so it's there on the board.
+              onSelect: (id) => {
+                select(id);
+                setModal(null);
+              },
+            }}
+            onClose={() => setModal(null)}
+          />,
+          document.body,
+        )}
+      {modal === "versions" &&
+        createPortal(
+          <Dialog open onClose={() => setModal(null)} title="Versions">
+            <VersionHistory
+              slug={funnel.slug}
+              expectedUpdatedAt={funnel.updatedAt}
+              dirty={dirty}
+              onRolledBack={(data) => {
+                focusAfterRemount(STATUS);
+                onServerState(data);
+                void queryClient.invalidateQueries({ queryKey: versionsKey(slug) });
+                setAnnouncement(`Rolled back. Visitors now see version ${data.funnel.version}.`);
+              }}
+            />
+            <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>
+              Close
+            </button>
+          </Dialog>,
+          document.body,
+        )}
     </div>
   );
 }
 
 /**
- * The side panel: the selected screen's content, questions and routing, and variants; or the
- * screens that can be added (blank templates, and the default funnel's ready-made screens).
+ * "Add screens", in a pop-up: the blank templates and, shown on request (each is rendered live),
+ * the default funnel's ready-made screens. Either is added after the selected screen.
  */
-function SidePanelView({
-  panel,
-  onPanel,
+function AddScreens({
   slug,
   graph,
-  history,
-  previewVariant,
-  onPreviewVariant,
+  onClose,
 }: {
-  panel: SidePanel;
-  onPanel: (panel: SidePanel | null) => void;
   slug: string;
   graph: GraphEditorProps;
-  /** The version history, shown on the Versions tab. */
-  history: ReactNode;
-  previewVariant: string | null;
-  onPreviewVariant: (id: string | null) => void;
+  onClose: () => void;
 }) {
   const ids = useId();
   const [galleryOpen, setGalleryOpen] = useState(false);
   const { definition, onChange, selectedId, onSelect } = graph;
-  const tab = (value: SidePanel, label: string) => (
-    <button
-      type="button"
-      aria-pressed={panel === value}
-      onClick={() => onPanel(value)}
-      className={`${SMALL_BUTTON} ${panel === value ? "btn-primary" : "btn-secondary"}`}
-    >
-      {label}
-    </button>
-  );
   return (
-    <aside
-      aria-label={PANEL_NAMES[panel]}
-      className="flex w-80 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-card"
-    >
-      <div className="flex items-center gap-2 border-b border-line p-2">
-        {tab("screen", "Screen")}
-        {tab("add", "Add screens")}
-        {tab("versions", "Versions")}
+    <Dialog open onClose={onClose} title="Add screens" wide>
+      <TemplatePicker {...graph} />
+      <section
+        aria-labelledby={`${ids}-ready`}
+        className="flex flex-col gap-3 border-t border-line pt-5"
+      >
+        <h3 id={`${ids}-ready`} className="text-base font-bold">
+          Ready-made screens
+        </h3>
+        <p className="text-xs text-muted">
+          The default funnel’s screens, with their copy, added like a new screen.
+        </p>
         <button
           type="button"
-          aria-label="Close the panel"
-          onClick={() => onPanel(null)}
-          className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-card-2"
+          className={`${SMALL_BUTTON} btn-secondary w-fit`}
+          aria-expanded={galleryOpen}
+          aria-controls={`${ids}-gallery`}
+          onClick={() => setGalleryOpen((open) => !open)}
         >
-          <Icon name="close" className="size-5" />
+          {galleryOpen ? "Hide them" : "Show them"}
         </button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
-        {panel === "versions" ? (
-          history
-        ) : panel === "screen" ? (
-          selectedId === null ? (
-            <p className="text-sm text-muted">Select a screen on the canvas to edit it.</p>
-          ) : (
-            <>
-              <ScreenInspector {...graph} />
-              <PanelSection title="Question and routing">
-                <QuestionSettings {...graph} />
-              </PanelSection>
-              <PanelSection title="Content variants">
-                <VariantsEditor
-                  {...graph}
-                  previewVariant={previewVariant}
-                  onPreviewVariant={onPreviewVariant}
-                />
-              </PanelSection>
-            </>
-          )
-        ) : (
-          <>
-            <TemplatePicker {...graph} />
-            <PanelSection title="Ready-made screens">
-              <p className="text-xs text-muted">
-                The default funnel’s screens, with their copy, added like a new screen.
-              </p>
-              <button
-                type="button"
-                className={`${SMALL_BUTTON} btn-secondary w-fit`}
-                aria-expanded={galleryOpen}
-                aria-controls={`${ids}-gallery`}
-                onClick={() => setGalleryOpen((open) => !open)}
-              >
-                {galleryOpen ? "Hide them" : "Show them"}
-              </button>
-              {/* Every screen is rendered live: only while it's open. */}
-              {galleryOpen && (
-                <div id={`${ids}-gallery`}>
-                  <ScreenGallery
-                    slug={slug}
-                    inFunnel={askedLibraryScreens(definition, FUNNEL_SCREEN_LIBRARY)}
-                    onAdd={(step) => {
-                      const added = insertAfter(definition, stepToNode(step), selectedId);
-                      onChange(added.def);
-                      onSelect(added.id);
-                    }}
-                  />
-                </div>
-              )}
-            </PanelSection>
-          </>
+        {galleryOpen && (
+          <div id={`${ids}-gallery`}>
+            <ScreenGallery
+              slug={slug}
+              inFunnel={askedLibraryScreens(definition, FUNNEL_SCREEN_LIBRARY)}
+              onAdd={(step) => {
+                const added = insertAfter(definition, stepToNode(step), selectedId);
+                onChange(added.def);
+                onSelect(added.id);
+              }}
+            />
+          </div>
         )}
-      </div>
-    </aside>
-  );
-}
-
-const PANEL_NAMES: Record<SidePanel, string> = {
-  screen: "Screen settings",
-  add: "Add screens",
-  versions: "Versions",
-};
-
-function PanelSection({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3 border-t border-line pt-5">
-      <h2 id={id} className="text-base font-bold">
-        {title}
-      </h2>
-      {children}
-    </section>
+      </section>
+      <button type="button" className="btn btn-secondary" onClick={onClose}>
+        Close
+      </button>
+    </Dialog>
   );
 }
 
@@ -758,14 +676,12 @@ function PreviewPanel({
   slug,
   definition,
   nodeId,
-  variant,
 }: {
   row: HTMLElement | null;
   slug: string;
   definition: FunnelDefinitionV2;
   /** The screen to preview; none while the funnel is empty. */
   nodeId: string | null;
-  variant: string | null;
 }) {
   const ids = useId();
   const [device, setDevice] = useFunnelPreviewDevice();
@@ -846,12 +762,6 @@ function PreviewPanel({
     setWidth(next);
   };
 
-  const node =
-    nodeId !== null && Object.hasOwn(definition.nodes, nodeId)
-      ? definition.nodes[nodeId]
-      : undefined;
-  const shownVariant = node?.variants?.some((v) => v.id === variant) ? variant : null;
-
   return (
     <>
       <div
@@ -889,11 +799,7 @@ function PreviewPanel({
             </h2>
             <DeviceSwitch device={device} onChange={setDevice} className="flex gap-1" />
           </div>
-          <p className="text-sm text-muted">
-            {shownVariant
-              ? `Variant “${shownVariant}”, with sample answers. Nothing is saved or sent.`
-              : "Sample answers. Nothing is saved or sent."}
-          </p>
+          <p className="text-sm text-muted">Sample answers. Nothing is saved or sent.</p>
         </div>
         <div className="min-h-0 flex-1">
           {nodeId !== null ? (
@@ -901,7 +807,6 @@ function PreviewPanel({
               slug={slug}
               definition={definition}
               nodeId={nodeId}
-              variant={shownVariant}
               device={device}
               fitHeight
             />

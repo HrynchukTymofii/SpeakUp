@@ -117,9 +117,15 @@ export function FunnelCanvas({
   selectedId,
   onSelect,
   slug = "preview",
+  onOpen,
 }: GraphEditorProps & {
   /** The funnel's slug, for the screens drawn on the board (their links and sample session). */
   slug?: string;
+  /**
+   * Open a screen to edit it: a click or Enter on the screen that's already selected, or a
+   * double-click. Selecting only previews it.
+   */
+  onOpen?: (id: string) => void;
 }) {
   // Screens without positions (a converted v1 chain) are drawn where the layout puts them; the
   // first move saves the whole layout, so nothing jumps afterwards.
@@ -314,6 +320,21 @@ export function FunnelCanvas({
 
   const [addingUnion, setAddingUnion] = useState(false);
 
+  /** Screens open; a union or a group has nothing to edit. */
+  const openScreen = (id: string | null | undefined) => {
+    if (!onOpen || !id || !Object.hasOwn(definition.nodes, id)) return;
+    if (definition.nodes[id]?.template === "union") return;
+    onOpen(id);
+  };
+  // React Flow's own Enter (on the node) selects; this runs after it, still seeing the selection
+  // from before the key, so only a screen that was already selected opens.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter" || !(event.target instanceof Element)) return;
+    const node = event.target.closest(".react-flow__node");
+    const id = node === event.target ? node.getAttribute("data-id") : null;
+    if (id !== null && id === selectedId) openScreen(id);
+  };
+
   const screensPicked = pickedIds.filter((id) => Object.hasOwn(definition.nodes, id));
   const groupPicked = () => {
     const grouped = groupNodes(laidOut, screensPicked);
@@ -379,6 +400,11 @@ export function FunnelCanvas({
           onDelete={onDelete}
           onConnect={onConnect}
           isValidConnection={isValidConnection}
+          onKeyDown={onKeyDown}
+          onNodeClick={(_, node) => {
+            if (node.id === selectedId) openScreen(node.id);
+          }}
+          onNodeDoubleClick={(_, node) => openScreen(node.id)}
           // Shift + drag draws a selection box; Control or Command adds to the selection.
           selectionKeyCode="Shift"
           multiSelectionKeyCode={MULTI_SELECT_KEYS}

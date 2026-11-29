@@ -17,6 +17,7 @@ export function Dialog({
   mascot,
   children,
   initialFocusRef,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -27,6 +28,8 @@ export function Dialog({
   children: ReactNode;
   /** Focused when the dialog opens; defaults to its first button. */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** 64rem instead of 28rem: a form with room beside it (the funnel editor's screen pop-up). */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -61,7 +64,7 @@ export function Dialog({
         // dev-mode effect re-run) was not really closed, so neither is reported.
         if (open && !ref.current?.open) onClose();
       }}
-      className="m-auto w-[min(100%_-_2rem,28rem)] max-w-none border-0 bg-transparent p-0 text-ink backdrop:bg-ink/40 motion-safe:animate-[funnel-pop_0.2s_ease_backwards]"
+      className={`m-auto ${wide ? "w-[min(100%_-_2rem,64rem)]" : "w-[min(100%_-_2rem,28rem)]"} max-w-none border-0 bg-transparent p-0 text-ink backdrop:bg-ink/40 motion-safe:animate-[funnel-pop_0.2s_ease_backwards]`}
     >
       <div className="card flex max-h-[calc(100dvh_-_2rem)] flex-col gap-4 overflow-y-auto p-6">
         {mascot && <Mascot mood={mascot} size={72} className="self-center" />}
