@@ -608,12 +608,18 @@ describe("variations", () => {
     ]);
   });
 
-  it("sets the default; the old one keeps its look as the base copy", () => {
+  it("sets the default: its copy becomes the base, and the old one keeps its look", () => {
     const def = setDefaultVariant(stacked(), "pitch", "calm");
     expect(variantsOn(def, "pitch")).toEqual([
-      { id: "calm", default: true, content: { heading: "Calm pitches" } },
+      { id: "calm", default: true, content: {} },
       { id: "base", content: { heading: "Pitches", body: "Body", mascot: "happy" } },
     ]);
+    // The base content is the default's look, so editing the screen edits what the default shows.
+    expect(def.nodes.pitch?.content).toEqual({
+      heading: "Calm pitches",
+      body: "Body",
+      mascot: "happy",
+    });
     expect(publishable(def)).toEqual([]);
     expect(setDefaultVariant(stacked(), "pitch", "gone")).toEqual(stacked());
   });

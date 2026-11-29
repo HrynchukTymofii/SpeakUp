@@ -299,6 +299,30 @@ describe("FunnelEditor", () => {
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
   });
 
+  it("edits the copy of a variation just made the default on its Default tab", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), testFunnel()));
+    renderEditor();
+    await open("Let's start");
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    const tabs = within(dialog).getByRole("group", { name: "Variations" });
+    await userEvent.click(within(tabs).getByRole("button", { name: "pitch" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Make default" }));
+    expect(within(tabs).getByRole("button", { name: "pitch · Default" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // The Default tab edits the screen itself, which now holds this variation's copy.
+    const heading = within(dialog).getByRole("textbox", { name: "Heading" });
+    expect(heading).toHaveValue("Pitch time");
+    await userEvent.clear(heading);
+    await userEvent.type(heading, "Pitch now");
+    expect(
+      within(within(dialog).getByTestId("live-preview")).getByRole("heading", {
+        name: "Pitch now",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("adds a screen after the selected one and saves the draft as a graph", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>

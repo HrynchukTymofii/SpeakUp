@@ -342,7 +342,8 @@ a graph.
   marked "· Default"); the default's tab edits the screen itself, any other tab only the copy and
   look slots that variation changes (each showing the default's copy until it's changed), and the
   pop-up's preview shows the tab's variation. **Add variation** (a copy of the screen's copy; the
-  first one also adds the default), **Make default** and **Remove variation** edit the stack.
+  first one also adds the default), **Make default** (its copy becomes the screen's own, which the default tab edits; the old
+  default keeps its look) and **Remove variation** edit the stack.
   There is no rule builder: wires and unions on the board decide which variation a visitor sees
   (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
   **Done** (or Escape) closes it and focus goes back to the board.

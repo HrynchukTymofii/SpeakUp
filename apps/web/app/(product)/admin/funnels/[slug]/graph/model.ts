@@ -1029,8 +1029,10 @@ function withoutRule(variant: FunnelVariantDef): FunnelVariantDef {
 
 /**
  * Makes `variantId` the screen's default: what visitors see when no wire, union or rule picks
- * another. It loses any phase-3 rule. The old default keeps its look: if it changed nothing, it
- * gets the base content's slots as its own, as a variation must change something.
+ * another. The base content is always the default's look, so the new default's copy moves into
+ * the base content and its own becomes `{}` (editing the screen then edits what it shows); it
+ * loses any phase-3 rule. The old default keeps its look: the old base content's slots, with its
+ * own copy over them, become its content.
  */
 export function setDefaultVariant(
   def: FunnelDefinitionV2,
@@ -1038,16 +1040,20 @@ export function setDefaultVariant(
   variantId: string,
 ): FunnelDefinitionV2 {
   const node = screenAt(def, nodeId);
-  if (!node?.variants?.some((v) => v.id === variantId)) return def;
-  const stack = node.variants.map((v): FunnelVariantDef => {
-    if (v.id === variantId) return { ...withoutRule(v), default: true };
+  const chosen = node?.variants?.find((v) => v.id === variantId);
+  if (!node || !chosen) return def;
+  const oldBase = baseSlots(node);
+  const stack = (node.variants ?? []).map((v): FunnelVariantDef => {
+    if (v.id === variantId) return { ...withoutRule(v), default: true, content: {} };
     if (!v.default) return v;
     const { default: _default, ...rest } = v;
     void _default;
-    const content = Object.keys(v.content).length > 0 ? v.content : baseSlots(node);
-    return { ...rest, content } as FunnelVariantDef;
+    // What it showed: the old base with its own copy over it (the base is about to change).
+    return { ...rest, content: { ...oldBase, ...v.content } } as FunnelVariantDef;
   });
-  return setNode(def, nodeId, withVariants(node, stack));
+  // A variation holds slots of its own template (the schema checks): see withVariants.
+  const content = { ...node.content, ...(chosen.content as Record<string, unknown>) };
+  return setNode(def, nodeId, withVariants({ ...node, content } as FunnelScreenNodeDef, stack));
 }
 
 // ---------- Unions ----------
