@@ -238,7 +238,10 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (status === "draft" && slug === DEFAULT_FUNNEL_SLUG) {
         throw new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" can't be taken offline`);
       }
-      if (status === "live") assertCanGoLive(funnel.definition);
+      if (status === "live") {
+        assertCanGoLive(funnel.definition);
+        await ensureVersionRow(funnel);
+      }
 
       const updated = await db.funnel.update({
         where: { slug },
@@ -271,6 +274,26 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     }
   }
 
+  /**
+   * A live funnel's sessions pin `Funnel.version`, so its FunnelVersion row must exist. Publish and
+   * createDraft write it; this heals a funnel stored without one (e.g. copied before they did).
+   */
+  async function ensureVersionRow(funnel: { id: string; version: number; definition: unknown }) {
+    const key = { funnelId: funnel.id, version: funnel.version };
+    const row = await db.funnelVersion.findUnique({
+      where: { funnelId_version: key },
+      select: { version: true },
+    });
+    if (row) return;
+    // assertCanGoLive has just parsed it, so it is a stored definition.
+    const definition = FunnelDefinitionSchema.parse(funnel.definition);
+    try {
+      await db.funnelVersion.create({ data: { ...key, definition } });
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err; // another request wrote it meanwhile: same content
+    }
+  }
+
   /** Why the stored draft can't be published, for a draft PublishableFunnelDefinitionSchema refused. */
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
@@ -283,14 +306,22 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   /**
    * A new draft at version 1. Drafts can't be opened by visitors, so it's safe to create before
    * anyone has reviewed it. 409 when the slug is taken, including by a create racing this one.
+   * A copy with screens is published content at version 1, so its FunnelVersion row is written
+   * in the same transaction: once it goes live, sessions pin version 1 and need that row.
    */
   async function createDraft(slug: string, name: string, definition: FunnelDraftDefinition) {
     const slugTaken = () => new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" is already used`);
     if (await db.funnel.findUnique({ where: { slug }, select: { id: true } })) throw slugTaken();
     try {
-      const created = await db.funnel.create({
-        data: { slug, name, status: "draft", version: 1, definition },
-        select: FUNNEL_SELECT,
+      const created = await db.$transaction(async (tx) => {
+        const row = await tx.funnel.create({
+          data: { slug, name, status: "draft", version: 1, definition },
+          select: FUNNEL_SELECT,
+        });
+        if (definition.steps.length > 0) {
+          await tx.funnelVersion.create({ data: { funnelId: row.id, version: 1, definition } });
+        }
+        return row;
       });
       return { funnel: await toAdminFunnel(created) };
     } catch (err) {

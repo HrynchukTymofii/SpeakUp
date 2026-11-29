@@ -340,6 +340,75 @@ describe("POST /v1/admin/funnels/:slug/duplicate", () => {
     expect(created?.definition).not.toBe(db.funnels[0]?.definition);
   });
 
+  it("a copy taken live has its version row: sessions play the copy, history lists v1", async () => {
+    const db = setup();
+    // Only "pitching" is offered, so the copy's questions differ from the bundled default's.
+    const source = {
+      version: 1,
+      steps: UP_TO_SIGN_UP.steps.map((s) =>
+        s.id === "goal" && s.type === "single_choice"
+          ? { ...s, options: [{ value: "pitching", label: "Pitching" }] }
+          : s,
+      ),
+    };
+    Object.assign(db.funnels[0] ?? {}, { definition: source });
+    const app = await buildTestServer({ db, env });
+    await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels/main/duplicate",
+      headers: ADMIN,
+      payload: { slug: "copy", name: "Copy" },
+    });
+    const live = await app.inject({
+      method: "PATCH",
+      url: "/v1/admin/funnels/copy/status",
+      headers: ADMIN,
+      payload: { status: "live" },
+    });
+    expect(live.statusCode).toBe(200);
+
+    const history = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/copy/versions",
+      headers: ADMIN,
+    });
+    expect(history.json().versions).toMatchObject([{ version: 1, current: true }]);
+
+    const session = await app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "copy", version: 1 } },
+    });
+    const token = session.json().token as string;
+    await app.inject({
+      method: "PATCH",
+      url: "/v1/funnel/sessions/current",
+      headers: { authorization: `Guest ${token}` },
+      payload: { answers: { goal: "meetings" } },
+    });
+    // "meetings" is a goal the default offers but the copy doesn't: checked against the copy.
+    expect(db.funnelSessions[0]).toMatchObject({ funnelVersion: 1, answers: {} });
+  });
+
+  it("taking live a funnel with no row for its version creates the row", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/v1/admin/funnels/spring-sale/status",
+      headers: ADMIN,
+      payload: { status: "live" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(db.funnelVersions).toEqual([
+      expect.objectContaining({
+        funnelId: "fn_spring",
+        version: 1,
+        definition: DEFAULT_FUNNEL_DEFINITION,
+      }),
+    ]);
+  });
+
   it("duplicates a never-published funnel as an empty draft", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });

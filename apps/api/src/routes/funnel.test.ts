@@ -188,8 +188,8 @@ describe("PATCH /v1/funnel/sessions/current", () => {
     });
   });
 
-  it("rejects values the funnel doesn't offer", async () => {
-    const { app, newSession } = await setup();
+  it("drops values the funnel doesn't offer instead of storing them", async () => {
+    const { app, db, newSession } = await setup();
     const token = await newSession();
     const res = await app.inject({
       method: "PATCH",
@@ -197,7 +197,8 @@ describe("PATCH /v1/funnel/sessions/current", () => {
       headers: guest(token),
       payload: { answers: { goal: "hacking" } },
     });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({});
   });
 
   it("401 without a guest token, or with a Clerk token instead", async () => {
@@ -483,13 +484,22 @@ describe("answers per funnel version", () => {
     return { ...ctx, token, patch };
   }
 
-  it("accepts the version's own questions and options, and nothing else", async () => {
+  it("stores the version's own questions and options, and never anything else", async () => {
     const { db, patch } = await springSession();
     expect((await patch({ pain: "interviews" })).statusCode).toBe(204);
     expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
-    // An app key this funnel doesn't ask, and an option it doesn't offer.
-    expect((await patch({ goal: "pitching" })).statusCode).toBe(400);
-    expect((await patch({ pain: "golf" })).statusCode).toBe(400);
+    // An app key this funnel doesn't ask, and an option it doesn't offer: dropped, not stored.
+    expect((await patch({ goal: "pitching" })).statusCode).toBe(204);
+    expect((await patch({ pain: "golf" })).statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
+  });
+
+  it("keeps the valid answers of a PATCH that also has an unknown key", async () => {
+    // A client playing another version sends its whole answers object every time; the answers
+    // this version knows must still be saved.
+    const { db, patch } = await springSession();
+    expect((await patch({ pain: "interviews", struggle: "calls" })).statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
   });
 
   it("keeps validating against the version the session started on after a publish", async () => {
@@ -503,7 +513,8 @@ describe("answers per funnel version", () => {
       createdAt: new Date(),
     });
     expect((await patch({ pain: "small-talk" })).statusCode).toBe(204);
-    expect((await patch({ struggle: "calls" })).statusCode).toBe(400);
+    await patch({ struggle: "calls" });
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "small-talk" });
   });
 
   it("on claim, copies only answers mapped to app fields, as app values", async () => {

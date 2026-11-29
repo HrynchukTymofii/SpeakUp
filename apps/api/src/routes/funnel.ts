@@ -14,7 +14,6 @@ import {
   GENERAL_SPEAKING_CHECK,
   speakingCheckSlug,
   OnboardingAnswersSchema,
-  sessionAnswersSchema,
   SubmitAttemptBodySchema,
   toAppAnswers,
   UpdateFunnelSessionBodySchema,
@@ -158,8 +157,11 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
     requireGuest(guest, { db });
 
     /**
-     * Save answers as the visitor moves through the steps (merged, so order doesn't matter). Each
-     * answer must be one the session's funnel version asks: its question key, one of its options.
+     * Save answers as the visitor moves through the steps (merged, so order doesn't matter). Only
+     * answers the session's funnel version asks are stored (its question key, one of its options);
+     * the rest is dropped, not refused. The web app sends its whole answers object every time, so
+     * one answer this version doesn't know (a client that fell back to another version) must not
+     * make every later save fail.
      */
     guest.patch(
       "/funnel/sessions/current",
@@ -168,18 +170,15 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
         const session = currentGuest(request);
         const { answers, currentStep } = request.body;
         const definition = await sessionDefinition(db, session);
-        const checked = sessionAnswersSchema(definition).safeParse(answers);
-        if (!checked.success) {
-          throw new AppError(
-            400,
-            ErrorCode.VALIDATION_ERROR,
-            checked.error.issues[0]?.message ?? "Invalid answers",
-          );
-        }
+        const valid = cleanSessionAnswers(definition, answers);
+        const dropped = Object.keys(answers).length - Object.keys(valid).length;
+        // The count only: answer values are the visitor's data and never logged.
+        if (dropped > 0)
+          request.log.warn({ dropped }, "funnel answers dropped: not in this version");
         await db.funnelSession.update({
           where: { id: session.id },
           data: {
-            answers: { ...cleanSessionAnswers(definition, session.answers), ...checked.data },
+            answers: { ...cleanSessionAnswers(definition, session.answers), ...valid },
             ...(currentStep && { currentStep }),
           },
         });

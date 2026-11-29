@@ -307,7 +307,8 @@ screens ("Add at least one screen before publishing."), when it has no sign-up s
 sign-up screen before publishing."; without one nobody gets an account), or when it no longer
 passes the rules ("The saved changes are invalid"). A draft without a paywall publishes: that
 funnel ends at `/install`, then the app on the free plan. Each publish inserts an immutable
-`FunnelVersion` row in the same transaction.
+`FunnelVersion` row in the same transaction. So do create and duplicate when the new funnel has
+screens (version 1), and taking a funnel live writes the row for its version if it is missing.
 
 Rollback never rewrites history: version N's definition is published again as version
 `current + 1` (a new row), and the draft, if any, is kept. It answers `404` for an unknown
@@ -370,8 +371,10 @@ are stored but never logged.
 Keys are the funnel's own question keys (`question.key` in the definition), so the body only checks
 their shape (`FunnelSessionAnswersSchema`). The API then checks each answer against the
 **session's version**: the key must be one of its questions and the value one of that question's
-option values (a list of them for a multiple choice, a whole number 1–5 for a slider), else
-`400 VALIDATION_ERROR`. A session not linked to a funnel (older web builds, unknown slugs, admin
+option values (a list of them for a multiple choice, a whole number 1–5 for a slider). Answers
+that fail are dropped, never stored, and the request still answers `204` (only the number dropped
+is logged): the web app sends all its answers on every save, so one answer from another version
+must not block the rest. A session not linked to a funnel (older web builds, unknown slugs, admin
 test runs) is checked against the bundled default funnel, i.e. the 10 app fields with their
 values. On claim, only answers whose question saves to an app field (`savesTo`) are copied into
 `User.onboarding`, mapped to the app's values (`toAppAnswers`); everything else stays on the
