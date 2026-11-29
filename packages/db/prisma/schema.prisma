@@ -150,6 +150,7 @@ model Funnel {
   sessions        FunnelSession[]
   presence        FunnelPresence[]
   versions        FunnelVersion[]
+  screenStars     ScreenStar[]
 }
 
 // Every published revision of a funnel, immutable (issue #67). Publishing (and rolling back)
@@ -181,6 +182,20 @@ model FunnelPresence {
 
   @@id([funnelId, clerkUserId])
   @@index([lastSeenAt]) // lazy delete of expired rows
+}
+
+// A starred screen of the screen library (issue #70, brief §3.6a): the team's favourites, shared
+// by every admin. The library lists the screens of each funnel's current graph (draft, else
+// published); a screen is a node of that graph, so it's named by funnel and node id, not stored
+// twice. Saving a draft deletes the stars of screens it no longer has, so a later screen that
+// reuses the id doesn't inherit one.
+model ScreenStar {
+  funnelId  String
+  funnel    Funnel   @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  nodeId    String
+  createdAt DateTime @default(now())
+
+  @@id([funnelId, nodeId])
 }
 
 model Attempt {
