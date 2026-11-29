@@ -10,8 +10,6 @@ import { DeviceFrame, FRAME_SIZE } from "../device-frame";
 import { THUMB_HEIGHT, THUMB_WIDTH } from "./thumb-size";
 
 export { THUMB_HEIGHT, THUMB_WIDTH };
-/** The framed phone is scaled down to the board's width as a whole. */
-const SCALE = THUMB_WIDTH / FRAME_SIZE.phone.width;
 
 /** No answers yet: personalized copy shows its fallback, as in the preview. */
 const NO_ANSWERS: FunnelContext = { answers: {}, questionAnswers: {}, topIssues: [] };
@@ -32,13 +30,18 @@ export const ScreenThumb = memo(function ScreenThumb({
   id,
   node,
   variantId,
+  width = THUMB_WIDTH,
 }: {
   slug: string;
   id: string;
   node: FunnelScreenNodeDef;
   /** The variation to draw (its copy merged in); none: the base content. */
   variantId?: string | undefined;
+  /** How wide the phone is drawn: the board's size, or smaller in the screen library. */
+  width?: number;
 }) {
+  // The framed phone is scaled down to this width as a whole.
+  const scale = width / FRAME_SIZE.phone.width;
   const graph = useMemo(
     (): FunnelDefinitionV2 => ({ version: 2, start: id, nodes: { [id]: node }, edges: [] }),
     [id, node],
@@ -50,12 +53,12 @@ export const ScreenThumb = memo(function ScreenThumb({
       data-thumb
       data-testid="screen-thumb"
       className="funnel-thumb overflow-hidden"
-      style={{ width: THUMB_WIDTH, height: THUMB_HEIGHT }}
+      style={{ width, height: Math.round(FRAME_SIZE.phone.height * scale) }}
     >
       <div
         style={{
           ...FRAME_SIZE.phone,
-          transform: `scale(${SCALE})`,
+          transform: `scale(${scale})`,
           transformOrigin: "top left",
         }}
       >

@@ -20,6 +20,8 @@ import {
   type NodeChange,
   type NodeProps,
   type OnDelete,
+  type ReactFlowInstance,
+  type XYPosition,
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import {
@@ -33,7 +35,7 @@ import {
 } from "@speakup/shared";
 import "@xyflow/react/dist/style.css";
 import "./funnel-canvas.css";
-import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import type { DragEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import {
   createContext,
   memo,
@@ -47,6 +49,7 @@ import {
 } from "react";
 import { Icon } from "@/components/icons";
 import { AddUnionDialog } from "./add-union";
+import { LIBRARY_DRAG_TYPE } from "./library";
 import type { GraphEditorProps } from "./editor-props";
 import {
   addUnionInput,
@@ -118,6 +121,7 @@ export function FunnelCanvas({
   onSelect,
   slug = "preview",
   onOpen,
+  onDropScreen,
 }: GraphEditorProps & {
   /** The funnel's slug, for the screens drawn on the board (their links and sample session). */
   slug?: string;
@@ -126,6 +130,11 @@ export function FunnelCanvas({
    * double-click. Selecting only previews it.
    */
   onOpen?: (id: string) => void;
+  /**
+   * A screen library entry dropped on the board (library-panel.tsx): what was dragged, and where
+   * on the board (in its coordinates) it was let go.
+   */
+  onDropScreen?: (data: string, at: XYPosition) => void;
 }) {
   // Screens without positions (a converted v1 chain) are drawn where the layout puts them; the
   // first move saves the whole layout, so nothing jumps afterwards.
@@ -385,6 +394,24 @@ export function FunnelCanvas({
     return at === undefined ? undefined : { position: at, measured: undefined };
   };
 
+  // Library entries dragged in from the panel; anything else dragged over the board is refused.
+  const [flowApi, setFlowApi] = useState<ReactFlowInstance<FunnelFlowNode, FunnelFlowEdge>>();
+  const fromLibrary = (event: DragEvent) =>
+    onDropScreen !== undefined && event.dataTransfer.types.includes(LIBRARY_DRAG_TYPE);
+  const onDragOver = (event: DragEvent) => {
+    if (!fromLibrary(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+  const onDrop = (event: DragEvent) => {
+    if (!fromLibrary(event) || !flowApi) return;
+    event.preventDefault();
+    const at = flowApi.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    // The phone's top-left corner a little up and left of the pointer, as if held by its top.
+    const position = { x: Math.round(at.x - THUMB_WIDTH / 2), y: Math.round(at.y - 24) };
+    onDropScreen?.(event.dataTransfer.getData(LIBRARY_DRAG_TYPE), position);
+  };
+
   return (
     <BoardContext value={board}>
       <GroupActionsContext value={actions}>
@@ -401,6 +428,9 @@ export function FunnelCanvas({
           onConnect={onConnect}
           isValidConnection={isValidConnection}
           onKeyDown={onKeyDown}
+          onInit={setFlowApi}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
           onNodeClick={(_, node) => {
             if (node.id === selectedId) openScreen(node.id);
           }}

@@ -44,6 +44,9 @@ const PATHS = {
   close: "M6 6l12 12M18 6 6 18",
   plus: "M12 5v14M5 12h14",
   pencil: "M4.5 19.5v-3l11-11a2.1 2.1 0 0 1 3 3l-11 11ZM13.5 7.5l3 3",
+  // Funnel screen library: search it, star a screen for the team.
+  search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L20 20",
+  star: "m12 3.8 2.5 5.1 5.6.8-4 4 1 5.5-5.1-2.6-5 2.6.9-5.5-4-4 5.6-.8Z",
   phone:
     "M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3ZM11 18h2",
   monitor:

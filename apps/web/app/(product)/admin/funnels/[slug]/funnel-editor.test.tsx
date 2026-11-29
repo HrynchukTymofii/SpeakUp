@@ -16,6 +16,7 @@ import { FunnelEditor } from "./funnel-editor";
 import AdminFunnelEditorPage from "./page";
 import { stubFlowLayout } from "./graph/flow-test-dom";
 import { testFunnel } from "./graph/graph-test-funnel";
+import { LIBRARY_DRAG_TYPE } from "./graph/library";
 import { COLUMN_GAP, phonesOverlap } from "./graph/model";
 import { resetUnsavedPreviewWidth } from "./preview-width";
 
@@ -33,6 +34,8 @@ const api = vi.hoisted(() => ({
   getFunnelPresence: vi.fn(),
   getFunnelVersions: vi.fn(),
   rollbackFunnel: vi.fn(),
+  getAdminScreens: vi.fn(),
+  setScreenStar: vi.fn(),
 }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 // The preview renders real screens; some of them hold a router.
@@ -376,6 +379,46 @@ describe("FunnelEditor", () => {
     expect(Object.keys(sent.nodes)).toEqual(["goal", "time", "statement"]);
     expect(sent.edges).toEqual([{ from: "goal", exit: "next", to: "time" }]);
     expect(await screen.findByRole("button", { name: "Publish to visitors" })).toBeInTheDocument();
+  });
+
+  it("opens the screen library beside the board, and closes it back to its button", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    renderEditor();
+    const add = await screen.findByRole("button", { name: "Add screen" });
+    expect(add).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(add);
+    expect(add).toHaveAttribute("aria-expanded", "true");
+    const library = screen.getByRole("complementary", { name: "Screen library" });
+    // Adding keeps it open, for the next screen.
+    await userEvent.click(within(library).getByRole("button", { name: "Add “Statement”" }));
+    expect(screen.getByRole("complementary", { name: "Screen library" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close the screen library" }));
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add screen" })).toHaveFocus();
+  });
+
+  it("adds a screen dragged from the library where it's dropped on the board", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    renderEditor();
+    await userEvent.click(await screen.findByRole("button", { name: "Add screen" }));
+    const data = JSON.stringify({ template: "statement" });
+    const dataTransfer = {
+      types: [LIBRARY_DRAG_TYPE],
+      getData: (type: string) => (type === LIBRARY_DRAG_TYPE ? data : ""),
+      dropEffect: "none",
+    };
+    const board = document.querySelector(".react-flow");
+    if (!board) throw new Error("no board");
+    fireEvent.dragOver(board, { dataTransfer });
+    expect(dataTransfer.dropEffect).toBe("copy");
+    fireEvent.drop(board, { dataTransfer, clientX: 400, clientY: 300 });
+    expect(await card("New screen")).toBeInTheDocument();
+    expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
+
+    // Anything else dragged over the board is refused.
+    const other = { types: ["text/plain"], getData: () => "hi", dropEffect: "none" };
+    fireEvent.dragOver(board, { dataTransfer: other });
+    expect(other.dropEffect).toBe("none");
   });
 
   it("gives a draft's phase-3 variations a default when it opens, unsaved changes none", async () => {

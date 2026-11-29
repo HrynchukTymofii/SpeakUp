@@ -1,17 +1,15 @@
 "use client";
 
 import {
-  FUNNEL_SCREEN_LIBRARY,
+  FUNNEL_MAX_NODES,
   FunnelDraftDefinitionV2Schema,
-  funnelQuestions,
   missingScreens,
   nodeExits,
-  stepToNode,
   toV2,
   withDefaultVariants,
   type AdminFunnelDetailResponse,
+  type AdminScreensResponse,
   type FunnelDefinitionV2,
-  type FunnelStepDef,
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -36,15 +34,16 @@ import { DeviceSwitch } from "./device-switch";
 import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
 import { JsonDialog } from "./graph/json-dialog";
-import { arrangeIfOverlapping, autoLayout } from "./graph/model";
+import { LibraryPanel, droppedScreen } from "./graph/library-panel";
+import { addNode, arrangeIfOverlapping, autoLayout } from "./graph/model";
 import { ScreenDialog } from "./graph/screen-dialog";
-import { TemplatePicker, blankNode, insertAfter } from "./graph/template-picker";
+import { blankNode, insertAfter } from "./graph/templates-blank";
+import { screensKey } from "../screen-library";
 import { useFunnelPreviewDevice } from "./preview-device";
 import { usePreviewShown } from "./preview-shown";
 import { usePreviewWidth } from "./preview-width";
 import { useEditorFits, useFunnelPresence } from "./presence";
 import { MissingScreens, usePublishGate } from "./publish-check";
-import { ScreenGallery } from "./screen-gallery";
 import { ScreenPreview } from "./screen-preview";
 import { VersionHistory, versionsKey } from "./version-history";
 
@@ -63,11 +62,8 @@ function errorText(error: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-/**
- * The pop-ups over the board other than a screen's: adding screens, the version history, or the
- * funnel as JSON.
- */
-type Modal = "add" | "versions" | "json";
+/** The pop-ups over the board other than a screen's: the version history, or the funnel as JSON. */
+type Modal = "versions" | "json";
 
 /**
  * From `lg` up the editor is the whole window, over the admin header: the board and the preview,
@@ -169,30 +165,7 @@ const PUBLISH = "action:publish";
 const STATUS = "action:status";
 const CONFIRM_DISCARD = "action:confirm-discard";
 const DISCARD = "action:discard";
-
-/** The library screens whose questions this funnel already asks (a question is asked once). */
-export function askedLibraryScreens(
-  def: FunnelDefinitionV2,
-  library: readonly FunnelStepDef[],
-): Set<string> {
-  const asked = new Set(funnelQuestions(def).map((info) => info.question.key));
-  const keysOf = (step: FunnelStepDef): string[] => {
-    const node = stepToNode(step);
-    switch (node.template) {
-      case "single_choice":
-      case "multi_choice":
-      case "slider":
-        return [node.content.question.key];
-      case "loader_with_questions":
-        return node.content.questions.map((q) => q.question.key);
-      default:
-        return [];
-    }
-  };
-  return new Set(
-    library.filter((step) => keysOf(step).some((key) => asked.has(key))).map((s) => s.id),
-  );
-}
+const ADD_SCREEN = "action:add-screen";
 
 /**
  * The first screen, going from the start, where the funnel stops: one with an exit that leads
@@ -251,6 +224,8 @@ function Editor({
   // The screen open in the pop-up, and the other pop-up open, if any.
   const [editing, setEditing] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal | null>(null);
+  // The screen library, on the left of the board (closed until "Add screen").
+  const [libraryOpen, setLibraryOpen] = useState(false);
   // The row of canvas, splitter and preview: the preview's width limits come from its
   // width. Held in state, not a ref: the panel measures it in a layout effect, which runs before
   // this parent's refs are attached.
@@ -382,8 +357,32 @@ function Editor({
   // with the funnel's name and actions floating over its top-left corner, and the preview.
   return (
     <div ref={setRow} className="flex min-h-0 w-full flex-1">
+      {libraryOpen && (
+        <LibraryPanel
+          slug={funnel.slug}
+          graph={graphProps}
+          onClose={() => {
+            setLibraryOpen(false);
+            focusNext(ADD_SCREEN);
+          }}
+        />
+      )}
       <section aria-label="Funnel graph" className="relative min-w-0 flex-1">
-        <FunnelCanvas {...graphProps} slug={funnel.slug} onOpen={setEditing} />
+        <FunnelCanvas
+          {...graphProps}
+          slug={funnel.slug}
+          onOpen={setEditing}
+          onDropScreen={(data, at) => {
+            if (Object.keys(definition.nodes).length >= FUNNEL_MAX_NODES) return;
+            const screens = queryClient.getQueryData<AdminScreensResponse>(screensKey)?.screens;
+            const node = droppedScreen(definition, data, screens);
+            if (!node) return;
+            const added = addNode(definition, node, { at });
+            setDefinition(added.def);
+            select(added.id);
+            setAnnouncement("Screen added. Connect it, then save.");
+          }}
+        />
         <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-24rem)] flex-col items-start gap-1.5">
           <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl bg-page/85 py-1 pr-1 pl-2 backdrop-blur-sm">
             <Link
@@ -459,9 +458,11 @@ function Editor({
                 Arrange
               </button>
               <button
+                ref={registerKey(ADD_SCREEN)}
                 type="button"
-                className={`${HUD_BUTTON} btn-secondary`}
-                onClick={() => setModal("add")}
+                aria-expanded={libraryOpen}
+                className={`${HUD_BUTTON} ${libraryOpen ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setLibraryOpen((open) => !open)}
               >
                 <Icon name="plus" className="size-3.5" />
                 Add screen
@@ -582,22 +583,6 @@ function Editor({
           />,
           document.body,
         )}
-      {modal === "add" &&
-        createPortal(
-          <AddScreens
-            slug={funnel.slug}
-            graph={{
-              ...graphProps,
-              // Adding selects the new screen and closes the pop-up, so it's there on the board.
-              onSelect: (id) => {
-                select(id);
-                setModal(null);
-              },
-            }}
-            onClose={() => setModal(null)}
-          />,
-          document.body,
-        )}
       {modal === "json" &&
         createPortal(
           <JsonDialog
@@ -632,65 +617,6 @@ function Editor({
           document.body,
         )}
     </div>
-  );
-}
-
-/**
- * "Add screens", in a pop-up: the blank templates and, shown on request (each is rendered live),
- * the default funnel's ready-made screens. Either is added after the selected screen.
- */
-function AddScreens({
-  slug,
-  graph,
-  onClose,
-}: {
-  slug: string;
-  graph: GraphEditorProps;
-  onClose: () => void;
-}) {
-  const ids = useId();
-  const [galleryOpen, setGalleryOpen] = useState(false);
-  const { definition, onChange, selectedId, onSelect } = graph;
-  return (
-    <Dialog open onClose={onClose} title="Add screens" wide>
-      <TemplatePicker {...graph} />
-      <section
-        aria-labelledby={`${ids}-ready`}
-        className="flex flex-col gap-3 border-t border-line pt-5"
-      >
-        <h3 id={`${ids}-ready`} className="text-base font-bold">
-          Ready-made screens
-        </h3>
-        <p className="text-xs text-muted">
-          The default funnel’s screens, with their copy, added like a new screen.
-        </p>
-        <button
-          type="button"
-          className={`${SMALL_BUTTON} btn-secondary w-fit`}
-          aria-expanded={galleryOpen}
-          aria-controls={`${ids}-gallery`}
-          onClick={() => setGalleryOpen((open) => !open)}
-        >
-          {galleryOpen ? "Hide them" : "Show them"}
-        </button>
-        {galleryOpen && (
-          <div id={`${ids}-gallery`}>
-            <ScreenGallery
-              slug={slug}
-              inFunnel={askedLibraryScreens(definition, FUNNEL_SCREEN_LIBRARY)}
-              onAdd={(step) => {
-                const added = insertAfter(definition, stepToNode(step), selectedId);
-                onChange(added.def);
-                onSelect(added.id);
-              }}
-            />
-          </div>
-        )}
-      </section>
-      <button type="button" className="btn btn-secondary" onClick={onClose}>
-        Close
-      </button>
-    </Dialog>
   );
 }
 
