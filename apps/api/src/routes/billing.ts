@@ -5,6 +5,7 @@ import {
   CheckoutBodySchema,
   CheckoutResponseSchema,
   ErrorCode,
+  LEGACY_PLAN_ID,
   PortalResponseSchema,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -73,9 +74,12 @@ export const billingRoutes: FastifyPluginAsyncZod<{
         throw new AppError(409, ErrorCode.WRONG_STATE, "You already have SpeakUp Pro");
       }
       const body = request.body;
-      // Web builds from before the catalog ask for "pro_monthly": the first /pricing plan.
+      // "pro_monthly" (the body of web builds from before the catalog, or a page loaded while
+      // the catalog was empty) buys the first /pricing plan.
       const planId =
-        "planId" in body ? body.planId : (await pricingPlans(db, legacyPriceId))[0]?.id;
+        "planId" in body && body.planId !== LEGACY_PLAN_ID
+          ? body.planId
+          : (await pricingPlans(db, legacyPriceId))[0]?.id;
       const sale = planId ? await checkoutPlan(db, user.id, planId, legacyPriceId) : null;
       if (!sale) {
         throw new AppError(404, ErrorCode.NOT_FOUND, "This plan isn't on sale");

@@ -109,10 +109,17 @@ export async function proPriceIds(db: Db, legacyPriceId: string): Promise<Set<st
   return new Set([legacyPriceId, ...all.map((row) => row.paddlePriceId)]);
 }
 
+/** How many of a buyer's funnel sessions checkout looks at (the most recently claimed). */
+const SESSIONS_CHECKED = 20;
+
 /**
- * The plan a signed-in user may check out: one on /pricing, or one offered by a paywall of the
- * funnel version their (latest claimed) funnel session played. Null for any other plan, so a
- * visitor can't buy a cheaper plan no page offered them.
+ * The plan a signed-in user may check out: one on /pricing, or one offered by a paywall of a
+ * funnel version one of their claimed funnel sessions played (any of them: a buyer may come back
+ * to an older funnel's open paywall). Null for any other plan.
+ *
+ * This decides what our pages sell; it can't stop someone opening Paddle.js's checkout for a
+ * known price themselves (the price ids are public). Real price protection would need
+ * server-created transactions or Paddle-side discount restrictions (SPEC §8).
  */
 export async function checkoutPlan(
   db: Db,
@@ -124,14 +131,20 @@ export async function checkoutPlan(
   const onPricing = pricing.find((plan) => plan.id === planId);
   if (onPricing) return onPricing;
 
-  const session = await db.funnelSession.findFirst({
+  const sessions = await db.funnelSession.findMany({
     where: { userId, funnelId: { not: null } },
     orderBy: { claimedAt: "desc" },
+    take: SESSIONS_CHECKED,
     select: { funnelId: true, funnelVersion: true },
   });
-  if (!session) return null;
-  const { ids } = offeredPlanIds(await sessionDefinition(db, session));
-  if (!ids.includes(planId)) return null;
+  let offered = false;
+  for (const session of sessions) {
+    if (offeredPlanIds(await sessionDefinition(db, session)).ids.includes(planId)) {
+      offered = true;
+      break;
+    }
+  }
+  if (!offered) return null;
   const [plan] = await plansByIds(db, [planId]);
   return plan ?? null;
 }

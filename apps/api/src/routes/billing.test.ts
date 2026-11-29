@@ -312,6 +312,23 @@ describe("plan catalog: what's sold", () => {
     }
   });
 
+  it("checkout sells a plan offered by any funnel the buyer came through, not just the latest", async () => {
+    const { app, db } = await setupWithFunnel(["intro"]);
+    // A later session, in another funnel whose paywall sells the /pricing plans.
+    db.funnelSessions.push({
+      ...db.funnelSessions[0],
+      id: "fs_later",
+      funnelId: "fn_other",
+      claimedAt: new Date(Date.now() + 60_000),
+    } as (typeof db.funnelSessions)[number]);
+    expect((await checkout(app, "intro")).json().priceId).toBe("pri_intro");
+  });
+
+  it("a page loaded before the catalog asks for pro_monthly: it buys the first /pricing plan", async () => {
+    const { app } = await setupWithFunnel([]);
+    expect((await checkout(app, "pro_monthly")).json().priceId).toBe("pri_yearly");
+  });
+
   it("the legacy body buys the first /pricing plan", async () => {
     const { app } = await setupWithFunnel([]);
     const res = await app.inject({
@@ -328,6 +345,19 @@ describe("plan catalog: what's sold", () => {
     db.billingPlanTableMissing = true;
     expect((await list(app)).map((p: { id: string }) => p.id)).toEqual(["pro_monthly"]);
     expect((await checkout(app, "pro_monthly")).json().priceId).toBe("pri_test_monthly");
+  });
+
+  it("webhooks still make the env price Pro, and nothing else, before the migration has run", async () => {
+    const { app, db } = await setup();
+    db.billingPlanTableMissing = true;
+    await webhook(app, subscriptionEvent({ priceIds: ["pri_foreign"] }));
+    expect(await plan(app)).toBe("free");
+    const res = await webhook(
+      app,
+      subscriptionEvent({ eventId: "evt_2", occurredAt: "2026-11-18T11:00:00Z" }),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(await plan(app)).toBe("pro");
   });
 
   it("webhooks: any catalog price is Pro, archived ones too; a foreign price isn't", async () => {

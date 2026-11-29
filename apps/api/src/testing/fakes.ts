@@ -291,14 +291,13 @@ export class FakeDb {
   } & FunnelSessionOrigin)[] = [];
 
   funnelSession = {
-    /** The latest claimed session of a user that played a funnel (`claimedAt` desc). */
-    findFirst: async ({ where }: { where: { userId: string } }) => {
-      const mine = this.funnelSessions
+    /** A user's claimed sessions that played a funnel, latest claimed first (`take` honoured). */
+    findMany: async ({ where, take }: { where: { userId: string }; take?: number }) =>
+      this.funnelSessions
         .filter((s) => s.userId === where.userId && s.funnelId)
-        .sort((a, b) => (b.claimedAt?.getTime() ?? 0) - (a.claimedAt?.getTime() ?? 0));
-      const [latest] = mine;
-      return latest ? { funnelId: latest.funnelId, funnelVersion: latest.funnelVersion } : null;
-    },
+        .sort((a, b) => (b.claimedAt?.getTime() ?? 0) - (a.claimedAt?.getTime() ?? 0))
+        .slice(0, take)
+        .map((s) => ({ funnelId: s.funnelId, funnelVersion: s.funnelVersion })),
     create: async ({
       data,
     }: {
