@@ -4,6 +4,7 @@ import {
   FunnelResponseSchema,
   FunnelSlugSchema,
   FunnelVersionQuerySchema,
+  type FunnelDefinitionV2,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -17,6 +18,22 @@ import { servableDefinition } from "../services/funnel-versions.js";
 const LIVE_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
 /** A published version never changes, so it can be cached for good. */
 const VERSION_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+/**
+ * The graph without screen names (#89): they're the editor's labels, not for visitors, and web
+ * bundles from before names (a strict schema) can't read a node that has one.
+ */
+function withoutScreenNames(def: FunnelDefinitionV2): FunnelDefinitionV2 {
+  const nodes = Object.fromEntries(
+    Object.entries(def.nodes).map(([id, node]) => {
+      if (node.name === undefined) return [id, node];
+      const copy = { ...node };
+      delete copy.name;
+      return [id, copy];
+    }),
+  );
+  return { ...def, nodes };
+}
 
 /** Public funnel definitions (SPEC §7): anonymous visitors load them before any session exists. */
 export const funnelPublicRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async (app, { db }) => {
@@ -69,7 +86,11 @@ export const funnelPublicRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async
         wanted === undefined ? LIVE_CACHE_CONTROL : VERSION_CACHE_CONTROL,
       );
       return {
-        funnel: { slug: funnel.slug, version: wanted ?? funnel.version, definition },
+        funnel: {
+          slug: funnel.slug,
+          version: wanted ?? funnel.version,
+          definition: withoutScreenNames(definition),
+        },
       };
     },
   );
