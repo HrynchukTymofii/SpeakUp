@@ -309,9 +309,10 @@ describe("screen name", () => {
   const statement = { template: "statement", content: { heading: "Hi", body: "There" } };
   const parse = (name: unknown) => FunnelNodeSchema.safeParse({ ...statement, name });
 
-  it("is optional and kept trimmed: it names the screen in the library", () => {
+  it("is optional and kept as typed: it names the screen in the library", () => {
     expect(FunnelNodeSchema.parse(statement).name).toBeUndefined();
-    expect(parse("  Goal question ").data?.name).toBe("Goal question");
+    // Typed one key at a time: the space before the next word stays.
+    expect(parse("Goal ").data?.name).toBe("Goal ");
   });
 
   it("is short, visible text", () => {

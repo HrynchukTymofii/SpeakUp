@@ -303,7 +303,12 @@ export const SCREEN_NAME_MAX = 80;
  * What a screen is called in the screen library (brief §3.6a). Optional: a screen without one is
  * called by its heading (the editor's `nodeTitle`), so screens saved before names still list.
  */
-export const ScreenNameSchema = z.string().trim().min(1).max(SCREEN_NAME_MAX);
+// Kept as typed (not trimmed): the editor saves each keystroke, and trimming would eat the space
+// before the next word. Only a name with nothing visible is refused.
+export const ScreenNameSchema = z
+  .string()
+  .max(SCREEN_NAME_MAX)
+  .refine((name) => name.trim() !== "", "Can't be empty");
 
 /** Where the editor draws a node, and the collapsible group it's in (layout only). */
 const layout = { position: PositionSchema.optional(), group: GroupIdSchema.optional() };
