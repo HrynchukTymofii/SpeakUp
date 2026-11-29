@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { FUNNEL_PRESENCE_QUERY_KEY } from "../presence-query";
 import { FunnelEditor } from "./funnel-editor";
+import { stubFlowLayout } from "./graph/flow-test-dom";
+
+// The editor draws the funnel with React Flow, which measures with ResizeObserver.
+stubFlowLayout();
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
@@ -110,7 +114,7 @@ function deferred<T = void>() {
 /** Lets pending promise callbacks run (only intervals are faked). */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-const loaded = () => screen.findByRole("heading", { name: "Screens, in order" });
+const loaded = () => screen.findByRole("heading", { name: "Preview" });
 const nextBeat = () => act(() => vi.advanceTimersByTimeAsync(FUNNEL_PRESENCE_HEARTBEAT_MS));
 
 describe("funnel editor presence", () => {

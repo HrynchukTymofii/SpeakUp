@@ -21,7 +21,7 @@ import {
   type AdminFunnelDetailResponse,
   type AdminFunnelPresenceResponse,
   type AdminFunnelResponse,
-  type FunnelDefinition,
+  type EditableFunnelDefinition,
   type AdminFunnelsResponse,
   type DuplicateFunnelBody,
   type FunnelStatus,
@@ -195,7 +195,7 @@ export function createApiClient(getToken: GetToken) {
     // `expectedUpdatedAt`: the funnel's updatedAt as loaded; a write made meanwhile → 409.
     saveFunnelDraft: (
       slug: string,
-      definition: FunnelDefinition,
+      definition: EditableFunnelDefinition,
       expectedUpdatedAt: string,
     ): Promise<AdminFunnelDetailResponse> =>
       request(

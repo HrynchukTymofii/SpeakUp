@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { FUNNEL_SCREEN_LIBRARY, type FunnelStepDef } from "@speakup/shared";
+import { FUNNEL_SCREEN_LIBRARY, toV2, type FunnelDefinitionV2 } from "@speakup/shared";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -24,12 +24,32 @@ beforeAll(() => {
 
 afterEach(() => vi.clearAllMocks());
 
-const order = (...ids: string[]): FunnelStepDef[] =>
-  ids.map((id) => {
-    const found = FUNNEL_SCREEN_LIBRARY.find((s) => s.id === id);
-    if (!found) throw new Error(`no screen ${id}`);
-    return found;
+/** The library's screens as a chain, the graph a list plays as. */
+const order = (...ids: string[]): FunnelDefinitionV2 =>
+  toV2({
+    version: 1,
+    steps: ids.map((id) => {
+      const found = FUNNEL_SCREEN_LIBRARY.find((s) => s.id === id);
+      if (!found) throw new Error(`no screen ${id}`);
+      return found;
+    }),
   });
+
+/** COMPLETE, but "Calls" on the first question skips everything after it. */
+function oneBranchMissesSignUp(): FunnelDefinitionV2 {
+  const def = order("goal", "mic", "exercise", "auth", "paywall");
+  const goal = def.nodes.goal;
+  if (goal?.template !== "single_choice" || !Array.isArray(goal.content.options)) {
+    throw new Error("goal is a single choice");
+  }
+  def.nodes.goal = { ...goal, content: { ...goal.content, routeByAnswer: true } };
+  def.nodes.bye = { template: "statement", content: { heading: "Bye", body: "Later" } };
+  const [first, ...rest] = goal.content.options;
+  def.edges = def.edges.filter((e) => e.from !== "goal");
+  if (first) def.edges.push({ from: "goal", exit: first.id, to: "bye" });
+  for (const option of rest) def.edges.push({ from: "goal", exit: option.id, to: "mic" });
+  return def;
+}
 
 const NO_SIGN_UP = order("goal", "mic", "exercise");
 const NO_PAYWALL = order("goal", "mic", "exercise", "auth");
@@ -37,15 +57,15 @@ const COMPLETE = order("goal", "mic", "exercise", "auth", "paywall");
 
 /** The editor's Publish button, going through the gate. */
 function Harness({
-  steps,
+  definition,
   onPublish,
   onAddPaywall = () => {},
 }: {
-  steps: readonly FunnelStepDef[];
+  definition: FunnelDefinitionV2;
   onPublish: () => void;
   onAddPaywall?: () => void;
 }) {
-  const { requestPublish, dialog } = usePublishGate({ steps, onPublish, onAddPaywall });
+  const { requestPublish, dialog } = usePublishGate({ definition, onPublish, onAddPaywall });
   return (
     <>
       <button type="button" onClick={requestPublish}>
@@ -59,7 +79,7 @@ function Harness({
 describe("usePublishGate", () => {
   it("blocks publishing without a sign-up screen", async () => {
     const onPublish = vi.fn();
-    render(<Harness steps={NO_SIGN_UP} onPublish={onPublish} />);
+    render(<Harness definition={NO_SIGN_UP} onPublish={onPublish} />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
     const dialog = screen.getByRole("dialog");
@@ -76,10 +96,20 @@ describe("usePublishGate", () => {
     expect(onPublish).not.toHaveBeenCalled();
   });
 
+  it("blocks publishing while some path misses sign-up, and says so", async () => {
+    const onPublish = vi.fn();
+    render(<Harness definition={oneBranchMissesSignUp()} onPublish={onPublish} />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = screen.getByRole("dialog", { name: "A path misses the sign-up screen" });
+    expect(dialog).toHaveTextContent(/Some paths don't reach a sign-up screen/);
+    await userEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(onPublish).not.toHaveBeenCalled();
+  });
+
   it("warns about a missing paywall: Publish anyway publishes", async () => {
     const onPublish = vi.fn();
     const onAddPaywall = vi.fn();
-    render(<Harness steps={NO_PAYWALL} onPublish={onPublish} onAddPaywall={onAddPaywall} />);
+    render(<Harness definition={NO_PAYWALL} onPublish={onPublish} onAddPaywall={onAddPaywall} />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
     expect(screen.getByRole("dialog")).toHaveTextContent("There's no paywall. Add one?");
@@ -98,7 +128,7 @@ describe("usePublishGate", () => {
   it("warns about a missing paywall: Add paywall adds it and doesn't publish", async () => {
     const onPublish = vi.fn();
     const onAddPaywall = vi.fn();
-    render(<Harness steps={NO_PAYWALL} onPublish={onPublish} onAddPaywall={onAddPaywall} />);
+    render(<Harness definition={NO_PAYWALL} onPublish={onPublish} onAddPaywall={onAddPaywall} />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
     await userEvent.click(screen.getByRole("button", { name: "Add paywall" }));
 
@@ -109,7 +139,7 @@ describe("usePublishGate", () => {
 
   it("publishes straight away when sign-up and paywall are there", async () => {
     const onPublish = vi.fn();
-    render(<Harness steps={COMPLETE} onPublish={onPublish} />);
+    render(<Harness definition={COMPLETE} onPublish={onPublish} />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
 
     expect(onPublish).toHaveBeenCalledTimes(1);
@@ -119,7 +149,7 @@ describe("usePublishGate", () => {
 
 describe("MissingScreens", () => {
   it("lists what's missing: sign-up needed to publish, the paywall suggested", () => {
-    render(<MissingScreens steps={NO_SIGN_UP} />);
+    render(<MissingScreens definition={NO_SIGN_UP} />);
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent(/sign-up/i);
@@ -130,14 +160,20 @@ describe("MissingScreens", () => {
   });
 
   it("only suggests the paywall when sign-up is there", () => {
-    render(<MissingScreens steps={NO_PAYWALL} />);
+    render(<MissingScreens definition={NO_PAYWALL} />);
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent(/paywall/i);
   });
 
+  it("says when the screen is there but some paths miss it", () => {
+    render(<MissingScreens definition={oneBranchMissesSignUp()} />);
+    const items = screen.getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent(/Some paths don't reach a sign-up screen/);
+  });
+
   it("renders nothing for a complete funnel", () => {
-    const { container } = render(<MissingScreens steps={COMPLETE} />);
+    const { container } = render(<MissingScreens definition={COMPLETE} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

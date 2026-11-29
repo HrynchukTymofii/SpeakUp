@@ -154,15 +154,24 @@ export function FunnelProvider({
  */
 export function FunnelPreviewScope({
   slug,
-  steps,
   children,
+  ...funnel
 }: {
   slug: string;
-  /** The editor's screens, as a list (the list editor still edits v1). */
-  steps: FunnelStepDef[];
   children: ReactNode;
-}) {
-  const graph = useMemo(() => toV2({ version: 1, steps }), [steps]);
+} & (
+  | {
+      /** The editor's funnel. */
+      graph: FunnelGraph;
+    }
+  | {
+      /** Screens as a list (the editor's gallery of the default funnel's screens). */
+      steps: FunnelStepDef[];
+    }
+)) {
+  const steps = "steps" in funnel ? funnel.steps : undefined;
+  const given = "graph" in funnel ? funnel.graph : undefined;
+  const graph = useMemo(() => given ?? toV2({ version: 1, steps: steps ?? [] }), [given, steps]);
   const value = { slug, version: 0, graph, basePath: `/f/${slug}`, testRun: false };
   return (
     <FunnelContext.Provider value={value}>

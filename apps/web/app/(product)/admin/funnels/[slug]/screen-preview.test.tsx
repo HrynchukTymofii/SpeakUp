@@ -4,6 +4,7 @@ import { act, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
+import { testFunnel } from "./graph/graph-test-funnel";
 import { ScreenPreview } from "./screen-preview";
 
 vi.hoisted(() => {
@@ -225,6 +226,42 @@ describe("ScreenPreview", () => {
     expect(observers.disconnect).toBe(0);
     unmount();
     expect(observers.disconnect).toBe(1);
+  });
+});
+
+describe("ScreenPreview of a graph", () => {
+  it("draws a screen of the graph through its template, with the progress so far", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" definition={testFunnel()} nodeId="intro" fitHeight />,
+    );
+    const content = within(container).getByTestId("live-preview");
+    expect(content).toHaveAttribute("inert");
+    expect(within(content).getByRole("heading", { name: "Let's start" })).toBeInTheDocument();
+    // Third screen on the way in: the bar has moved, and Back is offered.
+    const bar = within(content).getByRole("progressbar");
+    expect(Number(bar.getAttribute("aria-valuenow"))).toBeGreaterThan(0);
+    expect(within(content).getByRole("button", { name: /back/i })).toBeInTheDocument();
+  });
+
+  it("shows the variant asked for, else the screen's own copy", () => {
+    const { container, rerender } = render(
+      <ScreenPreview slug="spring" definition={testFunnel()} nodeId="intro" variant="pitch" />,
+    );
+    const content = () => within(container).getByTestId("live-preview");
+    expect(within(content()).getByRole("heading", { name: "Pitch time" })).toBeInTheDocument();
+    // The variant changes the heading only: the body is the screen's own.
+    expect(within(content()).getByText("A short check first.")).toBeInTheDocument();
+    rerender(
+      <ScreenPreview slug="spring" definition={testFunnel()} nodeId="intro" variant={null} />,
+    );
+    expect(within(content()).getByRole("heading", { name: "Let's start" })).toBeInTheDocument();
+  });
+
+  it("draws nothing for a screen the graph doesn't have", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" definition={testFunnel()} nodeId="gone" />,
+    );
+    expect(within(container).queryByTestId("live-preview")).toBeNull();
   });
 });
 
