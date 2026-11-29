@@ -1,8 +1,12 @@
 import {
   exitTaken,
-  nodeContent,
+  isUnionNode,
+  matchesFunnelRule,
+  pickVariant,
   skippedExit,
   toAppAnswers,
+  UNION_EXIT,
+  type FunnelEdge,
   type FunnelRule,
   type FunnelSessionAnswers,
 } from "@speakup/shared";
@@ -13,7 +17,7 @@ import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
  * Pure navigation rules for the funnel (no React, no storage) — unit-tested in funnel.test.ts.
  * The funnel is a graph (definition v2): the next screen is the edge out of the exit the visitor
  * took, and the visitor's `path` (the screens they went through, in order) is what Back and the
- * deep-link guard work from.
+ * deep-link guard work from. Union nodes are passed straight through, never shown.
  */
 
 export interface EngineState {
@@ -27,10 +31,10 @@ export interface EngineState {
   path: string[];
 }
 
-/** One node of the graph, with its id; undefined for an unknown id. */
+/** One screen of the graph, with its id; undefined for an unknown id or a union (no screen). */
 export function nodeOf(graph: FunnelGraph, id: string): FunnelNode | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  return node && { ...node, id };
+  return node && !isUnionNode(node) ? { ...node, id } : undefined;
 }
 
 /**
@@ -57,26 +61,7 @@ export function contextOf(
  * and `in` false.
  */
 export function matchesRule(rule: FunnelRule | undefined, ctx: FunnelContext): boolean {
-  if (!rule) return true;
-  if ("all" in rule) return rule.all.every((r) => matchesRule(r, ctx));
-  if ("any" in rule) return rule.any.some((r) => matchesRule(r, ctx));
-  if ("not" in rule) return !matchesRule(rule.not, ctx);
-
-  const value = ctx.answers[rule.answer];
-  switch (rule.op) {
-    case "equals":
-      return value === rule.value;
-    case "notEquals":
-      return value !== rule.value;
-    case "in":
-      return rule.values.some((v) => v === value);
-    case "includes":
-      return Array.isArray(value) && (value as readonly string[]).includes(rule.value);
-    case "answered":
-      return isAnswered(value);
-    case "notAnswered":
-      return !isAnswered(value);
-  }
+  return !rule || matchesFunnelRule(rule, ctx.answers);
 }
 
 /** An emptied multi-choice list counts as unanswered, like `isStepDone` does. */
@@ -115,39 +100,60 @@ export function isStepDone(step: FunnelNode, state: EngineState): boolean {
   }
 }
 
-/**
- * What a node shows this visitor: its content with the first variant whose rule matches their
- * answers merged in, and that variant's id (for the screen-view event).
- */
-export function screenContent<N extends FunnelNode>(node: N, ctx: FunnelContext) {
-  return nodeContent(node, (rule) => matchesRule(rule, ctx));
-}
-
-function edgeTarget(graph: FunnelGraph, from: string, exit: string | undefined) {
+function edgeOut(graph: FunnelGraph, from: string, exit: string | undefined) {
   if (exit === undefined) return undefined;
-  return graph.edges.find((edge) => edge.from === from && edge.exit === exit)?.to;
+  return graph.edges.find((edge) => edge.from === from && edge.exit === exit);
 }
 
+/** A screen the visitor reaches, and the last edge followed to it (none for the start). */
+type Arrival = { node: FunnelNode; via: FunnelEdge | undefined };
+
 /**
- * From node `id`, the first node that applies: `id` itself if its `showIf` holds, else whatever
- * the exit a skipped node is passed through (`skippedExit`) leads to, and so on. Undefined at the end of the funnel. Bounded by
- * the node count, so even an unvalidated definition with a loop can't hang the page.
+ * From node `id` (reached through `via`), the first screen that applies: `id` itself if its
+ * `showIf` holds, else whatever the exit a skipped screen is passed through (`skippedExit`) leads
+ * to, and so on; a union is passed straight through its one exit. Undefined at the end of the funnel.
+ * Bounded by the node count, so even an unvalidated definition with a loop can't hang the page.
  */
-function firstApplying(graph: FunnelGraph, id: string | undefined, ctx: FunnelContext) {
+function firstApplying(
+  graph: FunnelGraph,
+  id: string | undefined,
+  ctx: FunnelContext,
+  via: FunnelEdge | undefined,
+): Arrival | undefined {
   const limit = Object.keys(graph.nodes).length;
   let at = id;
+  let edge = via;
   for (let hops = 0; at !== undefined && hops <= limit; hops++) {
-    const node = nodeOf(graph, at);
+    const node = Object.hasOwn(graph.nodes, at) ? graph.nodes[at] : undefined;
     if (!node) return undefined;
-    if (matchesRule(node.showIf, ctx)) return node;
-    at = edgeTarget(graph, at, skippedExit(node));
+    if (isUnionNode(node)) {
+      // Not a screen: on through its exit. The edge in still counts as the way the visitor came,
+      // so the union's variation shows only when the union holds (pickVariant), like any union.
+      at = edgeOut(graph, at, UNION_EXIT)?.to;
+      continue;
+    }
+    if (matchesRule(node.showIf, ctx)) return { node: { ...node, id: at }, via: edge };
+    edge = edgeOut(graph, at, skippedExit(node));
+    at = edge?.to;
   }
   return undefined;
 }
 
+function startArrival(graph: FunnelGraph, state: EngineState): Arrival | undefined {
+  return firstApplying(graph, graph.start, contextOf(graph, { ...state, path: [] }), undefined);
+}
+
+function nextArrival(graph: FunnelGraph, id: string, state: EngineState): Arrival | undefined {
+  const node = nodeOf(graph, id);
+  if (!node) return undefined;
+  const edge = edgeOut(graph, id, exitTaken(node, state.answers));
+  const path = state.path.length > 0 ? pathAt(state.path, id) : [];
+  return firstApplying(graph, edge?.to, contextOf(graph, { ...state, path }), edge);
+}
+
 /** The first node a visitor sees (nothing is on their path before it). */
 export function startNode(graph: FunnelGraph, state: EngineState): FunnelNode | undefined {
-  return firstApplying(graph, graph.start, contextOf(graph, { ...state, path: [] }));
+  return startArrival(graph, state)?.node;
 }
 
 /**
@@ -159,11 +165,49 @@ export function nextNode(
   id: string,
   state: EngineState,
 ): FunnelNode | undefined {
-  const node = nodeOf(graph, id);
-  if (!node) return undefined;
-  const to = edgeTarget(graph, id, exitTaken(node, state.answers));
-  const path = state.path.length > 0 ? pathAt(state.path, id) : [];
-  return firstApplying(graph, to, contextOf(graph, { ...state, path }));
+  return nextArrival(graph, id, state)?.node;
+}
+
+/**
+ * The edge the visitor reached the last screen on `path` through: the edge out of the exit they
+ * took on the screen before it (or, past skipped screens, the last edge followed; a union passed
+ * through doesn't count, so the edge into it does).
+ * Undefined for the start, or when that way no longer leads there. The path holds screens only;
+ * each edge is worked out again from it, as the answers given on the way pick the same exits.
+ */
+export function arrivedVia(
+  graph: FunnelGraph,
+  state: EngineState,
+  path: readonly string[],
+): FunnelEdge | undefined {
+  const id = path.at(-1);
+  if (id === undefined) return undefined;
+  const before = path.slice(0, -1);
+  const from = before.at(-1);
+  const arrival =
+    from === undefined
+      ? startArrival(graph, state)
+      : nextArrival(graph, from, { ...state, path: before });
+  return arrival?.node.id === id ? arrival.via : undefined;
+}
+
+/**
+ * The variation the last screen on `path` shows this visitor (`pickVariant`: the wire they came
+ * through, else a union whose options they all picked, else a rule, else the default), for the
+ * screen and its view event. Undefined: its base content.
+ */
+export function shownVariant(
+  graph: FunnelGraph,
+  state: EngineState,
+  path: readonly string[],
+): string | undefined {
+  const id = path.at(-1);
+  if (id === undefined) return undefined;
+  return pickVariant(graph, id, {
+    arrivedVia: arrivedVia(graph, state, path),
+    answers: state.answers,
+    path,
+  })?.id;
 }
 
 /**

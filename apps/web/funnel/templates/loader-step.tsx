@@ -6,7 +6,7 @@ import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { track } from "../analytics";
 import { renderText } from "../personalize";
-import { useIsFunnelPreview } from "../preview";
+import { useIsFunnelPreview, useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
 import type { StepProps } from "./props";
 
@@ -19,6 +19,9 @@ const curve = (t: number) => {
   return wave < 0.5 ? 4 * wave ** 3 : 1 - (-2 * wave + 2) ** 3 / 2;
 };
 
+/** Where a still preview (the editor's board) shows the loader: well under way. */
+const STILL_PCT = 60;
+
 /**
  * "Building your personal plan" (SPEC §15.2 step 16): progress 0→100 % over ~12 s with a checklist
  * that ticks off, pausing at set points for a yes/no question in a bottom sheet. The answers are
@@ -27,7 +30,8 @@ const curve = (t: number) => {
 export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_with_questions">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const preview = useIsFunnelPreview();
-  const [pct, setPct] = useState(0);
+  const still = useIsFunnelStill();
+  const [pct, setPct] = useState(still ? STILL_PCT : 0);
   const [answers, setAnswers] = useState<FunnelSessionAnswers>(() => {
     // Questions answered on an earlier visit aren't asked again.
     const known: FunnelSessionAnswers = {};
@@ -45,7 +49,7 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
   );
 
   useEffect(() => {
-    if (pending || finished.current) return;
+    if (still || pending || finished.current) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -77,17 +81,17 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [pending, answers, step.id, content, markCompleted, onNext, preview]);
+  }, [pending, answers, step.id, content, markCompleted, onNext, preview, still]);
 
   // The preview can't be tapped: show each question for a moment, then answer it locally.
   useEffect(() => {
-    if (!preview || !pending) return;
+    if (!preview || still || !pending) return;
     const timer = setTimeout(
       () => setAnswers((a) => ({ ...a, [pending.question.key]: "yes" })),
       2000,
     );
     return () => clearTimeout(timer);
-  }, [preview, pending]);
+  }, [preview, still, pending]);
 
   const ticked = Math.floor((pct / 100) * content.checklist.length);
   // Answers given in this loader aren't saved until it finishes, but a later question may quote one.

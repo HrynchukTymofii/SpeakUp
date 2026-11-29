@@ -1,6 +1,12 @@
 "use client";
 
-import { toV2, type FunnelDefinitionV2, type FunnelStepDef } from "@speakup/shared";
+import {
+  isUnionNode,
+  pickVariant,
+  toV2,
+  type FunnelDefinitionV2,
+  type FunnelStepDef,
+} from "@speakup/shared";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "@/funnel/config";
 import { contextOf, progressOf } from "@/funnel/engine";
@@ -152,20 +158,10 @@ export function pathTo(graph: FunnelDefinitionV2, id: string): string[] {
   return path;
 }
 
-/**
- * The screen as the runtime draws it, with `variant`'s copy merged in (and no variants left to
- * pick from), or its own copy.
- */
-function previewStep(graph: FunnelDefinitionV2, id: string, variant: string | null) {
+/** The screen to preview: undefined for an unknown id or a union (it isn't a screen). */
+function previewStep(graph: FunnelDefinitionV2, id: string): FunnelStep | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  if (!node) return undefined;
-  const chosen = node.variants?.find((v) => v.id === variant);
-  if (!chosen) return { ...node, id };
-  // A variant only holds slots of its own template (the schema checks), so the merge is the
-  // same screen with other copy; TypeScript can't pair the two through the template union.
-  const { variants: _variants, ...rest } = node;
-  void _variants;
-  return { ...rest, id, content: { ...node.content, ...chosen.content } } as FunnelStep;
+  return node && !isUnionNode(node) ? { ...node, id } : undefined;
 }
 
 /** What the viewport holds: the same pieces as the test run (try/try-funnel.tsx). */
@@ -180,9 +176,11 @@ function PreviewContent({
   nodeId: string;
   variant: string | null;
 }) {
-  const step = previewStep(graph, nodeId, variant);
+  const step = previewStep(graph, nodeId);
   if (!step) return null;
   const path = pathTo(graph, nodeId);
+  // The variation being edited, else the one a visitor with no answers yet sees (the default).
+  const variantId = variant ?? pickVariant(graph, nodeId, { answers: {}, path })?.id;
   const { template } = step;
   const showProgress = PROGRESS_STEP_TYPES.has(template);
   const canGoBack = path.length > 1 && !NO_BACK_STEP_TYPES.has(template) && template !== "paywall";
@@ -212,6 +210,7 @@ function PreviewContent({
               {/* No answers yet: personalized copy shows its fallback. */}
               <FunnelScreen
                 step={step}
+                variantId={variantId}
                 ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
                 onNext={noop}
               />

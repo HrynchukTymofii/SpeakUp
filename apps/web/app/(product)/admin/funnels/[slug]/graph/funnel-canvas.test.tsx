@@ -1,14 +1,49 @@
 // @vitest-environment jsdom
 import type { FunnelDefinitionV2 } from "@speakup/shared";
-import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render as renderDom, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { useState, type ReactElement } from "react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FunnelCanvas } from "./funnel-canvas";
 import { stubFlowLayout } from "./flow-test-dom";
 import { withLayout } from "./model";
 
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+});
+// The board draws the real screens; sign-up and the paywall hold a router, Clerk and the account.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/admin/funnels/spring",
+}));
+vi.mock("@clerk/nextjs", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true }),
+  SignUp: () => null,
+}));
+vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
+vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
+
 stubFlowLayout();
+
+// jsdom has no showModal()/close() (Add union is a native <dialog>): these only toggle `open`.
+beforeAll(() => {
+  const proto = HTMLDialogElement.prototype;
+  proto.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  proto.close ??= function (this: HTMLDialogElement) {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
+
+/** Renders inside the query client the real screens' hooks need. */
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderDom(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 /**
  * `pain` routes by answer: "Investors" → `pitch`, "Interviews" → `interview`. `pitch` goes on to
@@ -36,6 +71,7 @@ function funnel(): FunnelDefinitionV2 {
         content: { heading: "Pitches", body: "We'll practise pitches." },
         variants: [
           { id: "calm", when: { answer: "goal", op: "answered" }, content: { body: "x" } },
+          { id: "base", default: true, content: {} },
         ],
       },
       interview: { template: "statement", content: { heading: "Interviews", body: "Body" } },
@@ -70,33 +106,58 @@ const card = (title: string) =>
   screen.findByRole("group", { name: (name) => name.startsWith(`${title}, `) });
 
 describe("FunnelCanvas", () => {
-  it("draws a card per screen, with what the screen does", async () => {
+  it("draws each screen as a small phone showing its real template", async () => {
     setup();
     expect(screen.getByRole("application", { name: "Funnel canvas" })).toBeInTheDocument();
     const pain = await card("What's hard?");
+    // The template itself, drawn with sample data: its heading and its answers.
+    expect(within(pain).getByRole("heading", { name: "What's hard?" })).toBeInTheDocument();
+    expect(within(pain).getByRole("button", { name: "Investors" })).toBeInTheDocument();
+    // The caption: what kind of screen it is, the start, and the app field the answer fills.
     expect(within(pain).getByText("Question, one answer")).toBeInTheDocument();
     expect(within(pain).getByText("Start")).toBeInTheDocument();
-    // The app field the answer fills.
     expect(within(pain).getByText("→ Goal")).toBeInTheDocument();
-    expect(within(await card("Pitches")).getByText("1 variant")).toBeInTheDocument();
-    expect(await card("Interviews")).toBeInTheDocument();
-    const paywall = await card("Paywall");
-    expect(within(paywall).getByText("Ends the funnel")).toBeInTheDocument();
-    expect(within(paywall).queryByText("Start")).not.toBeInTheDocument();
+    const pitch = await card("Pitches");
+    expect(within(pitch).getByRole("heading", { name: "Pitches" })).toBeInTheDocument();
+    expect(within(pitch).getByText("Statement")).toBeInTheDocument();
+    expect(within(pitch).queryByText("Start")).not.toBeInTheDocument();
+    expect(await card("Paywall")).toBeInTheDocument();
   });
 
-  it("has a labelled handle per exit, and one to connect into each screen", async () => {
+  it("has a wire handle per option and one for Continue, and one to connect into each screen", async () => {
     setup();
     const pain = await card("What's hard?");
-    expect(within(pain).getByRole("button", { name: "Connect exit “Investors”" })).toBeVisible();
-    expect(within(pain).getByRole("button", { name: "Connect exit “Interviews”" })).toBeVisible();
-    expect(within(pain).getByText("Investors")).toBeInTheDocument();
+    expect(within(pain).getByRole("button", { name: "Connect option “Investors”" })).toBeVisible();
+    expect(within(pain).getByRole("button", { name: "Connect option “Interviews”" })).toBeVisible();
     const pitch = await card("Pitches");
     expect(within(pitch).getByRole("button", { name: "Connect exit “Continue”" })).toBeVisible();
     expect(within(pitch).getByRole("button", { name: "Connect to “Pitches”" })).toBeVisible();
-    // Nobody gets past the paywall: no exit to connect.
+    // Nobody gets past the paywall: nothing to connect from.
     const paywall = await card("Paywall");
-    expect(within(paywall).queryByRole("button", { name: /Connect exit/ })).toBeNull();
+    expect(within(paywall).queryByRole("button", { name: /Connect (exit|option)/ })).toBeNull();
+  });
+
+  it("wires an option of a choice that didn't route by answer, which then does", async () => {
+    const def = funnel();
+    const pain = def.nodes.pain;
+    if (pain?.template !== "single_choice") throw new Error("pain");
+    def.nodes.pain = { ...pain, content: { ...pain.content, routeByAnswer: undefined } };
+    def.edges = [
+      { from: "pain", exit: "next", to: "pitch" },
+      ...def.edges.filter((e) => e.from !== "pain"),
+    ];
+    const { onChange, user } = setup(null, def);
+    const card_ = await card("What's hard?");
+    expect(within(card_).getByRole("button", { name: "Connect exit “Continue”" })).toBeVisible();
+    await user.click(within(card_).getByRole("button", { name: "Connect option “Interviews”" }));
+    await user.click(screen.getByRole("button", { name: "Connect to “Interviews”" }));
+    const next = onChange.mock.lastCall?.[0];
+    const routed = next?.nodes.pain;
+    expect(routed?.template === "single_choice" && routed.content.routeByAnswer).toBe(true);
+    expect(next?.edges.filter((e) => e.from === "pain")).toEqual([
+      { from: "pain", exit: "investors", to: "pitch" },
+      { from: "pain", exit: "interviews", to: "interview" },
+    ]);
   });
 
   it("draws an edge per connected exit, named for where it goes", async () => {
@@ -147,6 +208,32 @@ describe("FunnelCanvas", () => {
     (await card("Pitches")).focus();
     await user.keyboard("{Enter}");
     expect(onSelect).toHaveBeenLastCalledWith("pitch");
+  });
+
+  it("opens a screen that's already selected, on Enter or a double-click", async () => {
+    const onOpen = vi.fn<(id: string) => void>();
+    const onSelect = vi.fn<(id: string | null) => void>();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={funnel()}
+          onChange={() => {}}
+          selectedId="pitch"
+          onSelect={onSelect}
+          onOpen={onOpen}
+        />
+      </div>,
+    );
+    const user = userEvent.setup();
+    // Enter on a screen that isn't selected only selects it.
+    (await card("Interviews")).focus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).not.toHaveBeenCalled();
+    (await card("Pitches")).focus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenLastCalledWith("pitch");
+    fireEvent.doubleClick(await card("Interviews"));
+    expect(onOpen).toHaveBeenLastCalledWith("interview");
   });
 
   it("removes the selected screen with Delete", async () => {
@@ -419,5 +506,163 @@ describe("FunnelCanvas groups", () => {
     expect(within(node).getByRole("tooltip")).toHaveTextContent(
       "Fix to save: Statement: Heading: Can't be empty",
     );
+  });
+});
+
+/** `funnel()` with the interview screen showing the `calm` variation of Pitches, and a union. */
+function withUnion(inputs = 2): FunnelDefinitionV2 {
+  const def = funnel();
+  def.nodes.kinds = {
+    template: "multi_choice",
+    content: {
+      heading: "Where?",
+      question: { key: "kinds" },
+      options: [
+        { id: "calls", value: "calls", label: "Calls" },
+        { id: "talks", value: "talks", label: "Talks" },
+        { id: "chats", value: "chats", label: "Chats" },
+      ],
+    },
+  };
+  def.nodes.both = {
+    template: "union",
+    content: {
+      allOf: [
+        { node: "pain", option: "investors" },
+        { node: "kinds", option: "calls" },
+        ...(inputs > 2 ? [{ node: "kinds", option: "talks" }] : []),
+      ],
+    },
+  };
+  def.edges.push({ from: "both", exit: "out", to: "pitch", variant: "calm" });
+  return def;
+}
+
+const unionCard = () =>
+  screen.findByRole("group", { name: (name) => name.startsWith("Union: all of ") });
+
+describe("FunnelCanvas variation stacks", () => {
+  it("draws a screen with variations as a stack, collapsed, with a count and Expand", async () => {
+    const { user } = host(funnel());
+    const pitch = await card("Pitches");
+    expect(within(pitch).getByText("2 variations")).toBeInTheDocument();
+    const expand = within(pitch).getByRole("button", { name: "Expand" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    // Collapsed, the variations have no handles of their own: wires go to the stack.
+    expect(within(pitch).queryByRole("button", { name: /Connect to variation/ })).toBeNull();
+
+    await user.click(expand);
+    const open = await card("Pitches");
+    expect(within(open).getByRole("button", { name: "Collapse" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(within(open).getByText("Default")).toBeInTheDocument();
+    expect(within(open).getByText("calm")).toBeInTheDocument();
+    expect(within(open).getByRole("button", { name: "Connect to variation “calm”" })).toBeVisible();
+    expect(within(open).getAllByTestId("screen-thumb")).toHaveLength(2);
+  });
+
+  it("wires an option to one variation", async () => {
+    const { onChange, user } = host(funnel());
+    const pitch = await card("Pitches");
+    await user.click(within(pitch).getByRole("button", { name: "Expand" }));
+    const pain = await card("What's hard?");
+    await user.click(within(pain).getByRole("button", { name: "Connect option “Interviews”" }));
+    await user.click(screen.getByRole("button", { name: "Connect to variation “calm”" }));
+    expect(onChange.mock.lastCall?.[0].edges).toContainEqual({
+      from: "pain",
+      exit: "interviews",
+      to: "pitch",
+      variant: "calm",
+    });
+  });
+});
+
+describe("FunnelCanvas unions", () => {
+  it("draws a union as a card listing its inputs, with dashed condition wires", async () => {
+    host(withUnion());
+    const union = await unionCard();
+    expect(within(union).getByText("Union · all of")).toBeInTheDocument();
+    expect(within(union).getByText("Investors")).toBeInTheDocument();
+    expect(within(union).getByText("Calls")).toBeInTheDocument();
+    expect(within(union).getByRole("button", { name: "Connect exit “Then show”" })).toBeVisible();
+    const wire = screen.getByRole("group", {
+      name: (name) => name.startsWith("“Investors” on What's hard? is input 1 of a union"),
+    });
+    expect(wire).toHaveClass("is-condition");
+    // The legend tells the two kinds of wire apart.
+    expect(screen.getByText("union input (all must be picked)")).toBeInTheDocument();
+  });
+
+  it("adds an input by wiring an option to the union", async () => {
+    const { onChange, user } = host(withUnion());
+    const kinds = await card("Where?");
+    await user.click(within(kinds).getByRole("button", { name: "Connect option “Chats”" }));
+    await user.click(
+      within(await unionCard()).getByRole("button", { name: "Add an input to the union" }),
+    );
+    const union = onChange.mock.lastCall?.[0].nodes.both;
+    expect(union?.template === "union" && union.content.allOf).toContainEqual({
+      node: "kinds",
+      option: "chats",
+    });
+  });
+
+  it("removes an input when its wire is deleted, keeping two at least", async () => {
+    const { onChange, user } = host(withUnion(3));
+    await unionCard();
+    screen.getByRole("group", { name: "“Talks” on Where? is input 3 of a union" }).focus();
+    await user.keyboard("{Enter}{Delete}");
+    const union = onChange.mock.lastCall?.[0].nodes.both;
+    expect(union?.template === "union" && union.content.allOf).toEqual([
+      { node: "pain", option: "investors" },
+      { node: "kinds", option: "calls" },
+    ]);
+
+    onChange.mockClear();
+    const last = screen.getByRole("group", {
+      name: "“Calls” on Where? is input 2 of a union. A union needs two inputs: delete the union instead",
+    });
+    last.focus();
+    await user.keyboard("{Enter}{Delete}");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("adds a union of two options, wired to a variation, from Add union", async () => {
+    const { onChange, onSelect, user } = host(withUnion());
+    await card("Pitches");
+    await user.click(screen.getByRole("button", { name: "Add union" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a union" });
+    await user.selectOptions(
+      within(dialog).getByRole("combobox", { name: "First option" }),
+      "Where?: Talks",
+    );
+    await user.selectOptions(
+      within(dialog).getByRole("combobox", { name: "Second option" }),
+      "What's hard?: Interviews",
+    );
+    await user.selectOptions(
+      within(dialog).getByRole("combobox", { name: "Then show" }),
+      "Pitches: variation base",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Add union" }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next?.nodes["union"]).toMatchObject({
+      template: "union",
+      content: {
+        allOf: [
+          { node: "kinds", option: "talks" },
+          { node: "pain", option: "interviews" },
+        ],
+      },
+    });
+    expect(next?.edges).toContainEqual({
+      from: "union",
+      exit: "out",
+      to: "pitch",
+      variant: "base",
+    });
+    expect(onSelect).toHaveBeenLastCalledWith("union");
   });
 });

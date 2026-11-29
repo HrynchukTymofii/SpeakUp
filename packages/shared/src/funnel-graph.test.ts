@@ -7,13 +7,16 @@ import {
   FunnelDefinitionV2Schema,
   FunnelDraftDefinitionV2Schema,
   graphRuleIssues,
+  pickVariant,
   ReadableFunnelDefinitionV2Schema,
   StoredFunnelDraftSchema,
   sessionAnswersSchema,
   StoredFunnelDefinitionSchema,
   toAppAnswers,
   toV2,
+  withDefaultVariants,
   type FunnelDefinitionV2,
+  type FunnelEdge,
 } from "./funnel-graph.js";
 import { nodeExits, type FunnelNodeDef } from "./funnel-templates.js";
 
@@ -273,6 +276,7 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
   });
 
   it("holds content variants' rules to the same every-path rule, and their ids unique", () => {
+    const base = { id: "base", default: true as const, content: {} };
     const variant = (id: string, answer: "goal" | "language") => ({
       id,
       when: { answer, op: "answered" as const },
@@ -280,24 +284,27 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
     });
     const def = branching();
     // `goal` is saved by `pain`, before `pitch` on every path into it.
-    def.nodes.pitch = { ...statementNode(), variants: [variant("by-goal", "goal")] };
+    def.nodes.pitch = { ...statementNode(), variants: [variant("by-goal", "goal"), base] };
     expect(issues(def)).toEqual([]);
 
-    def.nodes.pitch = { ...statementNode(), variants: [variant("by-language", "language")] };
+    def.nodes.pitch = {
+      ...statementNode(),
+      variants: [variant("by-language", "language"), base],
+    };
     expect(issues(def)).toContain('"language" isn\'t saved on every path before this screen');
 
     // A screen's own answer isn't known while it shows.
     def.nodes.pitch = statementNode();
     def.nodes.pain = {
       ...branching().nodes.pain,
-      variants: [variant("self", "goal")],
+      variants: [variant("self", "goal"), base],
     } as FunnelNodeDef;
     expect(issues(def)).toContain('"goal" isn\'t saved on every path before this screen');
 
     const twice = branching();
     twice.nodes.pitch = {
       ...statementNode(),
-      variants: [variant("same", "goal"), variant("same", "goal")],
+      variants: [variant("same", "goal"), variant("same", "goal"), base],
     };
     expect(issues(twice)).toContain("Duplicate variant id");
   });
@@ -499,5 +506,239 @@ describe("toAppAnswers", () => {
     expect(toAppAnswers(def, answers, ["pain", "pitch"])).toEqual({ goal: "pitching" });
     expect(toAppAnswers(def, answers, [])).toEqual({});
     expect(FunnelDefinitionV2Schema.safeParse(def).success).toBe(true);
+  });
+});
+
+const input = (node: string, option: string) => ({ node, option });
+const union = (...allOf: { node: string; option: string }[]): FunnelNodeDef => ({
+  template: "union",
+  content: { allOf },
+});
+const stack = (...variants: { id: string; [key: string]: unknown }[]) =>
+  ({
+    template: "statement",
+    content: { heading: "Base", body: "Base body" },
+    variants: variants.map((v) => ({ content: { heading: v.id }, ...v })),
+  }) as FunnelNodeDef;
+
+/** Edges into `to` without the variation they targeted. */
+const plainWiresTo = (def: FunnelDefinitionV2, to: string): FunnelEdge[] =>
+  def.edges.map((e) => (e.to === to ? { from: e.from, exit: e.exit, to } : e));
+
+/**
+ * The mock-up's funnel: `hard` wires its options to variations of `why`; two unions pick a
+ * variation of `plan` from answers on `hard` and `trips`; `plan-goal` is a phase-3 rule.
+ */
+const wired = (): FunnelDefinitionV2 => ({
+  version: 2,
+  start: "hard",
+  nodes: {
+    hard: choice("hard", ["pitch", "meet", "small"], {
+      routeByAnswer: true,
+      question: {
+        key: "hard",
+        savesTo: { field: "goal", map: { pitch: "pitching", meet: "meetings" } },
+      },
+    }),
+    why: stack({ id: "why-pitch" }, { id: "why-def", default: true, content: {} }),
+    trips: {
+      template: "multi_choice",
+      content: {
+        heading: "What trips you up?",
+        question: q("trips"),
+        options: ["ums", "thread", "fast"].map((v) => ({ id: v, value: v, label: v })),
+      },
+    },
+    plan: stack(
+      { id: "plan-mu" },
+      { id: "plan-pt" },
+      { id: "plan-goal", when: { answer: "goal", op: "equals", value: "pitching" } },
+      { id: "plan-def", default: true, content: {} },
+    ),
+    exercise: screen("recording"),
+    auth: screen("auth_gate"),
+    paywall: screen("paywall"),
+    u1: union(input("hard", "meet"), input("trips", "ums")),
+    u2: union(input("hard", "pitch"), input("trips", "thread")),
+  },
+  edges: [
+    { from: "hard", exit: "pitch", to: "why", variant: "why-pitch" },
+    { from: "hard", exit: "meet", to: "why" },
+    { from: "hard", exit: "small", to: "why", variant: "why-def" },
+    { from: "why", exit: "next", to: "trips" },
+    { from: "trips", exit: "next", to: "plan" },
+    { from: "plan", exit: "next", to: "exercise" },
+    { from: "exercise", exit: "next", to: "auth" },
+    { from: "auth", exit: "next", to: "paywall" },
+    { from: "u1", exit: "out", to: "plan", variant: "plan-mu" },
+    { from: "u2", exit: "out", to: "plan", variant: "plan-pt" },
+  ],
+});
+
+const edgeOf = (def: FunnelDefinitionV2, from: string, exit: string): FunnelEdge => {
+  const edge = def.edges.find((e) => e.from === from && e.exit === exit);
+  if (!edge) throw new Error(`no edge ${from}:${exit}`);
+  return edge;
+};
+
+describe("variation wires and union nodes", () => {
+  it("accepts wires to variations and unions off the visitor's path", () => {
+    expect(graphRuleIssues(wired())).toEqual([]);
+    expect(FunnelDefinitionV2Schema.safeParse(wired()).success).toBe(true);
+  });
+
+  it("needs the variation a wire targets to exist", () => {
+    const def = wired();
+    def.edges = def.edges.map((e) =>
+      e.from === "hard" && e.exit === "small" ? { ...e, variant: "gone" } : e,
+    );
+    expect(FunnelDraftDefinitionV2Schema.safeParse(def).success).toBe(true);
+    expect(graphRuleIssues(def)).toEqual([
+      { path: ["edges", 2, "variant"], message: 'Screen "why" has no variation "gone"' },
+    ]);
+    const malformed = { from: "hard", exit: "small", to: "why", variant: "Not an id" };
+    expect(FunnelDraftDefinitionV2Schema.safeParse({ ...def, edges: [malformed] }).success).toBe(
+      false,
+    );
+  });
+
+  it("needs exactly one default variation per screen with variations", () => {
+    const none = wired();
+    none.nodes.why = stack({ id: "why-pitch" }, { id: "why-small" });
+    none.edges = plainWiresTo(none, "why");
+    // A phase-3 draft (rules, no default) still saves; it can't be published until it has one.
+    expect(FunnelDraftDefinitionV2Schema.safeParse(none).success).toBe(true);
+    expect(graphRuleIssues(none)).toEqual([
+      { path: ["nodes", "why", "variants"], message: "Choose a default variation" },
+    ]);
+
+    const two = wired();
+    two.nodes.why = stack(
+      { id: "why-pitch", default: true, content: {} },
+      { id: "why-def", default: true, content: {} },
+    );
+    const parsed = FunnelDraftDefinitionV2Schema.safeParse(two);
+    expect(parsed.error?.issues.map((i) => i.message)).toEqual([
+      "Only one variation can be the default",
+    ]);
+  });
+
+  it("needs a union's inputs to be real options asked earlier on every path into its target", () => {
+    const messages = (u: FunnelNodeDef, target = "plan") => {
+      const def = wired();
+      def.nodes.u1 = u;
+      def.edges = def.edges.map((e) =>
+        e.from === "u1" ? { from: "u1", exit: "out", to: target } : e,
+      );
+      return graphRuleIssues(def).map((issue) => issue.message);
+    };
+    expect(messages(union(input("gone", "x"), input("trips", "ums")))).toEqual([
+      'Screen "gone" not found',
+    ]);
+    expect(messages(union(input("why", "x"), input("trips", "ums")))).toEqual([
+      `"why" isn't a single or multiple choice`,
+    ]);
+    expect(messages(union(input("hard", "nope"), input("trips", "ums")))).toEqual([
+      `"hard" has no option "nope"`,
+    ]);
+    // `trips` comes after `why`, so its answer isn't known when `why` shows.
+    expect(messages(union(input("hard", "meet"), input("trips", "ums")), "why")).toEqual([
+      `"trips" isn't asked on every path before "why"`,
+    ]);
+
+    const unwired = wired();
+    unwired.edges = unwired.edges.filter((e) => e.from !== "u1");
+    expect(graphRuleIssues(unwired)).toEqual([
+      { path: ["nodes", "u1"], message: "Wire this union to a screen" },
+    ]);
+  });
+
+  it("reads a phase-3 graph (rules, no default) with a default added, so it's still served", () => {
+    const phase3 = wired();
+    phase3.nodes.why = stack({
+      id: "why-pitch",
+      when: { answer: "goal", op: "equals", value: "pitching" },
+    });
+    phase3.edges = plainWiresTo(phase3, "why");
+    const read = ReadableFunnelDefinitionV2Schema.parse(phase3);
+    expect(read.nodes.why?.variants).toEqual([
+      ...(phase3.nodes.why?.variants ?? []),
+      { id: "default", default: true, content: {} },
+    ]);
+    expect(withDefaultVariants(phase3)).toEqual(read);
+    // Nothing to add when a default is there already.
+    expect(withDefaultVariants(wired())).toEqual(wired());
+  });
+});
+
+describe("pickVariant", () => {
+  const path = ["hard", "why", "trips", "plan"];
+  const atPlan = (answers: Record<string, string | string[]>, def = wired(), at = path) =>
+    pickVariant(def, "plan", { arrivedVia: edgeOf(def, "trips", "next"), answers, path: at })?.id;
+
+  it("shows the variation the wire the visitor came through points at", () => {
+    const def = wired();
+    const at = (exit: string) =>
+      pickVariant(def, "why", {
+        arrivedVia: edgeOf(def, "hard", exit),
+        answers: { hard: exit },
+        path: ["hard", "why"],
+      })?.id;
+    expect(at("pitch")).toBe("why-pitch");
+    expect(at("small")).toBe("why-def");
+    // A wire to the screen itself: nothing else picks, so the default.
+    expect(at("meet")).toBe("why-def");
+  });
+
+  it("otherwise shows the variation a union whose options were all picked points at", () => {
+    expect(atPlan({ hard: "meet", trips: ["ums", "fast"] })).toBe("plan-mu");
+    // A union beats a phase-3 rule (`pitch` saves goal "pitching", which plan-goal matches).
+    expect(atPlan({ hard: "pitch", trips: ["thread"] })).toBe("plan-pt");
+    // Only one of u2's options: the rule decides.
+    expect(atPlan({ hard: "pitch", trips: ["fast"] })).toBe("plan-goal");
+    // Nothing matches: the default.
+    expect(atPlan({ hard: "small", trips: ["fast"] })).toBe("plan-def");
+  });
+
+  it("only counts options picked on the visitor's path", () => {
+    // `meet` was answered on a screen the visitor went back from.
+    expect(atPlan({ hard: "meet", trips: ["ums"] }, wired(), ["trips", "plan"])).toBe("plan-def");
+  });
+
+  it("prefers the union with the most inputs, then the variation higher in the stack", () => {
+    const def = wired();
+    def.nodes.u3 = union(input("hard", "meet"), input("trips", "ums"), input("trips", "fast"));
+    def.edges.push({ from: "u3", exit: "out", to: "plan", variant: "plan-pt" });
+    expect(graphRuleIssues(def)).toEqual([]);
+    expect(atPlan({ hard: "meet", trips: ["ums", "fast"] }, def)).toBe("plan-pt");
+    expect(atPlan({ hard: "meet", trips: ["ums"] }, def)).toBe("plan-mu");
+
+    // Same number of inputs: the variation higher in the stack, whatever order the unions are in.
+    const tie = wired();
+    tie.nodes = { u0: union(input("hard", "meet"), input("trips", "ums")), ...tie.nodes };
+    tie.edges.unshift({ from: "u0", exit: "out", to: "plan", variant: "plan-pt" });
+    expect(atPlan({ hard: "meet", trips: ["ums"] }, tie)).toBe("plan-mu");
+  });
+
+  it("lets a wire to a variation win over unions", () => {
+    const def = wired();
+    const via = { from: "trips", exit: "next", to: "plan", variant: "plan-pt" };
+    def.edges = def.edges.map((e) => (e.from === "trips" ? via : e));
+    const answers = { hard: "meet", trips: ["ums"] };
+    expect(pickVariant(def, "plan", { arrivedVia: via, answers, path })?.id).toBe("plan-pt");
+    // Without knowing the wire (a deep link, say), the union decides.
+    expect(pickVariant(def, "plan", { answers, path })?.id).toBe("plan-mu");
+  });
+
+  it("picks nothing for a screen without variations, or a phase-3 one when no rule matches", () => {
+    const def = wired();
+    expect(pickVariant(def, "trips", { answers: {}, path })).toBeUndefined();
+    expect(pickVariant(def, "gone", { answers: {}, path })).toBeUndefined();
+    def.nodes.why = stack({
+      id: "why-pitch",
+      when: { answer: "goal", op: "equals", value: "pitching" },
+    });
+    expect(pickVariant(def, "why", { answers: { hard: "pitch" }, path })?.id).toBe("why-pitch");
+    expect(pickVariant(def, "why", { answers: { hard: "meet" }, path })).toBeUndefined();
   });
 });

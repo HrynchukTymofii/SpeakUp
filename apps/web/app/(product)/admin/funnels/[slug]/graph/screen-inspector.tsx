@@ -4,7 +4,6 @@ import {
   FunnelMascotMoodSchema,
   type FunnelMascotMood,
   type FunnelNodeDef,
-  type FunnelTemplateId,
   type FunnelTemplateOption,
 } from "@speakup/shared";
 import { useId } from "react";
@@ -66,7 +65,8 @@ const image: Slot = { key: "image", kind: "image", variant: true };
 const button: Slot = { key: "buttonLabel", kind: "button", variant: true };
 const options: Slot = { key: "options", kind: "options", variant: false };
 
-export const SLOTS: Record<FunnelTemplateId, readonly Slot[]> = {
+/** A union node isn't a screen: it has no slots. */
+export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
   multi_choice: [heading, subtitle, mascot, image, button, options],
   slider: [
@@ -119,6 +119,7 @@ export const SLOTS: Record<FunnelTemplateId, readonly Slot[]> = {
   results: [],
   plan_summary: [button],
   paywall: [],
+  union: [],
 };
 
 const MOOD_NAMES: Record<FunnelMascotMood, string> = {
@@ -142,7 +143,15 @@ const PERSONALIZERS = [
  * The selected screen's content as form fields, one per slot of its template, with the schema's
  * errors inline. Every valid edit goes to the page at once, so the preview follows as you type.
  */
-export function ScreenInspector({ definition, onChange, selectedId }: GraphEditorProps) {
+export function ScreenInspector({
+  definition,
+  onChange,
+  selectedId,
+  wiring,
+}: GraphEditorProps & {
+  /** Where an option is wired ("→ Recording"), shown next to it; none: nothing shown. */
+  wiring?: (optionId: string) => string;
+}) {
   const draft = useNodeDraft({ definition, selectedId, onChange });
   if (!draft) {
     return <p className="text-sm text-muted">Select a screen on the canvas to edit it.</p>;
@@ -164,9 +173,13 @@ export function ScreenInspector({ definition, onChange, selectedId }: GraphEdito
       ) : (
         // Keyed by screen, so fields holding half-typed values start fresh on another screen.
         <div key={draft.id} className="flex flex-col gap-5">
-          {slots.map((slot) => (
-            <SlotField key={slot.key} slot={slot} draft={draft} />
-          ))}
+          {slots.map((slot) =>
+            slot.kind === "options" ? (
+              <OptionsField key={slot.key} draft={draft} wiring={wiring} />
+            ) : (
+              <SlotField key={slot.key} slot={slot} draft={draft} />
+            ),
+          )}
           <OtherErrors
             errors={draft.errorsIn(
               "content",
@@ -186,7 +199,7 @@ export function ScreenInspector({ definition, onChange, selectedId }: GraphEdito
   );
 }
 
-/** One slot's field. Shared with the variants editor, which writes into a variant instead. */
+/** One slot's field. Shared with a variation's tab (screen-dialog.tsx), which writes into it. */
 export function SlotField({
   slot,
   draft,
@@ -415,7 +428,13 @@ function LineInput({
 /** Most options a question can have (StaticOptionsSchema). */
 const OPTIONS_MAX = 20;
 
-function OptionsField({ draft }: { draft: NodeDraft }) {
+function OptionsField({
+  draft,
+  wiring,
+}: {
+  draft: NodeDraft;
+  wiring?: ((optionId: string) => string) | undefined;
+}) {
   const id = useId();
   const list = slotOf(draft.node, "options");
   if (!Array.isArray(list)) {
@@ -458,6 +477,14 @@ function OptionsField({ draft }: { draft: NodeDraft }) {
                 draft.errorAt(`content.options.${i}.value`)
               }
             />
+            {wiring && (
+              <span
+                title={wiring(option.id)}
+                className="max-w-48 shrink-0 self-center truncate text-xs font-semibold text-muted"
+              >
+                {wiring(option.id)}
+              </span>
+            )}
             <IconButton
               icon="arrowUp"
               label={`Move “${option.label}” up`}

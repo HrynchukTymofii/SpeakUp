@@ -1,4 +1,5 @@
 import {
+  withDefaultVariants,
   DEFAULT_FUNNEL_DEFINITION,
   toV2,
   type FunnelDefinition,
@@ -639,6 +640,32 @@ describe("funnel editor: drafts and publishing", () => {
     const res = await publish(app, LOADED);
     expect(res.statusCode).toBe(200);
     expect(db.funnels[0]).toMatchObject({ definition: toV2(UP_TO_SIGN_UP), version: 4 });
+  });
+
+  it("publishes a draft whose variations are chosen by rule and have no default yet", async () => {
+    // Saved by the phase-3 editor: one variation with a rule, no default. The editor shows it
+    // with a default that changes nothing, so publishing must accept it the same way.
+    const draft = toV2(UP_TO_SIGN_UP);
+    const mic = draft.nodes.mic;
+    if (mic?.template !== "mic_permission") throw new Error("mic");
+    draft.nodes.mic = {
+      ...mic,
+      variants: [
+        {
+          id: "goal-set",
+          when: { answer: "goal", op: "answered" },
+          content: { heading: "One last thing" },
+        },
+      ],
+    };
+    const db = setup();
+    const main = db.funnels[0];
+    if (main) main.draftDefinition = draft;
+    const app = await buildTestServer({ db, env });
+    const res = await publish(app, LOADED);
+    expect(res.statusCode).toBe(200);
+    // Live with the default added: visitors whose rule doesn't match see the screen as before.
+    expect(db.funnels[0]?.definition).toEqual(withDefaultVariants(draft));
   });
 
   it("refuses to publish a graph with a path that skips sign-up", async () => {

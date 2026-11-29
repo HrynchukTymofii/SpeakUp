@@ -2,6 +2,7 @@ import {
   DEFAULT_FUNNEL_DEFINITION,
   FunnelDraftDefinitionV2Schema,
   FunnelStepIdSchema,
+  graphRuleIssues,
   toV2,
   type FunnelDefinitionV2,
   type FunnelNodeDef,
@@ -9,11 +10,18 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   addNode,
+  addUnion,
+  addUnionInput,
+  addVariant,
   applyPositions,
+  arrangeIfOverlapping,
   autoLayout,
+  canAddUnionInput,
   canConnect,
+  canConnectOption,
   COLUMN_GAP,
   connect,
+  connectOption,
   disconnect,
   duplicateNode,
   exitsOf,
@@ -21,12 +29,21 @@ import {
   groupNodeId,
   groupSummary,
   newNodeId,
+  optionHandleId,
+  parseHandle,
+  phonesOverlap,
   removeNode,
+  removeUnionInput,
+  removeVariant,
+  setDefaultVariant,
   splitGroupHandle,
   toFlow,
   ungroup,
+  unionInputHandleId,
   uniqueId,
   updateNode,
+  variantHandleId,
+  VARIANTS_MAX,
   withLayout,
 } from "./model";
 
@@ -151,7 +168,7 @@ describe("toFlow", () => {
       position: def.nodes.pain?.position,
       data: { isStart: true, exits: [{ id: "investors" }, { id: "interviews" }] },
     });
-    expect(nodes.find((n) => n.id === "pitch")?.data.isStart).toBe(false);
+    expect(nodes.find((n) => n.id === "pitch")?.data).toMatchObject({ isStart: false });
     expect(edges).toContainEqual(
       expect.objectContaining({
         id: "pain:investors",
@@ -166,6 +183,59 @@ describe("toFlow", () => {
 
   it("draws an empty funnel as nothing", () => {
     expect(toFlow(EMPTY)).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("phones never overlap", () => {
+  /** `branching()` as the old card editor saved it: one column, rows 200 px apart. */
+  function cardRows(): FunnelDefinitionV2 {
+    const def = branching();
+    Object.keys(def.nodes).forEach((id, i) => {
+      const node = def.nodes[id];
+      if (node) def.nodes[id] = { ...node, position: { x: 0, y: i * 200 } };
+    });
+    return def;
+  }
+
+  it("finds phones drawn on top of each other, counting a stack at its collapsed size", () => {
+    expect(phonesOverlap(cardRows())).toBe(true);
+    expect(phonesOverlap(autoLayout(branching()))).toBe(false);
+    // Side by side, just apart; a stack is wider by the phone drawn behind it, so it touches.
+    const pair: FunnelDefinitionV2 = {
+      version: 2,
+      start: "a",
+      nodes: {
+        a: { ...statement("A"), position: { x: 0, y: 0 } },
+        b: { ...statement("B"), position: { x: 180, y: 0 } },
+      },
+      edges: [],
+    };
+    expect(phonesOverlap(pair)).toBe(false);
+    const a = pair.nodes.a;
+    if (a?.template !== "statement") throw new Error("a");
+    pair.nodes.a = {
+      ...a,
+      variants: [
+        { id: "calm", content: { heading: "Calm" } },
+        { id: "base", default: true, content: {} },
+      ],
+    };
+    expect(phonesOverlap(pair)).toBe(true);
+  });
+
+  it("lays out again a draft whose phones overlap, and leaves any other as it is", () => {
+    const arranged = arrangeIfOverlapping(cardRows());
+    expect(phonesOverlap(arranged)).toBe(false);
+    expect(arranged).toEqual(autoLayout(cardRows()));
+    const fine = autoLayout(branching());
+    expect(arrangeIfOverlapping(fine)).toBe(fine);
+    // Not laid out yet (a v1 chain): the canvas's withLayout places it, nothing to fix.
+    const unplaced = branching();
+    expect(arrangeIfOverlapping(unplaced)).toBe(unplaced);
+  });
+
+  it("spaces rows for the tallest node, so a long screen never reaches the next", () => {
+    expect(phonesOverlap(autoLayout(toV2(DEFAULT_FUNNEL_DEFINITION)))).toBe(false);
   });
 });
 
@@ -306,6 +376,49 @@ describe("connecting exits", () => {
   });
 });
 
+describe("wiring one option", () => {
+  /** `branching()` with `pain` not routing yet: every answer continues to `pitch`. */
+  function oneWay(): FunnelDefinitionV2 {
+    const def = branching();
+    const pain = def.nodes.pain;
+    if (pain?.template !== "single_choice") throw new Error("pain");
+    const { routeByAnswer: _route, ...content } = pain.content;
+    void _route;
+    def.nodes.pain = { ...pain, content };
+    def.edges = [
+      { from: "pain", exit: "next", to: "pitch" },
+      ...def.edges.filter((e) => e.from !== "pain"),
+    ];
+    return def;
+  }
+
+  it("connects an option of a choice that routes by answer like its exit", () => {
+    const def = connectOption(branching(), "pain", "investors", "exercise");
+    expect(def.edges).toContainEqual({ from: "pain", exit: "investors", to: "exercise" });
+    expect(def.edges).toContainEqual({ from: "pain", exit: "interviews", to: "interview" });
+  });
+
+  it("turns routing on for a choice that didn't route, the other answers going where it led", () => {
+    const def = connectOption(oneWay(), "pain", "interviews", "interview");
+    const pain = def.nodes.pain;
+    expect(pain?.template === "single_choice" && pain.content.routeByAnswer).toBe(true);
+    expect(def.edges.filter((e) => e.from === "pain")).toEqual([
+      { from: "pain", exit: "investors", to: "pitch" },
+      { from: "pain", exit: "interviews", to: "interview" },
+    ]);
+    expect(valid(def)).toEqual([]);
+  });
+
+  it("refuses what an exit would refuse, options it doesn't have, and other screens", () => {
+    const def = oneWay();
+    expect(canConnectOption(def, "pain", "investors", "exercise")).toBe(true);
+    expect(canConnectOption(def, "pain", "investors", "pain")).toBe(false);
+    expect(canConnectOption(def, "pain", "nope", "exercise")).toBe(false);
+    expect(canConnectOption(def, "pitch", "investors", "exercise")).toBe(false);
+    expect(connectOption(def, "pain", "nope", "exercise")).toBe(def);
+  });
+});
+
 describe("groups", () => {
   it("groups screens in the definition, and ungroups them", () => {
     const { def, groupId } = group(branching(), ["pain", "pitch", "interview"]);
@@ -383,5 +496,309 @@ describe("groups", () => {
       "pitch:next",
       "interview:next",
     ]);
+  });
+});
+
+/**
+ * `branching` with variations on `pitch` and a multiple choice (`kinds`) after `pain`, so unions
+ * have two earlier questions to combine.
+ */
+function stacked(): FunnelDefinitionV2 {
+  const def = branching();
+  return {
+    ...def,
+    nodes: {
+      ...def.nodes,
+      kinds: {
+        template: "multi_choice",
+        content: {
+          heading: "Which ones?",
+          question: { key: "kinds" },
+          options: [
+            { id: "calls", value: "calls", label: "Calls" },
+            { id: "talks", value: "talks", label: "Talks" },
+          ],
+        },
+      },
+      pitch: {
+        template: "statement",
+        content: { heading: "Pitches", body: "Body", mascot: "happy" },
+        variants: [
+          { id: "calm", content: { heading: "Calm pitches" } },
+          { id: "base", default: true, content: {} },
+        ],
+      },
+    },
+    edges: [
+      ...def.edges.filter((e) => !(e.from === "pain" && e.exit === "investors")),
+      { from: "pain", exit: "investors", to: "kinds" },
+      { from: "kinds", exit: "next", to: "pitch", variant: "calm" },
+    ],
+  };
+}
+
+const variantsOn = (def: FunnelDefinitionV2, id: string) => {
+  const node = def.nodes[id];
+  return node && node.template !== "union" ? node.variants : undefined;
+};
+const allOfOf = (def: FunnelDefinitionV2, id: string) => {
+  const node = def.nodes[id];
+  return node?.template === "union" ? node.content.allOf : undefined;
+};
+const publishable = (def: FunnelDefinitionV2) => [...valid(def), ...graphRuleIssues(def)];
+
+describe("variations", () => {
+  it("is a valid fixture", () => {
+    expect(publishable(stacked())).toEqual([]);
+  });
+
+  it("adds a variation as a copy of the base copy; a screen without any gets a default first", () => {
+    const first = addVariant(branching(), "interview");
+    if (!first) throw new Error("not added");
+    expect(first.variantId).toBe("variation");
+    expect(variantsOn(first.def, "interview")).toEqual([
+      { id: "default", default: true, content: {} },
+      { id: "variation", content: { heading: "Interviews", body: "Body" } },
+    ]);
+    const second = addVariant(first.def, "interview", { heading: "Panels" });
+    expect(second?.variantId).toBe("variation-2");
+    expect(variantsOn(second?.def ?? EMPTY, "interview")?.at(-1)).toEqual({
+      id: "variation-2",
+      content: { heading: "Panels" },
+    });
+    expect(publishable(second?.def ?? EMPTY)).toEqual([]);
+  });
+
+  it("can't add a variation to a screen with no copy to change, a union or a full stack", () => {
+    expect(addVariant(branching(), "exercise")).toBeNull();
+    expect(addVariant(branching(), "gone")).toBeNull();
+    const { def } = addUnion(stacked(), [
+      { node: "pain", option: "investors" },
+      { node: "kinds", option: "calls" },
+    ]);
+    expect(addVariant(def, "union")).toBeNull();
+    let full: FunnelDefinitionV2 = stacked();
+    for (let i = 2; i < VARIANTS_MAX; i++) full = addVariant(full, "pitch")?.def ?? full;
+    expect(variantsOn(full, "pitch")).toHaveLength(VARIANTS_MAX);
+    expect(addVariant(full, "pitch")).toBeNull();
+  });
+
+  it("removes a variation; wires to it then lead to the screen itself", () => {
+    const def = removeVariant(stacked(), "pitch", "calm");
+    expect(variantsOn(def, "pitch")).toEqual([{ id: "base", default: true, content: {} }]);
+    expect(def.edges).toContainEqual({ from: "kinds", exit: "next", to: "pitch" });
+    expect(publishable(def)).toEqual([]);
+    // The last one gone: no variations at all.
+    expect(variantsOn(removeVariant(def, "pitch", "base"), "pitch")).toBeUndefined();
+  });
+
+  it("removing the default promotes the first one left: its copy becomes the base", () => {
+    const def = stacked();
+    const pitch = def.nodes.pitch;
+    if (pitch?.template !== "statement") throw new Error("fixture");
+    def.nodes.pitch = {
+      ...pitch,
+      variants: [
+        { id: "calm", when: { answer: "goal", op: "answered" }, content: { heading: "Calm" } },
+        { id: "base", default: true, content: {} },
+      ],
+    };
+    const removed = removeVariant(def, "pitch", "base");
+    // Promoted like setDefaultVariant: no rule, its copy in the base, nothing of its own.
+    expect(variantsOn(removed, "pitch")).toEqual([{ id: "calm", default: true, content: {} }]);
+    expect(removed.nodes.pitch?.content).toEqual({
+      heading: "Calm",
+      body: "Body",
+      mascot: "happy",
+    });
+    expect(publishable(removed)).toEqual([]);
+  });
+
+  it("sets the default: its copy becomes the base, and the old one keeps its look", () => {
+    const def = setDefaultVariant(stacked(), "pitch", "calm");
+    expect(variantsOn(def, "pitch")).toEqual([
+      { id: "calm", default: true, content: {} },
+      { id: "base", content: { heading: "Pitches", body: "Body", mascot: "happy" } },
+    ]);
+    // The base content is the default's look, so editing the screen edits what the default shows.
+    expect(def.nodes.pitch?.content).toEqual({
+      heading: "Calm pitches",
+      body: "Body",
+      mascot: "happy",
+    });
+    expect(publishable(def)).toEqual([]);
+    expect(setDefaultVariant(stacked(), "pitch", "gone")).toEqual(stacked());
+  });
+});
+
+describe("wires into variations", () => {
+  it("connects an exit to one variation of a screen, or to the screen itself", () => {
+    const def = connect(stacked(), "interview", "next", "pitch", "base");
+    expect(def.edges).toContainEqual({
+      from: "interview",
+      exit: "next",
+      to: "pitch",
+      variant: "base",
+    });
+    const plain = connect(def, "interview", "next", "pitch");
+    expect(plain.edges).toContainEqual({ from: "interview", exit: "next", to: "pitch" });
+    expect(plain.edges.filter((e) => e.from === "interview")).toHaveLength(1);
+  });
+
+  it("refuses a variation the screen doesn't have, and a screen's exit into a union", () => {
+    const { def } = addUnion(stacked(), [
+      { node: "pain", option: "investors" },
+      { node: "kinds", option: "calls" },
+    ]);
+    expect(canConnect(def, "interview", "next", "pitch", "gone")).toBe(false);
+    expect(canConnect(def, "interview", "next", "exercise", "calm")).toBe(false);
+    // A union is reached by condition wires from options, not by a screen's exit.
+    expect(canConnect(def, "interview", "next", "union")).toBe(false);
+    expect(canConnect(def, "union", "out", "pitch", "calm")).toBe(true);
+    expect(canConnect(def, "union", "out", "union")).toBe(false);
+  });
+});
+
+describe("unions", () => {
+  const inputs = [
+    { node: "pain", option: "investors" },
+    { node: "kinds", option: "calls" },
+  ];
+
+  it("adds a union of earlier options, wired to a variation", () => {
+    const { def, id } = addUnion(stacked(), inputs, {
+      to: { node: "pitch", variant: "calm" },
+      position: { x: 10.4, y: 20.6 },
+    });
+    expect(id).toBe("union");
+    expect(def.nodes.union).toEqual({
+      template: "union",
+      content: { allOf: inputs },
+      position: { x: 10, y: 21 },
+    });
+    expect(def.edges).toContainEqual({ from: "union", exit: "out", to: "pitch", variant: "calm" });
+    expect(publishable(def)).toEqual([]);
+    expect(addUnion(def, inputs).id).toBe("union-2");
+  });
+
+  it("adds and removes inputs, keeping two to six real options asked before the target", () => {
+    const { def } = addUnion(stacked(), inputs, { to: { node: "pitch", variant: "calm" } });
+    const talks = { node: "kinds", option: "talks" };
+    const more = addUnionInput(def, "union", talks);
+    expect(allOfOf(more, "union")).toEqual([...inputs, talks]);
+    // Already there, not an option, not a choice, or the target itself: refused.
+    expect(canAddUnionInput(more, "union", talks)).toBe(false);
+    expect(canAddUnionInput(def, "union", { node: "kinds", option: "nope" })).toBe(false);
+    expect(canAddUnionInput(def, "union", { node: "interview", option: "x" })).toBe(false);
+    expect(addUnionInput(def, "gone", talks)).toBe(def);
+    // Asked after the target: its answer isn't known when the target shows.
+    const late = addUnion(stacked(), inputs, { to: { node: "kinds" } }).def;
+    expect(canAddUnionInput(late, "union", { node: "pain", option: "interviews" })).toBe(true);
+    expect(canAddUnionInput(late, "union", talks)).toBe(false);
+
+    expect(allOfOf(removeUnionInput(more, "union", 0), "union")).toEqual([inputs[1], talks]);
+    // Two is the fewest: remove the union instead.
+    expect(removeUnionInput(def, "union", 0)).toBe(def);
+  });
+
+  it("drops inputs on a removed screen or option, and a union left with fewer than two", () => {
+    const three = addUnion(stacked(), [...inputs, { node: "kinds", option: "talks" }], {
+      to: { node: "pitch", variant: "calm" },
+    }).def;
+    const kinds = three.nodes.kinds;
+    if (kinds?.template !== "multi_choice") throw new Error("fixture");
+    const noCalls = updateNode(three, "kinds", {
+      ...kinds,
+      content: { ...kinds.content, options: kinds.content.options.slice(1) },
+    });
+    expect(allOfOf(noCalls, "union")).toEqual([inputs[0], { node: "kinds", option: "talks" }]);
+
+    const noKinds = removeNode(three, "kinds");
+    expect(noKinds.nodes.union).toBeUndefined();
+    expect(noKinds.edges.some((e) => e.from === "union")).toBe(false);
+    expect(valid(noKinds)).toEqual([]);
+  });
+});
+
+describe("toFlow: variations and unions", () => {
+  const flow = () => {
+    const { def } = addUnion(withLayout(stacked()), inputs(), {
+      to: { node: "pitch", variant: "base" },
+    });
+    return { def, ...toFlow(def) };
+  };
+  function inputs() {
+    return [
+      { node: "pain", option: "investors" },
+      { node: "kinds", option: "calls" },
+    ];
+  }
+
+  it("gives each variation of a screen its own target handle, the default marked", () => {
+    const pitch = flow().nodes.find((n) => n.id === "pitch");
+    expect(pitch?.type).toBe("screen");
+    expect(pitch?.data).toMatchObject({
+      variants: [
+        { id: "calm", handle: variantHandleId("calm"), isDefault: false },
+        { id: "base", handle: variantHandleId("base"), isDefault: true },
+      ],
+    });
+    // A choice screen has a handle per option, where condition wires start.
+    expect(flow().nodes.find((n) => n.id === "kinds")?.data).toMatchObject({
+      options: [
+        { id: "calls", label: "Calls", handle: optionHandleId("calls") },
+        { id: "talks", label: "Talks", handle: optionHandleId("talks") },
+      ],
+    });
+  });
+
+  it("ends a wire into a variation at that variation's handle", () => {
+    expect(flow().edges.find((e) => e.id === "kinds:next")).toMatchObject({
+      source: "kinds",
+      sourceHandle: "next",
+      target: "pitch",
+      targetHandle: variantHandleId("calm"),
+      data: { from: "kinds", exit: "next", variant: "calm" },
+    });
+    expect(flow().edges.find((e) => e.id === "pitch:next")?.targetHandle).toBeUndefined();
+  });
+
+  it("draws a union with its exit wire and a condition wire from each input option", () => {
+    const { nodes, edges } = flow();
+    expect(nodes.find((n) => n.id === "union")).toMatchObject({
+      type: "union",
+      data: {
+        inputs: [
+          { node: "pain", option: "investors", label: "Talking to investors", handle: "input:0" },
+          { node: "kinds", option: "calls", label: "Calls", handle: "input:1" },
+        ],
+      },
+    });
+    expect(edges.find((e) => e.id === "union:out")).toMatchObject({
+      source: "union",
+      sourceHandle: "out",
+      target: "pitch",
+      targetHandle: variantHandleId("base"),
+    });
+    const conditions = edges.filter((e) => e.data?.condition);
+    expect(conditions).toEqual([
+      expect.objectContaining({
+        source: "pain",
+        sourceHandle: optionHandleId("investors"),
+        target: "union",
+        targetHandle: unionInputHandleId(0),
+        data: expect.objectContaining({ condition: { union: "union", input: 0 } }),
+      }),
+      expect.objectContaining({
+        source: "kinds",
+        sourceHandle: optionHandleId("calls"),
+        target: "union",
+        targetHandle: unionInputHandleId(1),
+      }),
+    ]);
+    expect(parseHandle(unionInputHandleId(1))).toEqual({ kind: "input", index: 1 });
+    expect(parseHandle(variantHandleId("calm"))).toEqual({ kind: "variant", variantId: "calm" });
+    expect(parseHandle(optionHandleId("calls"))).toEqual({ kind: "option", optionId: "calls" });
+    expect(parseHandle("next")).toBeNull();
   });
 });

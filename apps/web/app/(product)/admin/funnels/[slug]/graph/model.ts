@@ -1,13 +1,23 @@
 import {
   ELSE_EXIT,
+  FUNNEL_TEMPLATES,
   funnelQuestions,
+  isUnionNode,
   NEXT_EXIT,
   nodeExits,
+  UNION_EXIT,
+  UNION_INPUTS_MAX,
+  UNION_INPUTS_MIN,
   type FunnelDefinitionV2,
   type FunnelEdge,
   type FunnelNodeDef,
+  type FunnelScreenNodeDef,
+  type FunnelUnionInput,
+  type FunnelUnionNodeDef,
+  type FunnelVariantDef,
 } from "@speakup/shared";
 import type { Edge, Node, XYPosition } from "@xyflow/react";
+import { THUMB_HEIGHT, THUMB_WIDTH } from "./thumb-size";
 
 /**
  * The graph editor's model (funnel builder phase 4): pure functions over a v2 definition, so the
@@ -16,6 +26,10 @@ import type { Edge, Node, XYPosition } from "@xyflow/react";
  * returns a new definition. Nothing here checks the graph rules: the shared schema does, on the
  * same definition the API will see. `canConnect` only refuses connections that could never be
  * valid, so the canvas doesn't offer them.
+ *
+ * Two kinds of wire: navigation (an exit to the screen it leads to, or to one of its variations)
+ * and condition wires (an option of an earlier choice into a union's input: the union's `allOf`,
+ * not an edge). A union's own exit is a navigation wire to the variation it picks.
  */
 
 // ---------- Ids ----------
@@ -67,6 +81,7 @@ export function exitsOf(node: FunnelNodeDef): ExitInfo[] {
   }
   const rules = node.template === "multi_choice" ? (node.content.route?.rules ?? []) : [];
   return nodeExits(node).map((id) => {
+    if (isUnionNode(node)) return { id, label: "Then show" };
     if (id === NEXT_EXIT) return { id, label: "Continue" };
     if (id === ELSE_EXIT) return { id, label: "Else" };
     const rule = rules.find((r) => r.exit === id);
@@ -202,11 +217,34 @@ export function splitGroupHandle(handle: string): { from: string; exit: string }
 /** A problem on a node or an edge (the canvas fills these in from validation.ts). */
 export type FlowProblem = { blocks: "save" | "publish" | null; message: string };
 
+/** One variation of a screen on the canvas: a wire may end at its own target handle. */
+export type VariantInfo = { id: string; isDefault: boolean; handle: string };
+/** One option of a choice: a condition wire into a union starts at its handle. */
+export type OptionInfo = { id: string; label: string; handle: string };
+
 export type ScreenNodeData = {
-  node: FunnelNodeDef;
+  node: FunnelScreenNodeDef;
   exits: ExitInfo[];
+  /** In stack order; empty for a screen without variations. */
+  variants: VariantInfo[];
+  /** A single or multiple choice's options (none for other screens, or provider options). */
+  options: OptionInfo[];
   isStart: boolean;
   /** The group the screen is in, when it's in one (drawn expanded). */
+  groupId: string | undefined;
+  problems?: readonly FlowProblem[];
+};
+/** One input of a union: an option of an earlier screen, and the handle its wire ends at. */
+export type UnionInputInfo = FunnelUnionInput & {
+  label: string;
+  handle: string;
+  /** The title of the screen the option is on (the canvas fills this in). */
+  screen?: string;
+};
+export type UnionNodeData = {
+  node: FunnelUnionNodeDef;
+  inputs: UnionInputInfo[];
+  exits: ExitInfo[];
   groupId: string | undefined;
   problems?: readonly FlowProblem[];
 };
@@ -225,11 +263,18 @@ export type GroupNodeData = {
 };
 export type ScreenFlowNode = Node<ScreenNodeData, "screen">;
 export type GroupFlowNode = Node<GroupNodeData, "branchGroup">;
-export type FunnelFlowNode = ScreenFlowNode | GroupFlowNode;
-/** `data` names the definition's edge, whatever the edge is drawn between. */
+export type UnionFlowNode = Node<UnionNodeData, "union">;
+export type FunnelFlowNode = ScreenFlowNode | GroupFlowNode | UnionFlowNode;
+/**
+ * `data` names the definition's edge, whatever the edge is drawn between, and the variation it
+ * shows. A condition wire (`condition` set: draw it dashed) is input `input` of union `union`
+ * instead; its `from` is the union and its `exit` the input's handle, so it names no edge.
+ */
 export type FunnelFlowEdge = Edge<{
   from: string;
   exit: string;
+  variant?: string;
+  condition?: { union: string; input: number };
   problems?: readonly FlowProblem[];
 }>;
 
@@ -264,12 +309,7 @@ export function toFlow(
   for (const [id, node] of Object.entries(def.nodes)) {
     const group = hiddenIn(id);
     if (group === undefined) {
-      nodes.push({
-        id,
-        type: "screen",
-        position: node.position ?? ORIGIN,
-        data: { node, exits: exitsOf(node), isStart: id === def.start, groupId: node.group },
-      });
+      nodes.push(flowNode(def, id, node));
       continue;
     }
     if (drawnGroups.has(group)) continue;
@@ -295,19 +335,94 @@ export function toFlow(
   }
 
   const flowEdges: FunnelFlowEdge[] = [];
-  for (const { from, exit, to } of edges) {
+  for (const { from, exit, to, variant } of edges) {
     const fromGroup = hiddenIn(from);
     const toGroup = hiddenIn(to);
     if (fromGroup !== undefined && fromGroup === toGroup) continue;
+    // Into the variation's own handle, while the screen is drawn and still has it.
+    const intoVariant =
+      variant !== undefined &&
+      toGroup === undefined &&
+      variantsOf(nodeAt(def, to)).some((v) => v.id === variant);
     flowEdges.push({
       id: `${from}:${exit}`,
       source: fromGroup === undefined ? from : groupNodeId(fromGroup),
       sourceHandle: fromGroup === undefined ? exit : `${from}:${exit}`,
       target: toGroup === undefined ? to : groupNodeId(toGroup),
-      data: { from, exit },
+      ...(intoVariant ? { targetHandle: variantHandleId(variant) } : {}),
+      data: { from, exit, ...(variant === undefined ? {} : { variant }) },
+    });
+  }
+
+  // Condition wires: each union input, from its option's handle (or the collapsed group the
+  // option's screen is in) to the input's handle on the union.
+  for (const [id, node] of Object.entries(def.nodes)) {
+    if (!isUnionNode(node)) continue;
+    const unionGroup = hiddenIn(id);
+    node.content.allOf.forEach(({ node: source, option }, input) => {
+      const sourceNode = nodeAt(def, source);
+      if (!sourceNode || !optionIdsOf(sourceNode).includes(option)) return;
+      const sourceGroup = hiddenIn(source);
+      if (sourceGroup !== undefined && sourceGroup === unionGroup) return;
+      flowEdges.push({
+        id: `condition:${id}:${input}`,
+        source: sourceGroup === undefined ? source : groupNodeId(sourceGroup),
+        ...(sourceGroup === undefined ? { sourceHandle: optionHandleId(option) } : {}),
+        target: unionGroup === undefined ? id : groupNodeId(unionGroup),
+        ...(unionGroup === undefined ? { targetHandle: unionInputHandleId(input) } : {}),
+        data: { from: id, exit: unionInputHandleId(input), condition: { union: id, input } },
+      });
     });
   }
   return { nodes, edges: flowEdges };
+}
+
+/** The canvas node for a screen or a union drawn on its own. */
+function flowNode(def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): FunnelFlowNode {
+  const position = node.position ?? ORIGIN;
+  if (isUnionNode(node)) {
+    const inputs = node.content.allOf.map((input, i) => ({
+      ...input,
+      label:
+        optionsOf(nodeAt(def, input.node)).find((o) => o.id === input.option)?.label ??
+        input.option,
+      handle: unionInputHandleId(i),
+    }));
+    const data = { node, inputs, exits: exitsOf(node), groupId: node.group };
+    return { id, type: "union", position, data };
+  }
+  const variants = (node.variants ?? []).map((v) => ({
+    id: v.id,
+    isDefault: v.default === true,
+    handle: variantHandleId(v.id),
+  }));
+  const options = optionsOf(node).map(({ id: option, label }) => ({
+    id: option,
+    label,
+    handle: optionHandleId(option),
+  }));
+  return {
+    id,
+    type: "screen",
+    position,
+    data: {
+      node,
+      exits: exitsOf(node),
+      variants,
+      options,
+      isStart: id === def.start,
+      groupId: node.group,
+    },
+  };
+}
+
+/** A single or multiple choice's own options (a provider's aren't known here). */
+function optionsOf(node: FunnelNodeDef | undefined): readonly { id: string; label: string }[] {
+  if (node?.template === "multi_choice") return node.content.options;
+  if (node?.template === "single_choice" && Array.isArray(node.content.options)) {
+    return node.content.options;
+  }
+  return [];
 }
 
 // ---------- Positions ----------
@@ -349,9 +464,79 @@ export function applyPositions(
 
 // ---------- Layout ----------
 
-/** Distance between columns (one step along a path) and between rows (branches), in px. */
+/**
+ * Distance between columns (one step along a path) and between rows (branches), in px: room for
+ * a screen drawn as a phone (graph/screen-thumb.tsx) and its caption.
+ */
 export const COLUMN_GAP = 320;
-export const ROW_GAP = 200;
+export const ROW_GAP = 480;
+
+/*
+ * A node's footprint on the board, as funnel-canvas.tsx draws it: the caption, the phone (a stack
+ * collapsed: the phones behind it offset down and right, and its "N variations" row), the exits
+ * listed under it and a group's Collapse row; a union's card. Approximate, a little generous.
+ */
+const CAPTION = 30;
+const STACK_OFFSET = 8;
+const STACK_ROW = 32;
+const EXIT_ROW = 28;
+const GROUP_ROW = 56;
+const UNION_WIDTH = 192;
+
+/** How much room a node takes on the board, from its top-left `position`. */
+export function footprint(node: FunnelNodeDef): { width: number; height: number } {
+  if (isUnionNode(node)) {
+    return { width: UNION_WIDTH, height: 110 + node.content.allOf.length * 48 };
+  }
+  const variants = node.variants?.length ?? 0;
+  const behind = variants > 0 ? Math.min(variants - 1, 2) * STACK_OFFSET : 0;
+  const options = new Set(optionsOf(node).map((o) => o.id));
+  const listed = nodeExits(node).filter((exit) => exit !== NEXT_EXIT && !options.has(exit));
+  return {
+    width: THUMB_WIDTH + behind,
+    height:
+      CAPTION +
+      (variants > 0 ? STACK_ROW : 0) +
+      THUMB_HEIGHT +
+      behind +
+      listed.length * EXIT_ROW +
+      (node.group ? GROUP_ROW : 0),
+  };
+}
+
+/**
+ * Whether two placed nodes are drawn on top of each other (a draft laid out by the old card
+ * editor, its rows 200 px apart). Nodes without a position aren't counted: `withLayout` places
+ * those below the others.
+ */
+export function phonesOverlap(def: FunnelDefinitionV2): boolean {
+  const boxes = Object.values(def.nodes).flatMap((node) =>
+    node.position ? [{ ...node.position, ...footprint(node) }] : [],
+  );
+  return boxes.some((a, i) =>
+    boxes
+      .slice(i + 1)
+      .some(
+        (b) =>
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height,
+      ),
+  );
+}
+
+/**
+ * The draft laid out again (`autoLayout`) when its phones overlap, else as it is (the same
+ * object). The editor runs it when a draft opens, like `withDefaultVariants`, so it isn't an
+ * unsaved change until the admin edits something.
+ */
+export function arrangeIfOverlapping(def: FunnelDefinitionV2): FunnelDefinitionV2 {
+  return phonesOverlap(def) ? autoLayout(def) : def;
+}
+
+/** Space left between two nodes in a column, below the taller one's footprint. */
+const ROW_MARGIN = 40;
 
 /**
  * A layered layout: each screen one column right of the furthest screen leading to it (so a
@@ -395,6 +580,14 @@ function layeredPositions(def: FunnelDefinitionV2): Map<string, XYPosition> {
     columns.set(at, [...(columns.get(at) ?? []), id]);
   }
   const order = new Map(ids.map((id, i) => [id, i]));
+  // Rows at least ROW_GAP apart, more when some node is taller than that (a long rule list).
+  const rowGap = Math.max(
+    ROW_GAP,
+    ...ids.map((id) => {
+      const node = def.nodes[id];
+      return node ? footprint(node).height + ROW_MARGIN : 0;
+    }),
+  );
   const row = new Map<string, number>();
   const positions = new Map<string, XYPosition>();
   for (const at of [...columns.keys()].sort((a, b) => a - b)) {
@@ -414,7 +607,7 @@ function layeredPositions(def: FunnelDefinitionV2): Map<string, XYPosition> {
     sorted.forEach((id, i) => {
       const r = i - (sorted.length - 1) / 2;
       row.set(id, r);
-      positions.set(id, { x: at * COLUMN_GAP, y: r * ROW_GAP });
+      positions.set(id, { x: at * COLUMN_GAP, y: r * rowGap });
     });
   }
   return positions;
@@ -539,7 +732,7 @@ export function removeNode(def: FunnelDefinitionV2, id: string): FunnelDefinitio
     const next = def.edges.filter((edge) => edge.from === id).map((edge) => edge.to);
     start = next.find(unreached) ?? ids.find(unreached) ?? ids[0] ?? "";
   }
-  return { ...def, start, nodes, edges };
+  return tidy({ ...def, start, nodes, edges });
 }
 
 /** Where a copy goes: just below and right of the original, so both stay visible. */
@@ -585,7 +778,8 @@ export function duplicateNode(
 
 /**
  * Replaces a screen (after an edit in the inspector). Edges from exits it no longer has (an
- * option removed, routing switched off) are dropped, so the draft never points at missing exits.
+ * option removed, routing switched off) are dropped, so the draft never points at missing exits;
+ * so are wires' variations and union inputs it no longer has (`tidy`).
  */
 export function updateNode(
   def: FunnelDefinitionV2,
@@ -594,11 +788,11 @@ export function updateNode(
 ): FunnelDefinitionV2 {
   if (!hasNode(def, id)) return def;
   const exits = new Set(nodeExits(node));
-  return {
+  return tidy({
     ...def,
     nodes: { ...def.nodes, [id]: node },
     edges: def.edges.filter((edge) => edge.from !== id || exits.has(edge.exit)),
-  };
+  });
 }
 
 /** Can `to` be reached from `from` along edges? */
@@ -615,31 +809,93 @@ function reaches(def: FunnelDefinitionV2, from: string, to: string): boolean {
 }
 
 /**
- * Whether the canvas may connect exit `exit` of `from` to `to`: both screens exist, `from` has
- * that exit, and it wouldn't point at itself or close a loop (a funnel only goes forward).
+ * Whether the canvas may connect exit `exit` of `from` (a screen, or a union's exit) to screen `to`,
+ * or to its variation `variant`: both exist, `from` has that exit, `to` is a screen (a union is
+ * reached by condition wires), and it wouldn't point at itself or close a loop (a funnel only goes
+ * forward).
  */
 export function canConnect(
   def: FunnelDefinitionV2,
   from: string,
   exit: string,
   to: string,
+  variant?: string,
 ): boolean {
   const source = nodeAt(def, from);
-  if (!source || !hasNode(def, to) || from === to) return false;
+  const target = screenAt(def, to);
+  if (!source || !target || from === to) return false;
   if (!nodeExits(source).includes(exit)) return false;
+  if (variant !== undefined && !variantsOf(target).some((v) => v.id === variant)) return false;
   return !reaches(def, to, from);
 }
 
-/** Exit `exit` of `from` now leads to `to`, replacing where it led before (if `canConnect`). */
+/**
+ * Exit `exit` of `from` now leads to `to` (to its variation `variant`, if given), replacing where
+ * it led before (if `canConnect`).
+ */
 export function connect(
   def: FunnelDefinitionV2,
   from: string,
   exit: string,
   to: string,
+  variant?: string,
 ): FunnelDefinitionV2 {
-  if (!canConnect(def, from, exit, to)) return def;
+  if (!canConnect(def, from, exit, to, variant)) return def;
   const edges = def.edges.filter((edge) => edge.from !== from || edge.exit !== exit);
-  return { ...def, edges: [...edges, { from, exit, to }] };
+  const edge: FunnelEdge = variant === undefined ? { from, exit, to } : { from, exit, to, variant };
+  return { ...def, edges: [...edges, edge] };
+}
+
+/**
+ * The single choice `id` routing by answer: each option is then its own exit, leading where the
+ * screen's Continue led (so nobody's path is cut). Unchanged for anything else.
+ */
+function routedByAnswer(def: FunnelDefinitionV2, id: string): FunnelDefinitionV2 {
+  const node = screenAt(def, id);
+  if (node?.template !== "single_choice" || node.content.routeByAnswer) return def;
+  const { options } = node.content;
+  if (!Array.isArray(options)) return def;
+  const next = def.edges.find((edge) => edge.from === id && edge.exit === NEXT_EXIT);
+  const routed: FunnelDefinitionV2 = {
+    ...setNode(def, id, { ...node, content: { ...node.content, routeByAnswer: true } }),
+    edges: def.edges.filter((edge) => edge.from !== id || edge.exit !== NEXT_EXIT),
+  };
+  if (!next) return routed;
+  return options.reduce((d, option) => connect(d, id, option.id, next.to, next.variant), routed);
+}
+
+/**
+ * Whether option `optionId` of `from` may lead to `to` (its variation `variant`, if given): `from`
+ * is a single choice with that option of its own, and the wire passes `canConnect` once each
+ * option is an exit (`connectOption` switches routing by answer on).
+ */
+export function canConnectOption(
+  def: FunnelDefinitionV2,
+  from: string,
+  optionId: string,
+  to: string,
+  variant?: string,
+): boolean {
+  const node = screenAt(def, from);
+  if (node?.template !== "single_choice") return false;
+  if (!optionsOf(node).some((option) => option.id === optionId)) return false;
+  return canConnect(routedByAnswer(def, from), from, optionId, to, variant);
+}
+
+/**
+ * Option `optionId` of single choice `from` now leads to `to` (to its variation `variant`, if
+ * given). A choice that didn't route by answer starts to (`routedByAnswer`), so on the board any
+ * answer can be wired anywhere.
+ */
+export function connectOption(
+  def: FunnelDefinitionV2,
+  from: string,
+  optionId: string,
+  to: string,
+  variant?: string,
+): FunnelDefinitionV2 {
+  if (!canConnectOption(def, from, optionId, to, variant)) return def;
+  return connect(routedByAnswer(def, from), from, optionId, to, variant);
 }
 
 /** Exit `exit` of `from` leads nowhere now: the funnel ends there until it's connected again. */
@@ -649,4 +905,284 @@ export function disconnect(
   exit: string,
 ): FunnelDefinitionV2 {
   return { ...def, edges: def.edges.filter((edge) => edge.from !== from || edge.exit !== exit) };
+}
+
+// ---------- Variations ----------
+
+/** Most variations one screen has (the node schema's limit). */
+export const VARIANTS_MAX = 10;
+
+const VARIANT_HANDLE = "variant:";
+const OPTION_HANDLE = "option:";
+const INPUT_HANDLE = "input:";
+
+/** The target handle a wire into one variation of a screen ends at. */
+export const variantHandleId = (variantId: string) => `${VARIANT_HANDLE}${variantId}`;
+/** The source handle on a choice screen that a condition wire from one option starts at. */
+export const optionHandleId = (optionId: string) => `${OPTION_HANDLE}${optionId}`;
+/** The target handle a condition wire into input `index` of a union ends at. */
+export const unionInputHandleId = (index: number) => `${INPUT_HANDLE}${index}`;
+
+/**
+ * What a handle id names: a variation (`variant:<id>`), an option (`option:<id>`), a union's input
+ * (`input:<index>`), or null for anything else (an exit, a screen's own target).
+ */
+export function parseHandle(
+  handle: string | null | undefined,
+):
+  | { kind: "variant"; variantId: string }
+  | { kind: "option"; optionId: string }
+  | { kind: "input"; index: number }
+  | null {
+  if (!handle) return null;
+  const rest = (prefix: string) => (handle.startsWith(prefix) ? handle.slice(prefix.length) : "");
+  if (rest(VARIANT_HANDLE)) return { kind: "variant", variantId: rest(VARIANT_HANDLE) };
+  if (rest(OPTION_HANDLE)) return { kind: "option", optionId: rest(OPTION_HANDLE) };
+  const index = Number(rest(INPUT_HANDLE) || Number.NaN);
+  return Number.isInteger(index) && index >= 0 ? { kind: "input", index } : null;
+}
+
+const screenAt = (def: FunnelDefinitionV2, id: string): FunnelScreenNodeDef | undefined => {
+  const node = nodeAt(def, id);
+  return node && !isUnionNode(node) ? node : undefined;
+};
+const variantsOf = (node: FunnelNodeDef | undefined): readonly FunnelVariantDef[] =>
+  node && !isUnionNode(node) ? (node.variants ?? []) : [];
+
+/** The screen with `variants` in place of its own (none: no `variants` at all). */
+function withVariants(
+  node: FunnelScreenNodeDef,
+  variants: readonly FunnelVariantDef[],
+): FunnelScreenNodeDef {
+  const { variants: _old, ...rest } = node;
+  void _old;
+  // A variation holds slots of its own template (the schema checks); TypeScript can't pair them
+  // through the template union.
+  return (variants.length > 0 ? { ...rest, variants } : rest) as FunnelScreenNodeDef;
+}
+
+/** The slots a variation of this screen may change that its base content fills. */
+function baseSlots(node: FunnelScreenNodeDef): Record<string, unknown> {
+  const slots = Object.keys(FUNNEL_TEMPLATES[node.template].slotsSchema.shape);
+  const content: Record<string, unknown> = node.content;
+  return Object.fromEntries(
+    slots.flatMap((slot) => (content[slot] === undefined ? [] : [[slot, content[slot]]])),
+  );
+}
+
+const setNode = (def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): FunnelDefinitionV2 => ({
+  ...def,
+  nodes: { ...def.nodes, [id]: node },
+});
+
+/**
+ * Adds a variation to a screen, last in its stack, and returns its id. It starts as `content`, or
+ * as a copy of the base content's copy and look slots. A screen without variations gets a default
+ * first (`default`, changing nothing: the base content as it is), so it keeps showing what it did.
+ * Null when the screen can't have one: unknown, a union, no slot its base content fills, or full.
+ */
+export function addVariant(
+  def: FunnelDefinitionV2,
+  nodeId: string,
+  content?: Record<string, unknown>,
+): { def: FunnelDefinitionV2; variantId: string } | null {
+  const node = screenAt(def, nodeId);
+  if (!node) return null;
+  const start = content ?? baseSlots(node);
+  if (Object.keys(start).length === 0) return null;
+  const existing = node.variants ?? [];
+  const stack: FunnelVariantDef[] =
+    existing.length > 0 ? [...existing] : [{ id: "default", default: true, content: {} }];
+  if (stack.length >= VARIANTS_MAX) return null;
+  const variantId = uniqueId(new Set(stack.map((v) => v.id)), "variation");
+  // Slots of this screen's template (baseSlots, or the caller's): see withVariants.
+  stack.push({ id: variantId, content: start } as FunnelVariantDef);
+  return { def: setNode(def, nodeId, withVariants(node, stack)), variantId };
+}
+
+/**
+ * Removes a variation. Wires that showed it now lead to the screen itself (`pickVariant` decides
+ * there). When it was the default, the first one left is promoted as `setDefaultVariant` does
+ * it (its copy becomes the base content); when it was the last,
+ * the screen has no variations again.
+ */
+export function removeVariant(
+  def: FunnelDefinitionV2,
+  nodeId: string,
+  variantId: string,
+): FunnelDefinitionV2 {
+  const node = screenAt(def, nodeId);
+  const gone = node?.variants?.find((v) => v.id === variantId);
+  if (!node || !gone) return def;
+  const left = withVariants(
+    node,
+    (node.variants ?? []).filter((v) => v.id !== variantId),
+  );
+  const first = left.variants?.[0];
+  // The first one left is promoted the way setDefaultVariant does it.
+  const next = gone.default && first ? promoted(left, first.id) : left;
+  return tidy(setNode(def, nodeId, next));
+}
+
+/** The variation without its phase-3 rule: a default has none. */
+function withoutRule(variant: FunnelVariantDef): FunnelVariantDef {
+  const { when: _when, ...rest } = variant;
+  void _when;
+  return rest;
+}
+
+/**
+ * Makes `variantId` the screen's default: what visitors see when no wire, union or rule picks
+ * another. The base content is always the default's look, so the new default's copy moves into
+ * the base content and its own becomes `{}` (editing the screen then edits what it shows); it
+ * loses any phase-3 rule. The old default keeps its look: the old base content's slots, with its
+ * own copy over them, become its content.
+ */
+export function setDefaultVariant(
+  def: FunnelDefinitionV2,
+  nodeId: string,
+  variantId: string,
+): FunnelDefinitionV2 {
+  const node = screenAt(def, nodeId);
+  if (!node?.variants?.some((v) => v.id === variantId)) return def;
+  return setNode(def, nodeId, promoted(node, variantId));
+}
+
+/**
+ * The screen with `variantId` as its default (see setDefaultVariant): its copy merged into the
+ * base content and its own `{}`, without a rule; the old default, if any, keeps its look.
+ */
+function promoted(node: FunnelScreenNodeDef, variantId: string): FunnelScreenNodeDef {
+  const chosen = node.variants?.find((v) => v.id === variantId);
+  if (!chosen) return node;
+  const oldBase = baseSlots(node);
+  const stack = (node.variants ?? []).map((v): FunnelVariantDef => {
+    if (v.id === variantId) return { ...withoutRule(v), default: true, content: {} };
+    if (!v.default) return v;
+    const { default: _default, ...rest } = v;
+    void _default;
+    // What it showed: the old base with its own copy over it (the base is about to change).
+    return { ...rest, content: { ...oldBase, ...v.content } } as FunnelVariantDef;
+  });
+  // A variation holds slots of its own template (the schema checks): see withVariants.
+  const content = { ...node.content, ...(chosen.content as Record<string, unknown>) };
+  return withVariants({ ...node, content } as FunnelScreenNodeDef, stack);
+}
+
+// ---------- Unions ----------
+
+/** May `input` be added to union `unionId`? See canAddUnionInput. */
+function refusesInput(def: FunnelDefinitionV2, unionId: string, input: FunnelUnionInput): boolean {
+  const union = nodeAt(def, unionId);
+  if (!union || !isUnionNode(union)) return true;
+  const { allOf } = union.content;
+  if (allOf.length >= UNION_INPUTS_MAX) return true;
+  if (allOf.some((i) => i.node === input.node && i.option === input.option)) return true;
+  const source = nodeAt(def, input.node);
+  if (!source || !optionIdsOf(source).includes(input.option)) return true;
+  // Its answer must be known when the union's target shows: not the target, nor after it.
+  const target = def.edges.find((e) => e.from === unionId && e.exit === UNION_EXIT)?.to;
+  return target !== undefined && (target === input.node || reaches(def, target, input.node));
+}
+
+/** The option ids a union can name on a node: a single or multiple choice's own options. */
+const optionIdsOf = (node: FunnelNodeDef) => optionsOf(node).map((o) => o.id);
+
+/**
+ * Whether option `input.option` of screen `input.node` may become an input of the union: both
+ * exist, it's an option of a single or multiple choice, the union has room and doesn't have it
+ * yet, and it isn't asked on or after the union's target (its answer couldn't be known there).
+ */
+export function canAddUnionInput(
+  def: FunnelDefinitionV2,
+  unionId: string,
+  input: FunnelUnionInput,
+): boolean {
+  return !refusesInput(def, unionId, input);
+}
+
+/**
+ * Adds a union of `allOf` (two to six options of earlier screens) and returns its id. With `to`,
+ * its exit leads there (and to `to.variant` of it). It goes at `position`, or is left for
+ * `withLayout`.
+ */
+export function addUnion(
+  def: FunnelDefinitionV2,
+  allOf: readonly FunnelUnionInput[],
+  options: { to?: { node: string; variant?: string }; position?: XYPosition } = {},
+): { def: FunnelDefinitionV2; id: string } {
+  const id = uniqueId(new Set(Object.keys(def.nodes)), "union");
+  const union: FunnelUnionNodeDef = {
+    template: "union",
+    content: { allOf: [...allOf] },
+    ...(options.position ? { position: round(options.position) } : {}),
+  };
+  const added = setNode(def, id, union);
+  const { to } = options;
+  return { id, def: to ? connect(added, id, UNION_EXIT, to.node, to.variant) : added };
+}
+
+/** Adds an input to a union (if `canAddUnionInput`). */
+export function addUnionInput(
+  def: FunnelDefinitionV2,
+  unionId: string,
+  input: FunnelUnionInput,
+): FunnelDefinitionV2 {
+  const union = nodeAt(def, unionId);
+  if (!union || !isUnionNode(union) || refusesInput(def, unionId, input)) return def;
+  const allOf = [...union.content.allOf, { node: input.node, option: input.option }];
+  return setNode(def, unionId, { ...union, content: { allOf } });
+}
+
+/**
+ * Removes input `index` of a union. A union keeps two at least (remove the union instead), so
+ * then nothing changes.
+ */
+export function removeUnionInput(
+  def: FunnelDefinitionV2,
+  unionId: string,
+  index: number,
+): FunnelDefinitionV2 {
+  const union = nodeAt(def, unionId);
+  if (!union || !isUnionNode(union)) return def;
+  const { allOf } = union.content;
+  if (index < 0 || index >= allOf.length || allOf.length <= UNION_INPUTS_MIN) return def;
+  return setNode(def, unionId, {
+    ...union,
+    content: { allOf: allOf.filter((_, i) => i !== index) },
+  });
+}
+
+/**
+ * The definition with what an edit left pointing at nothing cleaned up: a wire's variation the
+ * target no longer has (the wire leads to the screen itself), and union inputs on a screen or
+ * option that's gone. A union left with fewer than two inputs is removed with its edges: the
+ * schema refuses it, so the draft couldn't be saved.
+ */
+function tidy(def: FunnelDefinitionV2): FunnelDefinitionV2 {
+  const nodes = { ...def.nodes };
+  const removed = new Set<string>();
+  for (const [id, node] of Object.entries(nodes)) {
+    if (!isUnionNode(node)) continue;
+    const allOf = node.content.allOf.filter((input) => {
+      const source = nodeAt(def, input.node);
+      return source !== undefined && optionIdsOf(source).includes(input.option);
+    });
+    if (allOf.length === node.content.allOf.length) continue;
+    if (allOf.length < UNION_INPUTS_MIN) {
+      delete nodes[id];
+      removed.add(id);
+    } else {
+      nodes[id] = { ...node, content: { allOf } };
+    }
+  }
+  const edges = def.edges.flatMap((edge): FunnelEdge[] => {
+    if (removed.has(edge.from) || removed.has(edge.to)) return [];
+    if (edge.variant === undefined) return [edge];
+    if (variantsOf(nodes[edge.to]).some((v) => v.id === edge.variant)) return [edge];
+    const { variant: _variant, ...wire } = edge;
+    void _variant;
+    return [wire];
+  });
+  return { ...def, nodes, edges };
 }

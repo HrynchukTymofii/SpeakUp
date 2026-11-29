@@ -67,9 +67,11 @@ state is kept in the browser so a reload resumes where the visitor left off. The
 Each screen is a template (question, multiple choice, slider, statement, video, plan loader, and
 the fixed microphone, recording, sign-up, results, plan and paywall screens) filled with content:
 its heading and copy, an optional mascot mood or image, its options and button label. The look
-comes from the template, so every funnel stays on the design system. A screen can have **content
-variants**: other copy for visitors whose earlier answers match a rule (for example a different
-heading for people who want to pitch). A multiple-choice screen either just continues, or **routes
+comes from the template, so every funnel stays on the design system. A screen can have **variations**:
+other copy for some visitors (for example a different heading for people who want to pitch). A
+visitor sees the variation the option they picked is wired to, else the one a **union** of options
+they all picked earlier points at (the union with the most options wins), else one whose rule their
+answers match, else the screen's default. A multiple-choice screen either just continues, or **routes
 by the pick** (the first rule naming any picked option decides the next screen, otherwise "else").
 `/start` always renders that bundled definition. `/f/<slug>` renders the live `Funnel` row with
 that slug from the database (seeded: `main`); `/f/main` falls back to the bundled copy when the API
@@ -315,25 +317,49 @@ paywall); their content, their questions and where each answer leads are data th
 A funnel stored as a v1 list (from before graphs) opens as the chain it plays as and is saved as
 a graph.
 
-- **Layout.** The editor fills the window below the admin header and the page doesn't scroll. On
-  top: "All funnels", the funnel's name, its address, status and the version visitors see, and the
-  actions (**Try it**, **Add screens**, **Versions**, **Undo unsaved changes** / **Discard
-  changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the **canvas** (most of
-  the width), the **side panel** when it's open, and the pinned **preview** on the right.
-- **Canvas.** The funnel as a graph (`FunnelCanvas`, below): a card per screen, a handle per exit,
-  drag (or Enter on two handles) to connect, Delete to remove, groups, and the problems marked
-  in red with an **N problems** list.
-- **Side panel** (320 px, with **Screen**, **Add screens** and **Versions** tabs and a close
-  button). Selecting a
-  screen opens it on **Screen**: its content (`ScreenInspector`), **Question and routing**
-  (`QuestionSettings`) and **Content variants** (`VariantsEditor`), whose **Preview** buttons switch
-  the preview to that variant (the preview's subtitle names it). **Add screens** has the blank
-  templates (`TemplatePicker`) and, under **Ready-made screens** (shown on request, since each is
-  rendered live), the default funnel's screens as small phone previews, grouped by kind; **Add**
-  puts a copy after the selected screen, and screens whose question the funnel already asks say
-  "In this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in
-  `packages/shared/src/funnel-screens.ts`.
-- **Versions** lists every published version, newest first: its number, when it was published,
+- **Layout.** From 1024 px the editor is the whole window, over the admin header, and the page
+  doesn't scroll: the **board** (the canvas) and the **preview** on the right. There is no header
+  bar. Floating over the board's top-left corner, in small text: **All funnels**, the funnel's
+  name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
+  **Save** (while there are unsaved changes; "Save draft" to screen readers) or **Publish**
+  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **JSON**,
+  **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line, the discard
+  question, errors and a folded **Missing screens** note sit under them. The problems list and
+  **Add union** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
+  the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
+  the funnel open is shown on the funnel list (the editor sends the heartbeat, below).
+- **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
+  showing its real template, a wire handle per option and per Continue, drag (or Enter on two
+  handles) to connect, Delete to remove, groups, and the problems marked in red with an **N
+  problems** list.
+- **Selecting and editing.** A click (or Enter) selects a screen and previews it. A click or Enter
+  on the screen that's already selected, or a double-click, opens it in a big pop-up
+  (`ScreenDialog`, the shared `Dialog` at 64rem): its content (`ScreenInspector`), **Question and
+  routing** (`QuestionSettings`, with **Saves to** and its mapping), and beside them the screen as
+  visitors see it. Each option keeps its up and down arrows and says where it's wired ("→
+  Recording", "→ Plan · Default variation", "→ Plan (Continue)" when every answer goes on the same
+  way, or "not connected"). A screen with variations gets a tab per variation (the default
+  marked "· Default"); the default's tab edits the screen itself, any other tab only the copy and
+  look slots that variation changes (each showing the default's copy until it's changed), and the
+  pop-up's preview shows the tab's variation. **Add variation** (a copy of the screen's copy; the
+  first one also adds the default), **Make default** (its copy becomes the screen's own, which the default tab edits; the old
+  default keeps its look) and **Remove variation** edit the stack.
+  There is no rule builder: wires and unions on the board decide which variation a visitor sees
+  (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
+  **Done** (or Escape) closes it and focus goes back to the board.
+- **Add screens** opens a pop-up with the blank templates (`TemplatePicker`) and, under
+  **Ready-made screens** (shown on request, since each is rendered live), the default funnel's
+  screens as small phone previews, grouped by kind; **Add** puts a copy after the selected screen,
+  selects it and closes the pop-up, and screens whose question the funnel already asks say "In
+  this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in `packages/shared/src/funnel-screens.ts`.
+- **JSON** opens a pop-up with the draft being edited (unsaved changes included) as JSON, in a
+  monospace text box. **Apply** checks it as Save does (`parseDraftJson`: it must parse, then
+  pass the shared draft schema, `FunnelDraftDefinitionV2Schema`); if it passes it replaces the
+  editor's working definition, unsaved, like any other edit (Save, then Publish, as usual).
+  Otherwise nothing changes and the errors are listed under the box, each with its path
+  ("nodes.time.content.heading: Can't be empty", or "This isn't valid JSON: …"). **Cancel** (or
+  Escape) discards the text.
+- **Versions** opens a pop-up listing every published version, newest first: its number, when it was published,
   how many screens it has, and **Current** on the one visitors get. Each older one has **Roll
   back**, which asks "Publish version N again?" ("Visitors will see version N’s screens, published
   as a new version. Your saved draft is kept.") with **Publish version N** and **Cancel**. Rolling
@@ -352,7 +378,7 @@ a graph.
   or paywall yet, a screen nothing leads to yet, an exit not connected yet, even a loop or an order
   rule broken on some path (those are "Fix to publish"). Only a draft whose structure is broken
   ("Fix to save": a field the schema refuses, a question key asked twice, no start) isn't sent:
-  "Can't save yet: fix the problems marked “Fix to save” on the canvas first." The inspector
+  "Can't save yet: fix the problems marked “Fix to save” on the board first." The inspector
   never commits such a field, so in practice that's rare. Visitors keep seeing the published
   version until **Publish to visitors**, which bumps the version. Publish checks the saved draft
   first. Without a sign-up screen a pop-up says "You forgot to add a sign-up screen. You can't
@@ -375,7 +401,10 @@ a graph.
   shown, or when the funnel didn't load, and a failed heartbeat never shows anything here. A `403`
   stops the heartbeat; a `404` (an API not yet deployed with presence) doesn't, so it starts
   working once the API catches up.
-- **Preview** shows the selected screen (else the first) of the graph being edited, unsaved
+- **Preview** (hidden and shown again with the arrow tab on its left edge, which stays at the
+  board's right edge while it's hidden; the choice is remembered in this browser,
+  `preview-shown.ts`, and the server render always shows it so hydration agrees) shows the
+  selected screen (else the first) of the graph being edited, unsaved
   changes included, through its template, in a phone frame or a desktop browser frame (the
   **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
   progress bar (as on the shortest path from the start) and the funnel's column. The phone is laid
@@ -384,8 +413,8 @@ a graph.
   bar included) to the panel's width, so dragging the panel wider makes it bigger, up to real
   size. Either scrolls like the real screen. Drag the splitter left of the preview to resize it
   (or focus the splitter and use the arrow keys: Left widens, Right narrows, Shift for bigger
-  steps, Home / End for the limits). The width stays between 320 px and what leaves the canvas and
-  side panel 560 px of the row, measured as the page resizes (scrollbar and page padding
+  steps, Home / End for the limits). The width stays between 320 px and what leaves the canvas 560
+  px of the row, measured as the page resizes (scrollbar and page padding
   excluded); where there isn't room for both, the preview keeps 320 px and the canvas gets
   narrower, even mid-drag. The width is remembered in this browser once a drag ends or a key is
   pressed; where the browser won't store it, it still holds until the page is left. The device
@@ -407,21 +436,63 @@ The editor is built from controlled components in `app/(product)/admin/funnels/[
 Each takes the funnel's v2 definition and the selected screen, and reports every edit as a new
 definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) holds both.
 
-- **`FunnelCanvas`**: the funnel as a graph (React Flow). A card per screen shows its template's
-  icon and name, its heading, **Start** on the first screen, "→ Goal" for each app field its
-  answers fill and "N variants". Each exit is a labelled handle on the card's right (the option's
-  text, "Continue", "Else"); the paywall says "Ends the funnel". Drag from an exit to a screen to
-  connect it, or press Enter on the exit's handle and then on the screen's; connections that would
-  close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
-  a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
-  layout of a funnel that had none.
+The model also edits variations and unions. `connect` can wire an exit (or a union's exit) to one
+variation of a screen; `addVariant` (a copy of the base copy, with a default added first when the
+screen had none), `removeVariant` (its wires then lead to the screen itself; removing the default promotes the first one left as `setDefaultVariant` does, its copy moving into the base) and
+`setDefaultVariant` edit a stack; `addUnion`, `addUnionInput` and `removeUnionInput` (two to six
+inputs; `canAddUnionInput` refuses an option asked on or after the union's target) edit unions.
+Removing a screen or an option drops the union inputs on it, and a union left with fewer than two.
+`toFlow` gives each variation its own target handle (`variant:<id>`) and each choice option a
+handle (`option:<id>`), and draws each union as a `union` node whose inputs are condition wires
+from those option handles (`data.condition`, drawn dashed), apart from the navigation wires.
+
+- **`FunnelCanvas`**: the funnel as a graph (React Flow). Each screen is drawn as a small phone
+  (`ScreenThumb`, 176 px wide): its real template, as the preview draws it, with sample data and
+  the default variation's copy, so screens are recognised by sight. The phone is a picture: not
+  focusable, and held still (`FunnelStillContext`: the plan loader stops at 60 %, results show the
+  sample report at once, the mini-lesson shows a still player with no countdown and no video,
+  nothing animates), and it's memoised on the screen, so an edit redraws
+  only the screen it changed. A caption above it names the template, with **Start** on the first
+  screen and "→ Goal" for each app field its answers fill. Each option has its own
+  wire handle on the phone's right, beside the option as drawn, and so does Continue (the
+  handles are placed by measuring the drawn screen; what's scrolled out of the phone sits at its
+  bottom). Exits that aren't on the screen (a multiple choice's rules, "Else") are listed under
+  the phone with their own handles. The paywall has none. Drag from a handle to a screen to
+  connect it, or press Enter on the handle and then on the screen's; connections that would close
+  a loop are refused. Wiring an option of a single choice that doesn't route by answer turns
+  routing on (`connectOption`), the other answers keep leading where its Continue did. Delete or
+  Backspace removes the selected screen or edge. Pan, zoom and a minimap; screens are moved by
+  dragging or with the arrow keys, and the first move saves the layout of a funnel that had none
+  (rows 480 px apart, room for a phone, more when a node is taller). A draft whose phones overlap
+  (laid out by the old card editor, rows 200 px apart; stacks counted at their collapsed size)
+  is laid out again when it opens, without counting as an unsaved change
+  (`arrangeIfOverlapping`); **Arrange** in the floating bar lays out the whole board on demand,
+  as an unsaved change.
+  **Variation stacks.** A screen with variations is drawn as a stack: collapsed, its default on
+  top of plain phone shapes, with "N variations", a count badge and **Expand**; wires into any of
+  its variations end at the stack. Expanded (**Collapse** folds it back; only this view's, every
+  stack starts collapsed), the variations stand in a column, each labelled with its id (the
+  default tagged **Default**) and with its own target handle ("Connect to variation “calm”"), so
+  a wire can show one variation; the stack's own handle takes wires that let the funnel choose
+  (`pickVariant`). The screen's option and Continue handles are on its default. A draft whose
+  variations have no default yet (phase 3's rules) gets one that changes nothing when the editor
+  opens it (`withDefaultVariants`), without counting as an unsaved change.
+  **Unions** are small cards: "Union · all of", the options they combine (each with the screen
+  it's on and a handle its condition wire ends at), "Wire another option here", and **Then
+  show**, the exit wired to a screen or variation. Condition wires are dashed in amber
+  (`chart-warn`), the navigation wires solid; a legend at the bottom says which is which. Wiring
+  an option into a union (any of its input handles) adds that option (`canAddUnionInput` refuses
+  one asked on or after the union's target); deleting a condition wire removes that input, but a
+  union keeps two (its last two wires can't be deleted: "A union needs two inputs: delete the
+  union instead"). **Add union** (top right) asks for the first two options and, if wanted, the
+  screen or variation to show, then adds and selects the union.
   **Validation** is on the canvas (`validation.ts`, from the shared draft schema,
   `graphRuleIssues` and `missingScreens`, so it's the API's own rules): a screen whose structure
   is broken ("Fix to save": a field the schema refuses, a question key asked twice) or that breaks
   a graph rule ("Fix to publish": can't be reached, an exit that goes nowhere, part of a loop, an
-  order rule on some path) has a red border and "N problems"; so does the last screen of a path
+  order rule on some path) has a red outline and "N problems"; so does the last screen of a path
   without a sign-up screen, and that path's edges are red. A path without a paywall is only a
-  suggestion: its end screen has a dashed border and its edges are dashed. Each reason is in the
+  suggestion: its end screen has a dashed outline and its edges are dashed. Each reason is in the
   screen's or edge's accessible name and in a tip shown on hover, focus or selection, introduced
   by what it stops: "Fix to save", "Fix to publish" or "Suggested". The **N problems** button (top
   left) opens the list of them all, those that block saving first, each missing-screen path
@@ -458,16 +529,9 @@ definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) 
   rest. Switching either kind of routing on or off keeps the new exits leading where the screen
   led. A loader's yes/no questions are listed with their text and when they're asked (% loaded),
   and can be added or removed.
-- **`VariantsEditor`**: the selected screen's content variants, other copy for visitors whose
-  earlier answers match a rule (the first that matches is shown). Each has an id (it's in
-  analytics), a rule built from conditions that must all hold (an app field saved by a screen
-  leading here; is / is not, includes for lists, is answered / isn't answered; a value from the
-  field's own list), and **Change …** switches for the slots a variant may change (copy and looks,
-  never options, questions or timing), each starting from the screen's own copy. A rule more
-  complex than the builder draws (any, not, nesting) is kept as written, with **Replace with a
-  simple rule**. **Preview** shows a variant in the page's preview (`previewVariant` /
-  `onPreviewVariant`). A screen whose copy is built in has no variants; one with no earlier
-  question that saves an answer can't add any yet.
+- **`ScreenDialog`**: the pop-up above. A variation's tab writes only into that variation
+  (`variants[i].content`), through the same schema check as every form; a screen whose copy is
+  built in can't have variations.
 - **`TemplatePicker`** ("New screen"): a blank screen of any template, grouped (questions; copy
   and lesson; speaking check; sign-up and paywall), each with a line on what it's for. A blank
   screen has placeholder copy that already passes its schema and a question key no screen of the

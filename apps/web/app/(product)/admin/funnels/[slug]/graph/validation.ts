@@ -3,7 +3,7 @@ import {
   graphRuleIssues,
   missingScreens,
   type FunnelDefinitionV2,
-  type FunnelTemplateId,
+  type FunnelNodeDef,
   type MissingScreen,
 } from "@speakup/shared";
 import type { FlowProblem } from "./model";
@@ -55,7 +55,10 @@ const RANK: Record<string, number> = { save: 0, publish: 1, null: 2 };
 const rank = (blocks: Blocks) => RANK[String(blocks)] ?? 2;
 
 /** A content field in the editor's words, for "Heading: Can't be empty". */
-function fieldName(template: FunnelTemplateId, key: string | undefined): string | undefined {
+function fieldName(
+  template: FunnelNodeDef["template"],
+  key: string | undefined,
+): string | undefined {
   if (key === undefined) return undefined;
   if (key === "question" || key === "questions") return "Question";
   if (key === "route" || key === "routeByAnswer") return "Routing";

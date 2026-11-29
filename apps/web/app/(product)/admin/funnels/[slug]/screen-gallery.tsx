@@ -53,7 +53,7 @@ export function ScreenGallery({
         return (
           <section key={title} className="flex flex-col gap-3">
             <h3 className="font-bold">{title}</h3>
-            {/* Two columns: the gallery sits in the editor's 320 px side panel. */}
+            {/* Two columns, as small phones: the gallery sits in the Add screens pop-up. */}
             <ul className="grid grid-cols-2 gap-3">
               {screens.map((screen) => {
                 const name = screenName(screen);

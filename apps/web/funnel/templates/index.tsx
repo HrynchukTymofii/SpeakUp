@@ -1,8 +1,7 @@
 "use client";
 
-import type { FunnelSessionAnswers } from "@speakup/shared";
+import { variantContent, type FunnelSessionAnswers } from "@speakup/shared";
 import type { ComponentType } from "react";
-import { screenContent } from "../engine";
 import type { FunnelContext, FunnelStep, StepType } from "../types";
 import { AuthStep } from "./auth-step";
 import { LoaderStep } from "./loader-step";
@@ -41,18 +40,21 @@ export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> 
 
 /**
  * One funnel screen, as the runtime, the editor's preview and the test run all draw it: its
- * template's renderer with the content this visitor sees (the first matching variant merged in).
+ * template's renderer with the content this visitor sees, `variantId`'s copy merged in (the
+ * variation `pickVariant` chose: engine.ts `shownVariant`); without it, the base content.
  */
 export function FunnelScreen({
   step,
+  variantId,
   ctx,
   onNext,
 }: {
   step: FunnelStep;
+  variantId?: string | undefined;
   ctx: FunnelContext;
   onNext: (patch?: FunnelSessionAnswers) => void;
 }) {
-  const { content } = screenContent(step, ctx);
+  const content = variantContent(step, variantId);
   // The map is typed per template; TypeScript can't correlate `step.template` with its renderer
   // through the union, so we widen once here (the map's own type guarantees the pairing).
   const Renderer = TEMPLATE_RENDERERS[step.template] as ComponentType<StepProps<StepType>>;

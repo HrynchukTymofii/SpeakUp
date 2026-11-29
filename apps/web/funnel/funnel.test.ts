@@ -1,7 +1,8 @@
-import { FunnelDefinitionSchema, FunnelDefinitionV2Schema } from "@speakup/shared";
+import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isUnionNode } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { FUNNEL_DEFINITION, FUNNEL_GRAPH, FUNNEL_STEPS } from "./config";
 import {
+  arrivedVia,
   canOpen,
   contextOf,
   furthestAllowed,
@@ -13,6 +14,7 @@ import {
   previousNode,
   progressOf,
   resolvePath,
+  shownVariant,
   startNode,
   type EngineState,
 } from "./engine";
@@ -178,7 +180,7 @@ const BRANCHING: FunnelGraph = {
 
 const node = (id: string) => {
   const found = BRANCHING.nodes[id];
-  if (!found) throw new Error(`no node ${id}`);
+  if (!found || isUnionNode(found)) throw new Error(`no screen ${id}`);
   return { ...found, id };
 };
 
@@ -581,11 +583,172 @@ describe("engine on a multiple choice that routes by the pick", () => {
 
   it("passes a skipped routing screen through else", () => {
     const kinds = ROUTED.nodes.kinds;
-    if (!kinds) throw new Error("fixture");
+    if (!kinds || isUnionNode(kinds)) throw new Error("fixture");
     const skipped: FunnelGraph = {
       ...ROUTED,
       nodes: { ...ROUTED.nodes, kinds: { ...kinds, showIf: { answer: "goal", op: "answered" } } },
     };
     expect(startNode(skipped, empty)?.id).toBe("solo");
+  });
+});
+
+/**
+ * The editor mock-up's funnel: `hard` wires its options to variations of `why`; unions pick a
+ * variation of `plan` from the options picked on `hard` and `trips`.
+ */
+const option = (id: string) => ({ id, value: id, label: id });
+const union = (target: string, variant: string, ...picks: [string, string][]) => ({
+  node: {
+    template: "union" as const,
+    content: { allOf: picks.map(([node, opt]) => ({ node, option: opt })) },
+  },
+  edge: { from: "", exit: "out", to: target, variant },
+});
+const UNIONS = {
+  "u-mu": union("plan", "plan-mu", ["hard", "meet"], ["trips", "ums"]),
+  "u-pt": union("plan", "plan-pt", ["hard", "meet"], ["trips", "ums"], ["trips", "fast"]),
+  // Same number of inputs, both met by pitch + thread: plan-mu is higher in the stack.
+  "u-tie-pt": union("plan", "plan-pt", ["hard", "pitch"], ["trips", "thread"]),
+  "u-tie-mu": union("plan", "plan-mu", ["hard", "pitch"], ["trips", "thread"]),
+};
+const WIRED: FunnelGraph = {
+  version: 2,
+  start: "hard",
+  nodes: {
+    hard: {
+      template: "single_choice",
+      content: {
+        heading: "What's hard?",
+        routeByAnswer: true,
+        options: ["pitch", "meet", "small"].map(option),
+        question: { key: "hard" },
+      },
+    },
+    why: {
+      template: "statement",
+      content: { heading: "Why", body: "Because." },
+      variants: [
+        { id: "why-pitch", content: { heading: "Pitches" } },
+        { id: "why-def", default: true, content: {} },
+      ],
+    },
+    trips: {
+      template: "multi_choice",
+      content: {
+        heading: "What trips you up?",
+        options: ["ums", "thread", "fast"].map(option),
+        question: { key: "trips" },
+      },
+    },
+    plan: {
+      template: "statement",
+      content: { heading: "Plan", body: "Your plan." },
+      variants: [
+        { id: "plan-mu", content: { heading: "Meetings without ums" } },
+        { id: "plan-pt", content: { heading: "A pitch you won't lose" } },
+        { id: "plan-def", default: true, content: {} },
+      ],
+    },
+    exercise: { template: "recording", content: {} },
+    auth: { template: "auth_gate", content: {} },
+    paywall: { template: "paywall", content: {} },
+    ...Object.fromEntries(Object.entries(UNIONS).map(([id, u]) => [id, u.node])),
+  },
+  edges: [
+    { from: "hard", exit: "pitch", to: "why", variant: "why-pitch" },
+    { from: "hard", exit: "meet", to: "why" },
+    { from: "hard", exit: "small", to: "why", variant: "why-def" },
+    { from: "why", exit: "next", to: "trips" },
+    { from: "trips", exit: "next", to: "plan" },
+    { from: "plan", exit: "next", to: "exercise" },
+    { from: "exercise", exit: "next", to: "auth" },
+    { from: "auth", exit: "next", to: "paywall" },
+    ...Object.entries(UNIONS).map(([id, u]) => ({ ...u.edge, from: id })),
+  ],
+};
+
+describe("engine: variations picked by wires and unions", () => {
+  const at = (answers: EngineState["answers"], path: string[], graph = WIRED) =>
+    shownVariant(graph, { ...empty, answers }, path);
+
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(WIRED).error?.issues ?? []).toEqual([]);
+  });
+
+  it("shows the variation the wire the visitor arrived through points at", () => {
+    expect(arrivedVia(WIRED, { ...empty, answers: { hard: "pitch" } }, ["hard", "why"])).toEqual({
+      from: "hard",
+      exit: "pitch",
+      to: "why",
+      variant: "why-pitch",
+    });
+    expect(at({ hard: "pitch" }, ["hard", "why"])).toBe("why-pitch");
+    expect(at({ hard: "small" }, ["hard", "why"])).toBe("why-def");
+    // The start was reached through no wire.
+    expect(arrivedVia(WIRED, empty, ["hard"])).toBeUndefined();
+  });
+
+  it("shows the default when nothing picks a variation", () => {
+    // `meet` wires to the screen itself, and no union holds yet.
+    expect(at({ hard: "meet" }, ["hard", "why"])).toBe("why-def");
+    expect(at({ hard: "small", trips: ["fast"] }, ["hard", "why", "trips", "plan"])).toBe(
+      "plan-def",
+    );
+  });
+
+  it("shows the variation of the union whose options were all picked on the path", () => {
+    const path = ["hard", "why", "trips", "plan"];
+    expect(at({ hard: "meet", trips: ["ums"] }, path)).toBe("plan-mu");
+    // An answer left on a screen the visitor went back from doesn't count.
+    expect(at({ hard: "meet", trips: ["ums"] }, ["trips", "plan"])).toBe("plan-def");
+  });
+
+  it("prefers the union with the most inputs, then the variation higher in the stack", () => {
+    const path = ["hard", "why", "trips", "plan"];
+    expect(at({ hard: "meet", trips: ["ums", "fast"] }, path)).toBe("plan-pt");
+    expect(at({ hard: "pitch", trips: ["thread"] }, path)).toBe("plan-mu");
+  });
+
+  it("passes straight through a union it's led to, which never shows or counts", () => {
+    // `trips` leads into a union, which leads on to `plan`: the visitor never stops on it.
+    const graph: FunnelGraph = {
+      ...WIRED,
+      nodes: {
+        ...WIRED.nodes,
+        gate: {
+          template: "union",
+          content: {
+            allOf: [
+              { node: "hard", option: "small" },
+              { node: "trips", option: "fast" },
+            ],
+          },
+        },
+      },
+      edges: [
+        ...WIRED.edges.filter((e) => !(e.from === "trips" && e.exit === "next")),
+        { from: "trips", exit: "next", to: "gate" },
+        { from: "gate", exit: "out", to: "plan", variant: "plan-pt" },
+      ],
+    };
+    const path = ["hard", "why", "trips"];
+    const state = { ...empty, answers: { hard: "small", trips: ["fast"] } };
+    expect(nextNode(graph, "trips", { ...state, path })?.id).toBe("plan");
+    expect(nodeOf(graph, "gate")).toBeUndefined();
+    // Its variation shows only when it holds, like any union's.
+    expect(arrivedVia(graph, state, [...path, "plan"])).toEqual({
+      from: "trips",
+      exit: "next",
+      to: "gate",
+    });
+    expect(shownVariant(graph, state, [...path, "plan"])).toBe("plan-pt");
+    const ums = { ...state, answers: { hard: "small", trips: ["ums"] } };
+    expect(nextNode(graph, "trips", { ...ums, path })?.id).toBe("plan");
+    expect(shownVariant(graph, ums, [...path, "plan"])).toBe("plan-def");
+
+    const plan = nodeOf(graph, "plan");
+    if (!plan) throw new Error("fixture");
+    // hard, why, trips, plan, exercise, auth: the union isn't one of them.
+    expect(progressOf(graph, [...path, "plan"], plan, contextOf(graph, state))).toBeCloseTo(4 / 6);
   });
 });

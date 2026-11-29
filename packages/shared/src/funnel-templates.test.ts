@@ -8,6 +8,8 @@ import {
   nodeContent,
   nodeExits,
   skippedExit,
+  UNION_EXIT,
+  variantContent,
   type FunnelNodeDef,
 } from "./funnel-templates.js";
 
@@ -300,5 +302,78 @@ describe("editor layout", () => {
     expect(parses("a:b")).toBe(false);
     expect(parses("x".repeat(65))).toBe(false);
     expect(parses(3)).toBe(false);
+  });
+});
+
+describe("variations", () => {
+  const statement = { template: "statement", content: { heading: "Hi", body: "There" } };
+  const parses = (variants: unknown) =>
+    FunnelNodeSchema.safeParse({ ...statement, variants }).success;
+
+  it("are picked by wires and unions, so a rule is optional; the default may change nothing", () => {
+    expect(
+      parses([
+        { id: "warm", content: { heading: "Warm" } },
+        { id: "base", default: true, content: {} },
+      ]),
+    ).toBe(true);
+    // Only a default may be empty: any other variation exists to change something.
+    expect(parses([{ id: "warm", content: {} }])).toBe(false);
+    // The default is what's left when nothing else picks, so it has no rule of its own.
+    expect(
+      parses([
+        { id: "base", default: true, when: { answer: "goal", op: "answered" }, content: {} },
+      ]),
+    ).toBe(false);
+    expect(parses([{ id: "base", default: false, content: { heading: "x" } }])).toBe(false);
+  });
+
+  it("show the base content with the variation's slots merged in", () => {
+    const node = FunnelNodeSchema.parse({
+      ...statement,
+      variants: [
+        { id: "warm", content: { heading: "Warm" } },
+        { id: "base", default: true, content: {} },
+      ],
+    });
+    expect(variantContent(node, "warm")).toEqual({ heading: "Warm", body: "There" });
+    expect(variantContent(node, "base")).toEqual({ heading: "Hi", body: "There" });
+    expect(variantContent(node, undefined)).toEqual({ heading: "Hi", body: "There" });
+    expect(variantContent(node, "gone")).toEqual({ heading: "Hi", body: "There" });
+  });
+});
+
+describe("union node", () => {
+  const input = (node: string, option: string) => ({ node, option });
+  const union = (allOf: unknown, extra: object = {}) =>
+    FunnelNodeSchema.safeParse({ template: "union", content: { allOf }, ...extra });
+
+  it("takes 2 to 6 different options from earlier screens", () => {
+    expect(union([input("goal", "pitch"), input("trips", "ums")]).success).toBe(true);
+    expect(union([input("goal", "pitch")]).success).toBe(false);
+    expect(
+      union(["a", "b", "c", "d", "e", "f", "g"].map((option) => input("goal", option))).success,
+    ).toBe(false);
+    expect(union([input("goal", "pitch"), input("goal", "pitch")]).success).toBe(false);
+    expect(union([input("Goal", "pitch"), input("trips", "ums")]).success).toBe(false);
+  });
+
+  it("is drawn where the editor puts it, but has no copy, variations or showIf", () => {
+    const allOf = [input("goal", "pitch"), input("trips", "ums")];
+    expect(union(allOf, { position: { x: 1, y: 2 }, group: "g" }).success).toBe(true);
+    expect(union(allOf, { showIf: { answer: "goal", op: "answered" } }).success).toBe(false);
+    expect(union(allOf, { variants: [{ id: "v", default: true, content: {} }] }).success).toBe(
+      false,
+    );
+  });
+
+  it("has one exit, which the runtime passes straight through", () => {
+    const node = FunnelNodeSchema.parse({
+      template: "union",
+      content: { allOf: [input("goal", "pitch"), input("trips", "ums")] },
+    });
+    expect(nodeExits(node)).toEqual([UNION_EXIT]);
+    expect(exitTaken(node, {})).toBe(UNION_EXIT);
+    expect(skippedExit(node)).toBe(UNION_EXIT);
   });
 });

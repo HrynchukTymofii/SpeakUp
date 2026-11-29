@@ -10,7 +10,7 @@ import { VoiceTimeline } from "@/components/voice-timeline";
 import { CATEGORY_LABEL, hesitationSummary, voiceVerdict } from "@/lib/report";
 import { useApi } from "@/lib/use-api";
 import { track } from "../analytics";
-import { useIsFunnelPreview } from "../preview";
+import { useIsFunnelPreview, useIsFunnelStill } from "../preview";
 import { PREVIEW_RESULT } from "../preview-samples";
 import { useFunnelStore } from "../store";
 import { Card, ContinueButton, StepHeading } from "../ui";
@@ -55,12 +55,14 @@ export function ResultsStep({ step, onNext }: StepProps<"results">) {
   const { attemptId, markCompleted, setResultSummary } = useFunnelStore();
   const viewed = useRef(false);
   const preview = useIsFunnelPreview();
-  const [previewReady, setPreviewReady] = useState(false);
+  // Held still (the editor's board): the sample report at once, no "Analyzing" pause.
+  const still = useIsFunnelStill();
+  const [previewReady, setPreviewReady] = useState(still);
   useEffect(() => {
-    if (!preview) return;
+    if (!preview || still) return;
     const timer = setTimeout(() => setPreviewReady(true), PREVIEW_ANALYZING_MS);
     return () => clearTimeout(timer);
-  }, [preview]);
+  }, [preview, still]);
 
   const query = useQuery({
     queryKey: ["attempt", attemptId],

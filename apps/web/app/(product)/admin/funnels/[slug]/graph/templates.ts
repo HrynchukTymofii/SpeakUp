@@ -1,11 +1,11 @@
-import type { FunnelAnswerKey, FunnelNodeDef, FunnelTemplateId } from "@speakup/shared";
+import type { FunnelAnswerKey, FunnelNodeDef } from "@speakup/shared";
 import type { IconName } from "@/components/icons";
 
 /**
- * What the graph editor calls each template, and the line icon its canvas card shows. A Record,
- * so a new template in packages/shared can't be left without a name here.
+ * What the graph editor calls each template (and the union node), and the line icon its canvas
+ * card shows. A Record, so a new template in packages/shared can't be left without a name here.
  */
-export const TEMPLATE_INFO: Record<FunnelTemplateId, { name: string; icon: IconName }> = {
+export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; icon: IconName }> = {
   single_choice: { name: "Question, one answer", icon: "question" },
   multi_choice: { name: "Question, several answers", icon: "listCheck" },
   slider: { name: "Slider", icon: "sliders" },
@@ -18,10 +18,11 @@ export const TEMPLATE_INFO: Record<FunnelTemplateId, { name: string; icon: IconN
   results: { name: "Results", icon: "sparkle" },
   plan_summary: { name: "Plan summary", icon: "clipboard" },
   paywall: { name: "Paywall", icon: "card" },
+  union: { name: "Union", icon: "plus" },
 };
 
 /** Screens whose copy is built in: what they're called without a heading of their own. */
-const FIXED_TITLES: Partial<Record<FunnelTemplateId, string>> = {
+const FIXED_TITLES: Partial<Record<FunnelNodeDef["template"], string>> = {
   mic_permission: "Allow the microphone",
   recording: "Record the speaking check",
   auth_gate: "Create an account",

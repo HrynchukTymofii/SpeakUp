@@ -2,7 +2,7 @@ import type { FunnelDefinitionV2 } from "@speakup/shared";
 
 /**
  * What every part of the graph editor takes (the canvas, the inspector, question settings,
- * variants, the template picker). The page owns the definition and the selection; each part is
+ * the screen pop-up, the template picker). The page owns the definition and the selection; each part is
  * controlled: it shows `definition` and reports every edit as a whole new definition.
  */
 export type GraphEditorProps = {

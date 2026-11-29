@@ -13,8 +13,7 @@ export const PREVIEW_WIDTH = {
   min: 320,
   default: 400,
   /**
-   * The canvas and the side panel keep at least this much of the row: the 320 px side panel and
-   * a canvas you can still work in at 1024 px.
+   * The board keeps at least this much of the row: a board you can still work in at 1024 px.
    */
   listMin: 560,
   /** The splitter before the preview: `w-6` plus `mx-2` on each side (funnel-editor.tsx). */
@@ -39,8 +38,8 @@ export function resetUnsavedPreviewWidth(): void {
 }
 
 /**
- * The widest the panel may be in a row this wide (the flex row holding the canvas and side panel,
- * the splitter and the preview, already net of the page padding and any scrollbar), so the rest
+ * The widest the panel may be in a row this wide (the flex row holding the board, the splitter
+ * and the preview, already net of the page padding and any scrollbar), so the rest
  * keeps `listMin`. A row too narrow for `min` + splitter + `listMin` still gives the panel its
  * minimum: the canvas is `min-w-0`, so it shrinks instead of the row overflowing. The editor only
  * shows from `lg` (1024 px), which leaves a row of at least ~940 px, so that is a safety net.

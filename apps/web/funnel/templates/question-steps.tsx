@@ -6,6 +6,7 @@ import { publicEnv } from "@/lib/env";
 import { track } from "../analytics";
 import { LessonVideo } from "../lesson-video";
 import { OPTIONS_PROVIDERS, PERSONALIZERS, renderText } from "../personalize";
+import { useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
 import { Card, ContinueButton, OptionButton, StepHeading, Tick } from "../ui";
 import { ScreenArt } from "./art";
@@ -185,9 +186,11 @@ export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
   const [secondsLeft, setSecondsLeft] = useState(content.unlockAfterSec);
   const videoUrl = publicEnv.NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL;
   const label = content.buttonLabel ?? "Continue";
+  // Held still (the editor's board): no countdown and no player, a picture of the screen.
+  const still = useIsFunnelStill();
 
   useEffect(() => {
-    if (unlocked) return;
+    if (unlocked || still) return;
     const timer = setInterval(() => {
       setSecondsLeft((s) => {
         if (s <= 1) {
@@ -198,12 +201,17 @@ export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [unlocked]);
+  }, [unlocked, still]);
 
   return (
     <div className="flex flex-1 flex-col gap-6">
       <StepHeading title={renderText(content.heading, ctx.answers)} />
-      {videoUrl ? (
+      {still ? (
+        <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-3xl bg-ink text-sm font-semibold text-card">
+          <Icon name="play" className="size-10" />
+          Lesson video
+        </div>
+      ) : videoUrl ? (
         <LessonVideo src={videoUrl} onEnded={() => setUnlocked(true)} />
       ) : (
         <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-3xl border border-line bg-card text-sm font-semibold text-muted">

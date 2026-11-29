@@ -46,7 +46,7 @@ Autocaptured clicks and form fields could send text people type.
 
 | Event                        | Where                                                    | Properties                                                                                                            |
 | ---------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `funnel_step_viewed`         | every funnel step                                        | `step` (id from `funnel/config.ts`), `index`, `variant_id` (the content variant shown, if any)                        |
+| `funnel_step_viewed`         | every funnel step                                        | `step` (id from `funnel/config.ts`), `index`, `variant_id` (the variation shown, if any)                              |
 | `funnel_answer`              | every answered question (incl. loader)                   | `step`, `value`                                                                                                       |
 | `mic_permission_result`      | `mic` step                                               | `result`: `granted` · `denied` · `unsupported`                                                                        |
 | `funnel_recording_submitted` | `exercise` step                                          | `durationMs`                                                                                                          |

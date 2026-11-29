@@ -7,6 +7,7 @@ import { track } from "../analytics";
 import { funnelApi } from "../api";
 import { FUNNEL_DEFINITION, FUNNEL_STEPS } from "../config";
 import { FunnelPreviewScope } from "../funnel-context";
+import { FunnelStillContext } from "../preview";
 import { PREVIEW_EXERCISE, PREVIEW_RESULT } from "../preview-samples";
 import { useFunnelStore } from "../store";
 import type { StepType } from "../types";
@@ -21,6 +22,8 @@ import { FunnelScreen } from "./index";
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+  // A lesson video is set up, so the mini-lesson would mount a real player.
+  process.env.NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL ??= "/funnel/lesson.mp4";
 });
 
 vi.mock("../analytics", () => ({ track: vi.fn(), setUserProperties: vi.fn() }));
@@ -63,7 +66,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderPreview(template: StepType) {
+function renderPreview(template: StepType, { still = false } = {}) {
   const step = FUNNEL_STEPS.find((s) => s.template === template);
   if (!step) throw new Error(template);
   const onNext = vi.fn();
@@ -71,11 +74,13 @@ function renderPreview(template: StepType) {
   render(
     <QueryClientProvider client={client}>
       <FunnelPreviewScope slug="main" steps={FUNNEL_DEFINITION.steps}>
-        <FunnelScreen
-          step={step}
-          ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
-          onNext={onNext}
-        />
+        <FunnelStillContext value={still}>
+          <FunnelScreen
+            step={step}
+            ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
+            onNext={onNext}
+          />
+        </FunnelStillContext>
       </FunnelPreviewScope>
     </QueryClientProvider>,
   );
@@ -145,5 +150,31 @@ describe("funnel screens in the editor preview", () => {
     expect(screen.getByRole("button", { name: "Upgrade" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue with the free plan" })).toBeInTheDocument();
     expectUntouched();
+  });
+
+  it("a still preview (the editor's board) holds the loader and shows the report at once", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "requestAnimationFrame", "performance"] });
+    window.matchMedia ??= () => ({ matches: true }) as MediaQueryList;
+    renderPreview("loader_with_questions", { still: true });
+    const shown = screen.getByText(/^\d+%$/).textContent;
+    for (let ms = 0; ms < 3_000; ms += 100) act(() => vi.advanceTimersByTime(100));
+    expect(screen.getByText(/^\d+%$/).textContent).toBe(shown);
+    expect(vi.getTimerCount()).toBe(0);
+
+    renderPreview("results", { still: true });
+    expect(screen.getByLabelText(`${PREVIEW_RESULT.overallScore} out of 100`)).toBeInTheDocument();
+    expectUntouched();
+  });
+
+  it("a still mini-lesson (the editor's board) runs no countdown and mounts no video", () => {
+    vi.useFakeTimers();
+    renderPreview("video", { still: true });
+    const button = screen.getByRole("button", { name: /^Continue/ });
+    const shown = button.textContent;
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(button.textContent).toBe(shown);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(document.querySelector("video")).toBeNull();
+    expect(screen.getByText("Lesson video")).toBeInTheDocument();
   });
 });

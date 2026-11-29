@@ -19,7 +19,7 @@ import {
   previousNode,
   progressOf,
   resolvePath,
-  screenContent,
+  shownVariant,
   type EngineState,
 } from "./engine";
 import { useFunnelStore, type FunnelState } from "./store";
@@ -130,8 +130,9 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   const shown = step !== undefined;
   // What the screen reads: answers from the screens on the path up to this one.
   const ctx = contextOf(graph, { ...state, path: shownPath });
-  // Which content variant the visitor sees, so conversion can be split by it.
-  const variantId = step ? screenContent(step, ctx).variantId : undefined;
+  // Which variation the visitor sees (the wire they came through, a union, a rule or the
+  // default), drawn and reported on the view, so conversion can be split by it.
+  const variantId = step ? shownVariant(graph, engine, shownPath) : undefined;
   useEffect(() => {
     if (!shown) return;
     track("funnel_step_viewed", {
@@ -187,7 +188,7 @@ export function FunnelShell({ stepId }: { stepId: string }) {
       )}
       {/* key: a new step re-mounts → the CSS slide/fade animation plays again. */}
       <div key={step.id} className={`flex flex-1 flex-col ${direction}`}>
-        <FunnelScreen step={step} ctx={ctx} onNext={goNext} />
+        <FunnelScreen step={step} variantId={variantId} ctx={ctx} onNext={goNext} />
       </div>
     </div>
   );
