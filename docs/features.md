@@ -375,6 +375,22 @@ new screen there.
 - **Below 1024 px** the editor isn't shown: a "The funnel editor works on a computer" screen
   (with the mascot) links back to the funnel list. The funnel list and the test run work on phones.
 
+#### Graph editor parts
+
+The graph editor that replaces this list (funnel builder phase 4) is built from controlled
+components in `app/(product)/admin/funnels/[slug]/graph/`. Each takes the funnel's v2 definition
+and the selected screen, and reports every edit as a new definition through the graph model
+(`model.ts`). They aren't on the page yet.
+
+- **`FunnelCanvas`**: the funnel as a graph (React Flow). A card per screen shows its template's
+  icon and name, its heading, **Start** on the first screen, "→ Goal" for each app field its
+  answers fill and "N variants". Each exit is a labelled handle on the card's right (the option's
+  text, "Continue", "Else"); the paywall says "Ends the funnel". Drag from an exit to a screen to
+  connect it, or press Enter on the exit's handle and then on the screen's; connections that would
+  close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
+  a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
+  layout of a funnel that had none.
+
 ### Test run (`/admin/funnels/<slug>/try`)
 
 **Try it** (on the list and in the editor) runs the real funnel inside the admin area, step by step,

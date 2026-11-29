@@ -1,0 +1,78 @@
+import type { FunnelAnswerKey, FunnelNodeDef, FunnelTemplateId } from "@speakup/shared";
+import type { IconName } from "@/components/icons";
+
+/**
+ * What the graph editor calls each template, and the line icon its canvas card shows. A Record,
+ * so a new template in packages/shared can't be left without a name here.
+ */
+export const TEMPLATE_INFO: Record<FunnelTemplateId, { name: string; icon: IconName }> = {
+  single_choice: { name: "Question, one answer", icon: "question" },
+  multi_choice: { name: "Question, several answers", icon: "listCheck" },
+  slider: { name: "Slider", icon: "sliders" },
+  statement: { name: "Statement", icon: "chat" },
+  video: { name: "Mini-lesson video", icon: "play" },
+  loader_with_questions: { name: "Plan loader", icon: "timer" },
+  mic_permission: { name: "Microphone", icon: "mic" },
+  recording: { name: "Speaking check", icon: "waves" },
+  auth_gate: { name: "Sign-up", icon: "user" },
+  results: { name: "Results", icon: "sparkle" },
+  plan_summary: { name: "Plan summary", icon: "clipboard" },
+  paywall: { name: "Paywall", icon: "card" },
+};
+
+/** Screens whose copy is built in: what they're called without a heading of their own. */
+const FIXED_TITLES: Partial<Record<FunnelTemplateId, string>> = {
+  mic_permission: "Allow the microphone",
+  recording: "Record the speaking check",
+  auth_gate: "Create an account",
+  results: "Speaking check results",
+  plan_summary: "Your 4-week plan",
+  paywall: "Paywall",
+};
+
+const PERSONALIZER_TITLES = {
+  goalReflection: "Reflection on the goal",
+  symptomReflection: "Reflection on nerves",
+} as const;
+
+/** A screen's name on the canvas: its heading, else what it does. */
+export function nodeTitle(node: FunnelNodeDef): string {
+  const { content } = node;
+  if ("heading" in content && typeof content.heading === "string" && content.heading.trim()) {
+    return content.heading;
+  }
+  if ("personalizer" in content && content.personalizer) {
+    return PERSONALIZER_TITLES[content.personalizer];
+  }
+  return FIXED_TITLES[node.template] ?? TEMPLATE_INFO[node.template].name;
+}
+
+/** The app fields (FunnelAnswers) in the editor's words. */
+export const FIELD_NAMES: Record<FunnelAnswerKey, string> = {
+  goal: "Goal",
+  situations: "Situations",
+  language: "Language",
+  symptoms: "Symptoms",
+  "self-rating": "Self-rating",
+  time: "Daily time",
+  deadline: "Deadline",
+  focus: "Focus",
+  "practice-now": "Practice now",
+  reminders: "Reminders",
+};
+
+/** The app fields a screen's questions fill (`savesTo`), in order. */
+export function savedFields(node: FunnelNodeDef): FunnelAnswerKey[] {
+  switch (node.template) {
+    case "single_choice":
+    case "multi_choice":
+    case "slider":
+      return node.content.question.savesTo ? [node.content.question.savesTo.field] : [];
+    case "loader_with_questions":
+      return node.content.questions.flatMap((q) =>
+        q.question.savesTo ? [q.question.savesTo.field] : [],
+      );
+    default:
+      return [];
+  }
+}

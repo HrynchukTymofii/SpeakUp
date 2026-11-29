@@ -94,6 +94,9 @@ The stack and the reasons for each choice: [`docs/architecture.md`](./docs/archi
 and the decision log (§14). The Claude model is set by `ANTHROPIC_MODEL` (production:
 `speakup:anthropicModel` in `infra/cdk/cdk.json`, default `claude-sonnet-5-5`).
 
+The funnel editor's canvas is **React Flow** (`@xyflow/react`): pan, zoom, a minimap, handles to
+connect, and keyboard access to nodes and edges, themed on our tokens.
+
 ---
 
 ## 4. Repository layout
