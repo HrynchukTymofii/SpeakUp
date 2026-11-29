@@ -1,11 +1,16 @@
-import { FunnelDefinitionSchema } from "@speakup/shared";
+import { FunnelDefinitionSchema, FunnelDefinitionV2Schema } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
-import { FUNNEL_DEFINITION, FUNNEL_STEPS } from "./config";
+import { FUNNEL_DEFINITION, FUNNEL_GRAPH, FUNNEL_STEPS } from "./config";
 import {
-  furthestAllowedIndex,
+  canOpen,
+  contextOf,
+  furthestAllowed,
   matchesRule,
+  nextNode,
+  pathAt,
+  previousNode,
   progressOf,
-  visibleSteps,
+  resolvePath,
   type EngineState,
 } from "./engine";
 import { funnelExerciseKey } from "./query-keys";
@@ -18,7 +23,7 @@ import {
   renderText,
   symptomReflection,
 } from "./personalize";
-import type { FunnelContext, FunnelStep } from "./types";
+import type { FunnelContext, FunnelGraph } from "./types";
 
 const empty: EngineState = {
   answers: {},
@@ -26,6 +31,7 @@ const empty: EngineState = {
   completed: [],
   attemptId: null,
   claimed: false,
+  path: [],
 };
 const indexOf = (id: string) => FUNNEL_STEPS.findIndex((s) => s.id === id);
 const step = (id: string) => {
@@ -33,6 +39,8 @@ const step = (id: string) => {
   if (!found) throw new Error(`no step ${id}`);
   return found;
 };
+const furthestId = (state: EngineState) =>
+  furthestAllowed(FUNNEL_GRAPH, state, resolvePath(FUNNEL_GRAPH, state))?.id;
 
 describe("funnel config", () => {
   it("has unique, URL-safe step ids and the SPEC's 18 steps", () => {
@@ -68,10 +76,10 @@ describe("funnel config", () => {
     ]);
   });
 
-  it("FUNNEL_DEFINITION parses with FunnelDefinitionSchema", () => {
+  it("FUNNEL_DEFINITION parses with FunnelDefinitionSchema, and as a v2 graph", () => {
     const parsed = FunnelDefinitionSchema.safeParse(FUNNEL_DEFINITION);
     expect(parsed.error?.issues ?? []).toEqual([]);
-    expect(parsed.success).toBe(true);
+    expect(FunnelDefinitionV2Schema.safeParse(FUNNEL_GRAPH).success).toBe(true);
   });
 
   it("FUNNEL_DEFINITION survives a JSON round trip unchanged", () => {
@@ -80,17 +88,14 @@ describe("funnel config", () => {
   });
 });
 
-describe("furthestAllowedIndex (guards)", () => {
+describe("guard on the default funnel (a v1 list converted to a chain)", () => {
   it("a new visitor can only open the first step", () => {
-    expect(furthestAllowedIndex(FUNNEL_STEPS, empty)).toBe(0);
+    expect(furthestId(empty)).toBe("goal");
   });
 
   it("moves forward as answers and completed steps accumulate", () => {
-    const state = {
-      ...empty,
-      answers: { goal: "presentations" as const, situations: ["meetings" as const] },
-    };
-    expect(FUNNEL_STEPS[furthestAllowedIndex(FUNNEL_STEPS, state)]?.id).toBe("reflection-1");
+    const state = { ...empty, answers: { goal: "presentations", situations: ["meetings"] } };
+    expect(furthestId(state)).toBe("reflection-1");
   });
 
   it("results need a claimed attempt: recorded but not signed up stops at auth", () => {
@@ -108,51 +113,140 @@ describe("furthestAllowedIndex (guards)", () => {
       completed: [...beforeExercise, "exercise"],
       attemptId: "att_1",
     };
-    expect(FUNNEL_STEPS[furthestAllowedIndex(FUNNEL_STEPS, state)]?.id).toBe("auth");
-    expect(FUNNEL_STEPS[furthestAllowedIndex(FUNNEL_STEPS, { ...state, claimed: true })]?.id).toBe(
-      "results",
-    );
+    expect(furthestId(state)).toBe("auth");
+    expect(furthestId({ ...state, claimed: true })).toBe("results");
   });
 
   it("an empty multi-choice answer doesn't count as answered", () => {
-    const state = { ...empty, answers: { goal: "meetings" as const, situations: [] } };
-    expect(FUNNEL_STEPS[furthestAllowedIndex(FUNNEL_STEPS, state)]?.id).toBe("situations");
+    expect(furthestId({ ...empty, answers: { goal: "meetings", situations: [] } })).toBe(
+      "situations",
+    );
   });
 });
 
-describe("progressOf", () => {
+/**
+ * `pain` routes by answer: investors → `pitch`, interviews → `interview`; both meet at `tip`,
+ * which only shows for pitchers (showIf on the goal that `pain` saves to).
+ */
+const BRANCHING: FunnelGraph = {
+  version: 2,
+  start: "pain",
+  nodes: {
+    pain: {
+      type: "single_choice",
+      title: "What's hardest?",
+      routeByAnswer: true,
+      options: [
+        { value: "investors", label: "Investors" },
+        { value: "interviews", label: "Interviews" },
+      ],
+      question: { key: "pain", savesTo: { field: "goal", map: { investors: "pitching" } } },
+    },
+    pitch: { type: "reflection", content: { title: "Pitches", body: "Out loud." } },
+    interview: {
+      type: "multi_choice",
+      title: "Which ones?",
+      options: [{ value: "panel", label: "Panel" }],
+      question: { key: "kind" },
+    },
+    tip: {
+      type: "reflection",
+      content: { title: "Tip", body: "Breathe." },
+      showIf: { answer: "goal", op: "equals", value: "pitching" },
+    },
+    exercise: { type: "recording" },
+    auth: { type: "auth_gate" },
+    paywall: { type: "paywall" },
+  },
+  edges: [
+    { from: "pain", exit: "investors", to: "pitch" },
+    { from: "pain", exit: "interviews", to: "interview" },
+    { from: "pitch", exit: "next", to: "tip" },
+    { from: "interview", exit: "next", to: "tip" },
+    { from: "tip", exit: "next", to: "exercise" },
+    { from: "exercise", exit: "next", to: "auth" },
+    { from: "auth", exit: "next", to: "paywall" },
+  ],
+};
+
+const node = (id: string) => {
+  const found = BRANCHING.nodes[id];
+  if (!found) throw new Error(`no node ${id}`);
+  return { ...found, id };
+};
+
+describe("engine on a branching graph", () => {
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(BRANCHING).error?.issues ?? []).toEqual([]);
+  });
+
+  it("follows the edge of the exit the answer took", () => {
+    const investor = { ...empty, answers: { pain: "investors" } };
+    const interviewee = { ...empty, answers: { pain: "interviews" } };
+    expect(nextNode(BRANCHING, "pain", investor)?.id).toBe("pitch");
+    expect(nextNode(BRANCHING, "pain", interviewee)?.id).toBe("interview");
+  });
+
+  it("skips a node whose showIf is false, through its next exit", () => {
+    const investor = { ...empty, answers: { pain: "investors" } };
+    const interviewee = { ...empty, answers: { pain: "interviews", kind: ["panel"] } };
+    expect(nextNode(BRANCHING, "pitch", investor)?.id).toBe("tip");
+    expect(nextNode(BRANCHING, "interview", interviewee)?.id).toBe("exercise");
+    expect(nextNode(BRANCHING, "auth", interviewee)?.id).toBe("paywall");
+    expect(nextNode(BRANCHING, "paywall", interviewee)).toBeUndefined();
+  });
+
+  it("guards deep links: only nodes on the path, or the next one once the last is done", () => {
+    const state = { ...empty, answers: { pain: "interviews" }, path: ["pain"] };
+    expect(canOpen(BRANCHING, state, state.path, "pain")).toBe(true);
+    expect(canOpen(BRANCHING, state, state.path, "interview")).toBe(true);
+    // The other branch, and anything further down, can't be opened.
+    expect(canOpen(BRANCHING, state, state.path, "pitch")).toBe(false);
+    expect(canOpen(BRANCHING, state, state.path, "exercise")).toBe(false);
+    // Not done yet: the next node is closed too.
+    const fresh = { ...empty, path: ["pain"] };
+    expect(canOpen(BRANCHING, fresh, fresh.path, "interview")).toBe(false);
+    expect(furthestAllowed(BRANCHING, fresh, fresh.path)?.id).toBe("pain");
+  });
+
+  it("back walks the path, and re-answering takes the other branch", () => {
+    const path = ["pain", "interview"];
+    expect(previousNode(BRANCHING, path, "interview")?.id).toBe("pain");
+    expect(previousNode(BRANCHING, path, "pain")).toBeUndefined();
+    // Back on `pain` cuts the path there; a new answer opens the other branch.
+    const back = pathAt(path, "pain");
+    expect(back).toEqual(["pain"]);
+    const changed = { ...empty, answers: { pain: "investors" }, path: back };
+    expect(furthestAllowed(BRANCHING, changed, back)?.id).toBe("pitch");
+    expect(pathAt(back, "pitch")).toEqual(["pain", "pitch"]);
+  });
+
+  it("rebuilds a missing or stale path from the answers", () => {
+    const state = { ...empty, answers: { pain: "investors" }, path: ["gone"] };
+    expect(resolvePath(BRANCHING, state)).toEqual(["pain", "pitch"]);
+  });
+
+  it("progress counts the path against the longest remaining path", () => {
+    const ctx = contextOf(BRANCHING, { ...empty, answers: { pain: "investors" } });
+    // pain → (pitch | interview) → tip → exercise → auth: 5 progress screens at most.
+    expect(progressOf(BRANCHING, [], node("pain"), ctx)).toBeCloseTo(1 / 5);
+    expect(progressOf(BRANCHING, ["pain", "pitch"], node("pitch"), ctx)).toBeCloseTo(2 / 5);
+    const toAuth = ["pain", "pitch", "tip", "exercise", "auth"];
+    expect(progressOf(BRANCHING, toAuth, node("auth"), ctx)).toBe(1);
+    expect(progressOf(BRANCHING, [], node("paywall"), ctx)).toBe(1);
+  });
+});
+
+describe("progressOf on the default funnel", () => {
   it("grows step by step and is full on the paywall", () => {
-    const first = progressOf(FUNNEL_STEPS, step("goal"));
-    const later = progressOf(FUNNEL_STEPS, step("exercise"));
-    expect(first).toBeGreaterThan(0);
-    expect(later).toBeGreaterThan(first);
-    expect(progressOf(FUNNEL_STEPS, step("paywall"))).toBe(1);
-  });
-});
-
-describe("visibleSteps", () => {
-  it("keeps steps without a condition", () => {
-    expect(visibleSteps(FUNNEL_STEPS, empty)).toHaveLength(FUNNEL_STEPS.length);
-  });
-
-  it("visibleSteps hides a step whose showIf rule doesn't match", () => {
-    const steps: FunnelStep[] = [
-      { id: "always", type: "plan_summary" },
-      {
-        id: "pitchers",
-        type: "paywall",
-        showIf: { answer: "goal", op: "equals", value: "pitching" },
-      },
-      {
-        id: "others",
-        type: "results",
-        showIf: { not: { answer: "goal", op: "equals", value: "pitching" } },
-      },
-    ];
-    const ids = (goal: "pitching" | "meetings") =>
-      visibleSteps(steps, { ...empty, answers: { goal } }).map((s) => s.id);
-    expect(ids("pitching")).toEqual(["always", "pitchers"]);
-    expect(ids("meetings")).toEqual(["always", "others"]);
+    const ctx = contextOf(FUNNEL_GRAPH, empty);
+    const ids = FUNNEL_STEPS.map((s) => s.id);
+    const at = (id: string) =>
+      progressOf(FUNNEL_GRAPH, ids.slice(0, indexOf(id) + 1), step(id), ctx);
+    expect(at("goal")).toBeCloseTo(1 / 17);
+    expect(at("exercise")).toBeGreaterThan(at("goal"));
+    expect(at("plan")).toBe(1);
+    expect(at("paywall")).toBe(1);
   });
 });
 
@@ -203,7 +297,11 @@ describe("funnelExerciseKey", () => {
 });
 
 describe("matchesRule", () => {
-  const ctx = (answers: FunnelContext["answers"]): FunnelContext => ({ answers, topIssues: [] });
+  const ctx = (answers: FunnelContext["answers"]): FunnelContext => ({
+    answers,
+    questionAnswers: {},
+    topIssues: [],
+  });
   const pitching = ctx({ goal: "pitching", symptoms: ["fillers", "quiet"], "self-rating": 2 });
 
   it("no rule means visible", () => {
@@ -295,6 +393,7 @@ describe("registries", () => {
   it("PERSONALIZERS match the reflection functions", () => {
     const ctx: FunnelContext = {
       answers: { goal: "pitching", symptoms: ["quiet"] },
+      questionAnswers: {},
       topIssues: [],
     };
     expect(PERSONALIZERS.goalReflection(ctx)).toEqual(goalReflection(ctx.answers));
@@ -302,7 +401,7 @@ describe("registries", () => {
   });
 
   it("OPTIONS_PROVIDERS.focusFromTopIssues = focusOptions(topIssues)", () => {
-    const ctx: FunnelContext = { answers: {}, topIssues: ["pauses", "voice"] };
+    const ctx: FunnelContext = { answers: {}, questionAnswers: {}, topIssues: ["pauses", "voice"] };
     expect(OPTIONS_PROVIDERS.focusFromTopIssues(ctx)).toEqual(focusOptions(ctx.topIssues));
   });
 });

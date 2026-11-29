@@ -153,7 +153,7 @@ describe("AuthStep", () => {
       inFunnel(
         <AuthStep
           step={{ id: "auth", type: "auth_gate" }}
-          ctx={{ answers: {}, topIssues: [] }}
+          ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
           onNext={vi.fn()}
         />,
       ),

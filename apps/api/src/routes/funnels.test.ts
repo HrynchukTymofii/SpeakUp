@@ -1,5 +1,5 @@
 import { Writable } from "node:stream";
-import { DEFAULT_FUNNEL_DEFINITION } from "@speakup/shared";
+import { DEFAULT_FUNNEL_DEFINITION, toV2 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { buildTestServer, FakeDb } from "../testing/fakes.js";
 
@@ -14,16 +14,38 @@ function setup(extra: FakeDb["funnels"] = []) {
 }
 
 describe("GET /v1/funnels/:slug", () => {
-  it("returns a live funnel's definition with a cache header", async () => {
+  it("returns a live funnel's definition, as a v2 graph, with a cache header", async () => {
     const app = await buildTestServer({ db: setup() });
     const res = await app.inject({ method: "GET", url: "/v1/funnels/main" });
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("public, max-age=60, stale-while-revalidate=300");
     expect(res.json()).toEqual({
-      funnel: { slug: "main", version: 3, definition: DEFAULT_FUNNEL_DEFINITION },
+      funnel: { slug: "main", version: 3, definition: toV2(DEFAULT_FUNNEL_DEFINITION) },
     });
     // Admin-only fields never reach visitors.
     expect(res.json().funnel).not.toHaveProperty("status");
+  });
+
+  it("?version=N serves that immutable published version, cached for good", async () => {
+    const db = setup();
+    const older = { version: 1 as const, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 3) };
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 2,
+      definition: older,
+      createdAt: new Date(),
+    });
+    const app = await buildTestServer({ db });
+    const res = await app.inject({ method: "GET", url: "/v1/funnels/main?version=2" });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(res.json()).toEqual({ funnel: { slug: "main", version: 2, definition: toV2(older) } });
+
+    const missing = await app.inject({ method: "GET", url: "/v1/funnels/main?version=7" });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["cache-control"]).toBe("no-store");
+    const draft = await app.inject({ method: "GET", url: "/v1/funnels/spring-sale?version=1" });
+    expect(draft.statusCode).toBe(404);
   });
 
   it("404 for a draft or unknown slug", async () => {

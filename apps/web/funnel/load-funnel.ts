@@ -4,13 +4,14 @@ import {
   DEFAULT_FUNNEL_SLUG,
   FunnelResponseSchema,
   FunnelSlugSchema,
+  toV2,
   type FunnelResponse,
 } from "@speakup/shared";
 import { publicEnv } from "@/lib/env";
 
 /**
  * Server-only: loads the funnel `/f/<slug>` renders, in its RSC layout. The definition is validated
- * here (FunnelDefinitionSchema via FunnelResponseSchema) so the browser gets only checked data.
+ * here (FunnelDefinitionV2Schema via FunnelResponseSchema) so the browser gets only checked data.
  */
 
 export type LoadedFunnel = { kind: "ok"; funnel: FunnelResponse["funnel"] } | { kind: "not_found" };
@@ -25,7 +26,7 @@ const BUNDLED_MAIN: LoadedFunnel = {
   funnel: {
     slug: DEFAULT_FUNNEL_SLUG,
     version: DEFAULT_FUNNEL_REVISION,
-    definition: DEFAULT_FUNNEL_DEFINITION,
+    definition: toV2(DEFAULT_FUNNEL_DEFINITION),
   },
 };
 

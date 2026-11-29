@@ -67,6 +67,33 @@ export const SaveFunnelDraftBodySchema = z.strictObject({
 });
 export type SaveFunnelDraftBody = z.infer<typeof SaveFunnelDraftBodySchema>;
 
+/** One published version of a funnel (`FunnelVersion`), as the version history lists it. */
+export const AdminFunnelVersionSchema = z.object({
+  version: z.number().int().min(1),
+  createdAt: z.iso.datetime(),
+  /** How many screens it has (0 when the stored definition no longer parses). */
+  screens: z.number().int().min(0),
+  /** The version published now (`Funnel.version`): what visitors get while the funnel is live. */
+  current: z.boolean(),
+});
+export type AdminFunnelVersion = z.infer<typeof AdminFunnelVersionSchema>;
+
+/** GET /v1/admin/funnels/:slug/versions — newest first. */
+export const AdminFunnelVersionsResponseSchema = z.object({
+  versions: z.array(AdminFunnelVersionSchema),
+});
+export type AdminFunnelVersionsResponse = z.infer<typeof AdminFunnelVersionsResponseSchema>;
+
+/**
+ * POST /v1/admin/funnels/:slug/rollback — publishes that version's definition again, as a new
+ * version (history is never rewritten). The draft, if any, is kept.
+ */
+export const RollbackFunnelBodySchema = z.strictObject({
+  version: z.number().int().min(1),
+  expectedUpdatedAt: z.iso.datetime(),
+});
+export type RollbackFunnelBody = z.infer<typeof RollbackFunnelBodySchema>;
+
 /**
  * Every editor write names the funnel's `updatedAt` as the admin loaded it (body for PUT/POST,
  * query for DELETE). A write made meanwhile, by another admin or tab, changes it, and the request

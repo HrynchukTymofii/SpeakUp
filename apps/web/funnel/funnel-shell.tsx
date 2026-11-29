@@ -1,6 +1,6 @@
 "use client";
 
-import type { FunnelAnswers } from "@speakup/shared";
+import type { FunnelSessionAnswers } from "@speakup/shared";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { create } from "zustand";
@@ -9,11 +9,22 @@ import { setUserProperties, track } from "./analytics";
 import { funnelApi } from "./api";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "./config";
 import { useFunnel } from "./funnel-context";
-import { furthestAllowedIndex, progressOf, visibleSteps, type EngineState } from "./engine";
+import {
+  canOpen,
+  contextOf,
+  furthestAllowed,
+  nextNode,
+  nodeOf,
+  pathAt,
+  previousNode,
+  progressOf,
+  resolvePath,
+  type EngineState,
+} from "./engine";
 import { STEP_COMPONENTS } from "./steps";
 import type { StepProps } from "./steps/props";
 import { useFunnelStore, type FunnelState } from "./store";
-import type { FunnelStep } from "./types";
+import type { FunnelContext, FunnelStep } from "./types";
 
 const engineState = (s: FunnelState): EngineState => ({
   answers: s.answers,
@@ -21,9 +32,8 @@ const engineState = (s: FunnelState): EngineState => ({
   completed: s.completed,
   attemptId: s.attemptId,
   claimed: s.claimed,
+  path: s.path,
 });
-
-const currentSteps = (all: FunnelStep[], s: FunnelState) => visibleSteps(all, engineState(s));
 
 /**
  * Which way the last navigation went, so the next step slides in from the right (forward) or the
@@ -83,36 +93,49 @@ function useAnswerSync(stepId: string) {
 }
 
 /**
- * Renders one funnel step (`<basePath>/<stepId>`): progress bar, back button, guarded navigation
- * and the slide transition. Steps come from the FunnelProvider's definition; each step type maps
- * to a component (`steps/index.tsx`).
+ * Renders one funnel node (`<basePath>/<nodeId>`): progress bar, back button, guarded navigation
+ * and the slide transition. The graph comes from the FunnelProvider; each node type maps to a
+ * component (`steps/index.tsx`). The visitor's path (store) is cut back or extended to the node
+ * shown, so Back, the browser's back button and the guard all agree.
  */
 export function FunnelShell({ stepId }: { stepId: string }) {
   const router = useRouter();
-  const { steps: allSteps, basePath } = useFunnel();
+  const { graph, basePath } = useFunnel();
   const state = useFunnelStore();
   const slide = useSlideDirection((s) => s.dir);
   const setDirection = useSlideDirection((s) => s.set);
   useGuestSession();
   useAnswerSync(stepId);
 
-  const steps = currentSteps(allSteps, state);
-  const index = steps.findIndex((s) => s.id === stepId);
-  const allowed = furthestAllowedIndex(steps, engineState(state));
-  // Guard: unknown step, or a step whose prerequisites aren't met → the furthest allowed one.
-  const redirectTo = index === -1 || index > allowed ? steps[allowed]?.id : undefined;
+  const engine = engineState(state);
+  const path = resolvePath(graph, engine);
+  const allowed = canOpen(graph, engine, path, stepId);
+  // Guard: unknown node, or one the visitor hasn't reached → the furthest allowed one.
+  const redirectTo = allowed ? undefined : furthestAllowed(graph, engine, path)?.id;
+  const step = allowed ? nodeOf(graph, stepId) : undefined;
+  const shownPath = pathAt(path, stepId);
+  const index = shownPath.length - 1;
 
   useEffect(() => {
     if (redirectTo) router.replace(`${basePath}/${redirectTo}`);
   }, [redirectTo, router, basePath]);
 
+  // The node is shown: the path now ends here (written only when it changed).
+  const pathKey = step ? shownPath.join("/") : null;
   useEffect(() => {
-    if (redirectTo || index === -1) return;
+    if (pathKey === null) return;
+    const store = useFunnelStore.getState();
+    if (store.path.join("/") !== pathKey) store.setPath(pathKey.split("/"));
+  }, [pathKey]);
+
+  const shown = step !== undefined;
+  useEffect(() => {
+    if (!shown) return;
     track("funnel_step_viewed", { step: stepId, index });
-  }, [stepId, index, redirectTo]);
+  }, [stepId, index, shown]);
 
   const goNext = useCallback(
-    (patch?: FunnelAnswers) => {
+    (patch?: FunnelSessionAnswers) => {
       const store = useFunnelStore.getState();
       if (patch) {
         store.setAnswers(patch);
@@ -121,44 +144,44 @@ export function FunnelShell({ stepId }: { stepId: string }) {
           Object.fromEntries(Object.entries(patch).map(([key, value]) => [`funnel_${key}`, value])),
         );
       }
-      // Re-read: the answer just given may change which steps apply.
-      const fresh = currentSteps(allSteps, useFunnelStore.getState());
-      const next = fresh[fresh.findIndex((s) => s.id === stepId) + 1];
+      // Re-read: the answer just given picks the exit and may change which nodes apply.
+      const next = nextNode(graph, stepId, engineState(useFunnelStore.getState()));
       useSlideDirection.getState().set("forward");
       // A funnel without a paywall ends here: the same exit as "Continue with the free plan".
       router.push(next ? `${basePath}/${next.id}` : installHref("funnel"));
       window.scrollTo({ top: 0 });
     },
-    [router, stepId, allSteps, basePath],
+    [router, stepId, graph, basePath],
   );
 
+  // Back walks the path, over loaders (never re-enter one), like the reference funnel.
+  const previous = previousNode(graph, shownPath, stepId);
   const goBack = () => {
-    // Walk back over loaders (never re-enter one), like the reference funnel.
-    for (let i = index - 1; i >= 0; i--) {
-      const prev = steps[i];
-      if (prev && prev.type !== "loader_with_questions") {
-        setDirection("back");
-        router.push(`${basePath}/${prev.id}`);
-        return;
-      }
-    }
+    if (!previous) return;
+    setDirection("back");
+    router.push(`${basePath}/${previous.id}`);
   };
 
-  const step = steps[index];
-  if (redirectTo || !step) return <div className="flex-1" aria-busy />;
+  if (!step) return <div className="flex-1" aria-busy />;
 
+  const ctx = contextOf(graph, state);
   const direction = slide === "forward" ? "funnel-forward" : "funnel-back";
   const showProgress = PROGRESS_STEP_TYPES.has(step.type);
-  const canGoBack = index > 0 && !NO_BACK_STEP_TYPES.has(step.type) && step.type !== "paywall";
+  const canGoBack =
+    previous !== undefined && !NO_BACK_STEP_TYPES.has(step.type) && step.type !== "paywall";
 
   return (
     <div className="flex flex-1 flex-col gap-5">
       {showProgress && (
-        <FunnelProgressBar value={progressOf(steps, step)} canGoBack={canGoBack} onBack={goBack} />
+        <FunnelProgressBar
+          value={progressOf(graph, shownPath, step, ctx)}
+          canGoBack={canGoBack}
+          onBack={goBack}
+        />
       )}
       {/* key: a new step re-mounts → the CSS slide/fade animation plays again. */}
       <div key={step.id} className={`flex flex-1 flex-col ${direction}`}>
-        <StepView step={step} state={state} onNext={goNext} />
+        <StepView step={step} ctx={ctx} onNext={goNext} />
       </div>
     </div>
   );
@@ -166,35 +189,28 @@ export function FunnelShell({ stepId }: { stepId: string }) {
 
 function StepView({
   step,
-  state,
+  ctx,
   onNext,
 }: {
   step: FunnelStep;
-  state: FunnelState;
-  onNext: (patch?: FunnelAnswers) => void;
+  ctx: FunnelContext;
+  onNext: (patch?: FunnelSessionAnswers) => void;
 }) {
   // The map is typed per step type; TypeScript can't correlate `step.type` with the component
   // through the union, so we widen once here (the map's own type guarantees the pairing).
   const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<typeof step.type>>;
-  return (
-    <Component
-      step={step as never}
-      ctx={{ answers: state.answers, topIssues: state.topIssues }}
-      onNext={onNext}
-    />
-  );
+  return <Component step={step as never} ctx={ctx} onNext={onNext} />;
 }
 
 /** `<basePath>` without a step: resume where the visitor left off. */
 export function FunnelResume() {
   const router = useRouter();
-  const { steps: allSteps, basePath } = useFunnel();
+  const { graph, basePath } = useFunnel();
   useEffect(() => {
-    const state = useFunnelStore.getState();
-    const steps = currentSteps(allSteps, state);
-    const target = steps[furthestAllowedIndex(steps, engineState(state))] ?? steps[0];
+    const state = engineState(useFunnelStore.getState());
+    const target = furthestAllowed(graph, state, resolvePath(graph, state));
     if (target) router.replace(`${basePath}/${target.id}`);
-  }, [router, allSteps, basePath]);
+  }, [router, graph, basePath]);
   return <div className="flex-1" aria-busy />;
 }
 

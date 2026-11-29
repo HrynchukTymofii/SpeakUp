@@ -203,7 +203,10 @@ Design points:
 The funnel (`/start/<step>` or `/f/<slug>/<step>`) lets a visitor record a baseline **before**
 creating an account.
 The step pages get the funnel they show from a `FunnelProvider` (`apps/web/funnel/funnel-context.tsx`):
-its slug, content revision (`Funnel.version`), steps and base path. `/start` passes the bundled
+its slug, the version played (`Funnel.version`), the graph (definition v2; a v1 list goes through
+`toV2()`) and base path. Each step page is a node (`<basePath>/<nodeId>`); the engine
+(`apps/web/funnel/engine.ts`) follows the edge of the exit the visitor took and keeps their path
+in the store for Back and the deep-link guard. `/start` passes the bundled
 default funnel `main` (`packages/shared/src/funnel-default.ts`) and never calls the API for it.
 `/f/<slug>` loads the live definition once per visit in the server layout
 (`app/(product)/f/[slug]/layout.tsx` → `apps/web/funnel/load-funnel.ts`: `GET /v1/funnels/:slug`,
@@ -214,7 +217,9 @@ boundary sits one level up because a segment's own error.tsx can't catch its lay
 `main` never errors: it falls back to the bundled definition so ad traffic keeps working when the
 API is down.
 On mount, before any step renders, the provider points the browser store at that funnel (a
-different funnel starts fresh), keeps first-touch attribution (`utm_*` and the referrer's host,
+different funnel starts fresh). A visitor whose guest session started on an older version keeps
+playing it: the provider fetches `GET /v1/funnels/:slug?version=N` (immutable, cached for good)
+and falls back to the loaded version only if that fails. It also keeps first-touch attribution (`utm_*` and the referrer's host,
 never SpeakUp's own hosts) and tags every analytics event with `funnel_id` / `funnel_version`.
 
 ```mermaid
@@ -234,7 +239,7 @@ sequenceDiagram
   B->>A: GET /v1/funnel/attempts/:id → progress only, never the result
   Note over B: visitor signs up with Clerk
   B->>A: POST /v1/funnel/claim {guestToken} — header Authorization: Bearer + Clerk token
-  A->>A: one transaction: session + attempts → user, answers → user.onboarding
+  A->>A: one transaction: session + attempts → user, app-field answers → user.onboarding
   B->>A: GET /v1/attempts/:id → full result (now owned by the user)
 ```
 
@@ -288,6 +293,7 @@ erDiagram
   FunnelSession ||--o{ Attempt : "anonymous baseline"
   Funnel ||--o{ FunnelSession : "is shown in"
   Funnel ||--o{ FunnelPresence : "is being edited by"
+  Funnel ||--o{ FunnelVersion : "was published as"
   Course ||--o{ Lesson : contains
   Lesson ||--o{ Exercise : contains
   Exercise ||--o{ Attempt : "is practiced in"
@@ -306,9 +312,16 @@ erDiagram
   a sign-up screen (`PublishableFunnelDefinitionSchema`), and only a funnel whose `definition`
   passes `FunnelDefinitionSchema` (one screen or more) can be live and served. `draftDefinition`
   holds the editor's saved, unpublished changes (null when there are none, and possibly empty);
-  publishing copies it over and bumps `Funnel.version`, the content revision, separate from the definition's own schema-format
-  `version`. A `FunnelSession` optionally records the funnel
-  and revision it was started on, first-touch UTM values and the referrer **host** only; its
+  publishing copies it over and bumps `Funnel.version`, the content revision, separate from the
+  definition's own schema-format `version`. `definition` may be a v1 list or a v2 graph
+  (`StoredFunnelDefinitionSchema`); readers convert it with `toV2()`.
+- `FunnelVersion` keeps every published revision, immutable: primary key `(funnelId, version)`,
+  the definition as it was published, and `createdAt`. Publishing (and rolling back) inserts the
+  row in the same transaction that bumps `Funnel.version`, so the row at `Funnel.version` always
+  equals `Funnel.definition`. Rows are deleted with their funnel (`ON DELETE CASCADE`). The
+  migration backfilled each published funnel's live revision; older revisions were overwritten in
+  place before the table existed. A `FunnelSession` optionally records the funnel
+  and revision it was started on (the version it keeps playing), first-touch UTM values and the referrer **host** only; its
   `variant` column is reserved for A/B tests and nothing writes it yet. All of these columns are
   nullable, so sessions from before funnels lived in the DB stay valid.
 - `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and

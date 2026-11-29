@@ -25,7 +25,7 @@ export function SingleChoiceStep({ step, ctx, onNext }: StepProps<"single_choice
   const options = Array.isArray(step.options)
     ? step.options
     : OPTIONS_PROVIDERS[step.options.provider](ctx);
-  const current = ctx.answers[step.answerKey];
+  const current = ctx.questionAnswers[step.question.key];
   return (
     <div className="flex flex-col gap-6">
       <StepHeading
@@ -42,7 +42,7 @@ export function SingleChoiceStep({ step, ctx, onNext }: StepProps<"single_choice
             onClick={() => {
               vibrate();
               track("funnel_answer", { step: step.id, value: option.value });
-              onNext({ [step.answerKey]: option.value });
+              onNext({ [step.question.key]: option.value });
             }}
           />
         ))}
@@ -52,7 +52,10 @@ export function SingleChoiceStep({ step, ctx, onNext }: StepProps<"single_choice
 }
 
 export function MultiChoiceStep({ step, ctx, onNext }: StepProps<"multi_choice">) {
-  const [picked, setPicked] = useState<string[]>(() => ctx.answers[step.answerKey] ?? []);
+  const [picked, setPicked] = useState<string[]>(() => {
+    const own = ctx.questionAnswers[step.question.key];
+    return Array.isArray(own) ? own : [];
+  });
   const toggle = (value: string) =>
     setPicked((p) => (p.includes(value) ? p.filter((v) => v !== value) : [...p, value]));
   return (
@@ -80,7 +83,7 @@ export function MultiChoiceStep({ step, ctx, onNext }: StepProps<"multi_choice">
         disabled={picked.length === 0}
         onClick={() => {
           track("funnel_answer", { step: step.id, value: picked });
-          onNext({ [step.answerKey]: picked });
+          onNext({ [step.question.key]: picked });
         }}
       />
     </div>
@@ -89,7 +92,10 @@ export function MultiChoiceStep({ step, ctx, onNext }: StepProps<"multi_choice">
 
 /** 1–5 rating with a native range input (keyboard + screen-reader friendly). */
 export function SliderStep({ step, ctx, onNext }: StepProps<"slider">) {
-  const [value, setValue] = useState(ctx.answers[step.answerKey] ?? 3);
+  const [value, setValue] = useState(() => {
+    const own = ctx.questionAnswers[step.question.key];
+    return typeof own === "number" ? own : 3;
+  });
   const title = renderText(step.title, ctx.answers);
   return (
     <div className="flex flex-1 flex-col gap-8">
@@ -122,7 +128,7 @@ export function SliderStep({ step, ctx, onNext }: StepProps<"slider">) {
       <ContinueButton
         onClick={() => {
           track("funnel_answer", { step: step.id, value });
-          onNext({ [step.answerKey]: value });
+          onNext({ [step.question.key]: value });
         }}
       />
     </div>

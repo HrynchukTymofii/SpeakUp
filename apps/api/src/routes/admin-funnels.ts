@@ -3,6 +3,7 @@ import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelResponseSchema,
   AdminFunnelsResponseSchema,
+  AdminFunnelVersionsResponseSchema,
   CreateFunnelBodySchema,
   DEFAULT_FUNNEL_SLUG,
   DuplicateFunnelBodySchema,
@@ -14,7 +15,9 @@ import {
   FunnelWriteGuardSchema,
   missingScreens,
   PublishableFunnelDefinitionSchema,
+  RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
+  StoredFunnelDefinitionSchema,
   UpdateFunnelStatusBodySchema,
   type AdminFunnel,
   type FunnelDraftDefinition,
@@ -23,6 +26,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
+import { servableDefinition } from "../services/funnel-versions.js";
 
 const STATS_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -55,6 +59,29 @@ const slugParams = z.object({ slug: FunnelSlugSchema });
 
 const lacksSignUp = (steps: readonly FunnelStepDef[]) =>
   missingScreens(steps).some((screen) => screen.type === "auth_gate");
+
+type FunnelUpdate = Parameters<DbClient["funnel"]["updateMany"]>[0]["data"];
+type DbOrTx = Pick<DbClient, "funnel">;
+
+/** One optimistic-locked write: refused when the funnel changed since the admin loaded it. */
+async function updateIfUnchanged(
+  db: DbOrTx,
+  slug: string,
+  expectedUpdatedAt: string,
+  data: FunnelUpdate,
+) {
+  const { count } = await db.funnel.updateMany({
+    where: { slug, updatedAt: new Date(expectedUpdatedAt) },
+    data,
+  });
+  if (count === 0) {
+    throw new AppError(
+      409,
+      ErrorCode.WRONG_STATE,
+      "This funnel was changed somewhere else. Reload to see the latest version.",
+    );
+  }
+}
 
 /**
  * Funnel admin (funnel builder parts 3–4): list funnels, take them live/offline, duplicate one as
@@ -138,22 +165,37 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
    * changes), then answers with the new editor view. Refuses instead of overwriting a draft saved
    * meanwhile or publishing changes this admin hasn't seen.
    */
-  async function writeIfUnchanged(
+  async function writeIfUnchanged(slug: string, expectedUpdatedAt: string, data: FunnelUpdate) {
+    await updateIfUnchanged(db, slug, expectedUpdatedAt, data);
+    return toDetail(await findFunnel(slug));
+  }
+
+  /**
+   * Makes `definition` what visitors see as a new version: bumps `Funnel.version` and inserts the
+   * immutable FunnelVersion row in one transaction, so the row at `Funnel.version` always exists
+   * and equals `Funnel.definition`. Same optimistic lock as every editor write.
+   */
+  async function publishVersion(
     slug: string,
     expectedUpdatedAt: string,
-    data: Parameters<DbClient["funnel"]["updateMany"]>[0]["data"],
+    definition: Prisma.InputJsonValue,
+    data: FunnelUpdate = {},
   ) {
-    const { count } = await db.funnel.updateMany({
-      where: { slug, updatedAt: new Date(expectedUpdatedAt) },
-      data,
+    await db.$transaction(async (tx) => {
+      await updateIfUnchanged(tx, slug, expectedUpdatedAt, {
+        ...data,
+        definition,
+        version: { increment: 1 },
+      });
+      const row = await tx.funnel.findUnique({
+        where: { slug },
+        select: { id: true, version: true },
+      });
+      if (!row) throw notFound();
+      await tx.funnelVersion.create({
+        data: { funnelId: row.id, version: row.version, definition },
+      });
     });
-    if (count === 0) {
-      throw new AppError(
-        409,
-        ErrorCode.WRONG_STATE,
-        "This funnel was changed somewhere else. Reload to see the latest version.",
-      );
-    }
     return toDetail(await findFunnel(slug));
   }
 
@@ -196,7 +238,10 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (status === "draft" && slug === DEFAULT_FUNNEL_SLUG) {
         throw new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" can't be taken offline`);
       }
-      if (status === "live") assertCanGoLive(funnel.definition);
+      if (status === "live") {
+        assertCanGoLive(funnel.definition);
+        await ensureVersionRow(funnel);
+      }
 
       const updated = await db.funnel.update({
         where: { slug },
@@ -229,6 +274,26 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     }
   }
 
+  /**
+   * A live funnel's sessions pin `Funnel.version`, so its FunnelVersion row must exist. Publish and
+   * createDraft write it; this heals a funnel stored without one (e.g. copied before they did).
+   */
+  async function ensureVersionRow(funnel: { id: string; version: number; definition: unknown }) {
+    const key = { funnelId: funnel.id, version: funnel.version };
+    const row = await db.funnelVersion.findUnique({
+      where: { funnelId_version: key },
+      select: { version: true },
+    });
+    if (row) return;
+    // assertCanGoLive has just parsed it, so it is a stored definition.
+    const definition = FunnelDefinitionSchema.parse(funnel.definition);
+    try {
+      await db.funnelVersion.create({ data: { ...key, definition } });
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err; // another request wrote it meanwhile: same content
+    }
+  }
+
   /** Why the stored draft can't be published, for a draft PublishableFunnelDefinitionSchema refused. */
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
@@ -241,14 +306,22 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   /**
    * A new draft at version 1. Drafts can't be opened by visitors, so it's safe to create before
    * anyone has reviewed it. 409 when the slug is taken, including by a create racing this one.
+   * A copy with screens is published content at version 1, so its FunnelVersion row is written
+   * in the same transaction: once it goes live, sessions pin version 1 and need that row.
    */
   async function createDraft(slug: string, name: string, definition: FunnelDraftDefinition) {
     const slugTaken = () => new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" is already used`);
     if (await db.funnel.findUnique({ where: { slug }, select: { id: true } })) throw slugTaken();
     try {
-      const created = await db.funnel.create({
-        data: { slug, name, status: "draft", version: 1, definition },
-        select: FUNNEL_SELECT,
+      const created = await db.$transaction(async (tx) => {
+        const row = await tx.funnel.create({
+          data: { slug, name, status: "draft", version: 1, definition },
+          select: FUNNEL_SELECT,
+        });
+        if (definition.steps.length > 0) {
+          await tx.funnelVersion.create({ data: { funnelId: row.id, version: 1, definition } });
+        }
+        return row;
       });
       return { funnel: await toAdminFunnel(created) };
     } catch (err) {
@@ -358,12 +431,74 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(funnel.draftDefinition));
       }
       // Publishes exactly the draft this admin saw; two publishes at once bump the version once.
-      const detail = await writeIfUnchanged(slug, request.body.expectedUpdatedAt, {
-        definition: draft.data,
+      const detail = await publishVersion(slug, request.body.expectedUpdatedAt, draft.data, {
         draftDefinition: Prisma.DbNull,
-        version: { increment: 1 },
       });
       request.log.info({ slug, version: detail.funnel.version }, "funnel published");
+      return detail;
+    },
+  );
+
+  /** Version history: every published version, newest first (the UI comes with the graph editor). */
+  app.get(
+    "/admin/funnels/:slug/versions",
+    { schema: { params: slugParams, response: { 200: AdminFunnelVersionsResponseSchema } } },
+    async (request) => {
+      const funnel = await findFunnel(request.params.slug);
+      const rows = await db.funnelVersion.findMany({
+        where: { funnelId: funnel.id },
+        orderBy: { version: "desc" },
+        select: { version: true, definition: true, createdAt: true },
+      });
+      return {
+        versions: rows.map((row) => ({
+          version: row.version,
+          createdAt: row.createdAt.toISOString(),
+          screens: Object.keys(servableDefinition(row.definition)?.nodes ?? {}).length,
+          current: row.version === funnel.version,
+        })),
+      };
+    },
+  );
+
+  /**
+   * Rollback: publishes an old version's definition again, as a new version, so history is never
+   * rewritten and sessions on any version keep playing it. Held to the rules of a publish: it must
+   * still be servable today and have a sign-up screen.
+   */
+  app.post(
+    "/admin/funnels/:slug/rollback",
+    {
+      schema: {
+        params: slugParams,
+        body: RollbackFunnelBodySchema,
+        response: { 200: AdminFunnelDetailResponseSchema },
+      },
+    },
+    async (request) => {
+      const { slug } = request.params;
+      const { version, expectedUpdatedAt } = request.body;
+      const funnel = await findFunnel(slug);
+      const row = await db.funnelVersion.findUnique({
+        where: { funnelId_version: { funnelId: funnel.id, version } },
+        select: { definition: true },
+      });
+      if (!row) throw new AppError(404, ErrorCode.NOT_FOUND, `Version ${version} not found`);
+
+      const stored = StoredFunnelDefinitionSchema.safeParse(row.definition);
+      const graph = stored.success ? servableDefinition(stored.data) : null;
+      if (!stored.success || !graph) {
+        throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} is no longer valid.`);
+      }
+      if (!Object.values(graph.nodes).some((node) => node.type === "auth_gate")) {
+        throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} has no sign-up screen.`);
+      }
+
+      const detail = await publishVersion(slug, expectedUpdatedAt, stored.data);
+      request.log.info(
+        { slug, from: version, version: detail.funnel.version },
+        "funnel rolled back",
+      );
       return detail;
     },
   );

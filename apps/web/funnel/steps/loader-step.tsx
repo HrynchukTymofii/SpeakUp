@@ -1,6 +1,6 @@
 "use client";
 
-import type { FunnelAnswers } from "@speakup/shared";
+import { toAppAnswers, type FunnelSessionAnswers } from "@speakup/shared";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
@@ -28,19 +28,21 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const preview = useIsFunnelPreview();
   const [pct, setPct] = useState(0);
-  const [answers, setAnswers] = useState<FunnelAnswers>(() => {
+  const [answers, setAnswers] = useState<FunnelSessionAnswers>(() => {
     // Questions answered on an earlier visit aren't asked again.
-    const known: FunnelAnswers = {};
+    const known: FunnelSessionAnswers = {};
     for (const q of step.questions) {
-      const value = ctx.answers[q.answerKey];
-      if (value) known[q.answerKey] = value;
+      const value = ctx.questionAnswers[q.question.key];
+      if (value) known[q.question.key] = value;
     }
     return known;
   });
   const elapsed = useRef(0); // animation time so far, kept across question pauses
   const finished = useRef(false);
 
-  const pending = step.questions.find((q) => pct >= q.atPct && answers[q.answerKey] === undefined);
+  const pending = step.questions.find(
+    (q) => pct >= q.atPct && answers[q.question.key] === undefined,
+  );
 
   useEffect(() => {
     if (pending || finished.current) return;
@@ -52,7 +54,7 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
       const p = curve(elapsed.current / step.durationMs) * 100;
       setPct(p);
       const waiting = step.questions.some(
-        (q) => p >= q.atPct && answers[q.answerKey] === undefined,
+        (q) => p >= q.atPct && answers[q.question.key] === undefined,
       );
       if (waiting) return; // stop here; the question sheet opens
       if (elapsed.current < step.durationMs) {
@@ -80,13 +82,20 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
   // The preview can't be tapped: show each question for a moment, then answer it locally.
   useEffect(() => {
     if (!preview || !pending) return;
-    const timer = setTimeout(() => setAnswers((a) => ({ ...a, [pending.answerKey]: "yes" })), 2000);
+    const timer = setTimeout(
+      () => setAnswers((a) => ({ ...a, [pending.question.key]: "yes" })),
+      2000,
+    );
     return () => clearTimeout(timer);
   }, [preview, pending]);
 
   const ticked = Math.floor((pct / 100) * step.checklist.length);
   // Answers given in this loader aren't saved until it finishes, but a later question may quote one.
-  const questionTitle = pending && renderText(pending.title, { ...ctx.answers, ...answers });
+  const ownAnswers = toAppAnswers(
+    { version: 2, start: step.id, nodes: { [step.id]: step }, edges: [] },
+    answers,
+  );
+  const questionTitle = pending && renderText(pending.title, { ...ctx.answers, ...ownAnswers });
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-7 py-8">
@@ -135,8 +144,8 @@ export function LoaderStep({ step, ctx, onNext }: StepProps<"loader_with_questio
                   key={value}
                   type="button"
                   onClick={() => {
-                    track("funnel_answer", { step: `${step.id}:${pending.answerKey}`, value });
-                    setAnswers((a) => ({ ...a, [pending.answerKey]: value }));
+                    track("funnel_answer", { step: `${step.id}:${pending.question.key}`, value });
+                    setAnswers((a) => ({ ...a, [pending.question.key]: value }));
                   }}
                   className={value === "yes" ? "btn btn-primary" : "btn btn-secondary"}
                 >

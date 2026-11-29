@@ -8,14 +8,16 @@ import {
   CreateFunnelSessionResponseSchema,
   ErrorCode,
   ExerciseResponseSchema,
+  cleanSessionAnswers,
   FUNNEL_MAX_RECORDING_SEC,
-  FunnelAnswersSchema,
   FunnelAttemptStatusResponseSchema,
   GENERAL_SPEAKING_CHECK,
   speakingCheckSlug,
   OnboardingAnswersSchema,
   SubmitAttemptBodySchema,
+  toAppAnswers,
   UpdateFunnelSessionBodySchema,
+  type FunnelDefinitionV2,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from "fastify-type-provider-zod";
 import { currentUser } from "../plugins/auth.js";
@@ -30,6 +32,7 @@ import {
   toApiAttempt,
 } from "../services/attempt-lifecycle.js";
 import type { BotCheck } from "../services/bot-check.js";
+import { sessionDefinition } from "../services/funnel-versions.js";
 import { createGuestToken, hashGuestToken, hashIp } from "../services/guest-token.js";
 import type { RateLimiter } from "../services/rate-limiter.js";
 import type { Storage } from "../services/storage.js";
@@ -47,18 +50,23 @@ interface FunnelRoutesOptions {
   ipHashSecret: string;
 }
 
-/** Stored answers are JSON; anything that no longer validates is dropped instead of failing. */
-function storedAnswers(raw: unknown) {
-  const parsed = FunnelAnswersSchema.safeParse(raw);
-  return parsed.success ? parsed.data : {};
-}
+/**
+ * The app's view of a session's stored answers (raw JSON): answers that no longer fit the
+ * session's funnel version are dropped, the rest mapped onto the app fields (`savesTo`).
+ */
+const appAnswersOf = (definition: FunnelDefinitionV2, raw: unknown) =>
+  toAppAnswers(definition, cleanSessionAnswers(definition, raw));
 
 /**
  * The funnel's speaking check for this visitor's goal (`check-<goal>`), falling back to the
  * general one. Both the exercise screen and the attempt use this, so they always agree.
  */
-async function findSpeakingCheck(db: DbClient, answers: unknown) {
-  const slug = speakingCheckSlug(storedAnswers(answers).goal);
+async function findSpeakingCheck(
+  db: DbClient,
+  session: { answers: unknown; funnelId: string | null; funnelVersion: number | null },
+) {
+  const definition = await sessionDefinition(db, session);
+  const slug = speakingCheckSlug(appAnswersOf(definition, session.answers).goal);
   const exercise =
     (await db.exercise.findUnique({ where: { slug }, select: exerciseSelect })) ??
     (await db.exercise.findUnique({
@@ -100,10 +108,21 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
       const funnel = shown
         ? await db.funnel.findUnique({
             where: { slug: shown.slug },
-            select: { id: true, status: true },
+            select: { id: true, status: true, version: true },
           })
         : null;
       const live = funnel?.status === "live";
+      // The session plays the version the guest was shown, for good (FunnelVersion is immutable).
+      // A version that was never published (a stale or forged number) pins the live one instead.
+      const pinned =
+        live && shown
+          ? (await db.funnelVersion.findUnique({
+              where: { funnelId_version: { funnelId: funnel.id, version: shown.version } },
+              select: { version: true },
+            })) !== null
+            ? shown.version
+            : funnel.version
+          : null;
 
       const { token, tokenHash } = createGuestToken();
       const session = await db.funnelSession.create({
@@ -111,7 +130,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           tokenHash,
           ipHash: hashIp(request.ip, opts.ipHashSecret),
           funnelId: live ? funnel.id : null,
-          funnelVersion: live && shown ? shown.version : null,
+          funnelVersion: pinned,
           utmSource: attribution?.utmSource ?? null,
           utmMedium: attribution?.utmMedium ?? null,
           utmCampaign: attribution?.utmCampaign ?? null,
@@ -137,17 +156,29 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
     const guest = scope.withTypeProvider<ZodTypeProvider>();
     requireGuest(guest, { db });
 
-    /** Save answers as the visitor moves through the steps (merged, so order doesn't matter). */
+    /**
+     * Save answers as the visitor moves through the steps (merged, so order doesn't matter). Only
+     * answers the session's funnel version asks are stored (its question key, one of its options);
+     * the rest is dropped, not refused. The web app sends its whole answers object every time, so
+     * one answer this version doesn't know (a client that fell back to another version) must not
+     * make every later save fail.
+     */
     guest.patch(
       "/funnel/sessions/current",
       { schema: { body: UpdateFunnelSessionBodySchema } },
       async (request, reply) => {
         const session = currentGuest(request);
         const { answers, currentStep } = request.body;
+        const definition = await sessionDefinition(db, session);
+        const valid = cleanSessionAnswers(definition, answers);
+        const dropped = Object.keys(answers).length - Object.keys(valid).length;
+        // The count only: answer values are the visitor's data and never logged.
+        if (dropped > 0)
+          request.log.warn({ dropped }, "funnel answers dropped: not in this version");
         await db.funnelSession.update({
           where: { id: session.id },
           data: {
-            answers: { ...storedAnswers(session.answers), ...answers },
+            answers: { ...cleanSessionAnswers(definition, session.answers), ...valid },
             ...(currentStep && { currentStep }),
           },
         });
@@ -160,7 +191,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
       "/funnel/exercise",
       { schema: { response: { 200: ExerciseResponseSchema } } },
       async (request) => {
-        const exercise = await findSpeakingCheck(db, currentGuest(request).answers);
+        const exercise = await findSpeakingCheck(db, currentGuest(request));
         // The funnel caps recordings at 45 s even if the exercise allows longer.
         return {
           exercise: {
@@ -228,7 +259,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           }
         }
 
-        const check = await findSpeakingCheck(db, session.answers);
+        const check = await findSpeakingCheck(db, session);
 
         // Re-take before submit: drop the unsubmitted attempt and start a fresh one (new key,
         // possibly new format). Its S3 object, if any, still has the "pending" tag → auto-deleted.
@@ -325,19 +356,30 @@ export const funnelClaimRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       const user = currentUser(request);
       const session = await db.funnelSession.findUnique({
         where: { tokenHash: hashGuestToken(request.body.guestToken) },
-        select: { id: true, userId: true, answers: true, claimedAt: true },
+        select: {
+          id: true,
+          userId: true,
+          answers: true,
+          claimedAt: true,
+          funnelId: true,
+          funnelVersion: true,
+        },
       });
       if (!session) throw new AppError(404, ErrorCode.NOT_FOUND, "Funnel session not found");
       if (session.userId && session.userId !== user.id) {
         throw new AppError(409, ErrorCode.WRONG_STATE, "This session belongs to another account");
       }
 
-      // Funnel answers fill in / refresh the onboarding answers; anything else already there stays.
+      // Only answers saved to app fields (mapped to app values) fill in / refresh the onboarding
+      // answers; the rest stays funnel data. Anything else already in the profile stays.
       const existing = OnboardingAnswersSchema.safeParse(user.onboarding);
-      const onboarding = {
-        ...(existing.success ? existing.data : {}),
-        ...storedAnswers(session.answers),
-      };
+      const kept = existing.success ? existing.data : {};
+      const definition = await sessionDefinition(db, session);
+      const merged = OnboardingAnswersSchema.safeParse({
+        ...kept,
+        ...appAnswersOf(definition, session.answers),
+      });
+      const onboarding = merged.success ? merged.data : kept;
 
       // One transaction: either the session, its attempts and the profile all move, or nothing.
       await db.$transaction([

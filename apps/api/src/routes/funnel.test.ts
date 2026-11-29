@@ -1,3 +1,4 @@
+import type { FunnelDefinitionV2 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { hashGuestToken } from "../services/guest-token.js";
 import {
@@ -72,6 +73,12 @@ describe("POST /v1/funnel/sessions", () => {
   it("stores the live funnel's id, the version shown and first-touch UTM + referrer host", async () => {
     const { app, db } = await setup();
     db.funnels.push({ id: "fn_main", slug: "main", status: "live", version: 3, definition: {} });
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 2,
+      definition: {},
+      createdAt: new Date(),
+    });
     const res = await createSession(app, {
       funnel: { slug: "main", version: 2 },
       attribution: {
@@ -94,6 +101,13 @@ describe("POST /v1/funnel/sessions", () => {
       utmTerm: "speaking",
       referrerHost: "www.tiktok.com",
     });
+  });
+
+  it("pins the live version when the version shown was never published", async () => {
+    const { app, db } = await setup();
+    db.funnels.push({ id: "fn_main", slug: "main", status: "live", version: 3, definition: {} });
+    await createSession(app, { funnel: { slug: "main", version: 9 } });
+    expect(db.funnelSessions[0]).toMatchObject({ funnelId: "fn_main", funnelVersion: 3 });
   });
 
   it("still creates a session with no body (older web builds)", async () => {
@@ -174,8 +188,8 @@ describe("PATCH /v1/funnel/sessions/current", () => {
     });
   });
 
-  it("rejects values the funnel doesn't offer", async () => {
-    const { app, newSession } = await setup();
+  it("drops values the funnel doesn't offer instead of storing them", async () => {
+    const { app, db, newSession } = await setup();
     const token = await newSession();
     const res = await app.inject({
       method: "PATCH",
@@ -183,7 +197,8 @@ describe("PATCH /v1/funnel/sessions/current", () => {
       headers: guest(token),
       payload: { answers: { goal: "hacking" } },
     });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({});
   });
 
   it("401 without a guest token, or with a Clerk token instead", async () => {
@@ -397,5 +412,133 @@ describe("POST /v1/funnel/claim", () => {
     const token = await newSession();
     await claim(token);
     expect((await createAttempt(token)).statusCode).toBe(409);
+  });
+});
+
+/** A v2 funnel with its own question keys: `pain` saves to goal only for "interviews". */
+const SPRING_V2: FunnelDefinitionV2 = {
+  version: 2,
+  start: "pain",
+  nodes: {
+    pain: {
+      type: "single_choice",
+      title: "What's hardest?",
+      options: [
+        { value: "interviews", label: "Job interviews" },
+        { value: "small-talk", label: "Small talk" },
+      ],
+      question: { key: "pain", savesTo: { field: "goal", map: { interviews: "job-interviews" } } },
+    },
+    exercise: { type: "recording" },
+    auth: { type: "auth_gate" },
+  },
+  edges: [
+    { from: "pain", exit: "next", to: "exercise" },
+    { from: "exercise", exit: "next", to: "auth" },
+  ],
+};
+
+/** The same funnel after a publish that renamed the question. */
+const SPRING_V3: FunnelDefinitionV2 = {
+  ...SPRING_V2,
+  nodes: {
+    ...SPRING_V2.nodes,
+    pain: {
+      type: "single_choice",
+      title: "What's hardest?",
+      options: [{ value: "calls", label: "Calls" }],
+      question: { key: "struggle" },
+    },
+  },
+};
+
+describe("answers per funnel version", () => {
+  async function springSession() {
+    const ctx = await setup();
+    ctx.db.funnels.push({
+      id: "fn_spring",
+      slug: "spring",
+      status: "live",
+      version: 2,
+      definition: SPRING_V2,
+    });
+    ctx.db.funnelVersions.push({
+      funnelId: "fn_spring",
+      version: 2,
+      definition: SPRING_V2,
+      createdAt: new Date(),
+    });
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "spring", version: 2 } },
+    });
+    const token = res.json().token as string;
+    const patch = (answers: object) =>
+      ctx.app.inject({
+        method: "PATCH",
+        url: "/v1/funnel/sessions/current",
+        headers: guest(token),
+        payload: { answers },
+      });
+    return { ...ctx, token, patch };
+  }
+
+  it("stores the version's own questions and options, and never anything else", async () => {
+    const { db, patch } = await springSession();
+    expect((await patch({ pain: "interviews" })).statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
+    // An app key this funnel doesn't ask, and an option it doesn't offer: dropped, not stored.
+    expect((await patch({ goal: "pitching" })).statusCode).toBe(204);
+    expect((await patch({ pain: "golf" })).statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
+  });
+
+  it("keeps the valid answers of a PATCH that also has an unknown key", async () => {
+    // A client playing another version sends its whole answers object every time; the answers
+    // this version knows must still be saved.
+    const { db, patch } = await springSession();
+    expect((await patch({ pain: "interviews", struggle: "calls" })).statusCode).toBe(204);
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
+  });
+
+  it("keeps validating against the version the session started on after a publish", async () => {
+    const { db, patch } = await springSession();
+    const funnel = db.funnels.find((f) => f.slug === "spring");
+    if (funnel) Object.assign(funnel, { version: 3, definition: SPRING_V3 });
+    db.funnelVersions.push({
+      funnelId: "fn_spring",
+      version: 3,
+      definition: SPRING_V3,
+      createdAt: new Date(),
+    });
+    expect((await patch({ pain: "small-talk" })).statusCode).toBe(204);
+    await patch({ struggle: "calls" });
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "small-talk" });
+  });
+
+  it("on claim, copies only answers mapped to app fields, as app values", async () => {
+    const { db, patch, token, claim } = await springSession();
+    await patch({ pain: "interviews" });
+    expect((await claim(token)).statusCode).toBe(200);
+    expect(db.users[0]?.onboarding).toEqual({ goal: "job-interviews" });
+  });
+
+  it("an unmapped answer stays funnel data and never reaches the profile", async () => {
+    const { db, patch, token, claim } = await springSession();
+    await patch({ pain: "small-talk" });
+    await claim(token);
+    expect(db.users[0]?.onboarding).toEqual({});
+  });
+
+  it("picks the speaking check from the mapped goal", async () => {
+    const { app, patch, token } = await springSession();
+    await patch({ pain: "interviews" });
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/funnel/exercise",
+      headers: guest(token),
+    });
+    expect(res.json().exercise.slug).toBe("check-job-interviews");
   });
 });

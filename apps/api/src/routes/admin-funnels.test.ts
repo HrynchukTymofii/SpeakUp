@@ -340,6 +340,75 @@ describe("POST /v1/admin/funnels/:slug/duplicate", () => {
     expect(created?.definition).not.toBe(db.funnels[0]?.definition);
   });
 
+  it("a copy taken live has its version row: sessions play the copy, history lists v1", async () => {
+    const db = setup();
+    // Only "pitching" is offered, so the copy's questions differ from the bundled default's.
+    const source = {
+      version: 1,
+      steps: UP_TO_SIGN_UP.steps.map((s) =>
+        s.id === "goal" && s.type === "single_choice"
+          ? { ...s, options: [{ value: "pitching", label: "Pitching" }] }
+          : s,
+      ),
+    };
+    Object.assign(db.funnels[0] ?? {}, { definition: source });
+    const app = await buildTestServer({ db, env });
+    await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels/main/duplicate",
+      headers: ADMIN,
+      payload: { slug: "copy", name: "Copy" },
+    });
+    const live = await app.inject({
+      method: "PATCH",
+      url: "/v1/admin/funnels/copy/status",
+      headers: ADMIN,
+      payload: { status: "live" },
+    });
+    expect(live.statusCode).toBe(200);
+
+    const history = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/copy/versions",
+      headers: ADMIN,
+    });
+    expect(history.json().versions).toMatchObject([{ version: 1, current: true }]);
+
+    const session = await app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "copy", version: 1 } },
+    });
+    const token = session.json().token as string;
+    await app.inject({
+      method: "PATCH",
+      url: "/v1/funnel/sessions/current",
+      headers: { authorization: `Guest ${token}` },
+      payload: { answers: { goal: "meetings" } },
+    });
+    // "meetings" is a goal the default offers but the copy doesn't: checked against the copy.
+    expect(db.funnelSessions[0]).toMatchObject({ funnelVersion: 1, answers: {} });
+  });
+
+  it("taking live a funnel with no row for its version creates the row", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/v1/admin/funnels/spring-sale/status",
+      headers: ADMIN,
+      payload: { status: "live" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(db.funnelVersions).toEqual([
+      expect.objectContaining({
+        funnelId: "fn_spring",
+        version: 1,
+        definition: DEFAULT_FUNNEL_DEFINITION,
+      }),
+    ]);
+  });
+
   it("duplicates a never-published funnel as an empty draft", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
@@ -481,6 +550,96 @@ describe("funnel editor: drafts and publishing", () => {
     const again = await publish(app, res.json().funnel.updatedAt);
     expect(again.statusCode).toBe(409);
     expect(db.funnels[0]?.version).toBe(4);
+  });
+
+  it("records each publish as an immutable version row", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
+    await publish(app, saved.funnel.updatedAt);
+    expect(db.funnelVersions).toEqual([
+      expect.objectContaining({ funnelId: "fn_main", version: 4, definition: UP_TO_SIGN_UP }),
+    ]);
+  });
+
+  it("lists the published versions, newest first, marking the current one", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    db.funnelVersions.push(
+      { funnelId: "fn_main", version: 2, definition: SHORT, createdAt: new Date("2026-10-01") },
+      {
+        funnelId: "fn_main",
+        version: 3,
+        definition: DEFAULT_FUNNEL_DEFINITION,
+        createdAt: new Date("2026-11-01"),
+      },
+    );
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/main/versions",
+      headers: ADMIN,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      versions: [
+        { version: 3, createdAt: "2026-11-01T00:00:00.000Z", screens: 18, current: true },
+        { version: 2, createdAt: "2026-10-01T00:00:00.000Z", screens: 3, current: false },
+      ],
+    });
+    const forbidden = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/main/versions",
+      headers: NOT_ADMIN,
+    });
+    expect(forbidden.statusCode).toBe(403);
+  });
+
+  it("rolls back by publishing an old version's definition as a new version", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 2,
+      definition: UP_TO_SIGN_UP,
+      createdAt: new Date(),
+    });
+    const rollback = (version: number, expectedUpdatedAt = LOADED) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/admin/funnels/main/rollback",
+        headers: ADMIN,
+        payload: { version, expectedUpdatedAt },
+      });
+
+    expect((await rollback(7)).statusCode).toBe(404);
+    const res = await rollback(2);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: UP_TO_SIGN_UP });
+    expect(db.funnels[0]).toMatchObject({ version: 4, definition: UP_TO_SIGN_UP });
+    expect(db.funnelVersions.find((v) => v.version === 4)?.definition).toEqual(UP_TO_SIGN_UP);
+    // Version 2 itself is untouched, and a stale view is refused like any editor write.
+    expect(db.funnelVersions.find((v) => v.version === 2)?.definition).toEqual(UP_TO_SIGN_UP);
+    expect((await rollback(2)).statusCode).toBe(409);
+  });
+
+  it("refuses to roll back to a version that can't be served", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 1,
+      definition: SHORT,
+      createdAt: new Date(),
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels/main/rollback",
+      headers: ADMIN,
+      payload: { version: 1, expectedUpdatedAt: LOADED },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("Version 1 has no sign-up screen.");
+    expect(db.funnels[0]?.version).toBe(3);
   });
 
   it("refuses writes based on a stale view: a draft saved meanwhile is neither lost nor published unseen", async () => {

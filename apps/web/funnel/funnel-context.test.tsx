@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { DEFAULT_FUNNEL_DEFINITION } from "@speakup/shared";
-import { render } from "@testing-library/react";
+import { DEFAULT_FUNNEL_DEFINITION, toV2 } from "@speakup/shared";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setEventContext } from "./analytics";
-import { FunnelProvider } from "./funnel-context";
+import { funnelApi } from "./api";
+import { FunnelProvider, useFunnel } from "./funnel-context";
 import { useFunnelStore } from "./store";
 
 vi.hoisted(() => {
@@ -64,5 +65,50 @@ describe("a test run's saved progress", () => {
       answers: {},
       attemptId: null,
     });
+  });
+});
+
+describe("a visitor whose session started on an older version", () => {
+  /** Shows which version and first screen the steps get. */
+  function Played() {
+    const { version, graph } = useFunnel();
+    return <p>{`v${version} starts at ${graph.start}`}</p>;
+  }
+
+  it("keeps playing that version: it is fetched instead of the one the page loaded", async () => {
+    const older = toV2({ version: 1, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(2, 4) });
+    const getVersion = vi
+      .spyOn(funnelApi, "getFunnelVersion")
+      .mockResolvedValue({ funnel: { slug: "spring", version: 2, definition: older } });
+    useFunnelStore.setState({ funnelSlug: "spring", funnelVersion: 2, guestToken: "t" });
+    render(
+      <FunnelProvider
+        slug="spring"
+        version={3}
+        definition={DEFAULT_FUNNEL_DEFINITION}
+        basePath="/f/spring"
+      >
+        <Played />
+      </FunnelProvider>,
+    );
+    expect(await screen.findByText("v2 starts at reflection-1")).toBeInTheDocument();
+    expect(getVersion).toHaveBeenCalledWith("spring", 2);
+    expect(useFunnelStore.getState().funnelVersion).toBe(2);
+  });
+
+  it("falls back to the loaded version when the old one can't be fetched", async () => {
+    vi.spyOn(funnelApi, "getFunnelVersion").mockRejectedValue(new Error("offline"));
+    useFunnelStore.setState({ funnelSlug: "spring", funnelVersion: 2, guestToken: "t" });
+    render(
+      <FunnelProvider
+        slug="spring"
+        version={3}
+        definition={DEFAULT_FUNNEL_DEFINITION}
+        basePath="/f/spring"
+      >
+        <Played />
+      </FunnelProvider>,
+    );
+    expect(await screen.findByText("v3 starts at goal")).toBeInTheDocument();
   });
 });
