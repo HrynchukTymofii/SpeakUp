@@ -12,10 +12,10 @@ import {
 
 /**
  * Screen templates (funnel builder phase 3, SPEC §15.3). A screen of a v2 funnel is
- * `{ template, content, variants?, showIf?, position? }`: the template is code (its renderer in
- * apps/web/funnel/templates), the content is data that fills the template's slots. Slots are only
- * approved pieces — copy, a mascot mood, a site image, options, a button label — so a stored
- * definition can never carry CSS or markup: the renderers apply the design system.
+ * `{ template, content, variants?, showIf?, position?, group? }`: the template is code (its
+ * renderer in apps/web/funnel/templates), the content is data that fills the template's slots.
+ * Slots are only approved pieces — copy, a mascot mood, a site image, options, a button label —
+ * so a stored definition can never carry CSS or markup: the renderers apply the design system.
  *
  * Content templates (questions, statement, video, loader) are filled entirely by their content.
  * System templates (mic, recording, sign-up, results, plan, paywall) keep their logic in code and
@@ -290,11 +290,14 @@ export type FunnelTemplateContent<T extends FunnelTemplateId> = z.output<
 
 const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const VariantIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+/** Lowercase letters, digits and -, so the canvas can name a group's node `group:<id>`. */
+const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
 /**
  * A screen of one template. `variants`: other copy for visitors whose earlier answers match
  * `when`; the first that matches is merged over `content`. `showIf`: skipped when false.
- * `position`: where the graph editor draws it (layout only).
+ * `position`: where the graph editor draws it (layout only). `group`: the collapsible group the
+ * editor shows it in (screens with the same id form one; layout only, the runtime ignores it).
  */
 function templateNode<T extends FunnelTemplateId, C extends z.ZodType, V extends z.ZodType>(
   id: T,
@@ -312,6 +315,7 @@ function templateNode<T extends FunnelTemplateId, C extends z.ZodType, V extends
       .optional(),
     showIf: FunnelRuleSchema.optional(),
     position: PositionSchema.optional(),
+    group: GroupIdSchema.optional(),
   });
 }
 

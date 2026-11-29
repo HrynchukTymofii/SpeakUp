@@ -311,14 +311,16 @@ erDiagram
 - `Analysis` stores metrics and feedback as JSON validated by the shared Zod schemas, plus the model,
   prompt version, latency and estimated cost of each analysis.
 - `Funnel` holds one web funnel per `slug` (`draft` or `live`). `definition` is JSON: what visitors
-  see. It is empty (`{ version: 1, steps: [] }`, valid under `FunnelDraftDefinitionSchema` in
-  `packages/shared`) until the funnel is first published; publishing needs at least one screen and
-  a sign-up screen (`PublishableFunnelDefinitionSchema`), and only a funnel whose `definition`
-  passes `FunnelDefinitionSchema` (one screen or more) can be live and served. `draftDefinition`
+  see. It is empty (`{ version: 2, start: "", nodes: {}, edges: [] }`, valid under
+  `FunnelDraftDefinitionV2Schema` in `packages/shared`) until the funnel is first published;
+  publishing needs at least one screen and a sign-up screen on every path
+  (`PublishableFunnelDefinitionSchema`), and only a funnel whose `definition` parses as a v2 graph
+  with one screen or more can be live and served. `draftDefinition`
   holds the editor's saved, unpublished changes (null when there are none, and possibly empty);
   publishing copies it over and bumps `Funnel.version`, the content revision, separate from the
-  definition's own schema-format `version`. `definition` may be a v1 list or a v2 graph
-  (`StoredFunnelDefinitionSchema`); readers convert it with `toV2()`.
+  definition's own schema-format `version`. The API writes only v2 graphs, but rows from before
+  graphs may still hold v1 lists (`StoredFunnelDefinitionSchema`, `StoredFunnelDraftSchema`), so
+  readers convert with `toV2()`.
 - `FunnelVersion` keeps every published revision, immutable: primary key `(funnelId, version)`,
   the definition as it was published, and `createdAt`. Publishing (and rolling back) inserts the
   row in the same transaction that bumps `Funnel.version`, so the row at `Funnel.version` always

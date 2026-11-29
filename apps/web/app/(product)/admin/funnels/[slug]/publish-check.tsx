@@ -1,6 +1,6 @@
 "use client";
 
-import { missingScreens, type FunnelStepDef, type MissingScreen } from "@speakup/shared";
+import { missingScreens, type FunnelDefinitionV2, type MissingScreen } from "@speakup/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icons";
@@ -11,11 +11,12 @@ const SCREEN_NAMES: Record<MissingScreen["type"], string> = {
 };
 
 /**
- * A note under the editor's screen list naming the expected screens this funnel lacks. It never
- * blocks anything: a draft saves without them, and only publishing needs the required ones.
+ * A note in the editor naming the expected screens this funnel lacks, or that some of its paths
+ * miss (the canvas's problems list names those paths). It never blocks anything: a draft saves
+ * without them, and only publishing needs the required ones.
  */
-export function MissingScreens({ steps }: { steps: readonly FunnelStepDef[] }) {
-  const missing = missingScreens(steps);
+export function MissingScreens({ definition }: { definition: FunnelDefinitionV2 }) {
+  const missing = missingScreens(definition);
   if (missing.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-line bg-card-2 p-4 text-sm">
@@ -41,49 +42,68 @@ export function MissingScreens({ steps }: { steps: readonly FunnelStepDef[] }) {
 }
 
 /**
- * Publish, checked first for the screens a funnel should have (missingScreens): without a sign-up
- * screen it explains why it can't publish (the API refuses it too); without a paywall it offers to
- * add one before publishing; otherwise it publishes. Render `dialog` anywhere in the editor.
+ * Publish, checked first for the screens every path of the funnel should reach (missingScreens):
+ * without a sign-up screen, or with paths that miss it, it explains why it can't publish (the API
+ * refuses it too); without a paywall it offers to add one before publishing; otherwise it
+ * publishes. Render `dialog` anywhere in the editor.
  */
 export function usePublishGate({
-  steps,
+  definition,
   onPublish,
   onAddPaywall,
 }: {
-  steps: readonly FunnelStepDef[];
+  /** What would be published: the saved draft. */
+  definition: FunnelDefinitionV2;
   onPublish: () => void;
   onAddPaywall: () => void;
 }): { requestPublish: () => void; dialog: ReactNode } {
-  const [asking, setAsking] = useState<MissingScreen["type"] | null>(null);
+  const [asking, setAsking] = useState<MissingScreen | null>(null);
   const addPaywall = useRef<HTMLButtonElement>(null);
   const close = () => setAsking(null);
 
   const requestPublish = () => {
-    const missing = new Set(missingScreens(steps).map(({ type }) => type));
-    if (missing.has("auth_gate")) setAsking("auth_gate");
-    else if (missing.has("paywall")) setAsking("paywall");
+    const missing = missingScreens(definition);
+    const signUp = missing.find(({ type }) => type === "auth_gate");
+    const paywall = missing.find(({ type }) => type === "paywall");
+    if (signUp) setAsking(signUp);
+    else if (paywall) setAsking(paywall);
     else onPublish();
   };
 
   const dialog =
-    asking === "auth_gate" ? (
+    asking?.type === "auth_gate" ? (
       <Dialog
         open
         onClose={close}
-        title="Sign-up screen missing"
-        description="You forgot to add a sign-up screen. You can't publish without it."
+        // With a sign-up screen on some paths, the problem is the paths, not a forgotten screen.
+        title={
+          asking.paths.length > 0 ? "A path misses the sign-up screen" : "Sign-up screen missing"
+        }
+        description={
+          asking.paths.length > 0
+            ? asking.message
+            : "You forgot to add a sign-up screen. You can't publish without it."
+        }
         mascot="thinking"
       >
         <button type="button" className="btn btn-primary" onClick={close}>
           Got it
         </button>
       </Dialog>
-    ) : asking === "paywall" ? (
+    ) : asking?.type === "paywall" ? (
       <Dialog
         open
         onClose={close}
-        title="There's no paywall. Add one?"
-        description="Without one, visitors go straight to the app on the free plan."
+        title={
+          asking.paths.length > 0
+            ? "Some paths have no paywall. Add one?"
+            : "There's no paywall. Add one?"
+        }
+        description={
+          asking.paths.length > 0
+            ? asking.message
+            : "Without one, visitors go straight to the app on the free plan."
+        }
         mascot="thinking"
         initialFocusRef={addPaywall}
       >

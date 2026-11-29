@@ -267,7 +267,7 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | Method | Path                                | Auth  | Description                                                                                                             |
 | ------ | ----------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/v1/admin/funnels`                 | admin | Every funnel, drafts included: `{ "funnels": [{ slug, name, status, version, updatedAt, hasDraft, sessions30d }] }`     |
-| POST   | `/v1/admin/funnels`                 | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (`steps: []`), version 1                     |
+| POST   | `/v1/admin/funnels`                 | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (an empty graph), version 1                  |
 | PATCH  | `/v1/admin/funnels/:slug/status`    | admin | Body `{ "status": "live" \| "draft" }` → `{ "funnel": … }`                                                              |
 | POST   | `/v1/admin/funnels/:slug/duplicate` | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the published screens (none if never published)          |
 | GET    | `/v1/admin/funnels/:slug`           | admin | The editor's view: `{ "funnel": …, "definition": …, "draft": … \| null, "draftInvalid" }`                               |
@@ -287,33 +287,42 @@ of those were claimed by a sign-up. Changing the status doesn't bump `version`.
 - taking `main` offline (it's the default funnel);
 - taking live a funnel that was never published ("Publish this funnel's screens before taking it
   live."), whose published screens have no sign-up screen ("This funnel has no sign-up screen.")
-  or whose stored definition fails the schema;
+  or a path without one ("Some paths of this funnel don't reach a sign-up screen."), or whose
+  stored definition fails the schema;
 - duplicating a funnel whose stored definition fails the schema. A never-published funnel
   duplicates fine: `201` with an empty copy;
 - creating or duplicating to a slug that's already used.
 
-A funnel's `definition` and draft may have no screens: a new funnel starts empty, and an empty
-draft saves like any other.
+The editor's view sends `definition` and `draft` as v2 graphs (`{ version: 2, start, nodes,
+edges }`, SPEC §15.3); rows stored as v1 lists before graphs are converted with `toV2()` on
+read. Everything the API writes is a graph: a saved draft, a published version, a rollback, a
+new funnel and a copy. Either may have no screens: a new funnel starts as an empty graph
+(`{ version: 2, start: "", nodes: {}, edges: [] }`), and an empty draft saves like any other.
+Clients should still accept a v1 list there (an API deployed before graphs sends them).
 
-A draft must pass `EditableFunnelDefinitionSchema` (`packages/shared/src/funnel-screens.ts`): the
-normal schema plus flow checks, so screens can't be put in an order that breaks for visitors — the
-paywall only as the last screen and after sign-up, a recording before sign-up and before results.
-A draft that fails is `400 VALIDATION_ERROR` with the problem. A draft may lack screens that
-publishing needs, so work in progress can always be saved.
+A draft must pass `EditableFunnelDefinitionSchema` (`packages/shared/src/funnel-screens.ts`): a
+v2 graph that passes the graph rules, so screens can't be put in an order that breaks for
+visitors on any path (a recording before sign-up and before results, sign-up before the
+paywall, which has no exits), or a v1 list with the same order rules plus the paywall last. A
+list is stored as the graph it plays as. A draft that fails is `400 VALIDATION_ERROR` with the
+problem. A draft may lack screens that publishing needs, so work in progress can always be saved.
 
 Publishing re-checks the stored draft with `PublishableFunnelDefinitionSchema` before writing
 anything, and answers `409 WRONG_STATE` (nothing changes) when there is no draft, when it has no
 screens ("Add at least one screen before publishing."), when it has no sign-up screen ("Add a
-sign-up screen before publishing."; without one nobody gets an account), or when it no longer
-passes the rules ("The saved changes are invalid"). A draft without a paywall publishes: that
-funnel ends at `/install`, then the app on the free plan. Each publish inserts an immutable
+sign-up screen before publishing."; without one nobody gets an account), when some path from the
+start never reaches one ("Some paths don't reach a sign-up screen. Add one to every path before
+publishing."), or when it no longer passes the rules ("The saved changes are invalid"). A path
+without a paywall publishes: it ends at `/install`, then the app on the free plan. Each publish inserts an immutable
 `FunnelVersion` row in the same transaction. So do create and duplicate when the new funnel has
 screens (version 1), and taking a funnel live writes the row for its version if it is missing.
 
 Rollback never rewrites history: version N's definition is published again as version
 `current + 1` (a new row), and the draft, if any, is kept. It answers `404` for an unknown
 version and `409 WRONG_STATE` when that version no longer passes today's rules ("Version N is no
-longer valid.") or has no sign-up screen ("Version N has no sign-up screen."). It carries
+longer valid."), has no sign-up screen ("Version N has no sign-up screen.") or has a path
+without one ("Version N has paths that don't reach a sign-up screen."). A version stored as a v1
+list is published again as its graph. It carries
 `expectedUpdatedAt` like every editor write. There is no UI for history or rollback yet.
 
 Every editor write carries `expectedUpdatedAt`, the funnel's `updatedAt` as the admin loaded it.

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import {
   DEFAULT_FUNNEL_DEFINITION,
+  toV2,
   type AdminFunnelDetailResponse,
   type FunnelDefinition,
+  type FunnelDefinitionV2,
   type FunnelDraftDefinition,
 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -45,7 +47,10 @@ afterEach(() => vi.clearAllMocks());
 
 const SHORT: FunnelDefinition = { version: 1, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 3) };
 
-function detail(draft: FunnelDefinition | null, draftInvalid = false): AdminFunnelDetailResponse {
+function detail(
+  draft: AdminFunnelDetailResponse["draft"],
+  draftInvalid = false,
+): AdminFunnelDetailResponse {
   return {
     funnel: {
       slug: "spring",
@@ -101,10 +106,50 @@ describe("TryFunnel (test run)", () => {
     expect(provided.props).toMatchObject({
       slug: "spring",
       version: 2,
-      definition: SHORT,
+      definition: toV2(SHORT),
       basePath: "/admin/funnels/spring/try",
       testRun: true,
     });
+  });
+
+  it("runs a v2 graph draft as it is, and knows an empty graph has no screens", async () => {
+    const graph = toV2(SHORT);
+    api.getAdminFunnel.mockResolvedValue(detail(graph));
+    const { unmount } = renderTry();
+    expect(await screen.findByText(/Test run of Spring/)).toBeInTheDocument();
+    expect(provided.props).toMatchObject({ definition: graph });
+    unmount();
+
+    api.getAdminFunnel.mockResolvedValue(detail({ version: 2, start: "", nodes: {}, edges: [] }));
+    renderTry();
+    expect(
+      await screen.findByRole("heading", { name: "Your saved changes have no screens yet" }),
+    ).toBeInTheDocument();
+  });
+
+  it("won't play a half-built draft: it points back to the editor instead", async () => {
+    // The chain's last screen leads back to its first: a loop, saved as work in progress but
+    // not playable (the funnel would never end).
+    const graph = toV2(SHORT);
+    const ids = Object.keys(graph.nodes);
+    const looped: FunnelDefinitionV2 = {
+      ...graph,
+      edges: [...graph.edges, { from: ids.at(-1) ?? "", exit: "next", to: ids[0] ?? "" }],
+    };
+    provided.props = null;
+    api.getAdminFunnel.mockResolvedValue(detail(looped));
+    renderTry();
+    expect(
+      await screen.findByRole("heading", { name: "This draft can’t be tried yet" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Fix the problems marked in the editor to try this draft."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fix it in the editor" })).toHaveAttribute(
+      "href",
+      "/admin/funnels/spring",
+    );
+    expect(provided.props).toBeNull();
   });
 
   it("says the funnel has no screens instead of loading forever", async () => {
@@ -143,7 +188,7 @@ describe("TryFunnel (test run)", () => {
     api.getAdminFunnel.mockResolvedValue(detail(null));
     renderTry();
     await screen.findByText(/Test run of Spring/);
-    expect(provided.props?.definition).toEqual(DEFAULT_FUNNEL_DEFINITION);
+    expect(provided.props?.definition).toEqual(toV2(DEFAULT_FUNNEL_DEFINITION));
   });
 
   it("start over forgets the earlier run and goes back to the first step", async () => {

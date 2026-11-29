@@ -10,11 +10,14 @@ import { z } from "zod";
  */
 
 export const PREVIEW_WIDTH = {
-  min: 360,
-  default: 480,
-  /** The screen list keeps at least this much of the row. */
-  listMin: 480,
-  /** The splitter between list and panel: `w-6` plus `mx-2` on each side (funnel-editor.tsx). */
+  min: 320,
+  default: 400,
+  /**
+   * The canvas and the side panel keep at least this much of the row: the 320 px side panel and
+   * a canvas you can still work in at 1024 px.
+   */
+  listMin: 560,
+  /** The splitter before the preview: `w-6` plus `mx-2` on each side (funnel-editor.tsx). */
   splitter: 40,
 } as const;
 
@@ -36,11 +39,11 @@ export function resetUnsavedPreviewWidth(): void {
 }
 
 /**
- * The widest the panel may be in a row this wide (the flex row holding list, splitter and panel,
- * already net of the page padding and any scrollbar), so the list keeps `listMin`. A row too
- * narrow for `min` + splitter + `listMin` still gives the panel its minimum: the list is
- * `min-w-0`, so it shrinks below 480 px instead of the row overflowing. The editor only shows from
- * `lg` (1024 px), which leaves a row of at least ~940 px, so that is a safety net.
+ * The widest the panel may be in a row this wide (the flex row holding the canvas and side panel,
+ * the splitter and the preview, already net of the page padding and any scrollbar), so the rest
+ * keeps `listMin`. A row too narrow for `min` + splitter + `listMin` still gives the panel its
+ * minimum: the canvas is `min-w-0`, so it shrinks instead of the row overflowing. The editor only
+ * shows from `lg` (1024 px), which leaves a row of at least ~940 px, so that is a safety net.
  */
 export function previewWidthMax(rowWidth: number): number {
   return Math.max(PREVIEW_WIDTH.min, rowWidth - PREVIEW_WIDTH.splitter - PREVIEW_WIDTH.listMin);

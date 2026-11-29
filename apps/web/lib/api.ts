@@ -2,6 +2,7 @@ import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   AdminFunnelResponseSchema,
+  AdminFunnelVersionsResponseSchema,
   AdminFunnelsResponseSchema,
   ApiErrorSchema,
   AttemptDetailResponseSchema,
@@ -21,7 +22,8 @@ import {
   type AdminFunnelDetailResponse,
   type AdminFunnelPresenceResponse,
   type AdminFunnelResponse,
-  type FunnelDefinition,
+  type AdminFunnelVersionsResponse,
+  type EditableFunnelDefinition,
   type AdminFunnelsResponse,
   type DuplicateFunnelBody,
   type FunnelStatus,
@@ -195,7 +197,7 @@ export function createApiClient(getToken: GetToken) {
     // `expectedUpdatedAt`: the funnel's updatedAt as loaded; a write made meanwhile → 409.
     saveFunnelDraft: (
       slug: string,
-      definition: FunnelDefinition,
+      definition: EditableFunnelDefinition,
       expectedUpdatedAt: string,
     ): Promise<AdminFunnelDetailResponse> =>
       request(
@@ -217,6 +219,23 @@ export function createApiClient(getToken: GetToken) {
         `/v1/admin/funnels/${encodeURIComponent(slug)}/publish`,
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ expectedUpdatedAt }) },
+      ),
+    // Version history: every published version, newest first. Rollback publishes one again, as a
+    // new version (refused with 409 when the funnel changed since `expectedUpdatedAt`).
+    getFunnelVersions: (slug: string): Promise<AdminFunnelVersionsResponse> =>
+      request(
+        `/v1/admin/funnels/${encodeURIComponent(slug)}/versions`,
+        AdminFunnelVersionsResponseSchema,
+      ),
+    rollbackFunnel: (
+      slug: string,
+      version: number,
+      expectedUpdatedAt: string,
+    ): Promise<AdminFunnelDetailResponse> =>
+      request(
+        `/v1/admin/funnels/${encodeURIComponent(slug)}/rollback`,
+        AdminFunnelDetailResponseSchema,
+        { method: "POST", body: JSON.stringify({ version, expectedUpdatedAt }) },
       ),
 
     // Funnel presence: the editor tells other admins it has a funnel open (answers are 204).

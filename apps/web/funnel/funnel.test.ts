@@ -5,8 +5,10 @@ import {
   canOpen,
   contextOf,
   furthestAllowed,
+  isStepDone,
   matchesRule,
   nextNode,
+  nodeOf,
   pathAt,
   previousNode,
   progressOf,
@@ -239,6 +241,131 @@ describe("engine on a branching graph", () => {
     const toAuth = ["pain", "pitch", "tip", "exercise", "auth"];
     expect(progressOf(BRANCHING, toAuth, node("auth"), ctx)).toBe(1);
     expect(progressOf(BRANCHING, [], node("paywall"), ctx)).toBe(1);
+  });
+});
+
+/**
+ * Both branches save the goal: `pain` routes to a pitching question or an interview question,
+ * then `tip` shows only for pitching. Interview comes first in `nodes`, so an answer left on the
+ * pitch branch would win if answers off the path counted.
+ */
+const choice = (key: string, value: string, goal: string) => ({
+  template: "single_choice" as const,
+  content: {
+    heading: "Pick one",
+    options: [{ id: value, value, label: value }],
+    question: { key, savesTo: { field: "goal" as const, map: { [value]: goal } } },
+  },
+});
+const TWO_GOALS: FunnelGraph = {
+  version: 2,
+  start: "pain",
+  nodes: {
+    pain: {
+      template: "single_choice",
+      content: {
+        heading: "What's hard?",
+        routeByAnswer: true,
+        options: [
+          { id: "investors", value: "investors", label: "Investors" },
+          { id: "interviews", value: "interviews", label: "Interviews" },
+        ],
+        question: { key: "pain" },
+      },
+    },
+    "interview-q": choice("interview-kind", "panel", "job-interviews"),
+    "pitch-q": choice("pitch-kind", "demo", "pitching"),
+    tip: {
+      template: "statement",
+      content: { heading: "Tip", body: "Breathe." },
+      showIf: { answer: "goal", op: "equals", value: "pitching" },
+    },
+    exercise: { template: "recording", content: {} },
+  },
+  edges: [
+    { from: "pain", exit: "investors", to: "pitch-q" },
+    { from: "pain", exit: "interviews", to: "interview-q" },
+    { from: "pitch-q", exit: "next", to: "tip" },
+    { from: "interview-q", exit: "next", to: "tip" },
+    { from: "tip", exit: "next", to: "exercise" },
+  ],
+};
+
+describe("engine: answers come from the visitor's path", () => {
+  // Answered the pitch branch, went back to `pain` and took the interview branch.
+  const switched: EngineState = {
+    ...empty,
+    answers: { pain: "interviews", "pitch-kind": "demo", "interview-kind": "panel" },
+    path: ["pain", "interview-q"],
+  };
+
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(TWO_GOALS).error?.issues ?? []).toEqual([]);
+  });
+
+  it("reads app fields only from screens on the path", () => {
+    expect(contextOf(TWO_GOALS, switched).answers).toEqual({ goal: "job-interviews" });
+    // The tip is for pitching only: skipped on the interview branch.
+    expect(nextNode(TWO_GOALS, "interview-q", switched)?.id).toBe("exercise");
+    const pitching = { ...switched, answers: { ...switched.answers, pain: "investors" } };
+    const onPitch = { ...pitching, path: ["pain", "pitch-q"] };
+    expect(nextNode(TWO_GOALS, "pitch-q", onPitch)?.id).toBe("tip");
+  });
+
+  it("rebuilds a lost path with the answers along it", () => {
+    const lost = { ...switched, path: ["gone"] };
+    expect(resolvePath(TWO_GOALS, lost)).toEqual(["pain", "interview-q", "exercise"]);
+  });
+
+  it("treats a routing answer that isn't one of its options as unanswered", () => {
+    // E.g. an answer kept from another version of the funnel.
+    const stale = { ...empty, answers: { pain: "presentations" }, path: ["pain"] };
+    const pain = nodeOf(TWO_GOALS, "pain");
+    if (!pain) throw new Error("fixture");
+    expect(isStepDone(pain, stale)).toBe(false);
+    expect(furthestAllowed(TWO_GOALS, stale, stale.path)?.id).toBe("pain");
+    expect(resolvePath(TWO_GOALS, { ...stale, path: [] })).toEqual(["pain"]);
+  });
+});
+
+describe("engine on a looped graph (a half-built draft)", () => {
+  // Each question leads on or back to the start: a loop at every step, which only a draft can
+  // hold. The longest remaining path must not go round the loop.
+  const LOOPED: FunnelGraph = (() => {
+    const ids = Array.from({ length: 40 }, (_, i) => `s${i}`);
+    const nodes: FunnelGraph["nodes"] = {};
+    for (const id of ids) {
+      nodes[id] = {
+        template: "single_choice",
+        content: {
+          heading: id,
+          question: { key: id },
+          routeByAnswer: true,
+          options: [
+            { id: "on", value: "on", label: "On" },
+            { id: "back", value: "back", label: "Back" },
+          ],
+        },
+      };
+    }
+    const edges = ids.flatMap((id, i) => [
+      { from: id, exit: "on", to: ids[i + 1] ?? "s0" },
+      { from: id, exit: "back", to: "s0" },
+    ]);
+    return { version: 2, start: "s0", nodes, edges };
+  })();
+
+  it("finds the progress and the path without hanging", () => {
+    const ctx = contextOf(LOOPED, { answers: {}, topIssues: [] });
+    const at = nodeOf(LOOPED, "s0");
+    if (!at) throw new Error("s0");
+    const started = Date.now();
+    const value = progressOf(LOOPED, ["s0"], at, ctx);
+    expect(Date.now() - started).toBeLessThan(1000);
+    // The longest way on without going round: the 39 screens after s0, so 1 of 40.
+    expect(value).toBeCloseTo(1 / 40, 6);
+    const state = { ...empty, answers: { s0: "on", s1: "on", s2: "back" }, path: [] };
+    expect(resolvePath(LOOPED, state)).toEqual(["s0", "s1", "s2"]);
   });
 });
 

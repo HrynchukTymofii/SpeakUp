@@ -46,6 +46,11 @@ const PATHS = {
     "M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3ZM11 18h2",
   monitor:
     "M4.5 4h15A1.5 1.5 0 0 1 21 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4ZM12 16v4m-4 0h8",
+  // Funnel editor: what kind of screen a canvas card is.
+  listCheck: "m4 6.5 1.5 1.5L8 5.5m-4 7L5.5 14 8 11.5m-4 7L5.5 20 8 17.5M11 7h9m-9 6h9m-9 6h9",
+  sliders: "M4 7h8m4 0h4M4 17h3m4 0h9M14 4.5v5M9 14.5v5",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8.5a7 7 0 0 1 14 0",
+  card: "M4.5 6h15A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5v-9A1.5 1.5 0 0 1 4.5 6ZM3 10h18M7 14.5h3",
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -128,8 +128,10 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   }, [pathKey]);
 
   const shown = step !== undefined;
+  // What the screen reads: answers from the screens on the path up to this one.
+  const ctx = contextOf(graph, { ...state, path: shownPath });
   // Which content variant the visitor sees, so conversion can be split by it.
-  const variantId = step ? screenContent(step, contextOf(graph, state)).variantId : undefined;
+  const variantId = step ? screenContent(step, ctx).variantId : undefined;
   useEffect(() => {
     if (!shown) return;
     track("funnel_step_viewed", {
@@ -169,7 +171,6 @@ export function FunnelShell({ stepId }: { stepId: string }) {
 
   if (!step) return <div className="flex-1" aria-busy />;
 
-  const ctx = contextOf(graph, state);
   const direction = slide === "forward" ? "funnel-forward" : "funnel-back";
   const showProgress = PROGRESS_STEP_TYPES.has(step.template);
   const canGoBack =

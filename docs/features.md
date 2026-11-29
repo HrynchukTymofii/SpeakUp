@@ -309,37 +309,64 @@ days, sessions started and how many signed up.
 
 ### Funnel editor (`/admin/funnels/<slug>`)
 
-A funnel is a list of screens. The screens' templates are code (questions, statements, the
-mini-lesson, the recording, sign-up, results, the plan loader, plan, paywall) and their content is
-data; the editor only chooses which of the library's screens a funnel shows and in what order
-(editing content, variants and routing comes with the graph builder). The library of screens is the default
-funnel's (`FUNNEL_SCREEN_LIBRARY` in `packages/shared/src/funnel-screens.ts`): a developer adds a
-new screen there.
+A funnel is a graph of screens (definition v2, SPEC §15.3). The screens' templates are code
+(questions, statements, the mini-lesson, the recording, sign-up, results, the plan loader, plan,
+paywall); their content, their questions and where each answer leads are data the editor edits.
+A funnel stored as a v1 list (from before graphs) opens as the chain it plays as and is saved as
+a graph.
 
-- **Move up / Move down / Remove** on each screen. **Add screens** opens a gallery of every
-  library screen as a small phone preview, grouped by kind (questions, reflections and lesson,
-  speaking check, sign-up, plan and paywall); screens the funnel already shows say "In this
-  funnel", the others have **Add** (added before a closing paywall).
-- **Empty funnels.** A new funnel starts with no screens: the list says "No screens yet. Add
-  screens to start.", the gallery opens at once, and the preview panel keeps its place with "Add a
-  screen to preview it here." A funnel can be saved empty, or with any screens missing.
-- **Missing screens** are listed under "Screens, in order" as a note that never blocks Save: a
-  sign-up screen ("needed to publish") and a paywall ("suggested").
-- **Problems** are marked on the screen they concern, in plain words, and Save stays off until
-  they're fixed: the paywall must be last and come after sign-up; sign-up and results need the
-  recording before them.
-- **Save changes** stores a draft. Visitors keep seeing the published version until **Publish to
-  visitors**, which bumps the version. Publish checks the saved draft first. Without a sign-up
-  screen a pop-up says "You forgot to add a sign-up screen. You can't publish without it." with
-  **Got it** (the API refuses it too). Without a paywall it asks "There's no paywall. Add one?":
-  **Add paywall** (focused first) puts the library paywall at the end of the list, unsaved,
-  selects and focuses its row and says "Save, then publish." (it never publishes by itself);
-  **Publish anyway** publishes, and the funnel then ends at `/install?from=funnel`, then the app,
-  on the free plan. **Discard changes** (asks first) drops the draft; **Undo
-  unsaved changes** resets what isn't saved yet. Leaving with unsaved changes (closing the tab, or "All funnels") asks first. If another
-  admin saved meanwhile, Save, Publish and Discard are refused with "changed somewhere else";
-  reload to see their version. A saved draft that no longer passes newer checks is flagged and
-  can be discarded or replaced.
+- **Layout.** The editor fills the window below the admin header and the page doesn't scroll. On
+  top: "All funnels", the funnel's name, its address, status and the version visitors see, and the
+  actions (**Try it**, **Add screens**, **Versions**, **Undo unsaved changes** / **Discard
+  changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the **canvas** (most of
+  the width), the **side panel** when it's open, and the pinned **preview** on the right.
+- **Canvas.** The funnel as a graph (`FunnelCanvas`, below): a card per screen, a handle per exit,
+  drag (or Enter on two handles) to connect, Delete to remove, groups, and the problems marked
+  in red with an **N problems** list.
+- **Side panel** (320 px, with **Screen**, **Add screens** and **Versions** tabs and a close
+  button). Selecting a
+  screen opens it on **Screen**: its content (`ScreenInspector`), **Question and routing**
+  (`QuestionSettings`) and **Content variants** (`VariantsEditor`), whose **Preview** buttons switch
+  the preview to that variant (the preview's subtitle names it). **Add screens** has the blank
+  templates (`TemplatePicker`) and, under **Ready-made screens** (shown on request, since each is
+  rendered live), the default funnel's screens as small phone previews, grouped by kind; **Add**
+  puts a copy after the selected screen, and screens whose question the funnel already asks say
+  "In this funnel". The library is `FUNNEL_SCREEN_LIBRARY` in
+  `packages/shared/src/funnel-screens.ts`.
+- **Versions** lists every published version, newest first: its number, when it was published,
+  how many screens it has, and **Current** on the one visitors get. Each older one has **Roll
+  back**, which asks "Publish version N again?" ("Visitors will see version N’s screens, published
+  as a new version. Your saved draft is kept.") with **Publish version N** and **Cancel**. Rolling
+  back publishes that version's graph as a new version (history is never rewritten), sent with
+  the funnel's `updatedAt` as loaded; the editor then shows what visitors now see and says
+  "Rolled back. Visitors now see version N." The API's refusal is shown as it says it ("Version 2
+  has no sign-up screen.", "changed somewhere else"). With unsaved changes Roll back is off ("Save
+  or undo your changes to roll back."), since rolling back reloads the editor.
+- **Empty funnels.** A new funnel starts with no screens: the canvas says "No screens yet." and the
+  preview "Add a screen to preview it here." A funnel can be saved empty.
+- **Missing screens** are listed above the canvas as a note that never blocks Save: a sign-up
+  screen ("needed to publish") and a paywall ("suggested"), or, when the funnel has one, that some
+  paths miss it (the canvas's problems list names those paths).
+- **Save draft** stores the graph as a v2 draft, sent with the funnel's `updatedAt` as loaded.
+  It's always offered while there are unsaved changes, and a half-built funnel saves: no sign-up
+  or paywall yet, a screen nothing leads to yet, an exit not connected yet, even a loop or an order
+  rule broken on some path (those are "Fix to publish"). Only a draft whose structure is broken
+  ("Fix to save": a field the schema refuses, a question key asked twice, no start) isn't sent:
+  "Can't save yet: fix the problems marked “Fix to save” on the canvas first." The inspector
+  never commits such a field, so in practice that's rare. Visitors keep seeing the published
+  version until **Publish to visitors**, which bumps the version. Publish checks the saved draft
+  first. Without a sign-up screen a pop-up says "You forgot to add a sign-up screen. You can't
+  publish without it."; with one that some paths miss, "A path misses the sign-up screen" (both
+  with **Got it**; the API refuses it too). Without a paywall it asks "There's no paywall. Add
+  one?" (or "Some paths have no paywall. Add one?"): **Add paywall** (focused first) selects the
+  funnel's paywall if it has one, else adds one at the end of the first path without it (or where
+  the funnel first stops), unsaved, selects it and says "Save, then publish." (it never publishes
+  by itself); **Publish anyway** publishes, and those paths end at `/install?from=funnel`, then
+  the app, on the free plan. **Discard changes** (asks first) drops the draft; **Undo unsaved
+  changes** resets what isn't saved yet. Leaving with unsaved changes (closing the tab, "All
+  funnels" or Try it) asks first. If another admin saved meanwhile, Save, Publish and Discard are
+  refused with "This funnel was changed somewhere else. Reload to see the latest version." A saved
+  draft that no longer passes newer checks is flagged and can be discarded or replaced.
 - **Who has it open.** The editor tells other admins you have the funnel open: a heartbeat when
   it loads, every 30 s and when the tab is shown again, and a leave when you go back to the list or
   close the tab (a keepalive request on `pagehide`; a lost one expires after 75 s). Going back
@@ -348,32 +375,107 @@ new screen there.
   shown, or when the funnel didn't load, and a failed heartbeat never shows anything here. A `403`
   stops the heartbeat; a `404` (an API not yet deployed with presence) doesn't, so it starts
   working once the API catches up.
-- **Preview** shows the selected screen in a phone frame or a desktop browser frame (the
+- **Preview** shows the selected screen (else the first) of the graph being edited, unsaved
+  changes included, through its template, in a phone frame or a desktop browser frame (the
   **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
-  progress bar and the funnel's column. The phone is laid out at a 390 × 844 viewport and scaled
-  down as a whole to fit the panel. The desktop frame is a 1280 px wide laptop browser window, as
-  tall as the panel allows, scaled down as a whole (browser bar included) to the panel's width, so
-  dragging the panel wider makes it bigger, up to real size. Either scrolls like the real screen.
-  The page is two columns from the top: the funnel's name, status and **Try it** sit above the list
-  on the left, and the panel is pinned on the right from the first moment (it never moves as the
-  page scrolls), below the admin header and as tall as the window. Drag the splitter between the
-  list and the panel to resize it (or focus the splitter and use the arrow keys: Left widens, Right
-  narrows, Shift for bigger steps, Home / End for the limits). The width stays between 360 px
-  and what leaves the list 480 px of the space beside the splitter, measured as the page resizes
-  (scrollbar and page padding excluded); where there isn't room for both, the panel keeps 360 px
-  and the list gets narrower, even mid-drag. The width is remembered in this browser once a drag
-  ends or a key is pressed; where the browser won't store it, it still holds until the page is
-  left. The device choice is shared with the test run. Every screen is the real component,
-  not clickable, with personalized wording at its no-answers fallback. Screens that normally use
-  the visitor's own data run in preview mode (`FunnelPreviewContext`, samples in
+  progress bar (as on the shortest path from the start) and the funnel's column. The phone is laid
+  out at a 390 × 844 viewport and scaled down as a whole to fit the panel. The desktop frame is a
+  1280 px wide laptop browser window, as tall as the panel allows, scaled down as a whole (browser
+  bar included) to the panel's width, so dragging the panel wider makes it bigger, up to real
+  size. Either scrolls like the real screen. Drag the splitter left of the preview to resize it
+  (or focus the splitter and use the arrow keys: Left widens, Right narrows, Shift for bigger
+  steps, Home / End for the limits). The width stays between 320 px and what leaves the canvas and
+  side panel 560 px of the row, measured as the page resizes (scrollbar and page padding
+  excluded); where there isn't room for both, the preview keeps 320 px and the canvas gets
+  narrower, even mid-drag. The width is remembered in this browser once a drag ends or a key is
+  pressed; where the browser won't store it, it still holds until the page is left. The device
+  choice is shared with the test run. Every screen is the real component, not clickable, with
+  personalized wording at its no-answers fallback. Screens that normally use the visitor's own
+  data run in preview mode (`FunnelPreviewContext`, samples in
   `apps/web/funnel/preview-samples.ts`): the recording shows a sample question, results show
   "Analyzing…" and then a sample report, sign-up shows a sample of the form, the plan loader plays
-  and loops (answering its own questions), the plan uses a sample score, and the paywall shows what a visitor
-  on the free plan sees, whatever the admin’s own plan. In preview a
-  screen never calls the API for a visitor session, sends analytics, writes the visitor's saved
-  progress, uses the microphone, signs up or claims a session; the lesson video doesn't autoplay.
+  and loops (answering its own questions), the plan uses a sample score, and the paywall shows what
+  a visitor on the free plan sees, whatever the admin’s own plan. In preview a screen never calls
+  the API for a visitor session, sends analytics, writes the visitor's saved progress, uses the
+  microphone, signs up or claims a session; the lesson video doesn't autoplay.
 - **Below 1024 px** the editor isn't shown: a "The funnel editor works on a computer" screen
   (with the mascot) links back to the funnel list. The funnel list and the test run work on phones.
+
+#### Editor parts
+
+The editor is built from controlled components in `app/(product)/admin/funnels/[slug]/graph/`.
+Each takes the funnel's v2 definition and the selected screen, and reports every edit as a new
+definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) holds both.
+
+- **`FunnelCanvas`**: the funnel as a graph (React Flow). A card per screen shows its template's
+  icon and name, its heading, **Start** on the first screen, "→ Goal" for each app field its
+  answers fill and "N variants". Each exit is a labelled handle on the card's right (the option's
+  text, "Continue", "Else"); the paywall says "Ends the funnel". Drag from an exit to a screen to
+  connect it, or press Enter on the exit's handle and then on the screen's; connections that would
+  close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
+  a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
+  layout of a funnel that had none.
+  **Validation** is on the canvas (`validation.ts`, from the shared draft schema,
+  `graphRuleIssues` and `missingScreens`, so it's the API's own rules): a screen whose structure
+  is broken ("Fix to save": a field the schema refuses, a question key asked twice) or that breaks
+  a graph rule ("Fix to publish": can't be reached, an exit that goes nowhere, part of a loop, an
+  order rule on some path) has a red border and "N problems"; so does the last screen of a path
+  without a sign-up screen, and that path's edges are red. A path without a paywall is only a
+  suggestion: its end screen has a dashed border and its edges are dashed. Each reason is in the
+  screen's or edge's accessible name and in a tip shown on hover, focus or selection, introduced
+  by what it stops: "Fix to save", "Fix to publish" or "Suggested". The **N problems** button (top
+  left) opens the list of them all, those that block saving first, each missing-screen path
+  spelled out ("This path never reaches a sign-up screen: Record the speaking check → What's
+  hard? → Interviews"); picking one selects its screen and centres the canvas on it (without
+  animation for reduced motion). With nothing to fix it says "No problems".
+  **Groups** fold a branch away: select several screens (Control or Command + click or + Enter,
+  or Shift + drag a box) and press **Group N screens** (top right). A group is drawn collapsed, as
+  one card saying "Conditional: N paths" (the paths from where visitors enter it to where they
+  leave it), its screens, and a handle for each way out, named for the screen it leaves
+  ("Interviews: Continue"), which can be connected like any exit; nothing connects into a group
+  card. **Expand** draws its screens in place, each saying "In a group" with **Collapse**;
+  **Ungroup** dissolves it.
+  Membership is saved with the funnel (`group` on each screen); whether a group is collapsed isn't,
+  and every group starts collapsed. A collapsed group shows its screens' problems, each naming its
+  screen, and a screen selected from elsewhere (the problems list) opens its group. A copy of a
+  grouped screen isn't in the group. Delete doesn't remove a group card.
+- **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
+  template: heading, subtitle, body, the mascot's mood (or none), an image on this site with its
+  alt text, the button label, lists of lines (takeaways, the loader's checklist), timings in
+  seconds, and the options (add, rename, move up or down, remove; removing one also drops it from
+  the routing rules and the `savesTo` mapping that name it). Screens whose copy is built in say so.
+  Each field shows its error under it, in the schema's words ("Can't be empty", "Unknown
+  placeholder {{name}}"); only a screen that passes the schema reaches the definition, so the
+  preview follows every valid edit and a draft never holds a screen the API would refuse.
+- **`QuestionSettings`**: the selected screen's questions. Each has its **question key** (checked:
+  lowercase letters, digits and -, asked once per funnel) and **Saves to**, the app field its
+  answer fills (only fields that hold that kind of answer: one, several, or the slider's number),
+  with a table of what each option is saved as in that field, or "Not saved". A newly chosen field
+  saves the options it already has as values and leaves the rest unsaved until mapped. A single
+  choice has **Route by answer**, which gives each option its own exit (not for options from the
+  speaking check). A multiple choice is **Pick, then Continue** or **Route by the pick**: rules,
+  in order, each naming the options that send the visitor out of its own exit, and Else for the
+  rest. Switching either kind of routing on or off keeps the new exits leading where the screen
+  led. A loader's yes/no questions are listed with their text and when they're asked (% loaded),
+  and can be added or removed.
+- **`VariantsEditor`**: the selected screen's content variants, other copy for visitors whose
+  earlier answers match a rule (the first that matches is shown). Each has an id (it's in
+  analytics), a rule built from conditions that must all hold (an app field saved by a screen
+  leading here; is / is not, includes for lists, is answered / isn't answered; a value from the
+  field's own list), and **Change …** switches for the slots a variant may change (copy and looks,
+  never options, questions or timing), each starting from the screen's own copy. A rule more
+  complex than the builder draws (any, not, nesting) is kept as written, with **Replace with a
+  simple rule**. **Preview** shows a variant in the page's preview (`previewVariant` /
+  `onPreviewVariant`). A screen whose copy is built in has no variants; one with no earlier
+  question that saves an answer can't add any yet.
+- **`TemplatePicker`** ("New screen"): a blank screen of any template, grouped (questions; copy
+  and lesson; speaking check; sign-up and paywall), each with a line on what it's for. A blank
+  screen has placeholder copy that already passes its schema and a question key no screen of the
+  funnel uses yet. It's added one column after the selected screen and selected: in a chain (the
+  screen has one exit, already connected) it goes in between, so the funnel stays connected; else
+  the selected screen's first open exit leads to it, if it has one. With nothing selected it's
+  added on its own, and it becomes the start of an empty funnel. The searchable library of
+  ready-made screens is phase 5 (SPEC §12).
 
 ### Test run (`/admin/funnels/<slug>/try`)
 
@@ -383,6 +485,9 @@ paywall. It uses the saved draft when there is one (unsaved edits aren't include
 visitors see, so draft funnels can be tried too. A funnel with no screens yet shows "This funnel
 has no screens yet" and a link back to the editor instead; when only the saved draft is empty, it
 says "Your saved changes have no screens yet" and "Visitors still see the published version."
+A saved draft that's still half-built (it breaks a graph rule: a screen nothing leads to, an exit
+not connected, a loop) isn't played: "This draft can’t be tried yet", "Fix the problems marked in
+the editor to try this draft." and **Fix it in the editor**.
 A funnel without a paywall ends, like
 the paywall's "Continue with the free plan", at `/install` and then the app.
 

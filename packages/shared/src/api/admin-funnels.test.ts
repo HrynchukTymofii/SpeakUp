@@ -1,10 +1,59 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_FUNNEL_DEFINITION } from "../funnel-default.js";
+import { toV2 } from "../funnel-graph.js";
 import {
+  AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   FUNNEL_PRESENCE_HEARTBEAT_MS,
   FUNNEL_PRESENCE_TTL_MS,
   FunnelPresenceBodySchema,
+  SaveFunnelDraftBodySchema,
 } from "./admin-funnels.js";
+
+const EXPECTED = "2026-11-01T10:00:00.000Z";
+const EMPTY_GRAPH = { version: 2, start: "", nodes: {}, edges: [] };
+
+describe("AdminFunnelDetailResponseSchema", () => {
+  const funnel = {
+    slug: "main",
+    name: "Main",
+    status: "live",
+    version: 1,
+    updatedAt: EXPECTED,
+    hasDraft: true,
+    sessions30d: { started: 0, signedUp: 0 },
+  };
+
+  it("carries v1 lists (from an API not yet updated) and v2 graphs, possibly empty", () => {
+    for (const [definition, draft] of [
+      [DEFAULT_FUNNEL_DEFINITION, { version: 1, steps: [] }],
+      [toV2(DEFAULT_FUNNEL_DEFINITION), EMPTY_GRAPH],
+      [EMPTY_GRAPH, null],
+    ]) {
+      const body = { funnel, definition, draft, draftInvalid: false };
+      expect(AdminFunnelDetailResponseSchema.safeParse(body).success).toBe(true);
+    }
+  });
+});
+
+describe("SaveFunnelDraftBodySchema", () => {
+  it("accepts a v1 list and a v2 graph", () => {
+    for (const definition of [DEFAULT_FUNNEL_DEFINITION, toV2(DEFAULT_FUNNEL_DEFINITION)]) {
+      const body = { definition, expectedUpdatedAt: EXPECTED };
+      expect(SaveFunnelDraftBodySchema.safeParse(body).success).toBe(true);
+    }
+  });
+
+  it("refuses a graph that breaks the graph rules", () => {
+    const graph = toV2(DEFAULT_FUNNEL_DEFINITION);
+    const looped = {
+      ...graph,
+      edges: [...graph.edges, { from: "paywall", exit: "next", to: graph.start }],
+    };
+    const body = { definition: looped, expectedUpdatedAt: EXPECTED };
+    expect(SaveFunnelDraftBodySchema.safeParse(body).success).toBe(false);
+  });
+});
 
 describe("AdminFunnelPresenceResponseSchema", () => {
   it("accepts funnels with named editors", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { FunnelDefinitionV2Schema, toV2 } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -65,9 +66,14 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   }
 
   const { funnel, draft, definition, draftInvalid } = detail.data;
-  const runs = draft ?? definition;
+  // A v1 list (from an API not yet serving graphs) plays as the chain it converts to.
+  const runs = toV2(draft ?? definition);
+  const runsEmpty = Object.keys(runs.nodes).length === 0;
   // An emptied draft of a published funnel: the run is empty, but visitors aren't.
-  const onlyDraftEmpty = runs.steps.length === 0 && definition.steps.length > 0;
+  const onlyDraftEmpty = runsEmpty && Object.keys(toV2(definition).nodes).length > 0;
+  // A saved draft may be half-built (a screen nothing leads to, a loop…): it isn't played, since
+  // a loop would never end and the rules visitors' funnels pass don't hold. The editor marks why.
+  const unplayable = !runsEmpty && !FunnelDefinitionV2Schema.safeParse(runs).success;
   const basePath = `/admin/funnels/${slug}/try`;
   const startOver = () => {
     // A fresh visitor: no answers, recording or claim from an earlier run of this funnel.
@@ -96,7 +102,7 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
            * the bottom); in a frame it fills the viewport instead.
            */}
           <div className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-1 flex-col px-4 pt-5 sm:min-h-auto">
-            {runs.steps.length === 0 ? (
+            {runsEmpty ? (
               // A new funnel starts empty; the funnel itself would wait forever for a first step.
               <div className="flex flex-col items-center gap-5 pt-10 text-center">
                 <Mascot mood="thinking" size={96} />
@@ -112,6 +118,21 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
                 </div>
                 <Link href={`/admin/funnels/${slug}`} className="btn btn-primary">
                   Add screens in the editor
+                </Link>
+              </div>
+            ) : unplayable ? (
+              <div className="flex flex-col items-center gap-5 pt-10 text-center">
+                <Mascot mood="thinking" size={96} />
+                <div className="flex flex-col gap-2">
+                  <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">
+                    This draft can’t be tried yet
+                  </h1>
+                  <p className="text-muted">
+                    Fix the problems marked in the editor to try this draft.
+                  </p>
+                </div>
+                <Link href={`/admin/funnels/${slug}`} className="btn btn-primary">
+                  Fix it in the editor
                 </Link>
               </div>
             ) : (

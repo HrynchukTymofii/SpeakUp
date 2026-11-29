@@ -5,7 +5,10 @@ import { FUNNEL_OPTIONS } from "./funnel.js";
 import {
   FUNNEL_MAX_NODES,
   FunnelDefinitionV2Schema,
+  FunnelDraftDefinitionV2Schema,
+  graphRuleIssues,
   ReadableFunnelDefinitionV2Schema,
+  StoredFunnelDraftSchema,
   sessionAnswersSchema,
   StoredFunnelDefinitionSchema,
   toAppAnswers,
@@ -363,6 +366,91 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
   });
 });
 
+describe("FunnelDraftDefinitionV2Schema", () => {
+  it("accepts an empty graph (a new funnel), which visitors can't be served", () => {
+    const empty = { version: 2, start: "", nodes: {}, edges: [] };
+    expect(FunnelDraftDefinitionV2Schema.safeParse(empty).success).toBe(true);
+    expect(FunnelDefinitionV2Schema.safeParse(empty).success).toBe(false);
+    expect(FunnelDraftDefinitionV2Schema.safeParse(toV2({ version: 1, steps: [] })).success).toBe(
+      true,
+    );
+  });
+
+  it("holds a draft to its structure only, so a half-built graph can be saved", () => {
+    const draft = (def: unknown) => FunnelDraftDefinitionV2Schema.safeParse(def).success;
+    const served = (def: unknown) => FunnelDefinitionV2Schema.safeParse(def).success;
+    expect(draft(branching())).toBe(true);
+
+    // An exit not connected yet (the other is), a screen nothing leads to, a loop, a broken
+    // order (a paywall before sign-up): work in progress, saved as it is, never served.
+    const open = {
+      ...branching(),
+      edges: branching().edges.filter((e) => !(e.from === "pain" && e.exit === "interviews")),
+    };
+    const looped = {
+      ...branching(),
+      edges: branching().edges.map((e) => (e.from === "auth" ? { ...e, to: "pain" } : e)),
+    };
+    const misordered = {
+      ...branching(),
+      edges: [
+        ...branching().edges.filter((e) => e.from !== "exercise" && e.from !== "auth"),
+        { from: "exercise", exit: "next", to: "paywall" },
+      ],
+    };
+    for (const halfBuilt of [open, looped, misordered]) {
+      expect(draft(halfBuilt)).toBe(true);
+      expect(served(halfBuilt)).toBe(false);
+      expect(graphRuleIssues(halfBuilt).length).toBeGreaterThan(0);
+    }
+    expect(graphRuleIssues(branching())).toEqual([]);
+    expect(graphRuleIssues(looped)).toEqual([
+      { path: ["edges"], message: "The screens form a loop: a funnel only goes forward" },
+    ]);
+
+    // Structure still holds: a start among the screens, edges between real screens and exits,
+    // one edge per exit, content that passes its template, valid group ids.
+    expect(draft({ ...branching(), start: "" })).toBe(false);
+    expect(draft({ ...branching(), start: "gone" })).toBe(false);
+    const edges = branching().edges;
+    expect(
+      draft({ ...branching(), edges: [...edges, { from: "pain", exit: "x", to: "pitch" }] }),
+    ).toBe(false);
+    expect(
+      draft({ ...branching(), edges: [...edges, { from: "pitch", exit: "next", to: "gone" }] }),
+    ).toBe(false);
+    expect(
+      draft({ ...branching(), edges: [...edges, { from: "pitch", exit: "next", to: "auth" }] }),
+    ).toBe(false);
+    expect(
+      draft({
+        ...branching(),
+        nodes: { ...branching().nodes, pitch: { template: "statement", content: {} } },
+      }),
+    ).toBe(false);
+    expect(
+      draft({
+        ...branching(),
+        nodes: { ...branching().nodes, pitch: { ...statementNode(), group: "A" } },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("StoredFunnelDraftSchema", () => {
+  it("reads a v1 list draft and a v2 graph draft, both possibly empty", () => {
+    for (const draft of [
+      { version: 1, steps: [] },
+      DEFAULT_FUNNEL_DEFINITION,
+      { version: 2, start: "", nodes: {}, edges: [] },
+      branching(),
+    ]) {
+      expect(StoredFunnelDraftSchema.safeParse(draft).success).toBe(true);
+    }
+    expect(StoredFunnelDraftSchema.safeParse({ version: 3 }).success).toBe(false);
+  });
+});
+
 describe("sessionAnswersSchema", () => {
   const schema = sessionAnswersSchema(branching());
 
@@ -392,5 +480,24 @@ describe("toAppAnswers", () => {
     });
     // `interviews` has no mapping: it stays funnel data.
     expect(toAppAnswers(branching(), { pain: "interviews" })).toEqual({});
+  });
+  it("given the visitor's path, copies only answers from screens on it", () => {
+    // Both branches save the goal; the visitor answered one, went back and took the other.
+    const def = branching();
+    def.nodes.pain = choice("pain", ["investors", "interviews"], { routeByAnswer: true });
+    def.nodes.pitch = choice("pitch-kind", ["investors", "demo-day"], {
+      question: { key: "pitch-kind", savesTo: { field: "goal", map: { investors: "pitching" } } },
+    });
+    def.nodes.interview = choice("interview-type", ["panel"], {
+      question: {
+        key: "interview-type",
+        savesTo: { field: "goal", map: { panel: "job-interviews" } },
+      },
+    });
+    const answers = { pain: "interviews", "pitch-kind": "investors", "interview-type": "panel" };
+    expect(toAppAnswers(def, answers, ["pain", "interview"])).toEqual({ goal: "job-interviews" });
+    expect(toAppAnswers(def, answers, ["pain", "pitch"])).toEqual({ goal: "pitching" });
+    expect(toAppAnswers(def, answers, [])).toEqual({});
+    expect(FunnelDefinitionV2Schema.safeParse(def).success).toBe(true);
   });
 });

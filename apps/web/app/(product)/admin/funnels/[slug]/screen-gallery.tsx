@@ -31,8 +31,9 @@ const GROUP_OF: Record<FunnelStepType, (typeof GALLERY_GROUPS)[number]> = {
 };
 
 /**
- * Every screen the editor can add (FUNNEL_SCREEN_LIBRARY), as small phone previews grouped by
- * kind. Screens the funnel already shows are marked; each screen can be in a funnel once.
+ * The default funnel's screens (FUNNEL_SCREEN_LIBRARY), as small phone previews grouped by kind,
+ * each added to the graph as a copy. Screens whose question the funnel already asks are marked:
+ * a question is asked once per funnel.
  */
 export function ScreenGallery({
   slug,
@@ -40,7 +41,7 @@ export function ScreenGallery({
   onAdd,
 }: {
   slug: string;
-  /** Ids of the screens the funnel already shows. */
+  /** Ids of the library screens the funnel already has (their questions are asked). */
   inFunnel: ReadonlySet<string>;
   onAdd: (screen: FunnelStepDef) => void;
 }) {
@@ -52,7 +53,8 @@ export function ScreenGallery({
         return (
           <section key={title} className="flex flex-col gap-3">
             <h3 className="font-bold">{title}</h3>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {/* Two columns: the gallery sits in the editor's 320 px side panel. */}
+            <ul className="grid grid-cols-2 gap-3">
               {screens.map((screen) => {
                 const name = screenName(screen);
                 const added = inFunnel.has(screen.id);

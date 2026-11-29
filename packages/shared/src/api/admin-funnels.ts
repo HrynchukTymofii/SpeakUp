@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FunnelDraftDefinitionSchema } from "../funnel-definition.js";
+import { StoredFunnelDraftSchema } from "../funnel-graph.js";
 import { EditableFunnelDefinitionSchema } from "../funnel-screens.js";
 import { FunnelSlugSchema } from "../funnel.js";
 import { FunnelStatusSchema } from "./funnels.js";
@@ -48,19 +48,23 @@ export type CreateFunnelBody = DuplicateFunnelBody;
 /**
  * GET /v1/admin/funnels/:slug — the funnel with what visitors see (`definition`) and the saved,
  * unpublished edits (`draft`, null when there are none). Both may have no screens: a funnel that
- * was never published has an empty `definition`, and a new funnel's draft starts empty.
+ * was never published has an empty `definition`, and a new funnel's draft starts empty. Each is a
+ * v2 graph, or a v1 list when sent by an API from before graphs: read them with `toV2`.
  * `draftInvalid`: a draft is stored but no longer passes the schema (rules got stricter since it
  * was saved); it can only be discarded or replaced, so `draft` is null then.
  */
 export const AdminFunnelDetailResponseSchema = z.object({
   funnel: AdminFunnelSchema,
-  definition: FunnelDraftDefinitionSchema,
-  draft: FunnelDraftDefinitionSchema.nullable(),
+  definition: StoredFunnelDraftSchema,
+  draft: StoredFunnelDraftSchema.nullable(),
   draftInvalid: z.boolean(),
 });
 export type AdminFunnelDetailResponse = z.infer<typeof AdminFunnelDetailResponseSchema>;
 
-/** PUT /v1/admin/funnels/:slug/draft — must also run in a working order (funnelFlowIssues). */
+/**
+ * PUT /v1/admin/funnels/:slug/draft — a v2 graph (or a v1 list) that passes the editor's rules
+ * (EditableFunnelDefinitionSchema): its screens run in a working order on every path.
+ */
 export const SaveFunnelDraftBodySchema = z.strictObject({
   definition: EditableFunnelDefinitionSchema,
   expectedUpdatedAt: z.iso.datetime(),

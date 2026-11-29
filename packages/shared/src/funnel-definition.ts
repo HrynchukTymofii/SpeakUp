@@ -305,6 +305,33 @@ export const FunnelStepSchema = z.discriminatedUnion("type", [
 export type FunnelStepDef = z.infer<typeof FunnelStepSchema>;
 export type FunnelStepType = FunnelStepDef["type"];
 
+// ---------- Order rules ----------
+// Shared by the list checks (funnelFlowIssues) and the graph checks (funnel-graph.ts).
+
+/** A screen of this type needs a screen of one of `needs` somewhere before it. */
+export const NEEDS_BEFORE: Partial<
+  Record<FunnelStepType, { needs: FunnelStepType; why: string }[]>
+> = {
+  auth_gate: [{ needs: "recording", why: "sign-up saves the recording made before it" }],
+  results: [{ needs: "recording", why: "results show the recording made before it" }],
+  paywall: [{ needs: "auth_gate", why: "checkout is tied to the account made at sign-up" }],
+};
+
+export const TYPE_NAMES: Record<FunnelStepType, string> = {
+  single_choice: "question",
+  multi_choice: "question",
+  slider: "slider",
+  reflection: "reflection",
+  video_lesson: "mini-lesson",
+  mic_permission: "microphone screen",
+  recording: "recording screen",
+  auth_gate: "sign-up screen",
+  results: "results screen",
+  loader_with_questions: "plan loader",
+  plan_summary: "plan summary",
+  paywall: "paywall",
+};
+
 // ---------- Definition ----------
 
 /** Only `focus` options can come from the baseline's top issues. */
