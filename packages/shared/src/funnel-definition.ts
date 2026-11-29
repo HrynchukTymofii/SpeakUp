@@ -50,7 +50,7 @@ export const FunnelStepIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
  * Is `value` an answer the funnel can store under `key`? Asks FunnelAnswersSchema itself, so
  * option values and rule values follow FUNNEL_OPTIONS (and the 1–5 self-rating) automatically.
  */
-function isAllowedAnswerValue(key: FunnelAnswerKey, value: unknown): boolean {
+export function isAllowedAnswerValue(key: FunnelAnswerKey, value: unknown): boolean {
   const multi = (MultiAnswerKeySchema.options as readonly string[]).includes(key);
   return FunnelAnswersSchema.safeParse({ [key]: multi ? [value] : value }).success;
 }
@@ -190,7 +190,7 @@ function ruleValues(rule: FunnelRule): { key: FunnelAnswerKey; value: unknown }[
 }
 
 /** Every answer key a rule reads, including `answered` / `notAnswered` checks. */
-function ruleKeys(rule: FunnelRule): FunnelAnswerKey[] {
+export function ruleKeys(rule: FunnelRule): FunnelAnswerKey[] {
   if ("all" in rule) return rule.all.flatMap(ruleKeys);
   if ("any" in rule) return rule.any.flatMap(ruleKeys);
   if ("not" in rule) return ruleKeys(rule.not);
@@ -218,7 +218,7 @@ export const FunnelRuleSchema: z.ZodType<FunnelRule, unknown> = z
 const base = { id: FunnelStepIdSchema, showIf: FunnelRuleSchema.optional() };
 const TextListSchema = z.array(TemplateTextSchema).max(10);
 
-const SingleChoiceStepSchema = z.strictObject({
+export const SingleChoiceStepSchema = z.strictObject({
   ...base,
   type: z.literal("single_choice"),
   answerKey: SingleAnswerKeySchema,
@@ -230,7 +230,7 @@ const SingleChoiceStepSchema = z.strictObject({
   ]),
 });
 
-const MultiChoiceStepSchema = z.strictObject({
+export const MultiChoiceStepSchema = z.strictObject({
   ...base,
   type: z.literal("multi_choice"),
   answerKey: MultiAnswerKeySchema,
@@ -239,7 +239,7 @@ const MultiChoiceStepSchema = z.strictObject({
   options: z.array(FunnelOptionSchema).min(1).max(20),
 });
 
-const SliderStepSchema = z.strictObject({
+export const SliderStepSchema = z.strictObject({
   ...base,
   type: z.literal("slider"),
   answerKey: z.literal("self-rating"),
@@ -248,7 +248,7 @@ const SliderStepSchema = z.strictObject({
   highLabel: TemplateTextSchema,
 });
 
-const ReflectionStepSchema = z.strictObject({
+export const ReflectionStepSchema = z.strictObject({
   ...base,
   type: z.literal("reflection"),
   content: z.union([
@@ -257,7 +257,7 @@ const ReflectionStepSchema = z.strictObject({
   ]),
 });
 
-const VideoLessonStepSchema = z.strictObject({
+export const VideoLessonStepSchema = z.strictObject({
   ...base,
   type: z.literal("video_lesson"),
   title: TemplateTextSchema,
@@ -266,7 +266,7 @@ const VideoLessonStepSchema = z.strictObject({
   unlockAfterSec: z.number().int().positive().max(600),
 });
 
-const LoaderStepSchema = z.strictObject({
+export const LoaderStepSchema = z.strictObject({
   ...base,
   type: z.literal("loader_with_questions"),
   title: TemplateTextSchema,

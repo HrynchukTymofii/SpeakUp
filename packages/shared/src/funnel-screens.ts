@@ -15,13 +15,15 @@ import {
 export const FUNNEL_SCREEN_LIBRARY: readonly FunnelStepDef[] = DEFAULT_FUNNEL_DEFINITION.steps;
 
 /** A screen of this type needs a screen of one of `needs` somewhere before it. */
-const NEEDS_BEFORE: Partial<Record<FunnelStepType, { needs: FunnelStepType; why: string }[]>> = {
+export const NEEDS_BEFORE: Partial<
+  Record<FunnelStepType, { needs: FunnelStepType; why: string }[]>
+> = {
   auth_gate: [{ needs: "recording", why: "sign-up saves the recording made before it" }],
   results: [{ needs: "recording", why: "results show the recording made before it" }],
   paywall: [{ needs: "auth_gate", why: "checkout is tied to the account made at sign-up" }],
 };
 
-const TYPE_NAMES: Record<FunnelStepType, string> = {
+export const TYPE_NAMES: Record<FunnelStepType, string> = {
   single_choice: "question",
   multi_choice: "question",
   slider: "slider",

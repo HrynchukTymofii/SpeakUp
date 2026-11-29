@@ -100,6 +100,30 @@ export const FunnelAnswersSchema = z.strictObject({
 });
 export type FunnelAnswers = z.infer<typeof FunnelAnswersSchema>;
 
+/**
+ * A funnel question's key (definition v2, `question.key`). Defined by the funnel, so it is open:
+ * the session stores `{ [key]: answer }`, and the API checks each answer against the questions
+ * of the funnel version the session plays (funnel-graph.ts `sessionAnswersSchema`).
+ */
+export const FunnelQuestionKeySchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+
+/** One answer: an option value, several option values, or a slider's number. */
+export const FunnelAnswerValueSchema = z.union([
+  z.string().min(1).max(64),
+  z.array(z.string().min(1).max(64)).max(20),
+  z.number().int(),
+]);
+export type FunnelAnswerValue = z.infer<typeof FunnelAnswerValueSchema>;
+
+/** Most answers a session can hold; far more than any funnel asks. */
+export const FUNNEL_MAX_ANSWERS = 200;
+
+/** A session's answers, keyed by question key. Shape only; the version's questions check values. */
+export const FunnelSessionAnswersSchema = z
+  .record(FunnelQuestionKeySchema, FunnelAnswerValueSchema)
+  .refine((answers) => Object.keys(answers).length <= FUNNEL_MAX_ANSWERS, "Too many answers");
+export type FunnelSessionAnswers = z.infer<typeof FunnelSessionAnswersSchema>;
+
 /** Max length of an anonymous baseline recording (SPEC §9). */
 export const FUNNEL_MAX_RECORDING_SEC = 45;
 
