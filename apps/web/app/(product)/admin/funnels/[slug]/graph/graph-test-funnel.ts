@@ -3,7 +3,8 @@ import type { FunnelDefinitionV2 } from "@speakup/shared";
 /**
  * A small funnel for the editor's form tests: one screen of each kind they edit.
  * `goal` asks one answer and saves it to the app's goal; `where` asks several and routes by the
- * pick; `intro` is a statement with a variant for visitors whose goal is pitching.
+ * pick; `intro` is a statement with a variant for visitors whose goal is pitching; `plan` is a
+ * loader that asks a yes/no question on the way.
  */
 export function testFunnel(): FunnelDefinitionV2 {
   return {
@@ -49,6 +50,15 @@ export function testFunnel(): FunnelDefinitionV2 {
         template: "video",
         content: { heading: "Slow down", takeaways: ["Breathe"], unlockAfterSec: 20 },
       },
+      plan: {
+        template: "loader_with_questions",
+        content: {
+          heading: "Building your plan",
+          checklist: [],
+          durationMs: 6000,
+          questions: [{ atPct: 40, heading: "Practise now?", question: { key: "now" } }],
+        },
+      },
       paywall: { template: "paywall", content: {} },
     },
     edges: [
@@ -56,7 +66,8 @@ export function testFunnel(): FunnelDefinitionV2 {
       { from: "where", exit: "route", to: "intro" },
       { from: "where", exit: "else", to: "intro" },
       { from: "intro", exit: "next", to: "lesson" },
-      { from: "lesson", exit: "next", to: "paywall" },
+      { from: "lesson", exit: "next", to: "plan" },
+      { from: "plan", exit: "next", to: "paywall" },
     ],
   };
 }

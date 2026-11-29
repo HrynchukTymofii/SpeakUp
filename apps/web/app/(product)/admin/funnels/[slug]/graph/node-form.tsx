@@ -58,8 +58,11 @@ function errorsOf(issues: readonly z.core.$ZodIssue[], strip = 0): Map<string, s
 export type NodeDraft = {
   id: string;
   node: FunnelNodeDef;
-  /** Puts `next` in the draft, and in the definition when the schema accepts it. */
-  update: (next: FunnelNodeDef) => void;
+  /**
+   * Puts `next` in the draft, and in the definition when the schema accepts it. `rewire` then
+   * adjusts the new definition's edges (routing switched on keeps where the screen led).
+   */
+  update: (next: FunnelNodeDef, rewire?: (def: FunnelDefinitionV2) => FunnelDefinitionV2) => void;
   /** The error at exactly this place (`content.heading`), if any. */
   errorAt: (path: string) => string | undefined;
   /** Errors at this place or inside it that `claimed` places don't show. */
@@ -104,10 +107,10 @@ export function useNodeDraft({
   return {
     id,
     node: current.node,
-    update(next) {
+    update(next, rewire = (def) => def) {
       setDraft({ id, base: node, node: next });
       const parsed = FunnelNodeSchema.safeParse(next);
-      if (parsed.success) onChange(updateNode(definition, id, parsed.data));
+      if (parsed.success) onChange(rewire(updateNode(definition, id, parsed.data)));
     },
     errorAt: (path) => errors.get(path),
     errorsIn(path, claimed = []) {

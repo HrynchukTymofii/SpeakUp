@@ -398,6 +398,17 @@ and the selected screen, and reports every edit as a new definition through the 
   Each field shows its error under it, in the schema's words ("Can't be empty", "Unknown
   placeholder {{name}}"); only a screen that passes the schema reaches the definition, so the
   preview follows every valid edit and a draft never holds a screen the API would refuse.
+- **`QuestionSettings`**: the selected screen's questions. Each has its **question key** (checked:
+  lowercase letters, digits and -, asked once per funnel) and **Saves to**, the app field its
+  answer fills (only fields that hold that kind of answer: one, several, or the slider's number),
+  with a table of what each option is saved as in that field, or "Not saved". A newly chosen field
+  saves the options it already has as values and leaves the rest unsaved until mapped. A single
+  choice has **Route by answer**, which gives each option its own exit (not for options from the
+  speaking check). A multiple choice is **Pick, then Continue** or **Route by the pick**: rules,
+  in order, each naming the options that send the visitor out of its own exit, and Else for the
+  rest. Switching either kind of routing on or off keeps the new exits leading where the screen
+  led. A loader's yes/no questions are listed with their text and when they're asked (% loaded),
+  and can be added or removed.
 
 ### Test run (`/admin/funnels/<slug>/try`)
 
