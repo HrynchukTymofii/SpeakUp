@@ -5,6 +5,7 @@ import {
   FunnelSlugSchema,
   type AdminFunnel,
   type DuplicateFunnelBody,
+  type FunnelEditor,
   type FunnelStatus,
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,8 +17,12 @@ import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { editingText } from "./editing-text";
+import { FUNNEL_PRESENCE_QUERY_KEY } from "./presence-query";
 
 const QUERY_KEY = ["admin-funnels"];
+/** Editors heartbeat every 30 s and expire after 75 s, so 15 s keeps the cards close enough. */
+const PRESENCE_POLL_MS = 15_000;
 
 /** `btn-sm` is 40 px tall; admin actions keep the 44 px tap target (design-system.md). */
 const SMALL_BUTTON = "btn btn-sm min-h-11";
@@ -41,6 +46,19 @@ export function FunnelsView() {
     // A 403 (not an admin) won't change by retrying: show the right screen at once.
     retry: (count, err) => !(err instanceof ApiClientError && err.status < 500) && count < 1,
   });
+  // Separate from the list and silent on failure: an API without presence (web deploys first)
+  // must leave the list fully working. No retry: the next poll is soon enough. Only once the list
+  // loaded: a non-admin or a failed list has no cards to put it on.
+  const presence = useQuery({
+    queryKey: FUNNEL_PRESENCE_QUERY_KEY,
+    queryFn: () => api.getFunnelPresence(),
+    refetchInterval: PRESENCE_POLL_MS,
+    retry: false,
+    enabled: funnels.isSuccess,
+  });
+  const editorsBySlug = new Map(
+    (presence.data?.funnels ?? []).map((entry) => [entry.slug, entry.editors]),
+  );
 
   if (funnels.isPending) return <p className="text-muted">Loading…</p>;
 
@@ -91,7 +109,7 @@ export function FunnelsView() {
       <ul className="flex flex-col gap-4">
         {funnels.data.funnels.map((funnel) => (
           <li key={funnel.slug}>
-            <FunnelCard funnel={funnel} />
+            <FunnelCard funnel={funnel} editors={editorsBySlug.get(funnel.slug) ?? []} />
           </li>
         ))}
       </ul>
@@ -99,7 +117,7 @@ export function FunnelsView() {
   );
 }
 
-function FunnelCard({ funnel }: { funnel: AdminFunnel }) {
+function FunnelCard({ funnel, editors }: { funnel: AdminFunnel; editors: FunnelEditor[] }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const [duplicating, setDuplicating] = useState(false);
@@ -121,6 +139,7 @@ function FunnelCard({ funnel }: { funnel: AdminFunnel }) {
   const { started, signedUp } = funnel.sessions30d;
   const signUpRate = started > 0 ? Math.round((signedUp / started) * 100) : 0;
   const updated = new Date(funnel.updatedAt).toLocaleDateString();
+  const editing = editingText(editors);
 
   return (
     <article className="card flex flex-col gap-4">
@@ -131,6 +150,13 @@ function FunnelCard({ funnel }: { funnel: AdminFunnel }) {
             Version {funnel.version} · updated {updated}
           </p>
           {funnel.hasDraft && <p className="text-sm font-bold">Has unpublished changes</p>}
+          {/* Plain text, not a live region: polling would re-announce it every 15 s. */}
+          {editing && (
+            <p className="mt-1 flex items-start gap-1.5 text-sm text-ink">
+              <Icon name="pencil" className="mt-0.5 size-4" />
+              <span className="min-w-0 break-words">{editing}</span>
+            </p>
+          )}
         </div>
         <span className={`pill ${isLive ? "bg-sage" : "bg-card-2"} text-on-pastel`}>
           {isLive ? "Live" : "Draft"}

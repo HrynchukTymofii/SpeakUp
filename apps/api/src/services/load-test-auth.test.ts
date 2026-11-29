@@ -11,6 +11,7 @@ const clerk: AuthProvider = {
     return { clerkUserId: "user_real" };
   },
   getPrimaryEmail: async () => "real@example.com",
+  getDisplayName: async () => "Real",
 };
 
 describe("load-test auth", () => {
@@ -29,6 +30,11 @@ describe("load-test auth", () => {
       clerkUserId: "user_real",
     });
     await expect(auth.getPrimaryEmail("user_real")).resolves.toBe("real@example.com");
+  });
+
+  it("has no display name for a load-test user, and asks Clerk for a real one", async () => {
+    await expect(auth.getDisplayName("loadtest_42")).resolves.toBeNull();
+    await expect(auth.getDisplayName("user_real")).resolves.toBe("Real");
   });
 
   it("rejects a token signed with another secret", async () => {

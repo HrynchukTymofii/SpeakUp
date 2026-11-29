@@ -25,6 +25,9 @@ const api = vi.hoisted(() => ({
   saveFunnelDraft: vi.fn(),
   publishFunnel: vi.fn(),
   discardFunnelDraft: vi.fn(),
+  heartbeatFunnelPresence: vi.fn(),
+  leaveFunnelPresence: vi.fn(),
+  getFunnelPresence: vi.fn(),
 }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 // The preview renders real steps; some of them hold a router.
@@ -275,6 +278,38 @@ describe("FunnelEditor", () => {
       { version: 1, steps: [] },
       "2026-11-02T10:00:00.000Z",
     );
+  });
+
+  it("saving doesn't send a leave: the editor stays open for other admins", async () => {
+    // jsdom has no matchMedia; a wide window turns presence on (below lg nothing is sent).
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      api.heartbeatFunnelPresence.mockResolvedValue(undefined);
+      api.leaveFunnelPresence.mockResolvedValue(undefined);
+      api.getAdminFunnel.mockResolvedValue(detail(def("goal", "time")));
+      api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinition) =>
+        detail(def("goal", "time"), definition, 2, "2026-11-03T10:00:00.000Z"),
+      );
+      renderEditor();
+      await userEvent.click(await screen.findByRole("button", { name: `Remove “${NAME.goal}”` }));
+      await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+      expect(await screen.findByText(/Changes saved but not published/)).toBeInTheDocument();
+
+      expect(api.heartbeatFunnelPresence).toHaveBeenCalledWith("spring");
+      expect(api.leaveFunnelPresence).not.toHaveBeenCalled();
+    } finally {
+      // @ts-expect-error put jsdom back the way it was
+      delete window.matchMedia;
+    }
   });
 
   it("shows an empty state with the gallery open for a funnel with no screens", async () => {

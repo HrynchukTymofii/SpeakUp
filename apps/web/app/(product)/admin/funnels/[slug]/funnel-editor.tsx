@@ -27,6 +27,7 @@ import { ScreenGallery } from "./screen-gallery";
 import { DeviceSwitch } from "./device-switch";
 import { useFunnelPreviewDevice } from "./preview-device";
 import { usePreviewWidth } from "./preview-width";
+import { useEditorFits, useFunnelPresence } from "./presence";
 import { MissingScreens, usePublishGate } from "./publish-check";
 import { ScreenPreview } from "./screen-preview";
 import { SCREEN_KINDS, screenName } from "./screens";
@@ -76,6 +77,10 @@ export function FunnelEditor({ slug }: { slug: string }) {
     // 403 / 404 won't change by asking again: show the right screen at once.
     retry: (count, err) => !(err instanceof ApiClientError && err.status < 500) && count < 1,
   });
+  // Here, not in Editor: Editor re-mounts after every save, which would send a leave each time.
+  // Nothing is sent where the editor can't be used (below lg) or the funnel didn't load.
+  const editorFits = useEditorFits();
+  useFunnelPresence(slug, detail.isSuccess && editorFits);
   // Kept here so they survive the Editor re-mounting after a save.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");

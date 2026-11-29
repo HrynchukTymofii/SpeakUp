@@ -49,5 +49,10 @@ export function withLoadTestAuth(real: AuthProvider, secret: string): AuthProvid
       if (USER_ID.test(clerkUserId)) return `${clerkUserId}@loadtest.invalid`;
       return real.getPrimaryEmail(clerkUserId);
     },
+    async getDisplayName(clerkUserId) {
+      // Load-test users don't exist in Clerk (and are never admins): no name.
+      if (USER_ID.test(clerkUserId)) return null;
+      return real.getDisplayName(clerkUserId);
+    },
   };
 }

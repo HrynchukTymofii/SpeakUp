@@ -1,5 +1,6 @@
 import {
   AdminFunnelDetailResponseSchema,
+  AdminFunnelPresenceResponseSchema,
   AdminFunnelResponseSchema,
   AdminFunnelsResponseSchema,
   ApiErrorSchema,
@@ -18,6 +19,7 @@ import {
   NextTopicResponseSchema,
   PracticeExercisesResponseSchema,
   type AdminFunnelDetailResponse,
+  type AdminFunnelPresenceResponse,
   type AdminFunnelResponse,
   type FunnelDefinition,
   type AdminFunnelsResponse,
@@ -70,18 +72,23 @@ export type GetToken = () => Promise<string | null>;
  * a shape, we get a clear error here instead of `undefined` deep inside a component.
  */
 export function createApiClient(getToken: GetToken) {
-  async function request<S extends z.ZodType>(
-    path: string,
-    schema: S,
-    init: RequestInit = {},
-  ): Promise<z.infer<S>> {
+  /**
+   * The token the last request carried. A leave sent while the page is being closed can't wait
+   * for `getToken()` (the page may be gone first), so it reuses this one.
+   */
+  let lastToken: string | null = null;
+  const url = (path: string) => `${publicEnv.NEXT_PUBLIC_API_URL}${path}`;
+
+  /** Sends the request; resolves with the JSON body (null for a 204), throws for a non-2xx. */
+  async function send(path: string, init: RequestInit = {}): Promise<unknown> {
     const token = await getToken();
+    lastToken = token;
     const headers = new Headers(init.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (init.body) headers.set("Content-Type", "application/json");
 
-    const res = await fetch(`${publicEnv.NEXT_PUBLIC_API_URL}${path}`, { ...init, headers });
-    const json: unknown = await res.json().catch(() => null);
+    const res = await fetch(url(path), { ...init, headers });
+    const json: unknown = res.status === 204 ? null : await res.json().catch(() => null);
 
     if (!res.ok) {
       const parsed = ApiErrorSchema.safeParse(json);
@@ -91,8 +98,18 @@ export function createApiClient(getToken: GetToken) {
       }
       throw new ApiClientError(res.status, "UNKNOWN", `Request failed (${res.status})`);
     }
-    return schema.parse(json);
+    return json;
   }
+
+  async function request<S extends z.ZodType>(
+    path: string,
+    schema: S,
+    init: RequestInit = {},
+  ): Promise<z.infer<S>> {
+    return schema.parse(await send(path, init));
+  }
+
+  const presencePath = (slug: string) => `/v1/admin/funnels/${encodeURIComponent(slug)}/presence`;
 
   return {
     getMe: (): Promise<MeResponse> => request("/v1/me", MeResponseSchema),
@@ -201,6 +218,30 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ expectedUpdatedAt }) },
       ),
+
+    // Funnel presence: the editor tells other admins it has a funnel open (answers are 204).
+    heartbeatFunnelPresence: async (slug: string): Promise<void> => {
+      await send(presencePath(slug), { method: "PUT", body: "{}" });
+    },
+    getFunnelPresence: (): Promise<AdminFunnelPresenceResponse> =>
+      request("/v1/admin/funnel-presence", AdminFunnelPresenceResponseSchema),
+    /**
+     * `keepalive`: for `pagehide`. The request is started synchronously, before this returns, with
+     * the last token sent (asking Clerk for one would be too late), and outlives the page. Bearer,
+     * not a beacon: `sendBeacon` can't set `Authorization`, and the API has no cookie session.
+     */
+    leaveFunnelPresence: async (
+      slug: string,
+      { keepalive = false }: { keepalive?: boolean } = {},
+    ): Promise<void> => {
+      if (!keepalive) {
+        await send(presencePath(slug), { method: "DELETE" });
+        return;
+      }
+      const headers: Record<string, string> = {};
+      if (lastToken) headers.Authorization = `Bearer ${lastToken}`;
+      await fetch(url(presencePath(slug)), { method: "DELETE", keepalive: true, headers });
+    },
   };
 }
 

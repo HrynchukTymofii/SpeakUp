@@ -287,6 +287,7 @@ erDiagram
   User ||--o{ FunnelSession : "claims"
   FunnelSession ||--o{ Attempt : "anonymous baseline"
   Funnel ||--o{ FunnelSession : "is shown in"
+  Funnel ||--o{ FunnelPresence : "is being edited by"
   Course ||--o{ Lesson : contains
   Lesson ||--o{ Exercise : contains
   Exercise ||--o{ Attempt : "is practiced in"
@@ -310,6 +311,12 @@ erDiagram
   and revision it was started on, first-touch UTM values and the referrer **host** only; its
   `variant` column is reserved for A/B tests and nothing writes it yet. All of these columns are
   nullable, so sessions from before funnels lived in the DB stay valid.
+- `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and
+  Clerk user id (the primary key), with the display name looked up from Clerk and `lastSeenAt`,
+  which the editor's heartbeat touches. Rows older than the 75 s TTL (`FUNNEL_PRESENCE_TTL_MS` in
+  `packages/shared`) are filtered out on read and deleted lazily by the next heartbeat, so no cron
+  job cleans the table. Rows are deleted with their funnel (`ON DELETE CASCADE`). Heartbeats never
+  write `Funnel`, so they don't bump its `updatedAt`.
 - `WebhookEvent` exists only for webhook idempotency.
 - Full schema: [`packages/db/prisma/schema.prisma`](../packages/db/prisma/schema.prisma).
 

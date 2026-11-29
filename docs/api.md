@@ -271,6 +271,9 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | PUT    | `/v1/admin/funnels/:slug/draft`     | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them |
 | DELETE | `/v1/admin/funnels/:slug/draft`     | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                               |
 | POST   | `/v1/admin/funnels/:slug/publish`   | admin | Body `{ "expectedUpdatedAt" }`. The draft becomes `definition`, `version` + 1, the draft is cleared → the editor's view |
+| PUT    | `/v1/admin/funnels/:slug/presence`  | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                   |
+| DELETE | `/v1/admin/funnels/:slug/presence`  | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                           |
+| GET    | `/v1/admin/funnel-presence`         | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor     |
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
@@ -306,6 +309,24 @@ draft another admin saved meanwhile is never overwritten, discarded or published
 publishes at once bump the version once. A stored draft that today's schema rejects is returned as
 `draft: null, draftInvalid: true`, so the editor can still discard or replace it. The public route keeps serving with
 `FunnelDefinitionSchema` only, so the stricter checks never take a live funnel down.
+
+**Presence.** The editor sends a heartbeat when it opens and every 30 s
+(`FUNNEL_PRESENCE_HEARTBEAT_MS`). An entry is listed for 75 s after its last heartbeat
+(`FUNNEL_PRESENCE_TTL_MS`, enough for a throttled background tab); older ones are left out of the
+list and deleted by the next heartbeat. The name comes from Clerk on the server (first name, else
+username, else "An admin"), never from the client, so the heartbeat body must be empty (`400`
+otherwise). It's stored without control or format characters (bidi overrides and isolates,
+zero-width spaces, word joiners, BOMs), except ZWNJ and ZWJ, which Persian and Indic names and emoji
+sequences need; then it's trimmed and capped at 80 characters, and a name with nothing visible left
+is "An admin". The response never contains Clerk user ids: `isYou` marks the caller's own entry, which
+means another tab or device of theirs. When the page is closed, the editor sends the leave as a
+`fetch` with `keepalive: true` and the last bearer token (a beacon can't carry `Authorization`);
+if it's lost, the entry simply expires. On unmount, the editor sends the leave only after its heartbeats
+in flight have landed, and an editor mounted again on the same funnel holds its first heartbeat
+until that leave has landed, so neither request can undo the other. A heartbeat never writes the funnel, so it doesn't change
+`updatedAt` or cause a `409` on the next save. An unknown slug is `404` for both the heartbeat and
+the leave, like every other funnel route. Until the presence migration has run, the list answers
+`{ "funnels": [] }` and the heartbeat and leave answer `503 NOT_CONFIGURED`.
 
 ## Funnel (anonymous)
 

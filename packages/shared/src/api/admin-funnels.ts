@@ -74,3 +74,43 @@ export type SaveFunnelDraftBody = z.infer<typeof SaveFunnelDraftBodySchema>;
  */
 export const FunnelWriteGuardSchema = z.strictObject({ expectedUpdatedAt: z.iso.datetime() });
 export type FunnelWriteGuard = z.infer<typeof FunnelWriteGuardSchema>;
+
+/**
+ * Funnel presence: which admins have a funnel open in the editor. The editor sends a heartbeat
+ * every 30 s (and one when its tab becomes visible again).
+ */
+export const FUNNEL_PRESENCE_HEARTBEAT_MS = 30_000;
+/**
+ * An editor stays listed this long after their last heartbeat. 75 s, not just over 30 s, because
+ * browsers throttle timers in hidden tabs: a backgrounded editor can miss a beat or two without
+ * dropping out of the list.
+ */
+export const FUNNEL_PRESENCE_TTL_MS = 75_000;
+
+/**
+ * One admin editing a funnel. Strict so a Clerk user id can never ride along to the client: the
+ * server works out `isYou` (another tab or device of the caller) instead.
+ */
+export const FunnelEditorSchema = z.strictObject({
+  name: z.string().min(1).max(80),
+  isYou: z.boolean(),
+});
+export type FunnelEditor = z.infer<typeof FunnelEditorSchema>;
+
+/** GET /v1/admin/funnel-presence — only funnels someone is editing, each with its editors. */
+export const AdminFunnelPresenceResponseSchema = z.strictObject({
+  funnels: z.array(
+    z.strictObject({
+      slug: FunnelSlugSchema,
+      editors: z.array(FunnelEditorSchema).min(1),
+    }),
+  ),
+});
+export type AdminFunnelPresenceResponse = z.infer<typeof AdminFunnelPresenceResponseSchema>;
+
+/**
+ * PUT /v1/admin/funnels/:slug/presence (heartbeat). Empty on purpose: the display name comes from
+ * Clerk on the server, never from the client.
+ */
+export const FunnelPresenceBodySchema = z.strictObject({});
+export type FunnelPresenceBody = z.infer<typeof FunnelPresenceBodySchema>;
