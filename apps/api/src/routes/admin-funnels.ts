@@ -25,7 +25,6 @@ import {
   type FunnelDefinitionV2,
   type FunnelDraftDefinition,
 } from "@speakup/shared";
-import type { FastifyBaseLogger } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
@@ -191,7 +190,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
    */
   async function writeIfUnchanged(slug: string, expectedUpdatedAt: string, data: FunnelUpdate) {
     await updateIfUnchanged(db, slug, expectedUpdatedAt, data);
-    return toDetail(await findFunnel(slug));
+    return withStarsKept(slug, await toDetail(await findFunnel(slug)));
   }
 
   /**
@@ -220,28 +219,30 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         data: { funnelId: row.id, version: row.version, definition },
       });
     });
-    return toDetail(await findFunnel(slug));
+    return withStarsKept(slug, await toDetail(await findFunnel(slug)));
   }
 
   /**
-   * Unstars the screens a saved draft no longer has (screen library, #70), so a screen added later
-   * with the same id doesn't inherit the star. Best effort: the draft is already saved, and a
-   * leftover star only lists nothing (the library skips stars without a screen).
+   * After every editor write, unstars the screens the funnel's current graph (the draft, else what
+   * visitors see: what the library lists) no longer has (screen library, #70, #89): a save that
+   * removed them, a discard, a rollback. So a screen added later with the same id doesn't inherit
+   * the star. Best effort: the write is done, and a leftover star only lists nothing.
    */
-  async function dropStarsOfRemovedScreens(
-    slug: string,
-    nodeIds: string[],
-    log: FastifyBaseLogger,
-  ) {
+  async function withStarsKept<
+    D extends { draft: FunnelDefinitionV2 | null; definition: FunnelDefinitionV2 },
+  >(slug: string, detail: D): Promise<D> {
+    const nodeIds = Object.keys((detail.draft ?? detail.definition).nodes);
     try {
       const funnel = await db.funnel.findUnique({ where: { slug }, select: { id: true } });
-      if (!funnel) return;
-      await db.screenStar.deleteMany({
-        where: { funnelId: funnel.id, nodeId: { notIn: nodeIds } },
-      });
+      if (funnel) {
+        await db.screenStar.deleteMany({
+          where: { funnelId: funnel.id, nodeId: { notIn: nodeIds } },
+        });
+      }
     } catch (err) {
-      log.warn({ err, slug }, "screen library: couldn't drop stars of removed screens");
+      app.log.warn({ err, slug }, "screen library: couldn't drop stars of removed screens");
     }
+    return detail;
   }
 
   async function findFunnel(slug: string) {
@@ -456,7 +457,6 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       const draft = toV2(definition);
       const detail = await writeIfUnchanged(slug, expectedUpdatedAt, { draftDefinition: draft });
       request.log.info({ slug }, "funnel draft saved");
-      await dropStarsOfRemovedScreens(slug, Object.keys(draft.nodes), request.log);
       return detail;
     },
   );
