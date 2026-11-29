@@ -592,7 +592,7 @@ describe("variations", () => {
     expect(variantsOn(removeVariant(def, "pitch", "base"), "pitch")).toBeUndefined();
   });
 
-  it("removing the default makes the first one left the default, without its rule", () => {
+  it("removing the default promotes the first one left: its copy becomes the base", () => {
     const def = stacked();
     const pitch = def.nodes.pitch;
     if (pitch?.template !== "statement") throw new Error("fixture");
@@ -603,9 +603,15 @@ describe("variations", () => {
         { id: "base", default: true, content: {} },
       ],
     };
-    expect(variantsOn(removeVariant(def, "pitch", "base"), "pitch")).toEqual([
-      { id: "calm", default: true, content: { heading: "Calm" } },
-    ]);
+    const removed = removeVariant(def, "pitch", "base");
+    // Promoted like setDefaultVariant: no rule, its copy in the base, nothing of its own.
+    expect(variantsOn(removed, "pitch")).toEqual([{ id: "calm", default: true, content: {} }]);
+    expect(removed.nodes.pitch?.content).toEqual({
+      heading: "Calm",
+      body: "Body",
+      mascot: "happy",
+    });
+    expect(publishable(removed)).toEqual([]);
   });
 
   it("sets the default: its copy becomes the base, and the old one keeps its look", () => {

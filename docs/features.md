@@ -438,7 +438,7 @@ definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) 
 
 The model also edits variations and unions. `connect` can wire an exit (or a union's exit) to one
 variation of a screen; `addVariant` (a copy of the base copy, with a default added first when the
-screen had none), `removeVariant` (its wires then lead to the screen itself) and
+screen had none), `removeVariant` (its wires then lead to the screen itself; removing the default promotes the first one left as `setDefaultVariant` does, its copy moving into the base) and
 `setDefaultVariant` edit a stack; `addUnion`, `addUnionInput` and `removeUnionInput` (two to six
 inputs; `canAddUnionInput` refuses an option asked on or after the union's target) edit unions.
 Removing a screen or an option drops the union inputs on it, and a union left with fewer than two.

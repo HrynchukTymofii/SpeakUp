@@ -1002,7 +1002,8 @@ export function addVariant(
 
 /**
  * Removes a variation. Wires that showed it now lead to the screen itself (`pickVariant` decides
- * there). When it was the default, the first one left becomes the default; when it was the last,
+ * there). When it was the default, the first one left is promoted as `setDefaultVariant` does
+ * it (its copy becomes the base content); when it was the last,
  * the screen has no variations again.
  */
 export function removeVariant(
@@ -1013,11 +1014,14 @@ export function removeVariant(
   const node = screenAt(def, nodeId);
   const gone = node?.variants?.find((v) => v.id === variantId);
   if (!node || !gone) return def;
-  const left = (node.variants ?? []).filter((v) => v.id !== variantId);
-  const [first, ...rest] = left;
-  const stack =
-    gone.default && first ? [{ ...withoutRule(first), default: true as const }, ...rest] : left;
-  return tidy(setNode(def, nodeId, withVariants(node, stack)));
+  const left = withVariants(
+    node,
+    (node.variants ?? []).filter((v) => v.id !== variantId),
+  );
+  const first = left.variants?.[0];
+  // The first one left is promoted the way setDefaultVariant does it.
+  const next = gone.default && first ? promoted(left, first.id) : left;
+  return tidy(setNode(def, nodeId, next));
 }
 
 /** The variation without its phase-3 rule: a default has none. */
@@ -1040,8 +1044,17 @@ export function setDefaultVariant(
   variantId: string,
 ): FunnelDefinitionV2 {
   const node = screenAt(def, nodeId);
-  const chosen = node?.variants?.find((v) => v.id === variantId);
-  if (!node || !chosen) return def;
+  if (!node?.variants?.some((v) => v.id === variantId)) return def;
+  return setNode(def, nodeId, promoted(node, variantId));
+}
+
+/**
+ * The screen with `variantId` as its default (see setDefaultVariant): its copy merged into the
+ * base content and its own `{}`, without a rule; the old default, if any, keeps its look.
+ */
+function promoted(node: FunnelScreenNodeDef, variantId: string): FunnelScreenNodeDef {
+  const chosen = node.variants?.find((v) => v.id === variantId);
+  if (!chosen) return node;
   const oldBase = baseSlots(node);
   const stack = (node.variants ?? []).map((v): FunnelVariantDef => {
     if (v.id === variantId) return { ...withoutRule(v), default: true, content: {} };
@@ -1053,7 +1066,7 @@ export function setDefaultVariant(
   });
   // A variation holds slots of its own template (the schema checks): see withVariants.
   const content = { ...node.content, ...(chosen.content as Record<string, unknown>) };
-  return setNode(def, nodeId, withVariants({ ...node, content } as FunnelScreenNodeDef, stack));
+  return withVariants({ ...node, content } as FunnelScreenNodeDef, stack);
 }
 
 // ---------- Unions ----------
