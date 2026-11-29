@@ -36,6 +36,7 @@ function funnel(): FunnelDefinitionV2 {
         content: { heading: "Pitches", body: "We'll practise pitches." },
         variants: [
           { id: "calm", when: { answer: "goal", op: "answered" }, content: { body: "x" } },
+          { id: "base", default: true, content: {} },
         ],
       },
       interview: { template: "statement", content: { heading: "Interviews", body: "Body" } },
@@ -78,7 +79,7 @@ describe("FunnelCanvas", () => {
     expect(within(pain).getByText("Start")).toBeInTheDocument();
     // The app field the answer fills.
     expect(within(pain).getByText("→ Goal")).toBeInTheDocument();
-    expect(within(await card("Pitches")).getByText("1 variant")).toBeInTheDocument();
+    expect(within(await card("Pitches")).getByText("2 variants")).toBeInTheDocument();
     expect(await card("Interviews")).toBeInTheDocument();
     const paywall = await card("Paywall");
     expect(within(paywall).getByText("Ends the funnel")).toBeInTheDocument();

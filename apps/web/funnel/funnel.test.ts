@@ -1,4 +1,4 @@
-import { FunnelDefinitionSchema, FunnelDefinitionV2Schema } from "@speakup/shared";
+import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isUnionNode } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { FUNNEL_DEFINITION, FUNNEL_GRAPH, FUNNEL_STEPS } from "./config";
 import {
@@ -178,7 +178,7 @@ const BRANCHING: FunnelGraph = {
 
 const node = (id: string) => {
   const found = BRANCHING.nodes[id];
-  if (!found) throw new Error(`no node ${id}`);
+  if (!found || isUnionNode(found)) throw new Error(`no screen ${id}`);
   return { ...found, id };
 };
 
@@ -581,7 +581,7 @@ describe("engine on a multiple choice that routes by the pick", () => {
 
   it("passes a skipped routing screen through else", () => {
     const kinds = ROUTED.nodes.kinds;
-    if (!kinds) throw new Error("fixture");
+    if (!kinds || isUnionNode(kinds)) throw new Error("fixture");
     const skipped: FunnelGraph = {
       ...ROUTED,
       nodes: { ...ROUTED.nodes, kinds: { ...kinds, showIf: { answer: "goal", op: "answered" } } },

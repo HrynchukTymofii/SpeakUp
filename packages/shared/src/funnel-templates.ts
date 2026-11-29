@@ -4,6 +4,7 @@ import {
   FunnelAnswerKeySchema,
   FunnelOptionSchema,
   FunnelRuleSchema,
+  FunnelStepIdSchema,
   OptionsProviderNameSchema,
   PersonalizerNameSchema,
   TemplateTextSchema,
@@ -84,6 +85,8 @@ export type FunnelQuestionDef = z.infer<typeof FunnelQuestionSchema>;
 export const NEXT_EXIT = "next";
 /** A multiple choice that routes by the pick leaves here when no rule matches. */
 export const ELSE_EXIT = "else";
+/** A union node's only exit: the screen (or variation) it points at. */
+export const UNION_EXIT = "out";
 
 const ExitNameSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
@@ -251,11 +254,12 @@ function template<S extends z.ZodRawShape, C extends z.ZodType>(
   contentSchema: C,
   exits: (content: z.output<C>) => string[],
 ) {
-  const variantSchema = z
-    .strictObject(slots)
-    .partial()
-    .refine((change) => Object.keys(change).length > 0, "A variant changes at least one thing");
-  return { contentSchema, variantSchema, exits };
+  const slotsSchema = z.strictObject(slots).partial();
+  const variantSchema = slotsSchema.refine(
+    (change) => Object.keys(change).length > 0,
+    "A variant changes at least one thing",
+  );
+  return { contentSchema, slotsSchema, variantSchema, exits };
 }
 
 const next = () => [NEXT_EXIT];
@@ -289,35 +293,107 @@ export type FunnelTemplateContent<T extends FunnelTemplateId> = z.output<
 // ---------- Nodes ----------
 
 const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-const VariantIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+export const VariantIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 /** Lowercase letters, digits and -, so the canvas can name a group's node `group:<id>`. */
 const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
+/** Where the editor draws a node, and the collapsible group it's in (layout only). */
+const layout = { position: PositionSchema.optional(), group: GroupIdSchema.optional() };
+
 /**
- * A screen of one template. `variants`: other copy for visitors whose earlier answers match
- * `when`; the first that matches is merged over `content`. `showIf`: skipped when false.
- * `position`: where the graph editor draws it (layout only). `group`: the collapsible group the
- * editor shows it in (screens with the same id form one; layout only, the runtime ignores it).
+ * A variation of a screen: other copy and looks (a partial of the template's slots) merged over
+ * the base content. Which one a visitor sees is `pickVariant`'s (funnel-graph.ts): the wire they
+ * came through, else a union pointing at it, else a phase-3 `when` rule, else the default. The
+ * default is what's left when nothing picks, so it has no rule; it may change nothing, because the
+ * base content is the default's look (its own content, usually `{}`, only overrides that).
  */
-function templateNode<T extends FunnelTemplateId, C extends z.ZodType, V extends z.ZodType>(
+function variantEntry<V extends z.ZodType<object>>(slots: V) {
+  return z
+    .strictObject({
+      id: VariantIdSchema,
+      when: FunnelRuleSchema.optional(),
+      default: z.literal(true).optional(),
+      content: slots,
+    })
+    .superRefine((entry, ctx) => {
+      // The slots' type is generic here; only their keys matter.
+      const variant = entry as { when?: unknown; default?: true; content: object };
+      if (variant.default && variant.when) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["when"],
+          message: "The default variation has no rule: it shows when nothing else is picked",
+        });
+      }
+      if (!variant.default && Object.keys(variant.content).length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["content"],
+          message: "A variant changes at least one thing",
+        });
+      }
+    });
+}
+
+/**
+ * A screen of one template. `variants`: other copy for some visitors (variantEntry); one of them
+ * is the default (the graph rules ask for exactly one). `showIf`: skipped when false. `position`:
+ * where the graph editor draws it (layout only). `group`: the collapsible group the editor shows
+ * it in (screens with the same id form one; layout only, the runtime ignores it).
+ */
+function templateNode<T extends FunnelTemplateId, C extends z.ZodType, S extends z.ZodType<object>>(
   id: T,
-  { contentSchema, variantSchema }: { contentSchema: C; variantSchema: V },
+  { contentSchema, slotsSchema }: { contentSchema: C; slotsSchema: S },
 ) {
   return z.strictObject({
     template: z.literal(id),
     content: contentSchema,
-    variants: z
-      .array(
-        z.strictObject({ id: VariantIdSchema, when: FunnelRuleSchema, content: variantSchema }),
-      )
-      .min(1)
-      .max(10)
-      .optional(),
+    variants: z.array(variantEntry(slotsSchema)).min(1).max(10).optional(),
     showIf: FunnelRuleSchema.optional(),
-    position: PositionSchema.optional(),
-    group: GroupIdSchema.optional(),
+    ...layout,
   });
 }
+
+/** Fewest and most options one union combines. */
+export const UNION_INPUTS_MIN = 2;
+export const UNION_INPUTS_MAX = 6;
+
+/** One option of an earlier single or multiple choice; `option` is the option's id. */
+export const FunnelUnionInputSchema = z.strictObject({
+  node: FunnelStepIdSchema,
+  option: z.string().min(1).max(64),
+});
+export type FunnelUnionInput = z.infer<typeof FunnelUnionInputSchema>;
+
+/**
+ * A union (AND) node, not a screen: it holds when the visitor picked every one of its options on
+ * their path, and then the variation its `out` edge points at is shown (`pickVariant`). Navigation
+ * that reaches one passes straight through `out`; it never renders. That its inputs are real
+ * options asked before its target is a graph rule (funnel-graph.ts): it needs the whole graph.
+ */
+export const FunnelUnionNodeSchema = z.strictObject({
+  template: z.literal("union"),
+  content: z.strictObject({
+    allOf: z
+      .array(FunnelUnionInputSchema)
+      .min(UNION_INPUTS_MIN)
+      .max(UNION_INPUTS_MAX)
+      .superRefine((inputs, ctx) => {
+        const seen = new Set<string>();
+        inputs.forEach(({ node, option }, i) => {
+          const key = `${node}:${option}`;
+          if (seen.has(key))
+            ctx.addIssue({ code: "custom", path: [i], message: "Duplicate input" });
+          seen.add(key);
+        });
+      }),
+  }),
+  // Never set; declared so code can read `variants` and `showIf` off any node without narrowing.
+  variants: z.never().optional(),
+  showIf: z.never().optional(),
+  ...layout,
+});
+export type FunnelUnionNodeDef = z.infer<typeof FunnelUnionNodeSchema>;
 
 export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("single_choice", FUNNEL_TEMPLATES.single_choice),
@@ -332,12 +408,22 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("results", FUNNEL_TEMPLATES.results),
   templateNode("plan_summary", FUNNEL_TEMPLATES.plan_summary),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
+  FunnelUnionNodeSchema,
 ]);
+/** Any node of a graph: a screen, or a union. */
 export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
+/** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES). */
+export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelUnionNodeDef>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
+/** One variation of a screen, whatever its template. */
+export type FunnelVariantDef = NonNullable<FunnelScreenNodeDef["variants"]>[number];
+
+export const isUnionNode = (node: FunnelNodeDef): node is FunnelUnionNodeDef =>
+  node.template === "union";
 
 /** A screen's exits, from its template and content. */
 export function nodeExits(node: FunnelNodeDef): string[] {
+  if (isUnionNode(node)) return [UNION_EXIT];
   // TypeScript can't pair `node.template` with `node.content` through the union; the registry's
   // own type guarantees each template's `exits` reads its own content.
   const exits = FUNNEL_TEMPLATES[node.template].exits as (content: unknown) => string[];
@@ -350,6 +436,7 @@ export function nodeExits(node: FunnelNodeDef): string[] {
  * else "next". Undefined when the answer it needs isn't there (or the screen has no exits).
  */
 export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
+  if (isUnionNode(node)) return UNION_EXIT;
   if (node.template === "single_choice" && node.content.routeByAnswer) {
     const { options, question } = node.content;
     const answer = answers[question.key];
@@ -378,17 +465,31 @@ export function skippedExit(node: FunnelNodeDef): string | undefined {
 }
 
 /**
- * The content a visitor sees: the first variant whose rule matches (`matches`, the runtime's
- * rule check) merged over the base content, with that variant's id for analytics. Variants only
+ * The content a screen shows with variation `variantId`: that variation's slots merged over the
+ * base content (the base as it is for none, or for an id the screen doesn't have). Variants only
  * hold copy and look slots, so the merge never changes options, questions or exits.
+ */
+export function variantContent<N extends FunnelNodeDef>(
+  node: N,
+  variantId: string | undefined,
+): N["content"] {
+  const variants: readonly { id: string; content: object }[] = node.variants ?? [];
+  const variant = variants.find((v) => v.id === variantId);
+  return variant ? { ...node.content, ...variant.content } : node.content;
+}
+
+/**
+ * The content a visitor sees by phase-3 rules alone: the first variant whose `when` matches
+ * (`matches`, the runtime's rule check), else the default, else the base content, with that
+ * variant's id for analytics. `pickVariant` (funnel-graph.ts) also weighs wires and unions.
  */
 export function nodeContent<N extends FunnelNodeDef>(
   node: N,
   matches: (rule: FunnelRule) => boolean,
 ): { content: N["content"]; variantId: string | undefined } {
-  const variants: readonly { id: string; when: FunnelRule; content: object }[] =
-    node.variants ?? [];
-  const variant = variants.find((v) => matches(v.when));
-  if (!variant) return { content: node.content, variantId: undefined };
-  return { content: { ...node.content, ...variant.content }, variantId: variant.id };
+  const variants: readonly FunnelVariantDef[] = node.variants ?? [];
+  const variant =
+    variants.find((v) => v.when !== undefined && matches(v.when)) ??
+    variants.find((v) => v.default);
+  return { content: variantContent(node, variant?.id), variantId: variant?.id };
 }

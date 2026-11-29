@@ -23,16 +23,23 @@ import {
   VideoLessonStepSchema,
   type FunnelAnswerKey,
   type FunnelDraftDefinition,
+  type FunnelRule,
   type FunnelStepDef,
 } from "./funnel-definition.js";
 import {
   FunnelNodeSchema,
   FunnelQuestionSchema,
+  isUnionNode,
   NEXT_EXIT,
   nodeExits,
+  UNION_EXIT,
+  VariantIdSchema,
   type FunnelNodeDef,
   type FunnelQuestionDef,
+  type FunnelScreenNodeDef,
   type FunnelTemplateOption,
+  type FunnelUnionInput,
+  type FunnelVariantDef,
 } from "./funnel-templates.js";
 
 /**
@@ -285,10 +292,15 @@ export function toAppAnswers(
 
 // ---------- Definition ----------
 
+/**
+ * Exit `exit` of `from` leads to `to`. `variant`: the variation of `to` this wire shows (a wire
+ * straight into a variation, or a union's `out`); without it, `pickVariant` decides.
+ */
 const EdgeSchema = z.strictObject({
   from: FunnelStepIdSchema,
   exit: z.string().min(1).max(64),
   to: FunnelStepIdSchema,
+  variant: VariantIdSchema.optional(),
 });
 export type FunnelEdge = z.infer<typeof EdgeSchema>;
 
@@ -325,12 +337,21 @@ function checkSavesTo(info: FunnelQuestionInfo, issue: Issue): void {
   }
 }
 
-/** Rules inside one node beyond its content (which its template checks): unique variant ids. */
+/**
+ * Rules inside one node beyond its content (which its template checks): unique variant ids, and
+ * at most one default (a draft may have none yet: publishing asks for one, checkGraphRules).
+ */
 function checkNode(id: string, node: FunnelNodeDef, issue: Issue): void {
+  if (isUnionNode(node)) return;
   const seen = new Set<string>();
-  node.variants?.forEach((variant, i) => {
-    if (seen.has(variant.id)) issue(["nodes", id, "variants", i, "id"], "Duplicate variant id");
+  let defaults = 0;
+  node.variants?.forEach((variant: FunnelVariantDef, i) => {
+    const at = ["nodes", id, "variants", i];
+    if (seen.has(variant.id)) issue([...at, "id"], "Duplicate variant id");
     seen.add(variant.id);
+    if (variant.default && ++defaults > 1) {
+      issue([...at, "default"], "Only one variation can be the default");
+    }
   });
 }
 
@@ -403,8 +424,11 @@ function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
  * none connected ends the funnel, like a v1 list without a paywall); no loops; the start reaches
  * every screen; and the v1 order rules hold on EVERY path: a screen's prerequisites
  * (funnelFlowIssues) and the app fields its `showIf` and its variants' rules read come before it
- * on all paths into it, and an app field is saved once on any path. Edges the structure refuses
- * are left out, so this never reports them twice.
+ * on all paths into it, and an app field is saved once on any path. Variations: a screen with
+ * some has exactly one default, and a wire into one names a variation its target has. Unions: wired
+ * to a screen, their inputs real options of single or multiple choices asked before that screen on
+ * every path into it (so they're known when it shows); a union isn't a screen, so nothing need
+ * lead to it. Edges the structure refuses are left out, so this never reports them twice.
  */
 function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
   const { nodes, start } = def;
@@ -414,6 +438,20 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
 
   const out = exitTargets(def);
   const successors = (id: string) => [...new Set(out.get(id)?.values() ?? [])];
+
+  for (const [id, n] of Object.entries(nodes)) {
+    if (!isUnionNode(n) && n.variants && !n.variants.some((v: FunnelVariantDef) => v.default)) {
+      issue(["nodes", id, "variants"], "Choose a default variation");
+    }
+  }
+  def.edges.forEach((edge, i) => {
+    const to = node(edge.to);
+    if (edge.variant === undefined || !to) return;
+    const variants: readonly FunnelVariantDef[] = isUnionNode(to) ? [] : (to.variants ?? []);
+    if (!variants.some((v) => v.id === edge.variant)) {
+      issue(["edges", i, "variant"], `Screen "${edge.to}" has no variation "${edge.variant}"`);
+    }
+  });
 
   for (const [id, n] of Object.entries(nodes)) {
     const connected = out.get(id);
@@ -444,10 +482,16 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
   }
   if (!node(start)) return; // the structure says so
 
-  // What every path into a screen has passed (types, saved app fields), and what some path has.
-  type Seen = { types: Set<string>; fields: Set<FunnelAnswerKey>; anyFields: Set<string> };
+  // What every path into a screen has passed (screens, types, saved app fields), and what some
+  // path has saved.
+  type Seen = {
+    nodes: Set<string>;
+    types: Set<string>;
+    fields: Set<FunnelAnswerKey>;
+    anyFields: Set<string>;
+  };
   const before = new Map<string, Seen>([
-    [start, { types: new Set(), fields: new Set(), anyFields: new Set() }],
+    [start, { nodes: new Set(), types: new Set(), fields: new Set(), anyFields: new Set() }],
   ]);
   for (const id of order) {
     const seen = before.get(id);
@@ -463,9 +507,12 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
       }
     }
     // A rule only means what it says if its answers are known by the time the screen shows.
+    const variants: readonly FunnelVariantDef[] = isUnionNode(n) ? [] : (n.variants ?? []);
     const rules = [
-      ...(n.showIf ? [{ rule: n.showIf, path: [...at, "showIf"] }] : []),
-      ...(n.variants ?? []).map((v, i) => ({ rule: v.when, path: [...at, "variants", i, "when"] })),
+      ...(!isUnionNode(n) && n.showIf ? [{ rule: n.showIf, path: [...at, "showIf"] }] : []),
+      ...variants.flatMap((v, i) =>
+        v.when ? [{ rule: v.when, path: [...at, "variants", i, "when"] }] : [],
+      ),
     ];
     for (const { rule, path } of rules) {
       for (const key of new Set(ruleKeys(rule))) {
@@ -484,6 +531,7 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
     }
 
     const after: Seen = {
+      nodes: new Set([...seen.nodes, id]),
       types: new Set([...seen.types, n.template]),
       fields: new Set([...seen.fields, ...saved]),
       anyFields,
@@ -494,6 +542,7 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
         to,
         known
           ? {
+              nodes: intersect(known.nodes, after.nodes),
               types: intersect(known.types, after.types),
               fields: intersect(known.fields, after.fields),
               anyFields: new Set([...known.anyFields, ...after.anyFields]),
@@ -503,8 +552,43 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
     }
   }
   for (const id of ids) {
-    if (!before.has(id)) issue(["nodes", id], "Can't be reached from the start");
+    const n = node(id);
+    if (n && !isUnionNode(n) && !before.has(id))
+      issue(["nodes", id], "Can't be reached from the start");
   }
+
+  for (const [id, n] of Object.entries(nodes)) {
+    if (!isUnionNode(n)) continue;
+    const target = out.get(id)?.get(UNION_EXIT);
+    if (target === undefined) {
+      issue(["nodes", id], "Wire this union to a screen");
+      continue;
+    }
+    const asked = before.get(target)?.nodes;
+    n.content.allOf.forEach((input, i) => {
+      const at = ["nodes", id, "content", "allOf", i];
+      const source = node(input.node);
+      if (!source) return issue(at, `Screen "${input.node}" not found`);
+      const options = choiceOptions(source);
+      if (!options) return issue(at, `"${input.node}" isn't a single or multiple choice`);
+      if (!options.some((o) => o.id === input.option)) {
+        return issue(at, `"${input.node}" has no option "${input.option}"`);
+      }
+      // An unreachable target is reported on its own.
+      if (asked && !asked.has(input.node)) {
+        issue(at, `"${input.node}" isn't asked on every path before "${target}"`);
+      }
+    });
+  }
+}
+
+/** The options a union can name on a node: a single choice's (static ones) or a multiple choice's. */
+function choiceOptions(node: FunnelNodeDef): readonly FunnelTemplateOption[] | undefined {
+  if (node.template === "multi_choice") return node.content.options;
+  if (node.template === "single_choice" && Array.isArray(node.content.options)) {
+    return node.content.options;
+  }
+  return undefined;
 }
 
 /**
@@ -517,6 +601,99 @@ export function graphRuleIssues(
   const found: { path: (string | number)[]; message: string }[] = [];
   checkGraphRules(def, (path, message) => found.push({ path, message }));
   return found;
+}
+
+// ---------- Which variation a visitor sees ----------
+
+/**
+ * Does a `showIf` or variant rule hold for these answers (the app's view, `toAppAnswers`)? An
+ * unanswered field equals nothing, so `notEquals` on it is true and `in` false; an emptied
+ * multiple choice counts as unanswered.
+ */
+export function matchesFunnelRule(rule: FunnelRule, answers: FunnelAnswers): boolean {
+  if ("all" in rule) return rule.all.every((r) => matchesFunnelRule(r, answers));
+  if ("any" in rule) return rule.any.some((r) => matchesFunnelRule(r, answers));
+  if ("not" in rule) return !matchesFunnelRule(rule.not, answers);
+  const value: unknown = answers[rule.answer];
+  const answered = Array.isArray(value) ? value.length > 0 : value !== undefined;
+  switch (rule.op) {
+    case "equals":
+      return value === rule.value;
+    case "notEquals":
+      return value !== rule.value;
+    case "in":
+      return rule.values.some((v) => v === value);
+    case "includes":
+      return Array.isArray(value) && (value as readonly unknown[]).includes(rule.value);
+    case "answered":
+      return answered;
+    case "notAnswered":
+      return !answered;
+  }
+}
+
+/** Did the visitor pick this option (of a single or multiple choice)? */
+function optionPicked(
+  def: FunnelDefinitionV2,
+  input: FunnelUnionInput,
+  answers: FunnelSessionAnswers,
+): boolean {
+  const source = Object.hasOwn(def.nodes, input.node) ? def.nodes[input.node] : undefined;
+  const option = source && choiceOptions(source)?.find((o) => o.id === input.option);
+  if (!source || !option || isUnionNode(source) || !("question" in source.content)) return false;
+  const answer = answers[source.content.question.key];
+  return Array.isArray(answer) ? answer.includes(option.value) : answer === option.value;
+}
+
+/**
+ * Which variation of screen `nodeId` a visitor sees (undefined: the base content, for a screen
+ * without variations, or a phase-3 one with no default when no rule matches):
+ *
+ * 1. the variation the wire they came through (`arrivedVia`) points at;
+ * 2. else the one a union points at whose options they all picked on their `path`: the union
+ *    with the most inputs wins, and a tie goes to the variation higher in the stack;
+ * 3. else the first whose phase-3 `when` rule matches;
+ * 4. else the default.
+ *
+ * `answers` are by question key. Only screens on `path` count (an answer left on a branch the
+ * visitor went back from doesn't); an empty path (none known yet) counts every answer.
+ */
+export function pickVariant(
+  def: FunnelDefinitionV2,
+  nodeId: string,
+  visit: { arrivedVia?: FunnelEdge; answers: FunnelSessionAnswers; path: readonly string[] },
+): FunnelVariantDef | undefined {
+  const node = Object.hasOwn(def.nodes, nodeId) ? def.nodes[nodeId] : undefined;
+  if (!node || isUnionNode(node) || !node.variants) return undefined;
+  const variants: readonly FunnelVariantDef[] = node.variants;
+  const { arrivedVia, answers } = visit;
+
+  const wired = arrivedVia?.to === nodeId && variants.find((v) => v.id === arrivedVia.variant);
+  if (wired) return wired;
+
+  const path = visit.path.length > 0 ? visit.path : undefined;
+  const onPath = path && new Set(path);
+  let best: { inputs: number; at: number } | undefined;
+  for (const edge of def.edges) {
+    if (edge.to !== nodeId || edge.variant === undefined) continue;
+    const union = Object.hasOwn(def.nodes, edge.from) ? def.nodes[edge.from] : undefined;
+    const at = variants.findIndex((v) => v.id === edge.variant);
+    if (!union || !isUnionNode(union) || at === -1) continue;
+    const { allOf } = union.content;
+    const holds = allOf.every(
+      (input) => (!onPath || onPath.has(input.node)) && optionPicked(def, input, answers),
+    );
+    const better =
+      !best || allOf.length > best.inputs || (allOf.length === best.inputs && at < best.at);
+    if (holds && better) best = { inputs: allOf.length, at };
+  }
+  if (best) return variants[best.at];
+
+  const appAnswers = toAppAnswers(def, answers, path);
+  return (
+    variants.find((v) => v.when !== undefined && matchesFunnelRule(v.when, appAnswers)) ??
+    variants.find((v) => v.default)
+  );
 }
 
 /** A graph with at least `minNodes` screens; `start` names the first. */
@@ -565,7 +742,7 @@ const withIds = (options: readonly { value: string; label: string }[]) =>
   options.map(({ value, label }) => ({ id: value, value, label }));
 
 /** A phase-2 (typed) node as the template node that renders the same screen. */
-function fromLegacyNode(node: LegacyNodeDef): FunnelNodeDef {
+function fromLegacyNode(node: LegacyNodeDef): FunnelScreenNodeDef {
   const rest = {
     ...(node.showIf ? { showIf: node.showIf } : {}),
     ...(node.position ? { position: node.position } : {}),
@@ -642,8 +819,9 @@ function fromLegacyNode(node: LegacyNodeDef): FunnelNodeDef {
         ...rest,
       };
     default:
-      // System screens: their built-in copy, nothing overridden.
-      return { template: node.type, content: {}, ...rest };
+      // System screens: their built-in copy, nothing overridden. (TypeScript can't pair each
+      // type with its node across this many templates; each takes empty content.)
+      return { template: node.type, content: {}, ...rest } as FunnelScreenNodeDef;
   }
 }
 
@@ -658,10 +836,44 @@ export function upgradeLegacyGraph(raw: unknown): unknown {
   const upgraded = Object.fromEntries(
     Object.entries(nodes).map(([id, node]) => {
       const legacy = LegacyNodeSchema.safeParse(node);
-      return [id, legacy.success ? fromLegacyNode(legacy.data) : node];
+      return [id, legacy.success ? fromLegacyNode(legacy.data) : withDefaultVariant(node)];
     }),
   );
   return { ...raw, nodes: upgraded };
+}
+
+/**
+ * A raw node whose variants have no default (phase 3: rules only, the base content shown when
+ * none matched) with a default added last that changes nothing, so it shows what it always did.
+ * Anything else is returned as it is.
+ */
+function withDefaultVariant(node: unknown): unknown {
+  if (typeof node !== "object" || node === null || !("variants" in node)) return node;
+  const { variants } = node;
+  if (!Array.isArray(variants) || variants.length === 0) return node;
+  const isDefault = (v: unknown) =>
+    typeof v === "object" && v !== null && "default" in v && v.default === true;
+  if (variants.some(isDefault)) return node;
+  const ids = new Set(
+    variants.map((v: unknown) =>
+      typeof v === "object" && v !== null && "id" in v ? String(v.id) : "",
+    ),
+  );
+  let id = "default";
+  for (let n = 2; ids.has(id); n++) id = `default-${n}`;
+  return { ...node, variants: [...variants, { id, default: true, content: {} }] };
+}
+
+/**
+ * The graph with a default variation added to every screen whose variations have none (a phase-3
+ * draft). Reading a served graph does this already (ReadableFunnelDefinitionV2Schema); the editor
+ * does it when it opens a draft, so the screen can be published.
+ */
+export function withDefaultVariants(def: FunnelDefinitionV2): FunnelDefinitionV2 {
+  const nodes = Object.fromEntries(
+    Object.entries(def.nodes).map(([id, node]) => [id, withDefaultVariant(node) as FunnelNodeDef]),
+  );
+  return { ...def, nodes };
 }
 
 /**
@@ -732,7 +944,7 @@ function stepToLegacy(step: FunnelStepDef): LegacyNodeDef {
  * One v1 step as a v2 node (the id becomes the node's key): its template, filled with the step's
  * copy, so it renders exactly as the step did.
  */
-export function stepToNode(step: FunnelStepDef): FunnelNodeDef {
+export function stepToNode(step: FunnelStepDef): FunnelScreenNodeDef {
   return fromLegacyNode(stepToLegacy(step));
 }
 

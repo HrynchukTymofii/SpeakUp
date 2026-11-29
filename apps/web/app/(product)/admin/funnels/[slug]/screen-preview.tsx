@@ -1,6 +1,6 @@
 "use client";
 
-import { toV2, type FunnelDefinitionV2, type FunnelStepDef } from "@speakup/shared";
+import { isUnionNode, toV2, type FunnelDefinitionV2, type FunnelStepDef } from "@speakup/shared";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "@/funnel/config";
 import { contextOf, progressOf } from "@/funnel/engine";
@@ -158,7 +158,7 @@ export function pathTo(graph: FunnelDefinitionV2, id: string): string[] {
  */
 function previewStep(graph: FunnelDefinitionV2, id: string, variant: string | null) {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  if (!node) return undefined;
+  if (!node || isUnionNode(node)) return undefined;
   const chosen = node.variants?.find((v) => v.id === variant);
   if (!chosen) return { ...node, id };
   // A variant only holds slots of its own template (the schema checks), so the merge is the

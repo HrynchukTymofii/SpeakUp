@@ -1,5 +1,6 @@
 import {
   exitTaken,
+  isUnionNode,
   nodeContent,
   skippedExit,
   toAppAnswers,
@@ -27,10 +28,10 @@ export interface EngineState {
   path: string[];
 }
 
-/** One node of the graph, with its id; undefined for an unknown id. */
+/** One screen of the graph, with its id; undefined for an unknown id or a union (no screen). */
 export function nodeOf(graph: FunnelGraph, id: string): FunnelNode | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  return node && { ...node, id };
+  return node && !isUnionNode(node) ? { ...node, id } : undefined;
 }
 
 /**

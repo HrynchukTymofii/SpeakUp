@@ -4,7 +4,6 @@ import {
   FunnelMascotMoodSchema,
   type FunnelMascotMood,
   type FunnelNodeDef,
-  type FunnelTemplateId,
   type FunnelTemplateOption,
 } from "@speakup/shared";
 import { useId } from "react";
@@ -66,7 +65,8 @@ const image: Slot = { key: "image", kind: "image", variant: true };
 const button: Slot = { key: "buttonLabel", kind: "button", variant: true };
 const options: Slot = { key: "options", kind: "options", variant: false };
 
-export const SLOTS: Record<FunnelTemplateId, readonly Slot[]> = {
+/** A union node isn't a screen: it has no slots. */
+export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
   multi_choice: [heading, subtitle, mascot, image, button, options],
   slider: [
@@ -119,6 +119,7 @@ export const SLOTS: Record<FunnelTemplateId, readonly Slot[]> = {
   results: [],
   plan_summary: [button],
   paywall: [],
+  union: [],
 };
 
 const MOOD_NAMES: Record<FunnelMascotMood, string> = {

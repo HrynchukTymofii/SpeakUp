@@ -239,12 +239,14 @@ function VariantFields({
         onChange={(id) => set({ ...variant, id })}
         error={draft.errorAt(`${path}.id`)}
       />
-      <RuleFields
-        rule={variant.when}
-        fields={fields}
-        error={draft.errorsIn(`${path}.when`)[0]}
-        set={(when) => set({ ...variant, when })}
-      />
+      {variant.when && (
+        <RuleFields
+          rule={variant.when}
+          fields={fields}
+          error={draft.errorsIn(`${path}.when`)[0]}
+          set={(when) => set({ ...variant, when })}
+        />
+      )}
       <div className="flex flex-col gap-3">
         <p className="text-sm font-bold">Changes</p>
         {slots.map((slot) => {
