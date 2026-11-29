@@ -390,6 +390,14 @@ and the selected screen, and reports every edit as a new definition through the 
   close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
   a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
   layout of a funnel that had none.
+- **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
+  template: heading, subtitle, body, the mascot's mood (or none), an image on this site with its
+  alt text, the button label, lists of lines (takeaways, the loader's checklist), timings in
+  seconds, and the options (add, rename, move up or down, remove; removing one also drops it from
+  the routing rules and the `savesTo` mapping that name it). Screens whose copy is built in say so.
+  Each field shows its error under it, in the schema's words ("Can't be empty", "Unknown
+  placeholder {{name}}"); only a screen that passes the schema reaches the definition, so the
+  preview follows every valid edit and a draft never holds a screen the API would refuse.
 
 ### Test run (`/admin/funnels/<slug>/try`)
 
