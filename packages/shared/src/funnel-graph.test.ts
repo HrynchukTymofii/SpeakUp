@@ -434,4 +434,23 @@ describe("toAppAnswers", () => {
     // `interviews` has no mapping: it stays funnel data.
     expect(toAppAnswers(branching(), { pain: "interviews" })).toEqual({});
   });
+  it("given the visitor's path, copies only answers from screens on it", () => {
+    // Both branches save the goal; the visitor answered one, went back and took the other.
+    const def = branching();
+    def.nodes.pain = choice("pain", ["investors", "interviews"], { routeByAnswer: true });
+    def.nodes.pitch = choice("pitch-kind", ["investors", "demo-day"], {
+      question: { key: "pitch-kind", savesTo: { field: "goal", map: { investors: "pitching" } } },
+    });
+    def.nodes.interview = choice("interview-type", ["panel"], {
+      question: {
+        key: "interview-type",
+        savesTo: { field: "goal", map: { panel: "job-interviews" } },
+      },
+    });
+    const answers = { pain: "interviews", "pitch-kind": "investors", "interview-type": "panel" };
+    expect(toAppAnswers(def, answers, ["pain", "interview"])).toEqual({ goal: "job-interviews" });
+    expect(toAppAnswers(def, answers, ["pain", "pitch"])).toEqual({ goal: "pitching" });
+    expect(toAppAnswers(def, answers, [])).toEqual({});
+    expect(FunnelDefinitionV2Schema.safeParse(def).success).toBe(true);
+  });
 });

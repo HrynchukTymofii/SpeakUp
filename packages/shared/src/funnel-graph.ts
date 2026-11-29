@@ -252,13 +252,20 @@ export function cleanSessionAnswers(def: FunnelDefinitionV2, raw: unknown): Funn
  * The app's view of a session's answers: only answers whose question saves to an app field,
  * mapped through `savesTo.map` and checked against that field. This is what reaches
  * `User.onboarding` on sign-up, and what personalized copy and `showIf` rules read.
+ *
+ * `path`: the screens the visitor went through. Given, only their questions count: two branches
+ * may save the same app field, and a visitor who answered one, went back and took the other must
+ * get the answer from the branch they're on, not whichever screen comes first in the definition.
  */
 export function toAppAnswers(
   def: FunnelDefinitionV2,
   answers: FunnelSessionAnswers,
+  path?: readonly string[],
 ): FunnelAnswers {
   const out: Record<string, unknown> = {};
+  const onPath = path && new Set(path);
   for (const info of funnelQuestions(def)) {
+    if (onPath && !onPath.has(info.nodeId)) continue;
     const { key, savesTo } = info.question;
     const value = answers[key];
     if (!savesTo || value === undefined || !isQuestionAnswer(info, value)) continue;

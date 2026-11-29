@@ -33,13 +33,19 @@ export function nodeOf(graph: FunnelGraph, id: string): FunnelNode | undefined {
   return node && { ...node, id };
 }
 
-/** What steps read: the app's view of the answers (for copy and rules) and the raw answers. */
+/**
+ * What steps read: the app's view of the answers (for copy and rules) and the raw answers. App
+ * fields come only from screens on the visitor's `path`: two branches may save the same field,
+ * and an answer left on a branch the visitor went back from must not count. Without a path (none
+ * yet, or a store from before paths) every answer counts.
+ */
 export function contextOf(
   graph: FunnelGraph,
-  state: Pick<EngineState, "answers" | "topIssues">,
+  state: Pick<EngineState, "answers" | "topIssues"> & { path?: readonly string[] },
 ): FunnelContext {
+  const path = state.path && state.path.length > 0 ? state.path : undefined;
   return {
-    answers: toAppAnswers(graph, state.answers),
+    answers: toAppAnswers(graph, state.answers, path),
     questionAnswers: state.answers,
     topIssues: state.topIssues,
   };
@@ -78,14 +84,26 @@ function isAnswered(value: unknown): boolean {
   return Array.isArray(value) ? value.length > 0 : value !== undefined;
 }
 
-/** Whether a node's requirement is met, so the visitor may move past it. */
+/**
+ * Whether a node's requirement is met, so the visitor may move past it. A choice counts as
+ * answered only if its answer picks an exit: on a screen that routes by answer, a stored answer
+ * that isn't one of its options (kept from another version, say) leads nowhere, so the visitor
+ * answers again instead of being sent past the end of the funnel.
+ */
 export function isStepDone(step: FunnelNode, state: EngineState): boolean {
   switch (step.template) {
     case "single_choice":
+      return (
+        state.answers[step.content.question.key] !== undefined &&
+        exitTaken(step, state.answers) !== undefined
+      );
     case "slider":
       return state.answers[step.content.question.key] !== undefined;
     case "multi_choice":
-      return isAnswered(state.answers[step.content.question.key]);
+      return (
+        isAnswered(state.answers[step.content.question.key]) &&
+        exitTaken(step, state.answers) !== undefined
+      );
     case "recording":
       return state.attemptId !== null && state.completed.includes(step.id);
     case "auth_gate":
@@ -127,12 +145,15 @@ function firstApplying(graph: FunnelGraph, id: string | undefined, ctx: FunnelCo
   return undefined;
 }
 
-/** The first node a visitor sees. */
+/** The first node a visitor sees (nothing is on their path before it). */
 export function startNode(graph: FunnelGraph, state: EngineState): FunnelNode | undefined {
-  return firstApplying(graph, graph.start, contextOf(graph, state));
+  return firstApplying(graph, graph.start, contextOf(graph, { ...state, path: [] }));
 }
 
-/** Where the visitor goes after `id`, given their answers; undefined when the funnel ends there. */
+/**
+ * Where the visitor goes after `id`, given their answers on their path up to `id`; undefined
+ * when the funnel ends there.
+ */
 export function nextNode(
   graph: FunnelGraph,
   id: string,
@@ -141,7 +162,8 @@ export function nextNode(
   const node = nodeOf(graph, id);
   if (!node) return undefined;
   const to = edgeTarget(graph, id, exitTaken(node, state.answers));
-  return firstApplying(graph, to, contextOf(graph, state));
+  const path = state.path.length > 0 ? pathAt(state.path, id) : [];
+  return firstApplying(graph, to, contextOf(graph, { ...state, path }));
 }
 
 /**
@@ -156,7 +178,7 @@ export function resolvePath(graph: FunnelGraph, state: EngineState): string[] {
   for (let node = startNode(graph, state); node && !path.includes(node.id);) {
     path.push(node.id);
     if (!isStepDone(node, state)) break;
-    node = nextNode(graph, node.id, state);
+    node = nextNode(graph, node.id, { ...state, path });
   }
   return path;
 }
@@ -173,7 +195,7 @@ export function furthestAllowed(
   const lastId = path.at(-1);
   const last = lastId === undefined ? startNode(graph, state) : nodeOf(graph, lastId);
   if (!last || !isStepDone(last, state)) return last;
-  return nextNode(graph, last.id, state) ?? last;
+  return nextNode(graph, last.id, { ...state, path }) ?? last;
 }
 
 /**
