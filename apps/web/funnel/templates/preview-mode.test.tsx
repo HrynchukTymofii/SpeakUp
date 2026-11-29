@@ -22,6 +22,8 @@ import { FunnelScreen } from "./index";
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+  // A lesson video is set up, so the mini-lesson would mount a real player.
+  process.env.NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL ??= "/funnel/lesson.mp4";
 });
 
 vi.mock("../analytics", () => ({ track: vi.fn(), setUserProperties: vi.fn() }));
@@ -162,5 +164,17 @@ describe("funnel screens in the editor preview", () => {
     renderPreview("results", { still: true });
     expect(screen.getByLabelText(`${PREVIEW_RESULT.overallScore} out of 100`)).toBeInTheDocument();
     expectUntouched();
+  });
+
+  it("a still mini-lesson (the editor's board) runs no countdown and mounts no video", () => {
+    vi.useFakeTimers();
+    renderPreview("video", { still: true });
+    const button = screen.getByRole("button", { name: /^Continue/ });
+    const shown = button.textContent;
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(button.textContent).toBe(shown);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(document.querySelector("video")).toBeNull();
+    expect(screen.getByText("Lesson video")).toBeInTheDocument();
   });
 });

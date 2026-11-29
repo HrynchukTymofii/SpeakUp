@@ -450,7 +450,8 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   (`ScreenThumb`, 176 px wide): its real template, as the preview draws it, with sample data and
   the default variation's copy, so screens are recognised by sight. The phone is a picture: not
   focusable, and held still (`FunnelStillContext`: the plan loader stops at 60 %, results show the
-  sample report at once, nothing animates), and it's memoised on the screen, so an edit redraws
+  sample report at once, the mini-lesson shows a still player with no countdown and no video,
+  nothing animates), and it's memoised on the screen, so an edit redraws
   only the screen it changed. A caption above it names the template, with **Start** on the first
   screen and "→ Goal" for each app field its answers fill. Each option has its own
   wire handle on the phone's right, beside the option as drawn, and so does Continue (the
