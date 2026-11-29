@@ -1,4 +1,9 @@
-import { DEFAULT_FUNNEL_DEFINITION, type FunnelDefinition } from "@speakup/shared";
+import {
+  DEFAULT_FUNNEL_DEFINITION,
+  toV2,
+  type FunnelDefinition,
+  type FunnelDefinitionV2,
+} from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { buildTestServer, FakeDb } from "../testing/fakes.js";
 
@@ -11,7 +16,9 @@ const DAY = 24 * 60 * 60 * 1000;
 /** `main`'s updatedAt in setup(): what an admin who just opened the editor sends back. */
 const LOADED = "2026-11-01T10:00:00.000Z";
 
-const EMPTY = { version: 1, steps: [] };
+const EMPTY = { version: 1 as const, steps: [] };
+/** What the API stores and sends for a funnel with no screens: an empty graph. */
+const EMPTY_GRAPH = { version: 2, start: "", nodes: {}, edges: [] };
 
 /** The default funnel's first three screens: a valid, shorter funnel to save as a draft. */
 const SHORT: FunnelDefinition = { version: 1, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 3) };
@@ -24,6 +31,46 @@ const UP_TO_SIGN_UP: FunnelDefinition = {
     DEFAULT_FUNNEL_DEFINITION.steps.findIndex((s) => s.type === "auth_gate") + 1,
   ),
 };
+
+/**
+ * A branching graph: `pain` routes by answer. "investors" goes through the recording and sign-up
+ * to the paywall; "interviews" goes to `skip`: straight to the end screen `done`, or with
+ * "exercise" along the first path, so every path has sign-up.
+ */
+function forked(interviews: "done" | "exercise"): FunnelDefinitionV2 {
+  const done = {
+    template: "statement",
+    content: { heading: "Thanks", body: "That's all." },
+  } as const;
+  return {
+    version: 2,
+    start: "pain",
+    nodes: {
+      pain: {
+        template: "single_choice",
+        content: {
+          heading: "Pick one",
+          question: { key: "pain" },
+          routeByAnswer: true,
+          options: [
+            { id: "investors", value: "investors", label: "Investors" },
+            { id: "interviews", value: "interviews", label: "Interviews" },
+          ],
+        },
+      },
+      exercise: { template: "recording", content: {} },
+      auth: { template: "auth_gate", content: {} },
+      paywall: { template: "paywall", content: {} },
+      ...(interviews === "done" ? { done } : {}),
+    },
+    edges: [
+      { from: "pain", exit: "investors", to: "exercise" },
+      { from: "pain", exit: "interviews", to: interviews },
+      { from: "exercise", exit: "next", to: "auth" },
+      { from: "auth", exit: "next", to: "paywall" },
+    ],
+  };
+}
 
 function setup() {
   const db = new FakeDb();
@@ -303,7 +350,7 @@ describe("POST /v1/admin/funnels (new funnel)", () => {
       version: 1,
       hasDraft: false,
     });
-    expect(db.funnels.find((f) => f.slug === "tiktok-dec")?.definition).toEqual(EMPTY);
+    expect(db.funnels.find((f) => f.slug === "tiktok-dec")?.definition).toEqual(EMPTY_GRAPH);
   });
 
   it("409 for a taken slug, 400 for a bad one, 403 for non-admins", async () => {
@@ -335,7 +382,8 @@ describe("POST /v1/admin/funnels/:slug/duplicate", () => {
       sessions30d: { started: 0, signedUp: 0 },
     });
     const created = db.funnels.find((f) => f.slug === "tiktok-nov");
-    expect(created?.definition).toEqual(DEFAULT_FUNNEL_DEFINITION);
+    // Stored as the graph the list plays as.
+    expect(created?.definition).toEqual(toV2(DEFAULT_FUNNEL_DEFINITION));
     // A copy, not the same object: editing one later must not change the other.
     expect(created?.definition).not.toBe(db.funnels[0]?.definition);
   });
@@ -390,6 +438,38 @@ describe("POST /v1/admin/funnels/:slug/duplicate", () => {
     expect(db.funnelSessions[0]).toMatchObject({ funnelVersion: 1, answers: {} });
   });
 
+  it("takes live a funnel whose published graph has sign-up on every path, and no other", async () => {
+    const db = setup();
+    db.funnels.push(
+      ...(["exercise", "done"] as const).map((interviews) => ({
+        id: `fn_${interviews}`,
+        slug: `graph-${interviews}`,
+        name: "Graph",
+        status: "draft" as const,
+        version: 1,
+        definition: forked(interviews),
+        updatedAt: new Date(),
+      })),
+    );
+    const app = await buildTestServer({ db, env });
+    const goLive = (slug: string) =>
+      app.inject({
+        method: "PATCH",
+        url: `/v1/admin/funnels/${slug}/status`,
+        headers: ADMIN,
+        payload: { status: "live" },
+      });
+    expect((await goLive("graph-exercise")).statusCode).toBe(200);
+    expect(db.funnelVersions).toEqual([
+      expect.objectContaining({ funnelId: "fn_exercise", definition: forked("exercise") }),
+    ]);
+    const refused = await goLive("graph-done");
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.message).toBe(
+      "Some paths of this funnel don't reach a sign-up screen.",
+    );
+  });
+
   it("taking live a funnel with no row for its version creates the row", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
@@ -427,7 +507,7 @@ describe("POST /v1/admin/funnels/:slug/duplicate", () => {
     });
     expect(res.statusCode).toBe(201);
     expect(res.json().funnel).toMatchObject({ slug: "blank-copy", status: "draft", version: 1 });
-    expect(db.funnels.find((f) => f.slug === "blank-copy")?.definition).toEqual(EMPTY);
+    expect(db.funnels.find((f) => f.slug === "blank-copy")?.definition).toEqual(EMPTY_GRAPH);
   });
 
   it("409 when the new slug is taken, 404 when the source is unknown", async () => {
@@ -495,9 +575,10 @@ describe("funnel editor: drafts and publishing", () => {
     const res = await app.inject({ method: "GET", url: "/v1/admin/funnels/main", headers: ADMIN });
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("no-store");
+    // The stored v1 list is read as the graph it plays as.
     expect(res.json()).toMatchObject({
       funnel: { slug: "main", version: 3, hasDraft: false, updatedAt: LOADED },
-      definition: DEFAULT_FUNNEL_DEFINITION,
+      definition: toV2(DEFAULT_FUNNEL_DEFINITION),
       draft: null,
       draftInvalid: false,
     });
@@ -512,11 +593,32 @@ describe("funnel editor: drafts and publishing", () => {
   it("saves a draft without changing what visitors see", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
+    const res = await saveDraft(app, forked("done"));
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      funnel: { hasDraft: true, version: 3 },
+      draft: forked("done"),
+    });
+    expect(db.funnels[0]?.definition).toEqual(DEFAULT_FUNNEL_DEFINITION);
+    expect(db.funnels[0]?.draftDefinition).toEqual(forked("done"));
+  });
+
+  it("stores a v1 list draft as the graph it plays as", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
     const res = await saveDraft(app, SHORT);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ funnel: { hasDraft: true, version: 3 }, draft: SHORT });
-    expect(db.funnels[0]?.definition).toEqual(DEFAULT_FUNNEL_DEFINITION);
-    expect(db.funnels[0]?.draftDefinition).toEqual(SHORT);
+    expect(res.json().draft).toEqual(toV2(SHORT));
+    expect(db.funnels[0]?.draftDefinition).toEqual(toV2(SHORT));
+  });
+
+  it("reads a v1 draft stored before graphs as a graph", async () => {
+    const db = setup();
+    const main = db.funnels[0];
+    if (main) main.draftDefinition = SHORT;
+    const app = await buildTestServer({ db, env });
+    const res = await app.inject({ method: "GET", url: "/v1/admin/funnels/main", headers: ADMIN });
+    expect(res.json()).toMatchObject({ draft: toV2(SHORT), draftInvalid: false });
   });
 
   it("400 for a draft whose screens are in an order that breaks the funnel", async () => {
@@ -529,19 +631,42 @@ describe("funnel editor: drafts and publishing", () => {
     expect(db.funnels[0]?.draftDefinition).toBeUndefined();
   });
 
+  it("publishes a v1 draft stored before graphs as a graph", async () => {
+    const db = setup();
+    const main = db.funnels[0];
+    if (main) main.draftDefinition = UP_TO_SIGN_UP;
+    const app = await buildTestServer({ db, env });
+    const res = await publish(app, LOADED);
+    expect(res.statusCode).toBe(200);
+    expect(db.funnels[0]).toMatchObject({ definition: toV2(UP_TO_SIGN_UP), version: 4 });
+  });
+
+  it("refuses to publish a graph with a path that skips sign-up", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const saved = (await saveDraft(app, forked("done"))).json();
+    const res = await publish(app, saved.funnel.updatedAt);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatchObject({
+      code: "WRONG_STATE",
+      message: "Some paths don't reach a sign-up screen. Add one to every path before publishing.",
+    });
+    expect(db.funnels[0]?.version).toBe(3);
+  });
+
   it("publishes the draft: visitors get it, the version goes up, the draft is cleared", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
-    const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
+    const saved = (await saveDraft(app, forked("exercise"))).json();
     const res = await publish(app, saved.funnel.updatedAt);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       funnel: { version: 4, hasDraft: false },
-      definition: UP_TO_SIGN_UP,
+      definition: forked("exercise"),
       draft: null,
     });
     expect(db.funnels[0]).toMatchObject({
-      definition: UP_TO_SIGN_UP,
+      definition: forked("exercise"),
       draftDefinition: null,
       version: 4,
     });
@@ -558,7 +683,11 @@ describe("funnel editor: drafts and publishing", () => {
     const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
     await publish(app, saved.funnel.updatedAt);
     expect(db.funnelVersions).toEqual([
-      expect.objectContaining({ funnelId: "fn_main", version: 4, definition: UP_TO_SIGN_UP }),
+      expect.objectContaining({
+        funnelId: "fn_main",
+        version: 4,
+        definition: toV2(UP_TO_SIGN_UP),
+      }),
     ]);
   });
 
@@ -614,31 +743,36 @@ describe("funnel editor: drafts and publishing", () => {
     expect((await rollback(7)).statusCode).toBe(404);
     const res = await rollback(2);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: UP_TO_SIGN_UP });
-    expect(db.funnels[0]).toMatchObject({ version: 4, definition: UP_TO_SIGN_UP });
-    expect(db.funnelVersions.find((v) => v.version === 4)?.definition).toEqual(UP_TO_SIGN_UP);
+    // A version stored as a v1 list is published again as the graph it plays as.
+    const graph = toV2(UP_TO_SIGN_UP);
+    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: graph });
+    expect(db.funnels[0]).toMatchObject({ version: 4, definition: graph });
+    expect(db.funnelVersions.find((v) => v.version === 4)?.definition).toEqual(graph);
     // Version 2 itself is untouched, and a stale view is refused like any editor write.
     expect(db.funnelVersions.find((v) => v.version === 2)?.definition).toEqual(UP_TO_SIGN_UP);
     expect((await rollback(2)).statusCode).toBe(409);
   });
 
-  it("refuses to roll back to a version that can't be served", async () => {
+  it("refuses to roll back to a version without sign-up on every path", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
-    db.funnelVersions.push({
-      funnelId: "fn_main",
-      version: 1,
-      definition: SHORT,
-      createdAt: new Date(),
-    });
-    const res = await app.inject({
-      method: "POST",
-      url: "/v1/admin/funnels/main/rollback",
-      headers: ADMIN,
-      payload: { version: 1, expectedUpdatedAt: LOADED },
-    });
-    expect(res.statusCode).toBe(409);
-    expect(res.json().error.message).toBe("Version 1 has no sign-up screen.");
+    db.funnelVersions.push(
+      { funnelId: "fn_main", version: 1, definition: SHORT, createdAt: new Date() },
+      { funnelId: "fn_main", version: 2, definition: forked("done"), createdAt: new Date() },
+    );
+    for (const [version, message] of [
+      [1, "Version 1 has no sign-up screen."],
+      [2, "Version 2 has paths that don't reach a sign-up screen."],
+    ] as const) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/admin/funnels/main/rollback",
+        headers: ADMIN,
+        payload: { version, expectedUpdatedAt: LOADED },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.message).toBe(message);
+    }
     expect(db.funnels[0]?.version).toBe(3);
   });
 
@@ -663,7 +797,7 @@ describe("funnel editor: drafts and publishing", () => {
     expect(db.funnels[0]).toMatchObject({
       version: 3,
       definition: DEFAULT_FUNNEL_DEFINITION,
-      draftDefinition: other,
+      draftDefinition: toV2(other),
     });
   });
 
@@ -713,7 +847,7 @@ describe("funnel editor: drafts and publishing", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       funnel: { slug: "blank", version: 1, hasDraft: false },
-      definition: EMPTY,
+      definition: EMPTY_GRAPH,
       draft: null,
       draftInvalid: false,
     });
@@ -722,10 +856,12 @@ describe("funnel editor: drafts and publishing", () => {
   it("saves an empty draft", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
-    const res = await saveDraft(app, EMPTY);
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ funnel: { hasDraft: true }, draft: EMPTY });
-    expect(db.funnels[0]?.draftDefinition).toEqual(EMPTY);
+    for (const empty of [EMPTY, EMPTY_GRAPH]) {
+      const res = await saveDraft(app, empty, db.funnels[0]?.updatedAt?.toISOString());
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ funnel: { hasDraft: true }, draft: EMPTY_GRAPH });
+      expect(db.funnels[0]?.draftDefinition).toEqual(EMPTY_GRAPH);
+    }
   });
 
   it("refuses to publish an empty draft or one without a sign-up screen, and changes nothing", async () => {
@@ -742,7 +878,7 @@ describe("funnel editor: drafts and publishing", () => {
       expect(db.funnels[0]).toMatchObject({
         version: 3,
         definition: DEFAULT_FUNNEL_DEFINITION,
-        draftDefinition: draft,
+        draftDefinition: toV2(draft),
       });
       // Untouched, so other open editors don't get a false "changed somewhere else".
       expect(db.funnels[0]?.updatedAt?.toISOString()).toBe(saved.funnel.updatedAt);
@@ -755,7 +891,7 @@ describe("funnel editor: drafts and publishing", () => {
     const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
     const res = await publish(app, saved.funnel.updatedAt);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: UP_TO_SIGN_UP });
-    expect(db.funnels[0]).toMatchObject({ definition: UP_TO_SIGN_UP, version: 4 });
+    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: toV2(UP_TO_SIGN_UP) });
+    expect(db.funnels[0]).toMatchObject({ definition: toV2(UP_TO_SIGN_UP), version: 4 });
   });
 });

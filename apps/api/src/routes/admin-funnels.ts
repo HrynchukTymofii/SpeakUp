@@ -9,8 +9,6 @@ import {
   DuplicateFunnelBodySchema,
   EditableFunnelDefinitionSchema,
   ErrorCode,
-  FunnelDefinitionSchema,
-  FunnelDraftDefinitionSchema,
   FunnelSlugSchema,
   FunnelWriteGuardSchema,
   missingScreens,
@@ -18,6 +16,7 @@ import {
   RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
   StoredFunnelDefinitionSchema,
+  StoredFunnelDraftSchema,
   toV2,
   UpdateFunnelStatusBodySchema,
   type AdminFunnel,
@@ -58,9 +57,32 @@ const isUniqueViolation = (err: unknown) =>
 
 const slugParams = z.object({ slug: FunnelSlugSchema });
 
-/** Some path (or every one) never reaches a sign-up screen. */
-const lacksSignUp = (definition: FunnelDraftDefinition | FunnelDefinitionV2) =>
-  missingScreens(definition).some((screen) => screen.type === "auth_gate");
+/**
+ * Whether visitors can miss sign-up: "none" when the funnel has no sign-up screen, "some" when
+ * some path from the start never reaches one, null when every path does.
+ */
+function signUpGap(definition: FunnelDraftDefinition | FunnelDefinitionV2): "none" | "some" | null {
+  const missing = missingScreens(definition).find((screen) => screen.type === "auth_gate");
+  if (!missing) return null;
+  return missing.paths.length === 0 ? "none" : "some";
+}
+
+/** What a funnel with no screens stores: an empty graph (a new funnel, a never-published copy). */
+const EMPTY_GRAPH: FunnelDefinitionV2 = { version: 2, start: "", nodes: {}, edges: [] };
+
+/**
+ * A stored definition or draft (raw JSON: a v1 list or a v2 graph, possibly empty) as a v2 graph,
+ * or null when it no longer passes today's rules. Rows written before graphs hold v1 lists.
+ */
+function readGraph(stored: unknown): FunnelDefinitionV2 | null {
+  const draft = StoredFunnelDraftSchema.safeParse(stored);
+  if (draft.success) return toV2(draft.data);
+  // A published graph whose nodes still have the phase-2 shape is upgraded on read.
+  const published = StoredFunnelDefinitionSchema.safeParse(stored);
+  return published.success ? toV2(published.data) : null;
+}
+
+const screenCount = (graph: FunnelDefinitionV2) => Object.keys(graph.nodes).length;
 
 type FunnelUpdate = Parameters<DbClient["funnel"]["updateMany"]>[0]["data"];
 type DbOrTx = Pick<DbClient, "funnel">;
@@ -135,30 +157,27 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   }
 
   /**
-   * What visitors see, checked: the editor can't work on a funnel whose live copy is broken. It
-   * has no screens until the funnel is first published.
+   * What visitors see, checked and as a graph: the editor can't work on a funnel whose live copy
+   * is broken. It has no screens until the funnel is first published.
    */
-  function publishedDefinition(row: { definition: unknown }) {
-    const definition = FunnelDraftDefinitionSchema.safeParse(row.definition);
-    if (!definition.success) {
+  function publishedDefinition(row: { definition: unknown }): FunnelDefinitionV2 {
+    const definition = readGraph(row.definition);
+    if (!definition) {
       throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel's definition is invalid");
     }
-    return definition.data;
+    return definition;
   }
 
-  /** The editor's view of a funnel: what visitors see and the unpublished draft. */
+  /** The editor's view of a funnel: what visitors see and the unpublished draft, as graphs. */
   async function toDetail(row: FunnelRow & { definition: unknown }) {
     // A stored draft that today's schema rejects isn't sent (the response schema would make it a
     // 500); the editor is told, so it can still be discarded or replaced.
-    const draft =
-      row.draftDefinition === null
-        ? null
-        : FunnelDraftDefinitionSchema.safeParse(row.draftDefinition);
+    const draft = row.draftDefinition === null ? null : readGraph(row.draftDefinition);
     return {
       funnel: await toAdminFunnel(row),
       definition: publishedDefinition(row),
-      draft: draft?.success ? draft.data : null,
-      draftInvalid: draft !== null && !draft.success,
+      draft,
+      draftInvalid: row.draftDefinition !== null && draft === null,
     };
   }
 
@@ -260,19 +279,26 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
    * visitor with a 500) and that include sign-up (without it nobody gets an account) go live.
    */
   function assertCanGoLive(definition: unknown) {
-    const served = FunnelDefinitionSchema.safeParse(definition);
-    if (!served.success) {
-      const neverPublished = FunnelDraftDefinitionSchema.safeParse(definition).success;
+    const served = servableDefinition(definition);
+    if (!served) {
+      const read = readGraph(definition);
       throw new AppError(
         409,
         ErrorCode.WRONG_STATE,
-        neverPublished
+        read && screenCount(read) === 0
           ? "Publish this funnel's screens before taking it live."
           : "This funnel's definition is invalid",
       );
     }
-    if (lacksSignUp(served.data)) {
-      throw new AppError(409, ErrorCode.WRONG_STATE, "This funnel has no sign-up screen.");
+    const gap = signUpGap(served);
+    if (gap) {
+      throw new AppError(
+        409,
+        ErrorCode.WRONG_STATE,
+        gap === "none"
+          ? "This funnel has no sign-up screen."
+          : "Some paths of this funnel don't reach a sign-up screen.",
+      );
     }
   }
 
@@ -287,8 +313,9 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       select: { version: true },
     });
     if (row) return;
-    // assertCanGoLive has just parsed it, so it is a stored definition.
-    const definition = FunnelDefinitionSchema.parse(funnel.definition);
+    // assertCanGoLive has just parsed it, so it is a stored definition. Kept in its stored format,
+    // so the row equals `Funnel.definition`.
+    const definition = StoredFunnelDefinitionSchema.parse(funnel.definition);
     try {
       await db.funnelVersion.create({ data: { ...key, definition } });
     } catch (err) {
@@ -300,10 +327,12 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
     if (!editable.success) return "The saved changes are invalid";
-    if (Object.keys(toV2(editable.data).nodes).length === 0) {
-      return "Add at least one screen before publishing.";
+    if (screenCount(toV2(editable.data)) === 0) return "Add at least one screen before publishing.";
+    const gap = signUpGap(editable.data);
+    if (gap === "none") return "Add a sign-up screen before publishing.";
+    if (gap === "some") {
+      return "Some paths don't reach a sign-up screen. Add one to every path before publishing.";
     }
-    if (lacksSignUp(editable.data)) return "Add a sign-up screen before publishing.";
     return "The saved changes are invalid";
   }
 
@@ -313,7 +342,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
    * A copy with screens is published content at version 1, so its FunnelVersion row is written
    * in the same transaction: once it goes live, sessions pin version 1 and need that row.
    */
-  async function createDraft(slug: string, name: string, definition: FunnelDraftDefinition) {
+  async function createDraft(slug: string, name: string, definition: FunnelDefinitionV2) {
     const slugTaken = () => new AppError(409, ErrorCode.WRONG_STATE, `"${slug}" is already used`);
     if (await db.funnel.findUnique({ where: { slug }, select: { id: true } })) throw slugTaken();
     try {
@@ -322,7 +351,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
           data: { slug, name, status: "draft", version: 1, definition },
           select: FUNNEL_SELECT,
         });
-        if (definition.steps.length > 0) {
+        if (screenCount(definition) > 0) {
           await tx.funnelVersion.create({ data: { funnelId: row.id, version: 1, definition } });
         }
         return row;
@@ -339,7 +368,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     { schema: { body: CreateFunnelBodySchema, response: { 201: AdminFunnelResponseSchema } } },
     async (request, reply) => {
       const { slug, name } = request.body;
-      const created = await createDraft(slug, name, { version: 1, steps: [] });
+      const created = await createDraft(slug, name, EMPTY_GRAPH);
       request.log.info({ slug }, "funnel created");
       return reply.code(201).send(created);
     },
@@ -356,7 +385,8 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     },
     async (request, reply) => {
       const source = await findFunnel(request.params.slug);
-      // The published screens, as visitors see them: a never-published funnel copies as empty.
+      // The published screens, as visitors see them (as a graph): a never-published funnel
+      // copies as empty.
       const definition = publishedDefinition(source);
 
       const { slug, name } = request.body;
@@ -385,8 +415,9 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       const { slug } = request.params;
       const { definition, expectedUpdatedAt } = request.body;
       publishedDefinition(await findFunnel(slug));
+      // Stored as a graph whatever the editor sent, so everything written from now on is v2.
       const detail = await writeIfUnchanged(slug, expectedUpdatedAt, {
-        draftDefinition: definition,
+        draftDefinition: toV2(definition),
       });
       request.log.info({ slug }, "funnel draft saved");
       return detail;
@@ -434,8 +465,9 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (!draft.success) {
         throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(funnel.draftDefinition));
       }
-      // Publishes exactly the draft this admin saw; two publishes at once bump the version once.
-      const detail = await publishVersion(slug, request.body.expectedUpdatedAt, draft.data, {
+      // Publishes exactly the draft this admin saw (a v1 draft saved before graphs goes live as
+      // the graph it plays as); two publishes at once bump the version once.
+      const detail = await publishVersion(slug, request.body.expectedUpdatedAt, toV2(draft.data), {
         draftDefinition: Prisma.DbNull,
       });
       request.log.info({ slug, version: detail.funnel.version }, "funnel published");
@@ -489,16 +521,23 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       });
       if (!row) throw new AppError(404, ErrorCode.NOT_FOUND, `Version ${version} not found`);
 
-      const stored = StoredFunnelDefinitionSchema.safeParse(row.definition);
-      const graph = stored.success ? servableDefinition(stored.data) : null;
-      if (!stored.success || !graph) {
+      const graph = servableDefinition(row.definition);
+      if (!graph) {
         throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} is no longer valid.`);
       }
-      if (!Object.values(graph.nodes).some((node) => node.template === "auth_gate")) {
-        throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} has no sign-up screen.`);
+      const gap = signUpGap(graph);
+      if (gap) {
+        throw new AppError(
+          409,
+          ErrorCode.WRONG_STATE,
+          gap === "none"
+            ? `Version ${version} has no sign-up screen.`
+            : `Version ${version} has paths that don't reach a sign-up screen.`,
+        );
       }
 
-      const detail = await publishVersion(slug, expectedUpdatedAt, stored.data);
+      // Published as a graph, even when the old version was stored as a v1 list.
+      const detail = await publishVersion(slug, expectedUpdatedAt, graph);
       request.log.info(
         { slug, from: version, version: detail.funnel.version },
         "funnel rolled back",
