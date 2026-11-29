@@ -234,7 +234,12 @@ export type ScreenNodeData = {
   problems?: readonly FlowProblem[];
 };
 /** One input of a union: an option of an earlier screen, and the handle its wire ends at. */
-export type UnionInputInfo = FunnelUnionInput & { label: string; handle: string };
+export type UnionInputInfo = FunnelUnionInput & {
+  label: string;
+  handle: string;
+  /** The title of the screen the option is on (the canvas fills this in). */
+  screen?: string;
+};
 export type UnionNodeData = {
   node: FunnelUnionNodeDef;
   inputs: UnionInputInfo[];

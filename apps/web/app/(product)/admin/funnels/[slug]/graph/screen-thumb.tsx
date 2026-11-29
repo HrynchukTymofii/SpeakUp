@@ -49,6 +49,7 @@ export const ScreenThumb = memo(function ScreenThumb({
     <div
       inert
       data-thumb
+      data-testid="screen-thumb"
       className="funnel-thumb overflow-hidden"
       style={{ width: THUMB_WIDTH, height: THUMB_HEIGHT }}
     >

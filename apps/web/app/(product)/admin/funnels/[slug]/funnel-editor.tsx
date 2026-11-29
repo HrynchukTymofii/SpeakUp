@@ -8,6 +8,7 @@ import {
   nodeExits,
   stepToNode,
   toV2,
+  withDefaultVariants,
   type AdminFunnelDetailResponse,
   type FunnelDefinitionV2,
   type FunnelStepDef,
@@ -236,8 +237,12 @@ function Editor({
   const ids = useId();
   const { funnel } = detail;
   // What's saved: the draft if there is one, else what visitors see. Either may be a v1 list
-  // stored before graphs; the editor only works on graphs (and saves them).
-  const saved = useMemo(() => toV2(detail.draft ?? detail.definition), [detail]);
+  // stored before graphs; the editor only works on graphs (and saves them). Variations saved by
+  // phase 3 (rules, no default) get a default that changes nothing: wires pick variations now.
+  const saved = useMemo(
+    () => withDefaultVariants(toV2(detail.draft ?? detail.definition)),
+    [detail],
+  );
   const [definition, setDefinition] = useState<FunnelDefinitionV2>(saved);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // The definition a Save was refused for: the message goes once the funnel changes.

@@ -293,6 +293,16 @@ describe("FunnelEditor", () => {
     expect(await screen.findByRole("button", { name: "Publish to visitors" })).toBeInTheDocument();
   });
 
+  it("gives a draft's phase-3 variations a default when it opens, unsaved changes none", async () => {
+    // `intro` has one variation with a rule and no default, as phase 3 saved them.
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), testFunnel()));
+    renderEditor();
+    const intro = await card("Let's start");
+    await userEvent.click(within(intro).getByRole("button", { name: "Expand" }));
+    expect(within(await card("Let's start")).getByText("Default")).toBeInTheDocument();
+    expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
+  });
+
   it("saves a funnel with no screens and lists what's missing", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal")));
     api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>

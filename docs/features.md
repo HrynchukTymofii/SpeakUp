@@ -426,7 +426,7 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   focusable, and held still (`FunnelStillContext`: the plan loader stops at 60 %, results show the
   sample report at once, nothing animates), and it's memoised on the screen, so an edit redraws
   only the screen it changed. A caption above it names the template, with **Start** on the first
-  screen, "→ Goal" for each app field its answers fill and "N variants". Each option has its own
+  screen and "→ Goal" for each app field its answers fill. Each option has its own
   wire handle on the phone's right, beside the option as drawn, and so does Continue (the
   handles are placed by measuring the drawn screen; what's scrolled out of the phone sits at its
   bottom). Exits that aren't on the screen (a multiple choice's rules, "Else") are listed under
@@ -437,6 +437,24 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   Backspace removes the selected screen or edge. Pan, zoom and a minimap; screens are moved by
   dragging or with the arrow keys, and the first move saves the layout of a funnel that had none
   (rows 480 px apart, room for a phone).
+  **Variation stacks.** A screen with variations is drawn as a stack: collapsed, its default on
+  top of plain phone shapes, with "N variations", a count badge and **Expand**; wires into any of
+  its variations end at the stack. Expanded (**Collapse** folds it back; only this view's, every
+  stack starts collapsed), the variations stand in a column, each labelled with its id (the
+  default tagged **Default**) and with its own target handle ("Connect to variation “calm”"), so
+  a wire can show one variation; the stack's own handle takes wires that let the funnel choose
+  (`pickVariant`). The screen's option and Continue handles are on its default. A draft whose
+  variations have no default yet (phase 3's rules) gets one that changes nothing when the editor
+  opens it (`withDefaultVariants`), without counting as an unsaved change.
+  **Unions** are small cards: "Union · all of", the options they combine (each with the screen
+  it's on and a handle its condition wire ends at), "Wire another option here", and **Then
+  show**, the exit wired to a screen or variation. Condition wires are dashed in amber
+  (`chart-warn`), the navigation wires solid; a legend at the bottom says which is which. Wiring
+  an option into a union (any of its input handles) adds that option (`canAddUnionInput` refuses
+  one asked on or after the union's target); deleting a condition wire removes that input, but a
+  union keeps two (its last two wires can't be deleted: "A union needs two inputs: delete the
+  union instead"). **Add union** (top right) asks for the first two options and, if wanted, the
+  screen or variation to show, then adds and selects the union.
   **Validation** is on the canvas (`validation.ts`, from the shared draft schema,
   `graphRuleIssues` and `missingScreens`, so it's the API's own rules): a screen whose structure
   is broken ("Fix to save": a field the schema refuses, a question key asked twice) or that breaks

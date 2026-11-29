@@ -22,7 +22,15 @@ import {
   type OnDelete,
   useUpdateNodeInternals,
 } from "@xyflow/react";
-import { NEXT_EXIT, type FunnelScreenNodeDef } from "@speakup/shared";
+import {
+  NEXT_EXIT,
+  UNION_EXIT,
+  UNION_INPUTS_MAX,
+  UNION_INPUTS_MIN,
+  isUnionNode,
+  type FunnelDefinitionV2,
+  type FunnelScreenNodeDef,
+} from "@speakup/shared";
 import "@xyflow/react/dist/style.css";
 import "./funnel-canvas.css";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
@@ -38,9 +46,12 @@ import {
   useState,
 } from "react";
 import { Icon } from "@/components/icons";
+import { AddUnionDialog } from "./add-union";
 import type { GraphEditorProps } from "./editor-props";
 import {
+  addUnionInput,
   applyPositions,
+  canAddUnionInput,
   canConnect,
   canConnectOption,
   connect,
@@ -53,15 +64,18 @@ import {
   optionHandleId,
   parseHandle,
   removeNode,
+  removeUnionInput,
   splitGroupHandle,
   toFlow,
   ungroup,
+  unionInputHandleId,
   withLayout,
   type FlowProblem,
   type FunnelFlowEdge,
   type FunnelFlowNode,
   type GroupFlowNode,
   type ScreenFlowNode,
+  type UnionFlowNode,
 } from "./model";
 import { ScreenThumb, THUMB_HEIGHT, THUMB_WIDTH } from "./screen-thumb";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
@@ -167,6 +181,10 @@ export function FunnelCanvas({
     if (page !== selectedId) onSelect(page);
   };
 
+  // Which variation stacks are drawn open, one phone per variation (only this view's; every
+  // stack starts collapsed).
+  const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(() => new Set());
+
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const edges = useMemo(() => {
     // A choice's option is drawn with one handle, whether it's an exit (routing by answer) or not.
@@ -177,19 +195,33 @@ export function FunnelCanvas({
     );
     return flow.edges.map((edge) => {
       const marks = edge.data?.problems ?? [];
-      const label = edgeLabel(laidOut, edge);
-      const exit = edge.data?.condition ? undefined : edge.data?.exit;
+      const condition = edge.data?.condition;
+      const inputs = condition ? unionInputs(laidOut, condition.union) : [];
+      // A union keeps two inputs: its last two wires can't be deleted (delete the union instead).
+      const keeps = condition !== undefined && inputs.length <= UNION_INPUTS_MIN;
+      const label = condition
+        ? `${conditionLabel(laidOut, condition)}${keeps ? ". A union needs two inputs: delete the union instead" : ""}`
+        : edgeLabel(laidOut, edge);
+      const exit = condition ? undefined : edge.data?.exit;
       const fromOption = exit !== undefined && optionsOn.get(edge.source)?.has(exit) === true;
+      // Into a collapsed stack, a wire ends at the stack, whatever variation it shows.
+      const intoClosedStack =
+        parseHandle(edge.targetHandle)?.kind === "variant" && !openStacks.has(edge.target);
+      const className = [condition ? "is-condition" : "", problemClass(marks) ?? ""]
+        .join(" ")
+        .trim();
       return {
         ...edge,
         ...(fromOption ? { sourceHandle: optionHandleId(exit) } : {}),
+        ...(intoClosedStack ? { targetHandle: null } : {}),
         type: "funnel",
         selected: edge.id === selectedEdge,
-        className: problemClass(marks),
+        deletable: !keeps,
+        className: className || undefined,
         ariaLabel: marks.length > 0 ? `${label}. ${marksText(marks)}` : label,
       };
     });
-  }, [flow, laidOut, selectedEdge]);
+  }, [flow, laidOut, selectedEdge, openStacks]);
 
   function onNodesChange(changes: NodeChange<FunnelFlowNode>[]) {
     // Removing goes through onDelete, which edits the definition.
@@ -227,8 +259,16 @@ export function FunnelCanvas({
 
   const onDelete: OnDelete<FunnelFlowNode, FunnelFlowEdge> = ({ nodes: gone, edges: cut }) => {
     let next = definition;
+    // A condition wire is a union's input: removed last first, so the indexes stay right.
+    const inputs = cut
+      .flatMap((edge) => (edge.data?.condition ? [edge.data.condition] : []))
+      .sort((a, b) => b.input - a.input);
+    for (const { union, input } of inputs) next = removeUnionInput(next, union, input);
+    for (const edge of cut) {
+      if (edge.data && !edge.data.condition)
+        next = disconnect(next, edge.data.from, edge.data.exit);
+    }
     for (const node of gone) next = removeNode(next, node.id);
-    for (const edge of cut) if (edge.data) next = disconnect(next, edge.data.from, edge.data.exit);
     onChange(next);
     if (gone.length > 0) pick(pickedIds.filter((id) => !gone.some((node) => node.id === id)));
   };
@@ -240,25 +280,39 @@ export function FunnelCanvas({
     if (!c.source.startsWith("group:")) return { from: c.source, exit: handle };
     return splitGroupHandle(handle) ?? { from: c.source, exit: handle };
   };
-  // An option's handle wires that answer (connectOption turns routing by answer on if needed).
-  const isValidConnection: IsValidConnection<FunnelFlowEdge> = (c) => {
-    const handle = parseHandle(c.sourceHandle);
-    if (handle?.kind === "option") {
-      return canConnectOption(definition, c.source, handle.optionId, c.target);
+  /**
+   * What a wire would do, or null when it can't be made. Into a union's input: that option
+   * becomes another input. Into a variation's handle: the wire shows that variation. From an
+   * option: that answer leads there (connectOption turns routing by answer on if needed).
+   */
+  const wire = (c: Connection | FunnelFlowEdge): FunnelDefinitionV2 | null => {
+    const from = parseHandle(c.sourceHandle);
+    const to = parseHandle(c.targetHandle);
+    if (to?.kind === "input") {
+      if (from?.kind !== "option") return null;
+      const input = { node: c.source, option: from.optionId };
+      return canAddUnionInput(definition, c.target, input)
+        ? addUnionInput(definition, c.target, input)
+        : null;
     }
-    const { from, exit } = exitOf(c);
-    return canConnect(definition, from, exit, c.target);
+    const variant = to?.kind === "variant" ? to.variantId : undefined;
+    if (from?.kind === "option") {
+      return canConnectOption(definition, c.source, from.optionId, c.target, variant)
+        ? connectOption(definition, c.source, from.optionId, c.target, variant)
+        : null;
+    }
+    const { from: node, exit } = exitOf(c);
+    return canConnect(definition, node, exit, c.target, variant)
+      ? connect(definition, node, exit, c.target, variant)
+      : null;
   };
+  const isValidConnection: IsValidConnection<FunnelFlowEdge> = (c) => wire(c) !== null;
   const onConnect = (c: Connection) => {
-    if (!isValidConnection(c)) return;
-    const handle = parseHandle(c.sourceHandle);
-    if (handle?.kind === "option") {
-      onChange(connectOption(definition, c.source, handle.optionId, c.target));
-      return;
-    }
-    const { from, exit } = exitOf(c);
-    onChange(connect(definition, from, exit, c.target));
+    const next = wire(c);
+    if (next) onChange(next);
   };
+
+  const [addingUnion, setAddingUnion] = useState(false);
 
   const screensPicked = pickedIds.filter((id) => Object.hasOwn(definition.nodes, id));
   const groupPicked = () => {
@@ -290,7 +344,15 @@ export function FunnelCanvas({
     },
   };
 
-  const board = useMemo(() => ({ slug }), [slug]);
+  const board = useMemo(
+    () => ({
+      slug,
+      openStacks,
+      toggleStack: (id: string) =>
+        setOpenStacks((was) => (was.has(id) ? without(was, id) : new Set([...was, id]))),
+    }),
+    [slug, openStacks],
+  );
 
   // Where a screen is drawn: its own card, else the node of the group it's collapsed in. Picking
   // a problem opens that group (the screen is selected), and the card is then drawn at the same
@@ -339,8 +401,8 @@ export function FunnelCanvas({
               <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
             </Panel>
           )}
-          {screensPicked.length > 1 && (
-            <Panel position="top-right">
+          <Panel position="top-right" className="flex gap-2">
+            {screensPicked.length > 1 && (
               <button
                 type="button"
                 className="btn btn-sm min-h-11 btn-primary shadow-soft-sm"
@@ -348,6 +410,20 @@ export function FunnelCanvas({
               >
                 Group {screensPicked.length} screens
               </button>
+            )}
+            {nodes.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
+                onClick={() => setAddingUnion(true)}
+              >
+                Add union
+              </button>
+            )}
+          </Panel>
+          {nodes.length > 0 && (
+            <Panel position="bottom-center">
+              <WireLegend />
             </Panel>
           )}
           {nodes.length === 0 && (
@@ -358,6 +434,21 @@ export function FunnelCanvas({
             </Panel>
           )}
         </ReactFlow>
+        {/* Mounted only while open, so it starts from the funnel as it is then. */}
+        {addingUnion && (
+          <AddUnionDialog
+            open
+            onClose={() => setAddingUnion(false)}
+            definition={laidOut}
+            onAdd={({ def, id }) => {
+              setAddingUnion(false);
+              onChange(def);
+              setPicked({ ids: [id], page: id });
+              onSelect(id);
+              setFocusNode(id);
+            }}
+          />
+        )}
       </GroupActionsContext>
     </BoardContext>
   );
@@ -384,8 +475,52 @@ function useGroupActions(): GroupActions {
 
 const DELETE_KEYS = ["Delete", "Backspace"];
 
-/** What every screen on the board needs from the page. */
-const BoardContext = createContext({ slug: "preview" });
+/** What every screen on the board needs from the canvas: the slug, and which stacks are open. */
+const BoardContext = createContext<{
+  slug: string;
+  openStacks: ReadonlySet<string>;
+  toggleStack: (id: string) => void;
+}>({ slug: "preview", openStacks: new Set(), toggleStack: () => {} });
+
+/** A union's inputs, as the definition holds them (none for anything else). */
+function unionInputs(def: FunnelDefinitionV2, id: string) {
+  const node = Object.hasOwn(def.nodes, id) ? def.nodes[id] : undefined;
+  return node && isUnionNode(node) ? node.content.allOf : [];
+}
+
+/** "“Investors” on What's hard? is input 1 of a union": what a screen reader says for one. */
+function conditionLabel(
+  def: FunnelDefinitionV2,
+  { union, input }: { union: string; input: number },
+): string {
+  const at = unionInputs(def, union)[input];
+  const source = at && Object.hasOwn(def.nodes, at.node) ? def.nodes[at.node] : undefined;
+  const option = source && exitsOptionLabel(source, at?.option ?? "");
+  return `“${option ?? at?.option}” on ${source ? nodeTitle(source) : at?.node} is input ${input + 1} of a union`;
+}
+
+/** An option's text on a single or multiple choice. */
+function exitsOptionLabel(node: FunnelDefinitionV2["nodes"][string], option: string) {
+  if (node.template !== "single_choice" && node.template !== "multi_choice") return undefined;
+  if (!Array.isArray(node.content.options)) return undefined;
+  return node.content.options.find((o) => o.id === option)?.label;
+}
+
+/** Tells the two kinds of wire apart. */
+function WireLegend() {
+  return (
+    <p className="flex gap-4 rounded-xl border border-line bg-card px-3 py-1.5 text-xs text-muted shadow-soft-sm">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="w-5 border-t-2 border-muted" />
+        goes to
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className="w-5 border-t-2 border-dashed border-chart-warn" />
+        union input (all must be picked)
+      </span>
+    </p>
+  );
+}
 
 /**
  * The nodes and edges with the problems on them. A collapsed group shows its screens' problems,
@@ -406,7 +541,11 @@ function withProblems(
         return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
       }
       if (node.type === "union") {
-        return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
+        const inputs = node.data.inputs.map((input) => ({ ...input, screen: title(input.node) }));
+        return {
+          ...node,
+          data: { ...node.data, inputs, problems: problems.byNode.get(node.id) ?? [] },
+        };
       }
       const marks = node.data.members.flatMap((id) =>
         (problems.byNode.get(id) ?? []).map((m) => ({
@@ -585,7 +724,7 @@ function withSelection(
       node.type === "screen"
         ? cardLabel(node)
         : node.type === "union"
-          ? TEMPLATE_INFO.union.name
+          ? unionLabel(node)
           : groupLabel(node),
   }));
 }
@@ -603,6 +742,14 @@ const pathsText = (paths: number) => `Conditional: ${paths} ${paths === 1 ? "pat
 function membersText(node: GroupFlowNode): string {
   const titles = node.data.titles ?? node.data.members;
   return `${titles.length} ${titles.length === 1 ? "screen" : "screens"}: ${titles.join(", ")}`;
+}
+
+/** "Union: all of Investors (What's hard?), Calls (Where?)". */
+function unionLabel(node: UnionFlowNode): string {
+  const { inputs, problems = [] } = node.data;
+  const all = inputs.map((i) => `${i.label} (${i.screen ?? i.node})`).join(", ");
+  const name = `Union: all of ${all}`;
+  return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
 }
 
 function cardLabel(node: ScreenFlowNode): string {
@@ -708,6 +855,8 @@ function useHandleSpots(
   node: FunnelScreenNodeDef,
   variantId: string | undefined,
   options: number,
+  /** Anything else that moves the phone (a stack opening). */
+  layout: unknown,
 ): HandleSpots {
   const [measured, setMeasured] = useState<HandleSpots>();
   const updateNodeInternals = useUpdateNodeInternals();
@@ -715,7 +864,8 @@ function useHandleSpots(
     const el = root.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const measure = () => {
-      const phone = el.querySelector<HTMLElement>("[data-thumb]");
+      // The phone the screen's own handles belong to (a stack's default).
+      const phone = el.querySelector<HTMLElement>("[data-source-phone] [data-thumb]");
       const box = el.getBoundingClientRect();
       if (!phone || box.height <= 0 || el.offsetHeight <= 0) return;
       const scale = el.offsetHeight / box.height;
@@ -738,7 +888,7 @@ function useHandleSpots(
     observer.observe(el);
     return () => observer.disconnect();
     // The screen as drawn: measured again when it (or the variation shown) changes.
-  }, [root, node, variantId]);
+  }, [root, node, variantId, layout]);
   // React Flow caches where handles are: tell it they moved.
   useEffect(() => {
     if (measured) updateNodeInternals(id);
@@ -751,30 +901,45 @@ function useHandleSpots(
   };
 }
 
+/** An open stack's own target handle: beside its "N variations" row. */
+const STACK_TARGET_TOP = 44;
+
+/** How far each phone behind a collapsed stack's top one is offset, down and right. */
+const STACK_OFFSET = 8;
+
 /**
  * One screen on the board: a caption (what kind of screen, the start, the app fields it fills),
  * then the screen itself as a small phone (ScreenThumb). A handle on the left takes wires in; on
  * the right, each option and Continue has its own handle, beside where it's drawn. Exits that
  * aren't on the screen (a multiple choice's routing rules, Else) are listed under it.
+ *
+ * A screen with variations is a stack. Collapsed: its default on top of the others, a count and
+ * **Expand**; wires into any variation end at the stack. Expanded: the variations in a column,
+ * each labelled (the default tagged) with its own target handle. Either way the screen's own
+ * handles (options, Continue) are on its default, and its left handle takes wires that let
+ * `pickVariant` choose.
  */
 const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<ScreenFlowNode>) {
-  const { node, exits, options, isStart, problems = [] } = data;
-  const { slug } = use(BoardContext);
+  const { node, exits, options, variants, isStart, problems = [] } = data;
+  const { slug, openStacks, toggleStack } = use(BoardContext);
   const root = useRef<HTMLDivElement>(null);
-  const shownVariant = node.variants?.find((v) => v.default)?.id;
-  const spots = useHandleSpots(id, root, node, shownVariant, options.length);
+  const stacked = variants.length > 0;
+  const open = stacked && openStacks.has(id);
+  const shownVariant = variants.find((v) => v.isDefault)?.id;
+  const spots = useHandleSpots(id, root, node, shownVariant, options.length, open);
   const info = TEMPLATE_INFO[node.template];
   const title = nodeTitle(node);
   const fields = savedFields(node);
-  const variants = node.variants?.length ?? 0;
   const optionIds = new Set(options.map((o) => o.id));
   const next = exits.find((exit) => exit.id === NEXT_EXIT);
   const listed = exits.filter((exit) => exit.id !== NEXT_EXIT && !optionIds.has(exit.id));
+  const behind = stacked && !open ? Math.min(variants.length - 1, 2) : 0;
+  const marks = `relative rounded-[22px] ${phoneMarks(problems, selected)}`;
   return (
     <div
       ref={root}
       className="relative flex flex-col gap-1.5 text-ink"
-      style={{ width: THUMB_WIDTH }}
+      style={{ width: THUMB_WIDTH + behind * STACK_OFFSET }}
     >
       {problems.length > 0 && <ProblemTip marks={problems} />}
       <div className="flex min-h-6 flex-wrap items-center gap-1 text-xs">
@@ -785,27 +950,91 @@ const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<Sc
             → {FIELD_NAMES[field]}
           </span>
         ))}
-        {variants > 0 && (
-          <span className="pill bg-butter text-on-pastel">
-            {variants} {variants === 1 ? "variant" : "variants"}
-          </span>
-        )}
       </div>
-      <div className={`relative rounded-[22px] ${phoneMarks(problems, selected)}`}>
-        <ScreenThumb slug={slug} id={id} node={node} variantId={shownVariant} />
-        <ProblemBadge problems={problems} className="absolute -top-2 -right-2 shadow-soft-sm" />
-      </div>
-      {data.groupId !== undefined && <InGroup groupId={data.groupId} />}
-      {listed.length > 0 && <Exits exits={listed} />}
+      {/* The left handle comes first: a wire with no handle of its own ends at the first one. */}
       <Handle
         type="target"
         position={Position.Left}
-        style={{ top: TARGET_TOP }}
+        // An open stack's variations have their own: this one sits by its header.
+        style={{ top: open ? STACK_TARGET_TOP : TARGET_TOP }}
         role="button"
         tabIndex={0}
         aria-label={`Connect to “${title}”`}
         onKeyDown={clickOnKey}
       />
+      {stacked && (
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-muted">
+            {variants.length} {variants.length === 1 ? "variation" : "variations"}
+          </span>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => toggleStack(id)}
+            onKeyDown={(event) => event.stopPropagation()}
+            className="nodrag btn btn-sm min-h-8 btn-secondary px-3 text-xs"
+          >
+            {open ? "Collapse" : "Expand"}
+          </button>
+        </div>
+      )}
+      {open ? (
+        <ol className="flex flex-col gap-4">
+          {variants.map((variant) => (
+            <li key={variant.id} className="flex flex-col gap-1">
+              <p className="flex items-center gap-1.5 text-xs">
+                <span className="font-bold break-all">{variant.id}</span>
+                {variant.isDefault && <span className="pill bg-lav text-on-pastel">Default</span>}
+              </p>
+              <div className={marks} {...(variant.isDefault ? { "data-source-phone": "" } : {})}>
+                <Handle
+                  type="target"
+                  id={variant.handle}
+                  position={Position.Left}
+                  style={{ top: 40 }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Connect to variation “${variant.id}”`}
+                  onKeyDown={clickOnKey}
+                />
+                <ScreenThumb slug={slug} id={id} node={node} variantId={variant.id} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="relative">
+          {/* The variations behind the default: plain phone shapes, not drawn screens. */}
+          {Array.from({ length: behind }, (_, i) => (
+            <div
+              key={i}
+              aria-hidden
+              className="absolute rounded-[22px] border border-line-2 bg-ink/80 shadow-soft-sm"
+              style={{
+                top: (behind - i) * STACK_OFFSET,
+                left: (behind - i) * STACK_OFFSET,
+                width: THUMB_WIDTH,
+                height: THUMB_HEIGHT,
+              }}
+            />
+          ))}
+          <div data-source-phone className={marks}>
+            <ScreenThumb slug={slug} id={id} node={node} variantId={shownVariant} />
+            <ProblemBadge problems={problems} className="absolute -top-2 -right-2 shadow-soft-sm" />
+            {stacked && (
+              <span
+                aria-hidden
+                className="pill absolute -bottom-2 -left-2 bg-brand text-card shadow-soft-sm"
+              >
+                {variants.length}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      {open && <ProblemBadge problems={problems} />}
+      {data.groupId !== undefined && <InGroup groupId={data.groupId} />}
+      {listed.length > 0 && <Exits exits={listed} />}
       {options.map((option, i) => (
         <Handle
           key={option.id}
@@ -831,6 +1060,78 @@ const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<Sc
           onKeyDown={clickOnKey}
         />
       )}
+    </div>
+  );
+});
+
+/**
+ * A union: "Union · all of" and the options it combines, each with the handle its condition wire
+ * ends at, a spare handle to wire one more option in, and "Then show", its exit, wired to the
+ * screen or variation it picks.
+ */
+const UnionCard = memo(function UnionCard({ data, selected }: NodeProps<UnionFlowNode>) {
+  const { inputs, problems = [] } = data;
+  const blocking = problems.some((p) => p.blocks !== null);
+  const border = blocking
+    ? "border-danger"
+    : problems.length > 0
+      ? "border-dashed border-ink"
+      : "border-chart-warn";
+  return (
+    <div
+      className={`relative flex w-48 flex-col gap-2 rounded-2xl border-2 bg-card p-3 text-ink shadow-soft-sm ${border} ${selected ? "ring-[3px] ring-brand ring-offset-2 ring-offset-page" : ""}`}
+    >
+      {problems.length > 0 && <ProblemTip marks={problems} />}
+      <p className="text-xs font-extrabold tracking-wide uppercase">Union · all of</p>
+      <ProblemBadge problems={problems} />
+      <ul className="flex flex-col gap-1.5">
+        {inputs.map((input, i) => (
+          <li
+            key={input.handle}
+            className="relative flex flex-col rounded-lg bg-card-2 px-2 py-1.5"
+          >
+            <Handle
+              type="target"
+              id={input.handle}
+              position={Position.Left}
+              className="funnel-condition-handle"
+              role="button"
+              tabIndex={0}
+              aria-label={`Input ${i + 1} of the union: “${input.label}”`}
+              onKeyDown={clickOnKey}
+            />
+            <span className="text-xs font-bold break-words">{input.label}</span>
+            <span className="text-xs break-words text-muted">{input.screen ?? input.node}</span>
+          </li>
+        ))}
+        {inputs.length < UNION_INPUTS_MAX && (
+          <li className="relative rounded-lg border border-dashed border-line-2 px-2 py-1.5 text-xs text-muted">
+            <Handle
+              type="target"
+              id={unionInputHandleId(inputs.length)}
+              position={Position.Left}
+              className="funnel-condition-handle"
+              role="button"
+              tabIndex={0}
+              aria-label="Add an input to the union"
+              onKeyDown={clickOnKey}
+            />
+            Wire another option here
+          </li>
+        )}
+      </ul>
+      <div className="relative -mr-3 flex min-h-6 items-center justify-end pr-5 text-xs font-medium text-muted">
+        Then show
+        <Handle
+          type="source"
+          id={UNION_EXIT}
+          position={Position.Right}
+          role="button"
+          tabIndex={0}
+          aria-label="Connect exit “Then show”"
+          onKeyDown={clickOnKey}
+        />
+      </div>
     </div>
   );
 });
@@ -927,5 +1228,5 @@ function GroupCard({ data, selected }: NodeProps<GroupFlowNode>) {
 }
 
 /** Module-level so React Flow sees the same object every render. */
-const NODE_TYPES = { screen: ScreenCard, branchGroup: GroupCard };
+const NODE_TYPES = { screen: ScreenCard, branchGroup: GroupCard, union: UnionCard };
 const EDGE_TYPES = { funnel: FunnelEdge };

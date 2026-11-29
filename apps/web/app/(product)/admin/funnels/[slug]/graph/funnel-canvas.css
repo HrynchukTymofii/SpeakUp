@@ -60,6 +60,19 @@
   stroke-width: 3;
 }
 
+/*
+ * Condition wires (an option into a union's input) are dashed in the chart's amber, apart from
+ * the navigation wires; the legend on the board says so. A problem's marks below still win.
+ */
+.funnel-canvas .react-flow__edge.is-condition .react-flow__edge-path {
+  stroke: var(--chart-warn);
+  stroke-dasharray: 6 5;
+  stroke-width: 2;
+}
+.funnel-canvas .react-flow__handle.funnel-condition-handle {
+  border-color: var(--chart-warn);
+}
+
 .funnel-canvas .react-flow__controls-button svg {
   fill: currentColor;
 }

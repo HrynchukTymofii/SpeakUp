@@ -336,8 +336,9 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   30-day numbers, take them live or offline, duplicate one into a draft at `/admin/funnels`, and
   create funnels (they start empty and save empty), and build them as a graph at
   `/admin/funnels/<slug>`: a board of screens, each drawn as a small phone of its real template,
-  and the wires from each option and Continue to the screen they lead to (validation on the
-  board, collapsible branch groups), each screen's content, questions, "Saves to" mapping,
+  and the wires from each option and Continue to the screen (or the variation of it) they lead
+  to, variation stacks, union nodes wired from earlier options (validation on the board,
+  collapsible branch groups), each screen's content, questions, "Saves to" mapping,
   routing and content variants in a side panel, screens added from blank templates or the default
   funnel's, and a phone or desktop preview of the selected screen; saved as a v2 draft and
   published, with the version history and rollback. They try a funnel end to end at `/admin/funnels/<slug>/try`. The funnel cards show
