@@ -461,7 +461,11 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   routing on (`connectOption`), the other answers keep leading where its Continue did. Delete or
   Backspace removes the selected screen or edge. Pan, zoom and a minimap; screens are moved by
   dragging or with the arrow keys, and the first move saves the layout of a funnel that had none
-  (rows 480 px apart, room for a phone).
+  (rows 480 px apart, room for a phone, more when a node is taller). A draft whose phones overlap
+  (laid out by the old card editor, rows 200 px apart; stacks counted at their collapsed size)
+  is laid out again when it opens, without counting as an unsaved change
+  (`arrangeIfOverlapping`); **Arrange** in the floating bar lays out the whole board on demand,
+  as an unsaved change.
   **Variation stacks.** A screen with variations is drawn as a stack: collapsed, its default on
   top of plain phone shapes, with "N variations", a count badge and **Expand**; wires into any of
   its variations end at the stack. Expanded (**Collapse** folds it back; only this view's, every

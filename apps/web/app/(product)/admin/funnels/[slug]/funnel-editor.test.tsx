@@ -16,6 +16,7 @@ import { FunnelEditor } from "./funnel-editor";
 import AdminFunnelEditorPage from "./page";
 import { stubFlowLayout } from "./graph/flow-test-dom";
 import { testFunnel } from "./graph/graph-test-funnel";
+import { COLUMN_GAP, phonesOverlap } from "./graph/model";
 import { resetUnsavedPreviewWidth } from "./preview-width";
 
 vi.hoisted(() => {
@@ -412,6 +413,46 @@ describe("FunnelEditor", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
+  });
+
+  it("lays out a draft whose phones overlap when it opens, without unsaved changes", async () => {
+    // As the old card editor saved it: one column, rows 200 px apart.
+    const old = graph("goal", "time", "exercise");
+    Object.keys(old.nodes).forEach((id, i) => {
+      const node = old.nodes[id];
+      if (node) old.nodes[id] = { ...node, position: { x: 0, y: i * 200 } };
+    });
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), old));
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+    // What the editor now holds (and would save): no phone on top of another.
+    await userEvent.click(screen.getByRole("button", { name: "JSON" }));
+    const text = within(screen.getByRole("dialog", { name: "Funnel JSON" })).getByRole("textbox");
+    const held = JSON.parse((text as HTMLTextAreaElement).value) as FunnelDefinitionV2;
+    expect(phonesOverlap(held)).toBe(false);
+  });
+
+  it("re-lays out the whole board with Arrange, as an unsaved change", async () => {
+    // Placed by hand, far apart: nothing overlaps, so it opens as it was saved.
+    const spread = graph("goal", "time");
+    Object.keys(spread.nodes).forEach((id, i) => {
+      const node = spread.nodes[id];
+      if (node) spread.nodes[id] = { ...node, position: { x: i * 2000, y: i * 1500 } };
+    });
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), spread));
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    expect(screen.queryByText(/You have unsaved changes/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Arrange" }));
+    expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
+    expect(sent.nodes.time?.position).toEqual({ x: COLUMN_GAP, y: 0 });
   });
 
   it("saves a funnel with no screens and lists what's missing", async () => {

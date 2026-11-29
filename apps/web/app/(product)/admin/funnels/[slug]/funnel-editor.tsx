@@ -36,6 +36,7 @@ import { DeviceSwitch } from "./device-switch";
 import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
 import { JsonDialog } from "./graph/json-dialog";
+import { arrangeIfOverlapping, autoLayout } from "./graph/model";
 import { ScreenDialog } from "./graph/screen-dialog";
 import { TemplatePicker, blankNode, insertAfter } from "./graph/template-picker";
 import { useFunnelPreviewDevice } from "./preview-device";
@@ -237,8 +238,10 @@ function Editor({
   // What's saved: the draft if there is one, else what visitors see. Either may be a v1 list
   // stored before graphs; the editor only works on graphs (and saves them). Variations saved by
   // phase 3 (rules, no default) get a default that changes nothing: wires pick variations now.
+  // A draft laid out by the old card editor (rows 200 px apart) would draw phones on top of each
+  // other: it's laid out again. Neither is an unsaved change until the admin edits something.
   const saved = useMemo(
-    () => withDefaultVariants(toV2(detail.draft ?? detail.definition)),
+    () => arrangeIfOverlapping(withDefaultVariants(toV2(detail.draft ?? detail.definition))),
     [detail],
   );
   const [definition, setDefinition] = useState<FunnelDefinitionV2>(saved);
@@ -439,6 +442,17 @@ function Editor({
                 onClick={() => setModal("json")}
               >
                 JSON
+              </button>
+              <button
+                type="button"
+                className={`${HUD_BUTTON} btn-secondary`}
+                onClick={() => {
+                  // The whole board laid out again: an edit like any other (Save, or undo it).
+                  setDefinition(autoLayout(definition));
+                  setAnnouncement("Screens arranged. Save to keep it.");
+                }}
+              >
+                Arrange
               </button>
               <button
                 type="button"

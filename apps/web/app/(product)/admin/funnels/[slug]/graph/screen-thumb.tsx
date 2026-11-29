@@ -7,12 +7,11 @@ import { FunnelStillContext } from "@/funnel/preview";
 import { FunnelScreen } from "@/funnel/templates";
 import type { FunnelContext } from "@/funnel/types";
 import { DeviceFrame, FRAME_SIZE } from "../device-frame";
+import { THUMB_HEIGHT, THUMB_WIDTH } from "./thumb-size";
 
-/** How wide a screen is drawn on the board; the framed phone is scaled down to it as a whole. */
-export const THUMB_WIDTH = 176;
+export { THUMB_HEIGHT, THUMB_WIDTH };
+/** The framed phone is scaled down to the board's width as a whole. */
 const SCALE = THUMB_WIDTH / FRAME_SIZE.phone.width;
-/** The scaled phone's height on the board. */
-export const THUMB_HEIGHT = Math.round(FRAME_SIZE.phone.height * SCALE);
 
 /** No answers yet: personalized copy shows its fallback, as in the preview. */
 const NO_ANSWERS: FunnelContext = { answers: {}, questionAnswers: {}, topIssues: [] };

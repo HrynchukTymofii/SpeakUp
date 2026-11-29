@@ -14,6 +14,7 @@ import {
   addUnionInput,
   addVariant,
   applyPositions,
+  arrangeIfOverlapping,
   autoLayout,
   canAddUnionInput,
   canConnect,
@@ -30,6 +31,7 @@ import {
   newNodeId,
   optionHandleId,
   parseHandle,
+  phonesOverlap,
   removeNode,
   removeUnionInput,
   removeVariant,
@@ -181,6 +183,59 @@ describe("toFlow", () => {
 
   it("draws an empty funnel as nothing", () => {
     expect(toFlow(EMPTY)).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe("phones never overlap", () => {
+  /** `branching()` as the old card editor saved it: one column, rows 200 px apart. */
+  function cardRows(): FunnelDefinitionV2 {
+    const def = branching();
+    Object.keys(def.nodes).forEach((id, i) => {
+      const node = def.nodes[id];
+      if (node) def.nodes[id] = { ...node, position: { x: 0, y: i * 200 } };
+    });
+    return def;
+  }
+
+  it("finds phones drawn on top of each other, counting a stack at its collapsed size", () => {
+    expect(phonesOverlap(cardRows())).toBe(true);
+    expect(phonesOverlap(autoLayout(branching()))).toBe(false);
+    // Side by side, just apart; a stack is wider by the phone drawn behind it, so it touches.
+    const pair: FunnelDefinitionV2 = {
+      version: 2,
+      start: "a",
+      nodes: {
+        a: { ...statement("A"), position: { x: 0, y: 0 } },
+        b: { ...statement("B"), position: { x: 180, y: 0 } },
+      },
+      edges: [],
+    };
+    expect(phonesOverlap(pair)).toBe(false);
+    const a = pair.nodes.a;
+    if (a?.template !== "statement") throw new Error("a");
+    pair.nodes.a = {
+      ...a,
+      variants: [
+        { id: "calm", content: { heading: "Calm" } },
+        { id: "base", default: true, content: {} },
+      ],
+    };
+    expect(phonesOverlap(pair)).toBe(true);
+  });
+
+  it("lays out again a draft whose phones overlap, and leaves any other as it is", () => {
+    const arranged = arrangeIfOverlapping(cardRows());
+    expect(phonesOverlap(arranged)).toBe(false);
+    expect(arranged).toEqual(autoLayout(cardRows()));
+    const fine = autoLayout(branching());
+    expect(arrangeIfOverlapping(fine)).toBe(fine);
+    // Not laid out yet (a v1 chain): the canvas's withLayout places it, nothing to fix.
+    const unplaced = branching();
+    expect(arrangeIfOverlapping(unplaced)).toBe(unplaced);
+  });
+
+  it("spaces rows for the tallest node, so a long screen never reaches the next", () => {
+    expect(phonesOverlap(autoLayout(toV2(DEFAULT_FUNNEL_DEFINITION)))).toBe(false);
   });
 });
 

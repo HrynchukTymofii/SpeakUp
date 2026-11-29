@@ -17,6 +17,7 @@ import {
   type FunnelVariantDef,
 } from "@speakup/shared";
 import type { Edge, Node, XYPosition } from "@xyflow/react";
+import { THUMB_HEIGHT, THUMB_WIDTH } from "./thumb-size";
 
 /**
  * The graph editor's model (funnel builder phase 4): pure functions over a v2 definition, so the
@@ -470,6 +471,73 @@ export function applyPositions(
 export const COLUMN_GAP = 320;
 export const ROW_GAP = 480;
 
+/*
+ * A node's footprint on the board, as funnel-canvas.tsx draws it: the caption, the phone (a stack
+ * collapsed: the phones behind it offset down and right, and its "N variations" row), the exits
+ * listed under it and a group's Collapse row; a union's card. Approximate, a little generous.
+ */
+const CAPTION = 30;
+const STACK_OFFSET = 8;
+const STACK_ROW = 32;
+const EXIT_ROW = 28;
+const GROUP_ROW = 56;
+const UNION_WIDTH = 192;
+
+/** How much room a node takes on the board, from its top-left `position`. */
+export function footprint(node: FunnelNodeDef): { width: number; height: number } {
+  if (isUnionNode(node)) {
+    return { width: UNION_WIDTH, height: 110 + node.content.allOf.length * 48 };
+  }
+  const variants = node.variants?.length ?? 0;
+  const behind = variants > 0 ? Math.min(variants - 1, 2) * STACK_OFFSET : 0;
+  const options = new Set(optionsOf(node).map((o) => o.id));
+  const listed = nodeExits(node).filter((exit) => exit !== NEXT_EXIT && !options.has(exit));
+  return {
+    width: THUMB_WIDTH + behind,
+    height:
+      CAPTION +
+      (variants > 0 ? STACK_ROW : 0) +
+      THUMB_HEIGHT +
+      behind +
+      listed.length * EXIT_ROW +
+      (node.group ? GROUP_ROW : 0),
+  };
+}
+
+/**
+ * Whether two placed nodes are drawn on top of each other (a draft laid out by the old card
+ * editor, its rows 200 px apart). Nodes without a position aren't counted: `withLayout` places
+ * those below the others.
+ */
+export function phonesOverlap(def: FunnelDefinitionV2): boolean {
+  const boxes = Object.values(def.nodes).flatMap((node) =>
+    node.position ? [{ ...node.position, ...footprint(node) }] : [],
+  );
+  return boxes.some((a, i) =>
+    boxes
+      .slice(i + 1)
+      .some(
+        (b) =>
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height,
+      ),
+  );
+}
+
+/**
+ * The draft laid out again (`autoLayout`) when its phones overlap, else as it is (the same
+ * object). The editor runs it when a draft opens, like `withDefaultVariants`, so it isn't an
+ * unsaved change until the admin edits something.
+ */
+export function arrangeIfOverlapping(def: FunnelDefinitionV2): FunnelDefinitionV2 {
+  return phonesOverlap(def) ? autoLayout(def) : def;
+}
+
+/** Space left between two nodes in a column, below the taller one's footprint. */
+const ROW_MARGIN = 40;
+
 /**
  * A layered layout: each screen one column right of the furthest screen leading to it (so a
  * chain runs left to right and branches meet after both), branches stacked in rows around the
@@ -512,6 +580,14 @@ function layeredPositions(def: FunnelDefinitionV2): Map<string, XYPosition> {
     columns.set(at, [...(columns.get(at) ?? []), id]);
   }
   const order = new Map(ids.map((id, i) => [id, i]));
+  // Rows at least ROW_GAP apart, more when some node is taller than that (a long rule list).
+  const rowGap = Math.max(
+    ROW_GAP,
+    ...ids.map((id) => {
+      const node = def.nodes[id];
+      return node ? footprint(node).height + ROW_MARGIN : 0;
+    }),
+  );
   const row = new Map<string, number>();
   const positions = new Map<string, XYPosition>();
   for (const at of [...columns.keys()].sort((a, b) => a - b)) {
@@ -531,7 +607,7 @@ function layeredPositions(def: FunnelDefinitionV2): Map<string, XYPosition> {
     sorted.forEach((id, i) => {
       const r = i - (sorted.length - 1) / 2;
       row.set(id, r);
-      positions.set(id, { x: at * COLUMN_GAP, y: r * ROW_GAP });
+      positions.set(id, { x: at * COLUMN_GAP, y: r * rowGap });
     });
   }
   return positions;
