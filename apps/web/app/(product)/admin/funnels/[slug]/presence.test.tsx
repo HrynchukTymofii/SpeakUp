@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
+import { FUNNEL_PRESENCE_QUERY_KEY } from "../presence-query";
 import { FunnelEditor } from "./funnel-editor";
 
 vi.hoisted(() => {
@@ -85,12 +86,29 @@ function renderEditor() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>
-      <FunnelEditor slug="spring" />
-    </QueryClientProvider>,
-  );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <FunnelEditor slug="spring" />
+      </QueryClientProvider>,
+    ),
+  };
 }
+
+/** A promise the test settles by hand, to hold a request in flight. */
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  let reject!: (err: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Lets pending promise callbacks run (only intervals are faked). */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 const loaded = () => screen.findByRole("heading", { name: "Screens, in order" });
 const nextBeat = () => act(() => vi.advanceTimersByTimeAsync(FUNNEL_PRESENCE_HEARTBEAT_MS));
@@ -130,11 +148,73 @@ describe("funnel editor presence", () => {
     const { unmount } = renderEditor();
     await loaded();
     unmount();
-    expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1));
     expect(api.leaveFunnelPresence).toHaveBeenCalledWith("spring");
 
     await nextBeat();
     expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for a heartbeat still in flight before leaving, so it can't bring the entry back", async () => {
+    const beat = deferred();
+    api.heartbeatFunnelPresence.mockReturnValue(beat.promise);
+    const { unmount } = renderEditor();
+    await loaded();
+    expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await settle();
+    expect(api.leaveFunnelPresence).not.toHaveBeenCalled();
+
+    beat.resolve();
+    await vi.waitFor(() => expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1));
+    expect(api.leaveFunnelPresence).toHaveBeenCalledWith("spring");
+    await nextBeat();
+    await settle();
+    expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1);
+    expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves after a failed heartbeat in flight too", async () => {
+    const beat = deferred();
+    api.heartbeatFunnelPresence.mockReturnValue(beat.promise);
+    const { unmount } = renderEditor();
+    await loaded();
+    unmount();
+    beat.reject(new ApiClientError(500, "INTERNAL", "Boom"));
+    await vi.waitFor(() => expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1));
+  });
+
+  it("refreshes the list's presence once the leave is done, so the list never shows this tab", async () => {
+    const leave = deferred();
+    api.leaveFunnelPresence.mockReturnValue(leave.promise);
+    const { client, unmount } = renderEditor();
+    await loaded();
+    // What the list cached while this tab was in the editor: "you", in this very tab.
+    client.setQueryData(FUNNEL_PRESENCE_QUERY_KEY, {
+      funnels: [{ slug: "spring", editors: [{ name: "Tim", isYou: true }] }],
+    });
+
+    unmount();
+    await vi.waitFor(() => expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1));
+    // A refetch before the DELETE lands would still read this tab's row.
+    expect(client.getQueryState(FUNNEL_PRESENCE_QUERY_KEY)?.isInvalidated).toBe(false);
+
+    leave.resolve();
+    await vi.waitFor(() =>
+      expect(client.getQueryState(FUNNEL_PRESENCE_QUERY_KEY)?.isInvalidated).toBe(true),
+    );
+  });
+
+  it("refreshes the list's presence even when the leave fails", async () => {
+    api.leaveFunnelPresence.mockRejectedValue(new ApiClientError(500, "INTERNAL", "Boom"));
+    const { client, unmount } = renderEditor();
+    await loaded();
+    client.setQueryData(FUNNEL_PRESENCE_QUERY_KEY, { funnels: [] });
+    unmount();
+    await vi.waitFor(() =>
+      expect(client.getQueryState(FUNNEL_PRESENCE_QUERY_KEY)?.isInvalidated).toBe(true),
+    );
   });
 
   it("sends a keepalive leave on pagehide, synchronously", async () => {
@@ -174,7 +254,7 @@ describe("funnel editor presence", () => {
     expect(document.body.innerHTML).toBe(before);
   });
 
-  it("stops after a 403 or 404: asking again won't change it", async () => {
+  it("stops after a 403: asking again won't change it", async () => {
     api.heartbeatFunnelPresence.mockRejectedValue(
       new ApiClientError(403, "FORBIDDEN", "Admins only"),
     );
@@ -183,5 +263,17 @@ describe("funnel editor presence", () => {
     await nextBeat();
     await nextBeat();
     expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps beating after a 404: an API without presence yet starts answering once deployed", async () => {
+    api.heartbeatFunnelPresence.mockRejectedValue(
+      new ApiClientError(404, "NOT_FOUND", "Route not found"),
+    );
+    renderEditor();
+    await loaded();
+    await nextBeat();
+    expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(2);
+    await nextBeat();
+    expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(3);
   });
 });

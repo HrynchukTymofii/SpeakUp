@@ -198,6 +198,19 @@ describe("PUT /v1/admin/funnels/:slug/presence (heartbeat)", () => {
     });
   });
 
+  it("strips format characters (bidi overrides, zero-width) from a Clerk name", async () => {
+    const { auth, heartbeat, list } = await server();
+    auth.displayNames.set("user_tim", "‮Ti​m﻿");
+    auth.displayNames.set("user_ana", "‮​‍");
+    await heartbeat(TIM);
+    await heartbeat(ANA);
+
+    expect((await list(TIM)).json().funnels[0].editors).toEqual([
+      { name: "An admin", isYou: false },
+      { name: "Tim", isYou: true },
+    ]);
+  });
+
   it("caps a long Clerk name at 80 characters", async () => {
     const { auth, heartbeat, list } = await server();
     auth.displayNames.set("user_tim", "x".repeat(200));

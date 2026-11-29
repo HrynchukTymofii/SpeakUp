@@ -293,8 +293,11 @@ days, sessions started and how many signed up.
   pencil icon: "Tim is editing", "Tim and Ana are editing", "Tim and 2 others are editing".
   "You" means another of your own tabs: "You're editing this in another tab", "Tim and you are
   editing", "Tim, Ana and you are editing", "Tim, 2 others and you are editing". The list asks
-  every 15 s; if that fails (or the API is older), the cards just show no line. It's a heads-up,
-  not a lock: if two admins save, the second is still refused with "changed somewhere else".
+  every 15 s; if that fails (or the API is older), the cards just show no line. The tab you're on
+  never shows you: going back to the list refreshes it once the editor's leave has landed. With
+  the same funnel open in two of your tabs, closing one can hide you for up to 30 s, until the
+  other tab's next heartbeat. It's a heads-up, not a lock: if two admins save, the second is still
+  refused with "changed somewhere else".
 - **Try it** opens a test run (below).
 
 ### Funnel editor (`/admin/funnels/<slug>`)
@@ -331,9 +334,12 @@ new screen there.
   can be discarded or replaced.
 - **Who has it open.** The editor tells other admins you have the funnel open: a heartbeat when
   it loads, every 30 s and when the tab is shown again, and a leave when you go back to the list or
-  close the tab (a keepalive request on `pagehide`; a lost one expires after 75 s). Saving doesn't
-  count as leaving. Nothing is sent below 1024 px, where the editor isn't shown, or when the funnel
-  didn't load, and a failed heartbeat never shows anything here.
+  close the tab (a keepalive request on `pagehide`; a lost one expires after 75 s). Going back
+  waits for a heartbeat still in flight before the leave, so a late heartbeat can't list you
+  again. Saving doesn't count as leaving. Nothing is sent below 1024 px, where the editor isn't
+  shown, or when the funnel didn't load, and a failed heartbeat never shows anything here. A `403`
+  stops the heartbeat; a `404` (an API not yet deployed with presence) doesn't, so it starts
+  working once the API catches up.
 - **Preview** shows the selected screen in a phone frame or a desktop browser frame (the
   **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
   progress bar and the funnel's column. The phone is laid out at a 390 × 844 viewport and scaled

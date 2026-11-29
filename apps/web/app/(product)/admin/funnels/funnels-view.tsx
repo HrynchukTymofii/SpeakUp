@@ -18,9 +18,9 @@ import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { editingText } from "./editing-text";
+import { FUNNEL_PRESENCE_QUERY_KEY } from "./presence-query";
 
 const QUERY_KEY = ["admin-funnels"];
-const PRESENCE_KEY = ["admin-funnel-presence"];
 /** Editors heartbeat every 30 s and expire after 75 s, so 15 s keeps the cards close enough. */
 const PRESENCE_POLL_MS = 15_000;
 
@@ -47,12 +47,14 @@ export function FunnelsView() {
     retry: (count, err) => !(err instanceof ApiClientError && err.status < 500) && count < 1,
   });
   // Separate from the list and silent on failure: an API without presence (web deploys first)
-  // must leave the list fully working. No retry: the next poll is soon enough.
+  // must leave the list fully working. No retry: the next poll is soon enough. Only once the list
+  // loaded: a non-admin or a failed list has no cards to put it on.
   const presence = useQuery({
-    queryKey: PRESENCE_KEY,
+    queryKey: FUNNEL_PRESENCE_QUERY_KEY,
     queryFn: () => api.getFunnelPresence(),
     refetchInterval: PRESENCE_POLL_MS,
     retry: false,
+    enabled: funnels.isSuccess,
   });
   const editorsBySlug = new Map(
     (presence.data?.funnels ?? []).map((entry) => [entry.slug, entry.editors]),

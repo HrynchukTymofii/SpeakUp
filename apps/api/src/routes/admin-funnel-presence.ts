@@ -27,12 +27,14 @@ const hasCode = (err: unknown, code: string) =>
 const isMissingTable = (err: unknown) => hasCode(err, "P2021");
 
 /**
- * A Clerk name made safe to show in the funnel list: no control characters, trimmed, and at most
- * 80 UTF-16 units (the contract's limit) without cutting an emoji in half.
+ * A Clerk name made safe to show in the funnel list: no control or format characters (a U+202E
+ * override could flip the card's text, zero-width ones hide what's there), trimmed, and at most
+ * 80 UTF-16 units (the contract's limit) without cutting an emoji in half. Null when nothing is
+ * left, so the caller shows "An admin".
  */
 export function normalizeDisplayName(raw: string | null): string | null {
   if (raw === null) return null;
-  let name = raw.replace(/\p{Cc}/gu, "").trim();
+  let name = raw.replace(/[\p{Cc}\p{Cf}]/gu, "").trim();
   if (name.length > MAX_NAME_LENGTH) {
     name = name.slice(0, MAX_NAME_LENGTH);
     if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1);

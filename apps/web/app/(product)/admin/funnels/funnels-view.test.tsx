@@ -266,6 +266,15 @@ describe("FunnelsView", () => {
     expect(api.getFunnelPresence).toHaveBeenCalledTimes(1);
   });
 
+  it("doesn't ask who is editing when the list itself failed", async () => {
+    api.getAdminFunnels.mockRejectedValue(new ApiClientError(403, "FORBIDDEN", "Admins only"));
+    renderView();
+
+    expect(await screen.findByRole("heading", { name: "This page is for admins" })).toBeVisible();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(api.getFunnelPresence).not.toHaveBeenCalled();
+  });
+
   it("refreshes who is editing every 15 seconds", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
