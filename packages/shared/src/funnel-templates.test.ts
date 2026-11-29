@@ -1,0 +1,279 @@
+import { describe, expect, it } from "vitest";
+import {
+  ELSE_EXIT,
+  exitTaken,
+  FUNNEL_TEMPLATE_IDS,
+  FUNNEL_TEMPLATES,
+  FunnelNodeSchema,
+  nodeContent,
+  nodeExits,
+  skippedExit,
+  type FunnelNodeDef,
+} from "./funnel-templates.js";
+
+const ok = (id: keyof typeof FUNNEL_TEMPLATES, content: unknown) =>
+  FUNNEL_TEMPLATES[id].contentSchema.safeParse(content).success;
+
+/** The issue messages of a content that should fail. */
+const contentIssues = (id: keyof typeof FUNNEL_TEMPLATES, content: unknown) => {
+  const parsed = FUNNEL_TEMPLATES[id].contentSchema.safeParse(content);
+  return parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
+};
+
+const option = (value: string, label = value) => ({ id: value, value, label });
+const question = (key: string) => ({ key });
+
+const single = {
+  heading: "Pick one",
+  question: question("pain"),
+  options: [option("investors"), option("interviews")],
+};
+const multi = {
+  heading: "Pick any",
+  question: question("kinds"),
+  options: [option("calls"), option("groups"), option("one-on-one")],
+};
+
+const node = (input: unknown): FunnelNodeDef => FunnelNodeSchema.parse(input);
+
+describe("template content schemas", () => {
+  it("has a template for every screen, content and system alike", () => {
+    expect([...FUNNEL_TEMPLATE_IDS].sort()).toEqual(
+      [
+        "auth_gate",
+        "loader_with_questions",
+        "mic_permission",
+        "multi_choice",
+        "paywall",
+        "plan_summary",
+        "recording",
+        "results",
+        "single_choice",
+        "slider",
+        "statement",
+        "video",
+      ].sort(),
+    );
+  });
+
+  it("single choice: static options with unique ids, or a provider that can't route", () => {
+    expect(ok("single_choice", single)).toBe(true);
+    expect(ok("single_choice", { ...single, mascot: "happy", subtitle: "Just one." })).toBe(true);
+    expect(ok("single_choice", { ...single, options: { provider: "focusFromTopIssues" } })).toBe(
+      true,
+    );
+    expect(
+      contentIssues("single_choice", { ...single, options: [option("a"), option("a", "Again")] }),
+    ).toContain("Duplicate option id");
+    expect(
+      contentIssues("single_choice", {
+        ...single,
+        options: { provider: "focusFromTopIssues" },
+        routeByAnswer: true,
+      }),
+    ).toContain("Options from a provider can't route by answer");
+  });
+
+  it("only takes approved pieces: no free-form styling, a known mood, a site image", () => {
+    expect(ok("single_choice", { ...single, className: "text-red-500" })).toBe(false);
+    expect(ok("single_choice", { ...single, mascot: "angry" })).toBe(false);
+    const image = (src: string) => ({ ...single, image: { src, alt: "A stage" } });
+    expect(ok("single_choice", image("/funnel/stage.webp"))).toBe(true);
+    expect(ok("single_choice", image("https://example.com/stage.png"))).toBe(false);
+    expect(ok("single_choice", image("//example.com/stage.png"))).toBe(false);
+    expect(ok("single_choice", image("/funnel/../secret.png"))).toBe(false);
+    expect(ok("single_choice", image("/funnel/stage.html"))).toBe(false);
+  });
+
+  it("multi choice: route rules name its own options and distinct exits", () => {
+    expect(ok("multi_choice", multi)).toBe(true);
+    const route = (rules: unknown) => ({ ...multi, route: { rules } });
+    expect(ok("multi_choice", route([{ exit: "team", when: ["groups", "calls"] }]))).toBe(true);
+    expect(contentIssues("multi_choice", route([{ exit: "team", when: ["fax"] }]))).toContain(
+      '"fax" is not an option of this screen',
+    );
+    expect(
+      contentIssues(
+        "multi_choice",
+        route([
+          { exit: "team", when: ["groups"] },
+          { exit: "team", when: ["calls"] },
+        ]),
+      ),
+    ).toContain('Exit "team" is used by another rule');
+    expect(contentIssues("multi_choice", route([{ exit: "else", when: ["calls"] }]))).toContain(
+      '"else" is the exit for no matching rule',
+    );
+    // Options from a provider are single choice only.
+    expect(ok("multi_choice", { ...multi, options: { provider: "focusFromTopIssues" } })).toBe(
+      false,
+    );
+  });
+
+  it("slider, video and loader keep their own settings", () => {
+    const slider = { heading: "Rate", lowLabel: "Low", highLabel: "High", question: question("r") };
+    expect(ok("slider", slider)).toBe(true);
+    expect(ok("slider", { ...slider, lowLabel: undefined })).toBe(false);
+
+    const video = { heading: "Watch", takeaways: ["One"], unlockAfterSec: 10 };
+    expect(ok("video", video)).toBe(true);
+    expect(ok("video", { ...video, unlockAfterSec: 601 })).toBe(false);
+
+    const loader = { heading: "Building", checklist: [], durationMs: 1000, questions: [] };
+    expect(ok("loader_with_questions", loader)).toBe(true);
+    const ask = { atPct: 50, question: question("q"), heading: "Yes?" };
+    expect(ok("loader_with_questions", { ...loader, questions: Array(6).fill(ask) })).toBe(false);
+  });
+
+  it("statement: a personalizer, or its own heading and body", () => {
+    expect(ok("statement", { personalizer: "goalReflection", mascot: "happy" })).toBe(true);
+    expect(ok("statement", { heading: "Hi", body: "There" })).toBe(true);
+    expect(contentIssues("statement", { heading: "Hi" })).toContain(
+      "A statement needs a heading and body, or a personalizer",
+    );
+    expect(ok("statement", {})).toBe(false);
+  });
+
+  it("system templates expose only their safe copy slots", () => {
+    expect(ok("mic_permission", {})).toBe(true);
+    expect(ok("mic_permission", { heading: "Mic", buttonLabel: "Allow" })).toBe(true);
+    expect(ok("plan_summary", { buttonLabel: "Start" })).toBe(true);
+    for (const id of ["recording", "auth_gate", "results", "paywall"] as const) {
+      expect(ok(id, {})).toBe(true);
+      expect(ok(id, { heading: "Changed" })).toBe(false);
+    }
+  });
+});
+
+describe("exits", () => {
+  it("a single choice has one exit per option when it routes, else next", () => {
+    expect(nodeExits(node({ template: "single_choice", content: single }))).toEqual(["next"]);
+    expect(
+      nodeExits(node({ template: "single_choice", content: { ...single, routeByAnswer: true } })),
+    ).toEqual(["investors", "interviews"]);
+  });
+
+  it("a multi choice has next, or one exit per rule plus else", () => {
+    expect(nodeExits(node({ template: "multi_choice", content: multi }))).toEqual(["next"]);
+    const routed = node({
+      template: "multi_choice",
+      content: { ...multi, route: { rules: [{ exit: "team", when: ["groups"] }] } },
+    });
+    expect(nodeExits(routed)).toEqual(["team", ELSE_EXIT]);
+  });
+
+  it("the paywall has none; every other screen has next", () => {
+    expect(nodeExits(node({ template: "paywall", content: {} }))).toEqual([]);
+    for (const template of ["recording", "mic_permission", "auth_gate", "results"]) {
+      expect(nodeExits(node({ template, content: {} }))).toEqual(["next"]);
+    }
+  });
+});
+
+describe("multiple choice routing", () => {
+  const routed = node({
+    template: "multi_choice",
+    content: {
+      ...multi,
+      route: {
+        rules: [
+          { exit: "team", when: ["groups", "one-on-one"] },
+          { exit: "phone", when: ["calls"] },
+        ],
+      },
+    },
+  });
+
+  it("takes the first rule that names one of the picks", () => {
+    expect(exitTaken(routed, { kinds: ["calls"] })).toBe("phone");
+    expect(exitTaken(routed, { kinds: ["calls", "one-on-one"] })).toBe("team");
+  });
+
+  it("takes else when no rule matches, and no exit before an answer", () => {
+    const other = node({
+      template: "multi_choice",
+      content: { ...multi, route: { rules: [{ exit: "team", when: ["groups"] }] } },
+    });
+    expect(exitTaken(other, { kinds: ["calls"] })).toBe(ELSE_EXIT);
+    expect(exitTaken(other, {})).toBeUndefined();
+    // A skipped screen (showIf false) leaves by else: no pick matched anything.
+    expect(skippedExit(other)).toBe(ELSE_EXIT);
+  });
+
+  it("pick, then Continue always leaves by next", () => {
+    const plain = node({ template: "multi_choice", content: multi });
+    expect(exitTaken(plain, { kinds: ["calls"] })).toBe("next");
+  });
+
+  it("a routing single choice leaves by the picked option's id", () => {
+    const pick = node({
+      template: "single_choice",
+      content: {
+        ...single,
+        routeByAnswer: true,
+        options: [{ id: "vc", value: "investors", label: "Investors" }, option("interviews")],
+      },
+    });
+    expect(exitTaken(pick, { pain: "investors" })).toBe("vc");
+    expect(exitTaken(pick, { pain: "golf" })).toBeUndefined();
+  });
+});
+
+describe("content variants", () => {
+  const statement = node({
+    template: "statement",
+    content: { heading: "Practice helps", body: "A little each day.", mascot: "happy" },
+    variants: [
+      {
+        id: "pitchers",
+        when: { answer: "goal", op: "equals", value: "pitching" },
+        content: { heading: "Pitches are rehearsed", mascot: "thinking" },
+      },
+      {
+        id: "everyone-else",
+        when: { answer: "goal", op: "answered" },
+        content: { body: "Every day." },
+      },
+    ],
+  });
+  const goal = (value: string | undefined) => (rule: unknown) =>
+    JSON.stringify(rule).includes('"equals"') ? value === "pitching" : value !== undefined;
+
+  it("merges the first matching variant over the base content", () => {
+    expect(nodeContent(statement, goal("pitching"))).toEqual({
+      content: { heading: "Pitches are rehearsed", body: "A little each day.", mascot: "thinking" },
+      variantId: "pitchers",
+    });
+    expect(nodeContent(statement, goal("meetings"))).toEqual({
+      content: { heading: "Practice helps", body: "Every day.", mascot: "happy" },
+      variantId: "everyone-else",
+    });
+  });
+
+  it("shows the base content when no variant matches", () => {
+    expect(nodeContent(statement, goal(undefined))).toEqual({
+      content: { heading: "Practice helps", body: "A little each day.", mascot: "happy" },
+      variantId: undefined,
+    });
+  });
+
+  it("may change text, mascot and image only, never options, questions or routing", () => {
+    const withVariant = (template: string, content: object, change: object) =>
+      FunnelNodeSchema.safeParse({
+        template,
+        content,
+        variants: [{ id: "v", when: { answer: "goal", op: "answered" }, content: change }],
+      }).success;
+    expect(withVariant("single_choice", single, { heading: "Other", mascot: "idle" })).toBe(true);
+    expect(withVariant("single_choice", single, { options: [option("x")] })).toBe(false);
+    expect(withVariant("single_choice", single, { question: question("other") })).toBe(false);
+    expect(withVariant("single_choice", single, { routeByAnswer: true })).toBe(false);
+    expect(withVariant("multi_choice", multi, { route: { rules: [] } })).toBe(false);
+    expect(withVariant("statement", { heading: "a", body: "b" }, { personalizer: "x" })).toBe(
+      false,
+    );
+    // A variant that changes nothing is a mistake, and system screens have little to change.
+    expect(withVariant("single_choice", single, {})).toBe(false);
+    expect(withVariant("recording", {}, { heading: "Hi" })).toBe(false);
+  });
+});

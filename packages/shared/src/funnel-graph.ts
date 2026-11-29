@@ -7,7 +7,6 @@ import {
   type FunnelSessionAnswers,
 } from "./funnel.js";
 import {
-  FunnelAnswerKeySchema,
   FunnelDefinitionSchema,
   FunnelRuleSchema,
   FunnelStepIdSchema,
@@ -22,15 +21,24 @@ import {
   type FunnelAnswerKey,
   type FunnelDraftDefinition,
   type FunnelStepDef,
-  type FunnelStepType,
 } from "./funnel-definition.js";
 import { NEEDS_BEFORE, TYPE_NAMES } from "./funnel-screens.js";
+import {
+  FunnelNodeSchema,
+  FunnelQuestionSchema,
+  NEXT_EXIT,
+  nodeExits,
+  type FunnelNodeDef,
+  type FunnelQuestionDef,
+  type FunnelTemplateOption,
+} from "./funnel-templates.js";
 
 /**
  * Funnel definition v2 (funnel builder phase 2, SPEC §15.3): the funnel is a graph, not a list.
  * Nodes are screens keyed by id (the id is also the URL segment); edges say where each exit of a
- * screen leads. Screens keep the v1 step fields, except that a question names its own key
- * (`question.key`) and, optionally, which app field the answer fills (`question.savesTo`).
+ * screen leads. Each screen is a template filled with content (funnel-templates.ts); a question
+ * names its own key (`question.key`) and, optionally, which app field the answer fills
+ * (`question.savesTo`).
  *
  * v1 lists are still stored and edited (the list editor saves v1 until the graph editor exists);
  * everything that runs a funnel converts with `toV2` first.
@@ -64,93 +72,54 @@ const KIND_NAME: Record<AnswerKind, string> = {
   number: "slider",
 };
 
+// ---------- Phase-2 nodes ----------
+
 /**
- * Connects a question to the app: its answer is copied into this app field on sign-up. `map`
- * turns the screen's option values into the field's values; an option it leaves out stays funnel
- * data. Without `map`, the option values are already the field's values.
+ * The node shape of phase 2, before templates: the v1 step fields keyed by `type`. Nothing stores
+ * it (admins save v1 lists), but a web build can still be served one by an API not yet deployed,
+ * or from a cached response, so reading a v2 graph upgrades such nodes (`upgradeLegacyGraph`).
+ * Remove once every deployed API sends template nodes (SPEC §12).
  */
-const SavesToSchema = z.strictObject({
-  field: FunnelAnswerKeySchema,
-  map: z.record(z.string().min(1).max(64), z.string().min(1).max(64)).optional(),
-});
-
-const QuestionSchema = z.strictObject({
-  key: FunnelQuestionKeySchema,
-  savesTo: SavesToSchema.optional(),
-});
-export type FunnelQuestionDef = z.infer<typeof QuestionSchema>;
-
-// ---------- Nodes ----------
-
 const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-
-/** Every node: an optional `showIf` (skipped when false) and a canvas position (layout only). */
-const nodeBase = { showIf: FunnelRuleSchema.optional(), position: PositionSchema.optional() };
-
-const SingleChoiceNodeSchema = SingleChoiceStepSchema.omit({ id: true, answerKey: true }).extend({
-  ...nodeBase,
-  question: QuestionSchema,
-  /** One exit per option (its value) instead of a single "next". */
-  routeByAnswer: z.boolean().optional(),
-});
-
-const MultiChoiceNodeSchema = MultiChoiceStepSchema.omit({ id: true, answerKey: true }).extend({
-  ...nodeBase,
-  question: QuestionSchema,
-});
-
-const SliderNodeSchema = SliderStepSchema.omit({ id: true, answerKey: true }).extend({
-  ...nodeBase,
-  question: QuestionSchema,
-});
-
-const LoaderNodeSchema = LoaderStepSchema.omit({ id: true, questions: true }).extend({
-  ...nodeBase,
-  /** Yes/no questions: their options are always "yes" and "no". */
-  questions: z
-    .array(
-      z.strictObject({
-        atPct: z.number().int().min(1).max(99),
-        question: QuestionSchema,
-        title: LoaderStepSchema.shape.title,
-      }),
-    )
-    .max(5),
-});
-
-const plainNode = <T extends string>(type: T) =>
-  z.strictObject({ ...nodeBase, type: z.literal(type) });
-
-export const FunnelNodeSchema = z.discriminatedUnion("type", [
-  SingleChoiceNodeSchema,
-  MultiChoiceNodeSchema,
-  SliderNodeSchema,
-  ReflectionStepSchema.omit({ id: true }).extend(nodeBase),
-  VideoLessonStepSchema.omit({ id: true }).extend(nodeBase),
-  plainNode("mic_permission"),
-  plainNode("recording"),
-  plainNode("auth_gate"),
-  plainNode("results"),
-  LoaderNodeSchema,
-  plainNode("plan_summary"),
-  plainNode("paywall"),
+const legacyBase = { showIf: FunnelRuleSchema.optional(), position: PositionSchema.optional() };
+const legacyPlain = <T extends string>(type: T) =>
+  z.strictObject({ ...legacyBase, type: z.literal(type) });
+const LegacyNodeSchema = z.discriminatedUnion("type", [
+  SingleChoiceStepSchema.omit({ id: true, answerKey: true }).extend({
+    ...legacyBase,
+    question: FunnelQuestionSchema,
+    routeByAnswer: z.boolean().optional(),
+  }),
+  MultiChoiceStepSchema.omit({ id: true, answerKey: true }).extend({
+    ...legacyBase,
+    question: FunnelQuestionSchema,
+  }),
+  SliderStepSchema.omit({ id: true, answerKey: true }).extend({
+    ...legacyBase,
+    question: FunnelQuestionSchema,
+  }),
+  ReflectionStepSchema.omit({ id: true }).extend(legacyBase),
+  VideoLessonStepSchema.omit({ id: true }).extend(legacyBase),
+  LoaderStepSchema.omit({ id: true, questions: true }).extend({
+    ...legacyBase,
+    questions: z
+      .array(
+        z.strictObject({
+          atPct: z.number().int().min(1).max(99),
+          question: FunnelQuestionSchema,
+          title: LoaderStepSchema.shape.title,
+        }),
+      )
+      .max(5),
+  }),
+  legacyPlain("mic_permission"),
+  legacyPlain("recording"),
+  legacyPlain("auth_gate"),
+  legacyPlain("results"),
+  legacyPlain("plan_summary"),
+  legacyPlain("paywall"),
 ]);
-export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
-
-/** The exit an answer can't choose: every screen but a routing choice and the paywall has it. */
-export const NEXT_EXIT = "next";
-
-/**
- * A screen's exits. A single choice that routes by answer has one per option value; the paywall
- * has none (nobody gets past it); every other screen has "next".
- */
-export function nodeExits(node: FunnelNodeDef): string[] {
-  if (node.type === "paywall") return [];
-  if (node.type === "single_choice" && node.routeByAnswer && Array.isArray(node.options)) {
-    return node.options.map((option) => option.value);
-  }
-  return [NEXT_EXIT];
-}
+type LegacyNodeDef = z.infer<typeof LegacyNodeSchema>;
 
 // ---------- Questions of a definition ----------
 
@@ -168,35 +137,44 @@ export interface FunnelQuestionInfo {
 }
 
 function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
-  const at = (...rest: (string | number)[]) => ["nodes", id, ...rest];
-  switch (node.type) {
-    case "single_choice":
+  const at = (...rest: (string | number)[]) => ["nodes", id, "content", ...rest];
+  const values = (options: readonly FunnelTemplateOption[]) => options.map((o) => o.value);
+  switch (node.template) {
+    case "single_choice": {
+      const { options, question } = node.content;
       return [
         {
           nodeId: id,
-          question: node.question,
+          question,
           kind: "single",
           // A provider (focusFromTopIssues) offers some of the focus values.
-          values: Array.isArray(node.options) ? node.options.map((o) => o.value) : FOCUS_VALUES,
+          values: Array.isArray(options) ? values(options) : FOCUS_VALUES,
           path: at("question"),
         },
       ];
+    }
     case "multi_choice":
       return [
         {
           nodeId: id,
-          question: node.question,
+          question: node.content.question,
           kind: "multi",
-          values: node.options.map((o) => o.value),
+          values: values(node.content.options),
           path: at("question"),
         },
       ];
     case "slider":
       return [
-        { nodeId: id, question: node.question, kind: "number", values: null, path: at("question") },
+        {
+          nodeId: id,
+          question: node.content.question,
+          kind: "number",
+          values: null,
+          path: at("question"),
+        },
       ];
     case "loader_with_questions":
-      return node.questions.map((q, i) => ({
+      return node.content.questions.map((q, i) => ({
         nodeId: id,
         question: q.question,
         kind: "single",
@@ -338,21 +316,12 @@ function checkSavesTo(info: FunnelQuestionInfo, issue: Issue): void {
   }
 }
 
-/** Rules inside one node: unique option values, and only static options can route. */
+/** Rules inside one node beyond its content (which its template checks): unique variant ids. */
 function checkNode(id: string, node: FunnelNodeDef, issue: Issue): void {
-  if (node.type !== "single_choice" && node.type !== "multi_choice") return;
-  if (!Array.isArray(node.options)) {
-    if (node.type === "single_choice" && node.routeByAnswer) {
-      issue(["nodes", id, "routeByAnswer"], "Options from a provider can't route by answer");
-    }
-    return;
-  }
   const seen = new Set<string>();
-  node.options.forEach((option, i) => {
-    if (seen.has(option.value)) {
-      issue(["nodes", id, "options", i, "value"], "Duplicate option value");
-    }
-    seen.add(option.value);
+  node.variants?.forEach((variant, i) => {
+    if (seen.has(variant.id)) issue(["nodes", id, "variants", i, "id"], "Duplicate variant id");
+    seen.add(variant.id);
   });
 }
 
@@ -362,7 +331,7 @@ const intersect = <T>(a: Set<T>, b: Set<T>) => new Set([...a].filter((x) => b.ha
  * The graph rules (SPEC §15.3): the start exists and reaches every screen; each exit has exactly
  * one edge (a screen with none connected ends the funnel, like a v1 list without a paywall); no
  * loops; and the v1 order rules hold on EVERY path: a screen's prerequisites (funnelFlowIssues)
- * and the app fields its `showIf` reads come before it on all paths into it.
+ * and the app fields its `showIf` and its variants' rules read come before it on all paths into it.
  */
 function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path, message });
@@ -434,7 +403,7 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   if (!node(start)) return;
 
   // What every path into a screen has passed (types, saved app fields), and what some path has.
-  type Seen = { types: Set<FunnelStepType>; fields: Set<FunnelAnswerKey>; anyFields: Set<string> };
+  type Seen = { types: Set<string>; fields: Set<FunnelAnswerKey>; anyFields: Set<string> };
   const before = new Map<string, Seen>([
     [start, { types: new Set(), fields: new Set(), anyFields: new Set() }],
   ]);
@@ -444,15 +413,22 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
     if (!seen || !n) continue; // not reachable from the start
     const at = ["nodes", id];
 
-    for (const { needs, why } of NEEDS_BEFORE[n.type] ?? []) {
+    // System templates carry the v1 step type names, so the v1 order rules apply as they are.
+    const needsBefore = Object.entries(NEEDS_BEFORE).find(([type]) => type === n.template)?.[1];
+    for (const { needs, why } of needsBefore ?? []) {
       if (!seen.types.has(needs)) {
         issue(at, `Needs the ${TYPE_NAMES[needs]} before it on every path: ${why}.`);
       }
     }
-    if (n.showIf) {
-      for (const key of new Set(ruleKeys(n.showIf))) {
+    // A rule only means what it says if its answers are known by the time the screen shows.
+    const rules = [
+      ...(n.showIf ? [{ rule: n.showIf, path: [...at, "showIf"] }] : []),
+      ...(n.variants ?? []).map((v, i) => ({ rule: v.when, path: [...at, "variants", i, "when"] })),
+    ];
+    for (const { rule, path } of rules) {
+      for (const key of new Set(ruleKeys(rule))) {
         if (!seen.fields.has(key)) {
-          issue([...at, "showIf"], `"${key}" isn't saved on every path before this screen`);
+          issue(path, `"${key}" isn't saved on every path before this screen`);
         }
       }
     }
@@ -466,7 +442,7 @@ function checkGraph(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
     }
 
     const after: Seen = {
-      types: new Set([...seen.types, n.type]),
+      types: new Set([...seen.types, n.template]),
       fields: new Set([...seen.fields, ...saved]),
       anyFields,
     };
@@ -505,10 +481,125 @@ export const FunnelDefinitionV2Schema = z
   .superRefine(checkGraph);
 export type FunnelDefinitionV2 = z.infer<typeof FunnelDefinitionV2Schema>;
 
+// ---------- Phase-2 nodes → template nodes ----------
+
+/** A static option list with ids: each option's id is its value, so phase-2 exits still match. */
+const withIds = (options: readonly { value: string; label: string }[]) =>
+  options.map(({ value, label }) => ({ id: value, value, label }));
+
+/** A phase-2 (typed) node as the template node that renders the same screen. */
+function fromLegacyNode(node: LegacyNodeDef): FunnelNodeDef {
+  const rest = {
+    ...(node.showIf ? { showIf: node.showIf } : {}),
+    ...(node.position ? { position: node.position } : {}),
+  };
+  const subtitle = (text: string | undefined) => (text === undefined ? {} : { subtitle: text });
+  switch (node.type) {
+    case "single_choice":
+      return {
+        template: "single_choice",
+        content: {
+          heading: node.title,
+          ...subtitle(node.subtitle),
+          question: node.question,
+          options: Array.isArray(node.options) ? withIds(node.options) : node.options,
+          ...(node.routeByAnswer === undefined ? {} : { routeByAnswer: node.routeByAnswer }),
+        },
+        ...rest,
+      };
+    case "multi_choice":
+      return {
+        template: "multi_choice",
+        content: {
+          heading: node.title,
+          ...subtitle(node.subtitle),
+          question: node.question,
+          options: withIds(node.options),
+        },
+        ...rest,
+      };
+    case "slider":
+      return {
+        template: "slider",
+        content: {
+          heading: node.title,
+          lowLabel: node.lowLabel,
+          highLabel: node.highLabel,
+          question: node.question,
+        },
+        ...rest,
+      };
+    case "reflection":
+      // The reflection screen always showed the happy mascot.
+      return {
+        template: "statement",
+        content:
+          "personalizer" in node.content
+            ? { personalizer: node.content.personalizer, mascot: "happy" }
+            : { heading: node.content.title, body: node.content.body, mascot: "happy" },
+        ...rest,
+      };
+    case "video_lesson":
+      return {
+        template: "video",
+        content: {
+          heading: node.title,
+          takeaways: node.takeaways,
+          unlockAfterSec: node.unlockAfterSec,
+        },
+        ...rest,
+      };
+    case "loader_with_questions":
+      return {
+        template: "loader_with_questions",
+        content: {
+          heading: node.title,
+          checklist: node.checklist,
+          durationMs: node.durationMs,
+          questions: node.questions.map(({ atPct, question, title }) => ({
+            atPct,
+            question,
+            heading: title,
+          })),
+        },
+        ...rest,
+      };
+    default:
+      // System screens: their built-in copy, nothing overridden.
+      return { template: node.type, content: {}, ...rest };
+  }
+}
+
+/**
+ * Raw v2 JSON with any phase-2 node replaced by its template node; anything else is returned as
+ * it is, for the schema to judge.
+ */
+export function upgradeLegacyGraph(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null || !("nodes" in raw)) return raw;
+  const { nodes } = raw;
+  if (typeof nodes !== "object" || nodes === null || Array.isArray(nodes)) return raw;
+  const upgraded = Object.fromEntries(
+    Object.entries(nodes).map(([id, node]) => {
+      const legacy = LegacyNodeSchema.safeParse(node);
+      return [id, legacy.success ? fromLegacyNode(legacy.data) : node];
+    }),
+  );
+  return { ...raw, nodes: upgraded };
+}
+
+/**
+ * A v2 graph as it may be read (a stored row, an API response): phase-2 nodes are upgraded to
+ * template nodes first. Not for what the API sends: a preprocess can't be encoded.
+ */
+export const ReadableFunnelDefinitionV2Schema = z.preprocess(
+  upgradeLegacyGraph,
+  FunnelDefinitionV2Schema,
+);
+
 /** What `Funnel.definition` and `FunnelVersion.definition` may hold: a v1 list or a v2 graph. */
 export const StoredFunnelDefinitionSchema = z.union([
   FunnelDefinitionSchema,
-  FunnelDefinitionV2Schema,
+  ReadableFunnelDefinitionV2Schema,
 ]);
 export type StoredFunnelDefinition = z.infer<typeof StoredFunnelDefinitionSchema>;
 
@@ -517,8 +608,8 @@ export type StoredFunnelDefinition = z.infer<typeof StoredFunnelDefinitionSchema
 /** A v1 answer key becomes a question of the same key that saves to the app field of that name. */
 const appQuestion = (key: FunnelAnswerKey): FunnelQuestionDef => ({ key, savesTo: { field: key } });
 
-/** One v1 step as a v2 node (the id becomes the node's key). */
-export function stepToNode(step: FunnelStepDef): FunnelNodeDef {
+/** A v1 step as the phase-2 node it was. */
+function stepToLegacy(step: FunnelStepDef): LegacyNodeDef {
   switch (step.type) {
     case "single_choice": {
       const { id: _id, answerKey, ...rest } = step;
@@ -547,6 +638,14 @@ export function stepToNode(step: FunnelStepDef): FunnelNodeDef {
       return rest;
     }
   }
+}
+
+/**
+ * One v1 step as a v2 node (the id becomes the node's key): its template, filled with the step's
+ * copy, so it renders exactly as the step did.
+ */
+export function stepToNode(step: FunnelStepDef): FunnelNodeDef {
+  return fromLegacyNode(stepToLegacy(step));
 }
 
 /**

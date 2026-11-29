@@ -8,6 +8,7 @@ import { LessonVideo } from "../lesson-video";
 import { OPTIONS_PROVIDERS, PERSONALIZERS, renderText } from "../personalize";
 import { useFunnelStore } from "../store";
 import { Card, ContinueButton, OptionButton, StepHeading, Tick } from "../ui";
+import { ScreenArt } from "./art";
 import type { StepProps } from "./props";
 import { Icon } from "@/components/icons";
 
@@ -21,16 +22,18 @@ function vibrate() {
 }
 
 /** One answer; tapping it saves and moves on immediately (no Continue needed). */
-export function SingleChoiceStep({ step, ctx, onNext }: StepProps<"single_choice">) {
-  const options = Array.isArray(step.options)
-    ? step.options
-    : OPTIONS_PROVIDERS[step.options.provider](ctx);
-  const current = ctx.questionAnswers[step.question.key];
+export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"single_choice">) {
+  const { question } = content;
+  const options = Array.isArray(content.options)
+    ? content.options
+    : OPTIONS_PROVIDERS[content.options.provider](ctx);
+  const current = ctx.questionAnswers[question.key];
   return (
     <div className="flex flex-col gap-6">
+      <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading
-        title={renderText(step.title, ctx.answers)}
-        subtitle={step.subtitle && renderText(step.subtitle, ctx.answers)}
+        title={renderText(content.heading, ctx.answers)}
+        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
       />
       <div className="flex flex-col gap-3">
         {options.map((option, i) => (
@@ -42,7 +45,7 @@ export function SingleChoiceStep({ step, ctx, onNext }: StepProps<"single_choice
             onClick={() => {
               vibrate();
               track("funnel_answer", { step: step.id, value: option.value });
-              onNext({ [step.question.key]: option.value });
+              onNext({ [question.key]: option.value });
             }}
           />
         ))}
@@ -51,21 +54,24 @@ export function SingleChoiceStep({ step, ctx, onNext }: StepProps<"single_choice
   );
 }
 
-export function MultiChoiceStep({ step, ctx, onNext }: StepProps<"multi_choice">) {
+/** Several answers, then Continue. Where it goes next can depend on the pick (`route`). */
+export function MultiChoiceStep({ step, content, ctx, onNext }: StepProps<"multi_choice">) {
+  const { question } = content;
   const [picked, setPicked] = useState<string[]>(() => {
-    const own = ctx.questionAnswers[step.question.key];
+    const own = ctx.questionAnswers[question.key];
     return Array.isArray(own) ? own : [];
   });
   const toggle = (value: string) =>
     setPicked((p) => (p.includes(value) ? p.filter((v) => v !== value) : [...p, value]));
   return (
     <div className="flex flex-1 flex-col gap-6">
+      <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading
-        title={renderText(step.title, ctx.answers)}
-        subtitle={step.subtitle && renderText(step.subtitle, ctx.answers)}
+        title={renderText(content.heading, ctx.answers)}
+        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
       />
       <div className="flex flex-col gap-3">
-        {step.options.map((option, i) => (
+        {content.options.map((option, i) => (
           <OptionButton
             key={option.value}
             index={i}
@@ -83,22 +89,26 @@ export function MultiChoiceStep({ step, ctx, onNext }: StepProps<"multi_choice">
         disabled={picked.length === 0}
         onClick={() => {
           track("funnel_answer", { step: step.id, value: picked });
-          onNext({ [step.question.key]: picked });
+          onNext({ [question.key]: picked });
         }}
-      />
+      >
+        {content.buttonLabel ?? "Continue"}
+      </ContinueButton>
     </div>
   );
 }
 
 /** 1–5 rating with a native range input (keyboard + screen-reader friendly). */
-export function SliderStep({ step, ctx, onNext }: StepProps<"slider">) {
+export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) {
+  const { question } = content;
   const [value, setValue] = useState(() => {
-    const own = ctx.questionAnswers[step.question.key];
+    const own = ctx.questionAnswers[question.key];
     return typeof own === "number" ? own : 3;
   });
-  const title = renderText(step.title, ctx.answers);
+  const title = renderText(content.heading, ctx.answers);
   return (
     <div className="flex flex-1 flex-col gap-8">
+      <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading title={title} />
       <Card className="flex flex-col gap-4 py-7">
         <p
@@ -121,35 +131,35 @@ export function SliderStep({ step, ctx, onNext }: StepProps<"slider">) {
           style={{ "--range-fill": `${((value - 1) / 4) * 100}%` } as CSSProperties}
         />
         <div className="flex justify-between text-sm font-semibold text-muted">
-          <span>{renderText(step.lowLabel, ctx.answers)}</span>
-          <span>{renderText(step.highLabel, ctx.answers)}</span>
+          <span>{renderText(content.lowLabel, ctx.answers)}</span>
+          <span>{renderText(content.highLabel, ctx.answers)}</span>
         </div>
       </Card>
       <ContinueButton
         onClick={() => {
           track("funnel_answer", { step: step.id, value });
-          onNext({ [step.question.key]: value });
+          onNext({ [question.key]: value });
         }}
-      />
+      >
+        {content.buttonLabel ?? "Continue"}
+      </ContinueButton>
     </div>
   );
 }
 
-/** A calm screen between questions that reacts to an earlier answer. */
-export function ReflectionStep({ step, ctx, onNext }: StepProps<"reflection">) {
+/**
+ * A calm screen between questions. A personalizer writes the copy from an earlier answer; a
+ * heading or body in the content (or a variant) is used instead where given.
+ */
+export function StatementStep({ step, content, ctx, onNext }: StepProps<"statement">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
-  const { content } = step;
-  const { title, body } =
-    "personalizer" in content
-      ? PERSONALIZERS[content.personalizer](ctx)
-      : {
-          title: renderText(content.title, ctx.answers),
-          body: renderText(content.body, ctx.answers),
-        };
+  const personalized = content.personalizer ? PERSONALIZERS[content.personalizer](ctx) : undefined;
+  const title = content.heading ? renderText(content.heading, ctx.answers) : personalized?.title;
+  const body = content.body ? renderText(content.body, ctx.answers) : personalized?.body;
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-1 flex-col justify-center gap-4 py-8">
-        <Mascot mood="happy" size={112} className="-ml-2" />
+        <ScreenArt mascot={content.mascot} image={content.image} mascotSize={112} />
         <h1 className="font-display text-[30px] leading-[1.1] font-semibold text-balance">
           {title}
         </h1>
@@ -160,18 +170,21 @@ export function ReflectionStep({ step, ctx, onNext }: StepProps<"reflection">) {
           markCompleted(step.id);
           onNext();
         }}
-      />
+      >
+        {content.buttonLabel ?? "Continue"}
+      </ContinueButton>
     </div>
   );
 }
 
 /** Mini-lesson: Continue unlocks after `unlockAfterSec` or when the video ends. */
-export function VideoLessonStep({ step, ctx, onNext }: StepProps<"video_lesson">) {
+export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const alreadyDone = useFunnelStore((s) => s.completed.includes(step.id));
   const [unlocked, setUnlocked] = useState(alreadyDone);
-  const [secondsLeft, setSecondsLeft] = useState(step.unlockAfterSec);
+  const [secondsLeft, setSecondsLeft] = useState(content.unlockAfterSec);
   const videoUrl = publicEnv.NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL;
+  const label = content.buttonLabel ?? "Continue";
 
   useEffect(() => {
     if (unlocked) return;
@@ -189,7 +202,7 @@ export function VideoLessonStep({ step, ctx, onNext }: StepProps<"video_lesson">
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <StepHeading title={renderText(step.title, ctx.answers)} />
+      <StepHeading title={renderText(content.heading, ctx.answers)} />
       {videoUrl ? (
         <LessonVideo src={videoUrl} onEnded={() => setUnlocked(true)} />
       ) : (
@@ -199,7 +212,7 @@ export function VideoLessonStep({ step, ctx, onNext }: StepProps<"video_lesson">
         </div>
       )}
       <ul className="flex flex-col gap-3">
-        {step.takeaways.map((t) => (
+        {content.takeaways.map((t) => (
           <li key={t} className="flex gap-3 text-ink/90">
             <Tick />
             {renderText(t, ctx.answers)}
@@ -213,7 +226,7 @@ export function VideoLessonStep({ step, ctx, onNext }: StepProps<"video_lesson">
           onNext();
         }}
       >
-        {unlocked ? "Continue" : `Continue in ${secondsLeft}s`}
+        {unlocked ? label : `${label} in ${secondsLeft}s`}
       </ContinueButton>
     </div>
   );
@@ -234,7 +247,7 @@ function micHelp(): string {
 }
 
 /** Explains why we need the mic, then asks the browser. The stream is closed right away. */
-export function MicPermissionStep({ step, onNext }: StepProps<"mic_permission">) {
+export function MicPermissionStep({ step, content, ctx, onNext }: StepProps<"mic_permission">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const [state, setState] = useState<MicState>("idle");
   const done = useRef(false);
@@ -266,8 +279,16 @@ export function MicPermissionStep({ step, onNext }: StepProps<"mic_permission">)
     <div className="flex flex-1 flex-col gap-6">
       <Mascot mood="listening" size={104} className="-ml-2" />
       <StepHeading
-        title="Next: a 45-second speaking check"
-        subtitle="You’ll read a short paragraph out loud. We need your microphone to record it."
+        title={
+          content.heading
+            ? renderText(content.heading, ctx.answers)
+            : "Next: a 45-second speaking check"
+        }
+        subtitle={
+          content.subtitle
+            ? renderText(content.subtitle, ctx.answers)
+            : "You’ll read a short paragraph out loud. We need your microphone to record it."
+        }
       />
       <Card className="flex flex-col gap-1.5 bg-lav text-on-pastel">
         <p className="flex items-center gap-2 font-bold">
@@ -293,7 +314,7 @@ export function MicPermissionStep({ step, onNext }: StepProps<"mic_permission">)
         {state === "asking"
           ? "Waiting for permission…"
           : state === "idle"
-            ? "Allow microphone"
+            ? (content.buttonLabel ?? "Allow microphone")
             : "Try again"}
       </ContinueButton>
     </div>

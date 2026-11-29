@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FUNNEL_DEFINITION } from "./funnel-default.js";
 import { FunnelDefinitionSchema } from "./funnel-definition.js";
+import { FUNNEL_OPTIONS } from "./funnel.js";
 import {
   FUNNEL_MAX_NODES,
   FunnelDefinitionV2Schema,
-  nodeExits,
+  ReadableFunnelDefinitionV2Schema,
   sessionAnswersSchema,
   StoredFunnelDefinitionSchema,
   toAppAnswers,
   toV2,
   type FunnelDefinitionV2,
-  type FunnelNodeDef,
 } from "./funnel-graph.js";
+import { nodeExits, type FunnelNodeDef } from "./funnel-templates.js";
 
 /** The node ids met walking the "next" (or first) exit from `start` to the end. */
 function chain(def: FunnelDefinitionV2): string[] {
@@ -26,12 +27,18 @@ function chain(def: FunnelDefinitionV2): string[] {
 
 const q = (key: string) => ({ key });
 const choice = (key: string, values: string[], extra: object = {}): FunnelNodeDef => ({
-  type: "single_choice",
-  question: q(key),
-  title: "Pick one",
-  options: values.map((value) => ({ value, label: value })),
-  ...extra,
+  template: "single_choice",
+  content: {
+    question: q(key),
+    heading: "Pick one",
+    options: values.map((value) => ({ id: value, value, label: value })),
+    ...extra,
+  },
 });
+const screen = (template: "recording" | "auth_gate" | "paywall" | "mic_permission") =>
+  ({ template, content: {} }) as const;
+const statementNode = () =>
+  ({ template: "statement", content: { heading: "Pitches", body: "Out loud." } }) as const;
 
 /**
  * A small branching funnel: `pain` routes by answer to two different middles, which meet again
@@ -45,11 +52,11 @@ const branching = (): FunnelDefinitionV2 => ({
       routeByAnswer: true,
       question: { key: "pain", savesTo: { field: "goal", map: { investors: "pitching" } } },
     }),
-    pitch: { type: "reflection", content: { title: "Pitches", body: "Practice out loud." } },
+    pitch: statementNode(),
     interview: choice("interview-type", ["phone", "panel"]),
-    exercise: { type: "recording" },
-    auth: { type: "auth_gate" },
-    paywall: { type: "paywall" },
+    exercise: screen("recording"),
+    auth: screen("auth_gate"),
+    paywall: screen("paywall"),
   },
   edges: [
     { from: "pain", exit: "investors", to: "pitch" },
@@ -77,18 +84,40 @@ describe("toV2", () => {
     expect(v2.edges.every((edge) => edge.exit === "next")).toBe(true);
   });
 
-  it("keeps each screen's content, and each question saves to the app field of the same name", () => {
-    expect(v2.nodes.goal).toMatchObject({
-      type: "single_choice",
-      title: "What do you most want to improve?",
-      question: { key: "goal", savesTo: { field: "goal" } },
+  it("fills each screen's template with its copy; each question saves to the same app field", () => {
+    expect(v2.nodes.goal).toEqual({
+      template: "single_choice",
+      content: {
+        heading: "What do you most want to improve?",
+        question: { key: "goal", savesTo: { field: "goal" } },
+        options: FUNNEL_OPTIONS.goal.map((o) => ({ id: o.value, value: o.value, label: o.label })),
+      },
     });
+    expect(v2.nodes.situations?.content).toMatchObject({ subtitle: "Choose all that apply." });
+    expect(v2.nodes["reflection-1"]).toEqual({
+      template: "statement",
+      content: { personalizer: "goalReflection", mascot: "happy" },
+    });
+    expect(v2.nodes["mini-lesson"]).toMatchObject({
+      template: "video",
+      content: { heading: "How we’ll measure your speaking", unlockAfterSec: 10 },
+    });
+    expect(v2.nodes.focus?.content).toMatchObject({ options: { provider: "focusFromTopIssues" } });
     expect(v2.nodes["plan-loader"]).toMatchObject({
-      questions: [
-        { atPct: 30, question: { key: "practice-now", savesTo: { field: "practice-now" } } },
-        { atPct: 65, question: { key: "reminders", savesTo: { field: "reminders" } } },
-      ],
+      content: {
+        heading: "Building your personal plan",
+        questions: [
+          {
+            atPct: 30,
+            heading: "Do you practice speaking out loud now?",
+            question: { key: "practice-now", savesTo: { field: "practice-now" } },
+          },
+          { atPct: 65, question: { key: "reminders", savesTo: { field: "reminders" } } },
+        ],
+      },
     });
+    expect(v2.nodes.mic).toEqual({ template: "mic_permission", content: {} });
+    expect(v2.nodes.paywall).toEqual({ template: "paywall", content: {} });
   });
 
   it("keeps showIf rules", () => {
@@ -123,14 +152,55 @@ describe("toV2", () => {
     expect(StoredFunnelDefinitionSchema.safeParse(DEFAULT_FUNNEL_DEFINITION).success).toBe(true);
     expect(StoredFunnelDefinitionSchema.safeParse(branching()).success).toBe(true);
   });
+
+  it("reads a phase-2 graph (typed nodes) as the same screens in template nodes", () => {
+    const phase2 = {
+      version: 2,
+      start: "pain",
+      nodes: {
+        pain: {
+          type: "single_choice",
+          title: "Pick one",
+          options: [
+            { value: "investors", label: "Investors" },
+            { value: "interviews", label: "Interviews" },
+          ],
+          question: { key: "pain", savesTo: { field: "goal", map: { investors: "pitching" } } },
+          routeByAnswer: true,
+        },
+        pitch: { type: "reflection", content: { title: "Pitches", body: "Out loud." } },
+        interview: { type: "mic_permission", showIf: { answer: "goal", op: "notAnswered" } },
+      },
+      edges: [
+        { from: "pain", exit: "investors", to: "pitch" },
+        { from: "pain", exit: "interviews", to: "interview" },
+      ],
+    };
+    expect(FunnelDefinitionV2Schema.safeParse(phase2).success).toBe(false);
+    const read = ReadableFunnelDefinitionV2Schema.parse(phase2);
+    expect(read.nodes.pain).toMatchObject({
+      template: "single_choice",
+      content: { heading: "Pick one", routeByAnswer: true },
+    });
+    expect(read.nodes.pitch).toEqual({
+      template: "statement",
+      content: { heading: "Pitches", body: "Out loud.", mascot: "happy" },
+    });
+    expect(read.nodes.interview).toEqual({
+      template: "mic_permission",
+      content: {},
+      showIf: { answer: "goal", op: "notAnswered" },
+    });
+    expect(StoredFunnelDefinitionSchema.safeParse(phase2).success).toBe(true);
+  });
 });
 
 describe("nodeExits", () => {
   it("routes a single choice by option only when asked to; the paywall has none", () => {
     expect(nodeExits(choice("a", ["x", "y"]))).toEqual(["next"]);
     expect(nodeExits(choice("a", ["x", "y"], { routeByAnswer: true }))).toEqual(["x", "y"]);
-    expect(nodeExits({ type: "paywall" })).toEqual([]);
-    expect(nodeExits({ type: "recording" })).toEqual(["next"]);
+    expect(nodeExits(screen("paywall"))).toEqual([]);
+    expect(nodeExits(screen("recording"))).toEqual(["next"]);
   });
 });
 
@@ -145,7 +215,7 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
 
   it("needs every node reachable from the start", () => {
     const def = branching();
-    def.nodes.orphan = { type: "mic_permission" };
+    def.nodes.orphan = screen("mic_permission");
     def.edges.push({ from: "orphan", exit: "next", to: "exercise" });
     expect(issues(def)).toContain("Can't be reached from the start");
   });
@@ -192,14 +262,41 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
   it("only lets showIf read app fields saved on every path before the screen", () => {
     const def = branching();
     // `goal` is saved by `pain`, which every path passes: fine.
-    def.nodes.exercise = {
-      type: "recording",
-      showIf: { answer: "goal", op: "answered" },
-    };
+    def.nodes.exercise = { ...screen("recording"), showIf: { answer: "goal", op: "answered" } };
     expect(issues(def)).toEqual([]);
     // Nothing saves `language` anywhere.
-    def.nodes.auth = { type: "auth_gate", showIf: { answer: "language", op: "answered" } };
+    def.nodes.auth = { ...screen("auth_gate"), showIf: { answer: "language", op: "answered" } };
     expect(issues(def)).toContain('"language" isn\'t saved on every path before this screen');
+  });
+
+  it("holds content variants' rules to the same every-path rule, and their ids unique", () => {
+    const variant = (id: string, answer: "goal" | "language") => ({
+      id,
+      when: { answer, op: "answered" as const },
+      content: { heading: "Changed" },
+    });
+    const def = branching();
+    // `goal` is saved by `pain`, before `pitch` on every path into it.
+    def.nodes.pitch = { ...statementNode(), variants: [variant("by-goal", "goal")] };
+    expect(issues(def)).toEqual([]);
+
+    def.nodes.pitch = { ...statementNode(), variants: [variant("by-language", "language")] };
+    expect(issues(def)).toContain('"language" isn\'t saved on every path before this screen');
+
+    // A screen's own answer isn't known while it shows.
+    def.nodes.pitch = statementNode();
+    def.nodes.pain = {
+      ...branching().nodes.pain,
+      variants: [variant("self", "goal")],
+    } as FunnelNodeDef;
+    expect(issues(def)).toContain('"goal" isn\'t saved on every path before this screen');
+
+    const twice = branching();
+    twice.nodes.pitch = {
+      ...statementNode(),
+      variants: [variant("same", "goal"), variant("same", "goal")],
+    };
+    expect(issues(twice)).toContain("Duplicate variant id");
   });
 
   it("asks each question key once and saves each app field at most once per path", () => {
@@ -247,18 +344,20 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
   it("can't route by answer when the options come from a provider", () => {
     const def = branching();
     def.nodes.interview = {
-      type: "single_choice",
-      question: q("interview-type"),
-      title: "Pick",
-      options: { provider: "focusFromTopIssues" },
-      routeByAnswer: true,
+      template: "single_choice",
+      content: {
+        question: q("interview-type"),
+        heading: "Pick",
+        options: { provider: "focusFromTopIssues" },
+        routeByAnswer: true,
+      },
     };
     expect(issues(def)).toContain("Options from a provider can't route by answer");
   });
 
   it("limits the number of screens", () => {
     const nodes: Record<string, FunnelNodeDef> = {};
-    for (let i = 0; i <= FUNNEL_MAX_NODES; i++) nodes[`n${i}`] = { type: "mic_permission" };
+    for (let i = 0; i <= FUNNEL_MAX_NODES; i++) nodes[`n${i}`] = screen("mic_permission");
     const def = { version: 2, start: "n0", nodes, edges: [] };
     expect(issues(def)).toContain(`A funnel has at most ${FUNNEL_MAX_NODES} screens`);
   });

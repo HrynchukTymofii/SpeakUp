@@ -2,7 +2,6 @@
 import { AttemptResultSchema } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
-import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "../analytics";
 import { funnelApi } from "../api";
@@ -10,9 +9,8 @@ import { FUNNEL_DEFINITION, FUNNEL_STEPS } from "../config";
 import { FunnelPreviewScope } from "../funnel-context";
 import { PREVIEW_EXERCISE, PREVIEW_RESULT } from "../preview-samples";
 import { useFunnelStore } from "../store";
-import type { FunnelStep } from "../types";
-import type { StepProps } from "./props";
-import { STEP_COMPONENTS } from "./index";
+import type { StepType } from "../types";
+import { FunnelScreen } from "./index";
 
 /**
  * The funnel editor previews every screen. These are the screens that normally act as soon as
@@ -65,17 +63,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderPreview(type: FunnelStep["type"]) {
-  const step = FUNNEL_STEPS.find((s) => s.type === type);
-  if (!step) throw new Error(type);
-  const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<FunnelStep["type"]>>;
+function renderPreview(template: StepType) {
+  const step = FUNNEL_STEPS.find((s) => s.template === template);
+  if (!step) throw new Error(template);
   const onNext = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <FunnelPreviewScope slug="main" steps={FUNNEL_DEFINITION.steps}>
-        <Component
-          step={step as never}
+        <FunnelScreen
+          step={step}
           ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
           onNext={onNext}
         />

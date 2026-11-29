@@ -2,7 +2,7 @@
 
 import type { FunnelSessionAnswers } from "@speakup/shared";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { create } from "zustand";
 import { installHref } from "@/lib/pwa/install-href";
 import { setUserProperties, track } from "./analytics";
@@ -19,12 +19,11 @@ import {
   previousNode,
   progressOf,
   resolvePath,
+  screenContent,
   type EngineState,
 } from "./engine";
-import { STEP_COMPONENTS } from "./steps";
-import type { StepProps } from "./steps/props";
 import { useFunnelStore, type FunnelState } from "./store";
-import type { FunnelContext, FunnelStep } from "./types";
+import { FunnelScreen } from "./templates";
 
 const engineState = (s: FunnelState): EngineState => ({
   answers: s.answers,
@@ -94,8 +93,8 @@ function useAnswerSync(stepId: string) {
 
 /**
  * Renders one funnel node (`<basePath>/<nodeId>`): progress bar, back button, guarded navigation
- * and the slide transition. The graph comes from the FunnelProvider; each node type maps to a
- * component (`steps/index.tsx`). The visitor's path (store) is cut back or extended to the node
+ * and the slide transition. The graph comes from the FunnelProvider; each node is drawn by its
+ * template's renderer (`templates/index.tsx`). The visitor's path (store) is cut back or extended to the node
  * shown, so Back, the browser's back button and the guard all agree.
  */
 export function FunnelShell({ stepId }: { stepId: string }) {
@@ -129,10 +128,16 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   }, [pathKey]);
 
   const shown = step !== undefined;
+  // Which content variant the visitor sees, so conversion can be split by it.
+  const variantId = step ? screenContent(step, contextOf(graph, state)).variantId : undefined;
   useEffect(() => {
     if (!shown) return;
-    track("funnel_step_viewed", { step: stepId, index });
-  }, [stepId, index, shown]);
+    track("funnel_step_viewed", {
+      step: stepId,
+      index,
+      ...(variantId === undefined ? {} : { variant_id: variantId }),
+    });
+  }, [stepId, index, shown, variantId]);
 
   const goNext = useCallback(
     (patch?: FunnelSessionAnswers) => {
@@ -166,9 +171,9 @@ export function FunnelShell({ stepId }: { stepId: string }) {
 
   const ctx = contextOf(graph, state);
   const direction = slide === "forward" ? "funnel-forward" : "funnel-back";
-  const showProgress = PROGRESS_STEP_TYPES.has(step.type);
+  const showProgress = PROGRESS_STEP_TYPES.has(step.template);
   const canGoBack =
-    previous !== undefined && !NO_BACK_STEP_TYPES.has(step.type) && step.type !== "paywall";
+    previous !== undefined && !NO_BACK_STEP_TYPES.has(step.template) && step.template !== "paywall";
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -181,25 +186,10 @@ export function FunnelShell({ stepId }: { stepId: string }) {
       )}
       {/* key: a new step re-mounts → the CSS slide/fade animation plays again. */}
       <div key={step.id} className={`flex flex-1 flex-col ${direction}`}>
-        <StepView step={step} ctx={ctx} onNext={goNext} />
+        <FunnelScreen step={step} ctx={ctx} onNext={goNext} />
       </div>
     </div>
   );
-}
-
-function StepView({
-  step,
-  ctx,
-  onNext,
-}: {
-  step: FunnelStep;
-  ctx: FunnelContext;
-  onNext: (patch?: FunnelSessionAnswers) => void;
-}) {
-  // The map is typed per step type; TypeScript can't correlate `step.type` with the component
-  // through the union, so we widen once here (the map's own type guarantees the pairing).
-  const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<typeof step.type>>;
-  return <Component step={step as never} ctx={ctx} onNext={onNext} />;
 }
 
 /** `<basePath>` without a step: resume where the visitor left off. */

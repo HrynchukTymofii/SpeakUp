@@ -1,0 +1,60 @@
+"use client";
+
+import type { FunnelSessionAnswers } from "@speakup/shared";
+import type { ComponentType } from "react";
+import { screenContent } from "../engine";
+import type { FunnelContext, FunnelStep, StepType } from "../types";
+import { AuthStep } from "./auth-step";
+import { LoaderStep } from "./loader-step";
+import { PaywallStep, PlanStep } from "./plan-paywall-steps";
+import type { StepProps } from "./props";
+import {
+  MicPermissionStep,
+  MultiChoiceStep,
+  SingleChoiceStep,
+  SliderStep,
+  StatementStep,
+  VideoStep,
+} from "./question-steps";
+import { RecordingStep } from "./recording-step";
+import { ResultsStep } from "./results-step";
+
+/**
+ * Template → renderer (SPEC §15.3). The mapped type makes TypeScript check that every template
+ * in packages/shared (funnel-templates.ts) has a renderer, and that each renderer takes its own
+ * template's content. The renderers own the look: content only fills their slots.
+ */
+export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> } = {
+  single_choice: SingleChoiceStep,
+  multi_choice: MultiChoiceStep,
+  slider: SliderStep,
+  statement: StatementStep,
+  video: VideoStep,
+  mic_permission: MicPermissionStep,
+  recording: RecordingStep,
+  auth_gate: AuthStep,
+  results: ResultsStep,
+  loader_with_questions: LoaderStep,
+  plan_summary: PlanStep,
+  paywall: PaywallStep,
+};
+
+/**
+ * One funnel screen, as the runtime, the editor's preview and the test run all draw it: its
+ * template's renderer with the content this visitor sees (the first matching variant merged in).
+ */
+export function FunnelScreen({
+  step,
+  ctx,
+  onNext,
+}: {
+  step: FunnelStep;
+  ctx: FunnelContext;
+  onNext: (patch?: FunnelSessionAnswers) => void;
+}) {
+  const { content } = screenContent(step, ctx);
+  // The map is typed per template; TypeScript can't correlate `step.template` with its renderer
+  // through the union, so we widen once here (the map's own type guarantees the pairing).
+  const Renderer = TEMPLATE_RENDERERS[step.template] as ComponentType<StepProps<StepType>>;
+  return <Renderer step={step} content={content} ctx={ctx} onNext={onNext} />;
+}

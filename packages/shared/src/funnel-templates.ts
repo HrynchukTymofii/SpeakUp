@@ -1,0 +1,390 @@
+import { z } from "zod";
+import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
+import {
+  FunnelAnswerKeySchema,
+  FunnelOptionSchema,
+  FunnelRuleSchema,
+  OptionsProviderNameSchema,
+  PersonalizerNameSchema,
+  TemplateTextSchema,
+  type FunnelRule,
+} from "./funnel-definition.js";
+
+/**
+ * Screen templates (funnel builder phase 3, SPEC §15.3). A screen of a v2 funnel is
+ * `{ template, content, variants?, showIf?, position? }`: the template is code (its renderer in
+ * apps/web/funnel/templates), the content is data that fills the template's slots. Slots are only
+ * approved pieces — copy, a mascot mood, a site image, options, a button label — so a stored
+ * definition can never carry CSS or markup: the renderers apply the design system.
+ *
+ * Content templates (questions, statement, video, loader) are filled entirely by their content.
+ * System templates (mic, recording, sign-up, results, plan, paywall) keep their logic in code and
+ * expose at most the copy that is safe to change; without it they show their built-in copy.
+ */
+
+// ---------- Approved pieces ----------
+
+/** The mascot's moods (apps/web/components/mascot.tsx checks it matches its own type). */
+export const FunnelMascotMoodSchema = z.enum(["idle", "listening", "happy", "thinking"]);
+export type FunnelMascotMood = z.infer<typeof FunnelMascotMoodSchema>;
+
+/** Plain text on screen (labels, alt text): `{{` / `}}` would show as typed, so they're refused. */
+const PlainTextSchema = FunnelOptionSchema.shape.label;
+
+/**
+ * An image the web app ships (a path under its `public/`): only our own origin, only image
+ * files, no `..`. Uploaded assets (an asset id) come with the upload feature (SPEC §12).
+ */
+const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
+export const FunnelImageSchema = z.strictObject({
+  src: z.string().max(300).regex(IMAGE_PATH, "Use an image path on this site, like /funnel/x.png"),
+  /** Empty for a decorative image. */
+  alt: z
+    .string()
+    .max(200)
+    .refine((alt) => !alt.includes("{{") && !alt.includes("}}"), {
+      message: "Alt text is plain text: {{ and }} aren't allowed",
+    }),
+});
+export type FunnelImage = z.infer<typeof FunnelImageSchema>;
+
+const ButtonLabelSchema = PlainTextSchema.max(40);
+
+/**
+ * One answer option: `id` names it in the funnel (routing exits, route rules), `value` is the
+ * answer stored. They start equal; an id can stay put while the stored value is remapped.
+ */
+export const FunnelTemplateOptionSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  value: FunnelOptionSchema.shape.value,
+  label: PlainTextSchema,
+});
+export type FunnelTemplateOption = z.infer<typeof FunnelTemplateOptionSchema>;
+
+/**
+ * Connects a question to the app: its answer is copied into this app field on sign-up. `map`
+ * turns the screen's option values into the field's values; an option it leaves out stays funnel
+ * data. Without `map`, the option values are already the field's values.
+ */
+const SavesToSchema = z.strictObject({
+  field: FunnelAnswerKeySchema,
+  map: z.record(z.string().min(1).max(64), z.string().min(1).max(64)).optional(),
+});
+
+/** A question's own key, and optionally the app field its answer fills. */
+export const FunnelQuestionSchema = z.strictObject({
+  key: FunnelQuestionKeySchema,
+  savesTo: SavesToSchema.optional(),
+});
+export type FunnelQuestionDef = z.infer<typeof FunnelQuestionSchema>;
+
+// ---------- Exits ----------
+
+/** The exit an answer can't choose: every screen but a routing choice and the paywall has it. */
+export const NEXT_EXIT = "next";
+/** A multiple choice that routes by the pick leaves here when no rule matches. */
+export const ELSE_EXIT = "else";
+
+const ExitNameSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+
+// ---------- Content schemas ----------
+
+type Issue = (path: (string | number)[], message: string) => void;
+const issuesOf =
+  (ctx: z.RefinementCtx): Issue =>
+  (path, message) =>
+    ctx.addIssue({ code: "custom", path, message });
+
+/** Option ids and values are each unique, so an exit and an answer always mean one option. */
+function checkOptions(options: readonly FunnelTemplateOption[], issue: Issue): void {
+  const ids = new Set<string>();
+  const values = new Set<string>();
+  options.forEach((option, i) => {
+    if (ids.has(option.id)) issue(["options", i, "id"], "Duplicate option id");
+    if (values.has(option.value)) issue(["options", i, "value"], "Duplicate option value");
+    ids.add(option.id);
+    values.add(option.value);
+  });
+}
+
+const looks = {
+  mascot: FunnelMascotMoodSchema.optional(),
+  image: FunnelImageSchema.optional(),
+};
+const StaticOptionsSchema = z.array(FunnelTemplateOptionSchema).min(1).max(20);
+const TextListSchema = z.array(TemplateTextSchema).max(10);
+
+const singleChoiceSlots = {
+  heading: TemplateTextSchema,
+  subtitle: TemplateTextSchema.optional(),
+  ...looks,
+};
+const SingleChoiceContentSchema = z
+  .strictObject({
+    ...singleChoiceSlots,
+    question: FunnelQuestionSchema,
+    options: z.union([
+      StaticOptionsSchema,
+      z.strictObject({ provider: OptionsProviderNameSchema }),
+    ]),
+    /** One exit per option (its id) instead of a single "next". */
+    routeByAnswer: z.boolean().optional(),
+  })
+  .superRefine((content, ctx) => {
+    if (Array.isArray(content.options)) return checkOptions(content.options, issuesOf(ctx));
+    if (content.routeByAnswer) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["routeByAnswer"],
+        message: "Options from a provider can't route by answer",
+      });
+    }
+  });
+
+/** "Route by the pick": the first rule naming any picked option decides the exit. */
+const MultiRouteRuleSchema = z.strictObject({
+  exit: ExitNameSchema,
+  when: z.array(z.string().min(1).max(64)).min(1).max(20),
+});
+
+const multiChoiceSlots = {
+  heading: TemplateTextSchema,
+  subtitle: TemplateTextSchema.optional(),
+  ...looks,
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+const MultiChoiceContentSchema = z
+  .strictObject({
+    ...multiChoiceSlots,
+    question: FunnelQuestionSchema,
+    options: StaticOptionsSchema,
+    /** Without it: "pick, then Continue" (one "next" exit). */
+    route: z.strictObject({ rules: z.array(MultiRouteRuleSchema).min(1).max(20) }).optional(),
+  })
+  .superRefine((content, ctx) => {
+    const issue = issuesOf(ctx);
+    checkOptions(content.options, issue);
+    const ids = new Set(content.options.map((option) => option.id));
+    const exits = new Set<string>();
+    content.route?.rules.forEach((rule, i) => {
+      const at = ["route", "rules", i];
+      if (rule.exit === ELSE_EXIT || rule.exit === NEXT_EXIT) {
+        issue([...at, "exit"], `"${rule.exit}" is the exit for no matching rule`);
+      } else if (exits.has(rule.exit)) {
+        issue([...at, "exit"], `Exit "${rule.exit}" is used by another rule`);
+      }
+      exits.add(rule.exit);
+      rule.when.forEach((id, j) => {
+        if (!ids.has(id)) issue([...at, "when", j], `"${id}" is not an option of this screen`);
+      });
+    });
+  });
+
+const sliderSlots = {
+  heading: TemplateTextSchema,
+  lowLabel: TemplateTextSchema,
+  highLabel: TemplateTextSchema,
+  ...looks,
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+const SliderContentSchema = z.strictObject({ ...sliderSlots, question: FunnelQuestionSchema });
+
+const statementSlots = {
+  heading: TemplateTextSchema.optional(),
+  body: TemplateTextSchema.optional(),
+  ...looks,
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+/** A calm screen of copy. A personalizer writes the copy from the answers unless it's given. */
+const StatementContentSchema = z
+  .strictObject({ ...statementSlots, personalizer: PersonalizerNameSchema.optional() })
+  .refine(
+    (c) => c.personalizer !== undefined || (c.heading !== undefined && c.body !== undefined),
+    {
+      message: "A statement needs a heading and body, or a personalizer",
+    },
+  );
+
+const videoSlots = {
+  heading: TemplateTextSchema,
+  takeaways: TextListSchema,
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+const VideoContentSchema = z.strictObject({
+  ...videoSlots,
+  /** Continue unlocks after this many seconds (at most 10 min), or when the video ends. */
+  unlockAfterSec: z.number().int().positive().max(600),
+});
+
+const loaderSlots = { heading: TemplateTextSchema, checklist: TextListSchema };
+const LoaderContentSchema = z.strictObject({
+  ...loaderSlots,
+  /** Pacing only; a minute is already far longer than any loader should feel. */
+  durationMs: z.number().int().positive().max(60_000),
+  /** Pauses at `atPct` and asks a yes/no question: its options are always "yes" and "no". */
+  questions: z
+    .array(
+      z.strictObject({
+        atPct: z.number().int().min(1).max(99),
+        question: FunnelQuestionSchema,
+        heading: TemplateTextSchema,
+      }),
+    )
+    .max(5),
+});
+
+const micSlots = {
+  heading: TemplateTextSchema.optional(),
+  subtitle: TemplateTextSchema.optional(),
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+const planSlots = { buttonLabel: ButtonLabelSchema.optional() };
+
+// ---------- Registry ----------
+
+/**
+ * One template: what its content may hold, what a variant may change (its copy and look slots,
+ * never options, questions or routing), and the exits a screen with this content has.
+ */
+function template<S extends z.ZodRawShape, C extends z.ZodType>(
+  slots: S,
+  contentSchema: C,
+  exits: (content: z.output<C>) => string[],
+) {
+  const variantSchema = z
+    .strictObject(slots)
+    .partial()
+    .refine((change) => Object.keys(change).length > 0, "A variant changes at least one thing");
+  return { contentSchema, variantSchema, exits };
+}
+
+const next = () => [NEXT_EXIT];
+
+export const FUNNEL_TEMPLATES = {
+  single_choice: template(singleChoiceSlots, SingleChoiceContentSchema, (c) =>
+    c.routeByAnswer && Array.isArray(c.options) ? c.options.map((o) => o.id) : [NEXT_EXIT],
+  ),
+  multi_choice: template(multiChoiceSlots, MultiChoiceContentSchema, (c) =>
+    c.route ? [...c.route.rules.map((rule) => rule.exit), ELSE_EXIT] : [NEXT_EXIT],
+  ),
+  slider: template(sliderSlots, SliderContentSchema, next),
+  statement: template(statementSlots, StatementContentSchema, next),
+  video: template(videoSlots, VideoContentSchema, next),
+  loader_with_questions: template(loaderSlots, LoaderContentSchema, next),
+  mic_permission: template(micSlots, z.strictObject(micSlots), next),
+  recording: template({}, z.strictObject({}), next),
+  auth_gate: template({}, z.strictObject({}), next),
+  results: template({}, z.strictObject({}), next),
+  plan_summary: template(planSlots, z.strictObject(planSlots), next),
+  // Nobody gets past the paywall.
+  paywall: template({}, z.strictObject({}), () => []),
+};
+
+export type FunnelTemplateId = keyof typeof FUNNEL_TEMPLATES;
+export const FUNNEL_TEMPLATE_IDS = Object.keys(FUNNEL_TEMPLATES) as FunnelTemplateId[];
+export type FunnelTemplateContent<T extends FunnelTemplateId> = z.output<
+  (typeof FUNNEL_TEMPLATES)[T]["contentSchema"]
+>;
+
+// ---------- Nodes ----------
+
+const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
+const VariantIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+
+/**
+ * A screen of one template. `variants`: other copy for visitors whose earlier answers match
+ * `when`; the first that matches is merged over `content`. `showIf`: skipped when false.
+ * `position`: where the graph editor draws it (layout only).
+ */
+function templateNode<T extends FunnelTemplateId, C extends z.ZodType, V extends z.ZodType>(
+  id: T,
+  { contentSchema, variantSchema }: { contentSchema: C; variantSchema: V },
+) {
+  return z.strictObject({
+    template: z.literal(id),
+    content: contentSchema,
+    variants: z
+      .array(
+        z.strictObject({ id: VariantIdSchema, when: FunnelRuleSchema, content: variantSchema }),
+      )
+      .min(1)
+      .max(10)
+      .optional(),
+    showIf: FunnelRuleSchema.optional(),
+    position: PositionSchema.optional(),
+  });
+}
+
+export const FunnelNodeSchema = z.discriminatedUnion("template", [
+  templateNode("single_choice", FUNNEL_TEMPLATES.single_choice),
+  templateNode("multi_choice", FUNNEL_TEMPLATES.multi_choice),
+  templateNode("slider", FUNNEL_TEMPLATES.slider),
+  templateNode("statement", FUNNEL_TEMPLATES.statement),
+  templateNode("video", FUNNEL_TEMPLATES.video),
+  templateNode("loader_with_questions", FUNNEL_TEMPLATES.loader_with_questions),
+  templateNode("mic_permission", FUNNEL_TEMPLATES.mic_permission),
+  templateNode("recording", FUNNEL_TEMPLATES.recording),
+  templateNode("auth_gate", FUNNEL_TEMPLATES.auth_gate),
+  templateNode("results", FUNNEL_TEMPLATES.results),
+  templateNode("plan_summary", FUNNEL_TEMPLATES.plan_summary),
+  templateNode("paywall", FUNNEL_TEMPLATES.paywall),
+]);
+export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
+export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
+
+/** A screen's exits, from its template and content. */
+export function nodeExits(node: FunnelNodeDef): string[] {
+  // TypeScript can't pair `node.template` with `node.content` through the union; the registry's
+  // own type guarantees each template's `exits` reads its own content.
+  const exits = FUNNEL_TEMPLATES[node.template].exits as (content: unknown) => string[];
+  return exits(node.content);
+}
+
+/**
+ * The exit the visitor takes out of a screen, given their answers: the picked option's id on a
+ * single choice that routes, the first matching rule (or else) on a multiple choice that routes,
+ * else "next". Undefined when the answer it needs isn't there (or the screen has no exits).
+ */
+export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
+  if (node.template === "single_choice" && node.content.routeByAnswer) {
+    const { options, question } = node.content;
+    const answer = answers[question.key];
+    if (!Array.isArray(options)) return undefined;
+    return options.find((option) => option.value === answer)?.id;
+  }
+  if (node.template === "multi_choice" && node.content.route) {
+    const { options, question, route } = node.content;
+    const answer = answers[question.key];
+    if (!Array.isArray(answer) || answer.length === 0) return undefined;
+    const picked = new Set(
+      options.filter((option) => answer.includes(option.value)).map((option) => option.id),
+    );
+    return route.rules.find((rule) => rule.when.some((id) => picked.has(id)))?.exit ?? ELSE_EXIT;
+  }
+  return nodeExits(node).includes(NEXT_EXIT) ? NEXT_EXIT : undefined;
+}
+
+/**
+ * The exit a skipped screen (its `showIf` is false) is passed through: "else" for a multiple
+ * choice that routes (nothing was picked, so no rule matches), else its first exit.
+ */
+export function skippedExit(node: FunnelNodeDef): string | undefined {
+  if (node.template === "multi_choice" && node.content.route) return ELSE_EXIT;
+  return nodeExits(node)[0];
+}
+
+/**
+ * The content a visitor sees: the first variant whose rule matches (`matches`, the runtime's
+ * rule check) merged over the base content, with that variant's id for analytics. Variants only
+ * hold copy and look slots, so the merge never changes options, questions or exits.
+ */
+export function nodeContent<N extends FunnelNodeDef>(
+  node: N,
+  matches: (rule: FunnelRule) => boolean,
+): { content: N["content"]; variantId: string | undefined } {
+  const variants: readonly { id: string; when: FunnelRule; content: object }[] =
+    node.variants ?? [];
+  const variant = variants.find((v) => matches(v.when));
+  if (!variant) return { content: node.content, variantId: undefined };
+  return { content: { ...node.content, ...variant.content }, variantId: variant.id };
+}

@@ -2,14 +2,12 @@
 import { FUNNEL_OPTIONS } from "@speakup/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "../analytics";
 import { FUNNEL_STEPS } from "../config";
 import { useFunnelStore } from "../store";
 import type { FunnelContext, FunnelStep } from "../types";
-import type { StepProps } from "./props";
-import { STEP_COMPONENTS } from "./index";
+import { FunnelScreen } from "./index";
 
 /**
  * Characterization tests for the step components: each renders through the public contract
@@ -34,13 +32,10 @@ function stepById(id: string): FunnelStep {
 
 function renderStep(id: string, ctx: Partial<FunnelContext> = {}) {
   const step = stepById(id);
-  // The mapped type pairs each component with its own step type; the lookup by a runtime id
-  // can't prove that pairing, so widen it here.
-  const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<FunnelStep["type"]>>;
   const onNext = vi.fn();
   const view = render(
-    <Component
-      step={step as never}
+    <FunnelScreen
+      step={step}
       ctx={{ answers: {}, questionAnswers: {}, topIssues: [], ...ctx }}
       onNext={onNext}
     />,
@@ -211,11 +206,10 @@ describe("configured content", () => {
 
 /** Renders a hand-built step (not from FUNNEL_STEPS), so templates can be tested in isolation. */
 function renderDef(step: FunnelStep, ctx: Partial<FunnelContext> = {}) {
-  const Component = STEP_COMPONENTS[step.type] as ComponentType<StepProps<FunnelStep["type"]>>;
   const onNext = vi.fn();
   const view = render(
-    <Component
-      step={step as never}
+    <FunnelScreen
+      step={step}
       ctx={{ answers: {}, questionAnswers: {}, topIssues: [], ...ctx }}
       onNext={onNext}
     />,
@@ -226,10 +220,12 @@ function renderDef(step: FunnelStep, ctx: Partial<FunnelContext> = {}) {
 describe("{{answer:…}} placeholders in configured copy", () => {
   const timeStep: FunnelStep = {
     id: "time",
-    type: "single_choice",
-    question: { key: "time", savesTo: { field: "time" } },
-    title: "Practice for {{answer:goal|your goal}}?",
-    options: [{ value: "5", label: "5 minutes" }],
+    template: "single_choice",
+    content: {
+      question: { key: "time", savesTo: { field: "time" } },
+      heading: "Practice for {{answer:goal|your goal}}?",
+      options: [{ id: "5", value: "5", label: "5 minutes" }],
+    },
   };
 
   it("single choice title shows the goal's label, or the fallback without a goal", () => {
@@ -247,9 +243,9 @@ describe("{{answer:…}} placeholders in configured copy", () => {
     renderDef(
       {
         id: "reflect",
-        type: "reflection",
+        template: "statement",
         content: {
-          title: "Ready for {{answer:goal|anything}}",
+          heading: "Ready for {{answer:goal|anything}}",
           body: "You rated yourself {{answer:self-rating|unrated}}.",
         },
       },
@@ -267,11 +263,13 @@ describe("{{answer:…}} placeholders in configured copy", () => {
     renderDef(
       {
         id: "loader",
-        type: "loader_with_questions",
-        title: "Planning for {{answer:goal|you}}",
-        checklist: ["Lessons for {{answer:goal|your goal}}"],
-        durationMs: 60_000,
-        questions: [],
+        template: "loader_with_questions",
+        content: {
+          heading: "Planning for {{answer:goal|you}}",
+          checklist: ["Lessons for {{answer:goal|your goal}}"],
+          durationMs: 60_000,
+          questions: [],
+        },
       },
       { answers: { goal: "meetings" } },
     );
@@ -296,22 +294,24 @@ describe("loader questions", () => {
   it("a question's title sees the answer given to an earlier question in the same loader", async () => {
     renderDef({
       id: "loader",
-      type: "loader_with_questions",
-      title: "Building your plan",
-      checklist: [],
-      durationMs: 200,
-      questions: [
-        {
-          atPct: 1,
-          question: { key: "practice-now", savesTo: { field: "practice-now" } },
-          title: "Practice right after this?",
-        },
-        {
-          atPct: 2,
-          question: { key: "reminders", savesTo: { field: "reminders" } },
-          title: "You said {{answer:practice-now|nothing}}. Want reminders?",
-        },
-      ],
+      template: "loader_with_questions",
+      content: {
+        heading: "Building your plan",
+        checklist: [],
+        durationMs: 200,
+        questions: [
+          {
+            atPct: 1,
+            question: { key: "practice-now", savesTo: { field: "practice-now" } },
+            heading: "Practice right after this?",
+          },
+          {
+            atPct: 2,
+            question: { key: "reminders", savesTo: { field: "reminders" } },
+            heading: "You said {{answer:practice-now|nothing}}. Want reminders?",
+          },
+        ],
+      },
     });
     await userEvent.click(
       within(await screen.findByRole("dialog", { name: "Practice right after this?" })).getByRole(
@@ -328,11 +328,8 @@ describe("loader questions", () => {
     useFunnelStore.setState({ completed: [] });
     const { onNext } = renderDef({
       id: "loader",
-      type: "loader_with_questions",
-      title: "Building your plan",
-      checklist: [],
-      durationMs: 100,
-      questions: [],
+      template: "loader_with_questions",
+      content: { heading: "Building your plan", checklist: [], durationMs: 100, questions: [] },
     });
     await waitFor(() => expect(onNext).toHaveBeenCalledTimes(1));
     expect(useFunnelStore.getState().completed).toContain("loader");
@@ -341,19 +338,45 @@ describe("loader questions", () => {
   it("keeps the question sheet's buttons above the home indicator", async () => {
     renderDef({
       id: "loader",
-      type: "loader_with_questions",
-      title: "Building your plan",
-      checklist: [],
-      durationMs: 200,
-      questions: [
-        {
-          atPct: 1,
-          question: { key: "practice-now", savesTo: { field: "practice-now" } },
-          title: "Practice right after this?",
-        },
-      ],
+      template: "loader_with_questions",
+      content: {
+        heading: "Building your plan",
+        checklist: [],
+        durationMs: 200,
+        questions: [
+          {
+            atPct: 1,
+            question: { key: "practice-now", savesTo: { field: "practice-now" } },
+            heading: "Practice right after this?",
+          },
+        ],
+      },
     });
     const sheet = await screen.findByRole("dialog", { name: "Practice right after this?" });
     expect(sheet.className).toContain("env(safe-area-inset-bottom)");
+  });
+});
+
+describe("look slots", () => {
+  it("draws a content's image (and nothing without one) above the heading", () => {
+    const pick = (extra: object): FunnelStep => ({
+      id: "pick",
+      template: "single_choice",
+      content: {
+        heading: "Pick one",
+        question: { key: "pick" },
+        options: [{ id: "a", value: "a", label: "A" }],
+        ...extra,
+      },
+    });
+    const plain = renderDef(pick({}));
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    plain.unmount();
+
+    renderDef(pick({ image: { src: "/funnel/stage.webp", alt: "An empty stage" } }));
+    expect(screen.getByRole("img", { name: "An empty stage" })).toHaveAttribute(
+      "src",
+      "/funnel/stage.webp",
+    );
   });
 });

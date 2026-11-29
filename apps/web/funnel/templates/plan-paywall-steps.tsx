@@ -20,7 +20,7 @@ import { CheckoutTerms } from "@/components/checkout-terms";
 const WEEK_COLORS = ["bg-ink text-page", "bg-lav text-on-pastel"];
 
 /** "Your 4-week plan" (SPEC §15.2 step 17): derived from goal, focus and time; no promised outcomes. */
-export function PlanStep({ step, ctx, onNext }: StepProps<"plan_summary">) {
+export function PlanStep({ step, content, ctx, onNext }: StepProps<"plan_summary">) {
   const store = useFunnelStore();
   const { markCompleted } = store;
   const baselineScore = useIsFunnelPreview() ? PREVIEW_SCORE : store.baselineScore;
@@ -60,7 +60,7 @@ export function PlanStep({ step, ctx, onNext }: StepProps<"plan_summary">) {
           onNext();
         }}
       >
-        Start my plan
+        {content.buttonLabel ?? "Start my plan"}
       </ContinueButton>
     </div>
   );

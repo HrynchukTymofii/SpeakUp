@@ -1,5 +1,5 @@
 import { DEFAULT_FUNNEL_DEFINITION, stepToNode, toV2 } from "@speakup/shared";
-import type { FunnelGraph, FunnelStep } from "./types";
+import type { FunnelGraph, FunnelStep, StepType } from "./types";
 
 /**
  * The SpeakUp web funnel (SPEC §15.2). The steps are data shared with the database seed:
@@ -18,12 +18,12 @@ export const FUNNEL_STEPS: FunnelStep[] = FUNNEL_DEFINITION.steps.map((step) => 
 }));
 
 /** Steps up to and including this one show the progress bar (SPEC: "pre-paywall part"). */
-export const PROGRESS_STEP_TYPES = new Set<FunnelStep["type"]>([
+export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "single_choice",
   "multi_choice",
   "slider",
-  "reflection",
-  "video_lesson",
+  "statement",
+  "video",
   "mic_permission",
   "recording",
   "auth_gate",
@@ -33,7 +33,7 @@ export const PROGRESS_STEP_TYPES = new Set<FunnelStep["type"]>([
 ]);
 
 /** No back button here (SPEC §15.2): loaders, and states that can't be "undone". */
-export const NO_BACK_STEP_TYPES = new Set<FunnelStep["type"]>([
+export const NO_BACK_STEP_TYPES = new Set<StepType>([
   "loader_with_questions",
   "auth_gate",
   "results",
