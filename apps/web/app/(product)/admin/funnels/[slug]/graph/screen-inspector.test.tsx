@@ -7,6 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { testFunnel } from "./graph-test-funnel";
 import { ScreenInspector } from "./screen-inspector";
 
+// The paywall's plans field loads the plan catalog through lib/api, which validates the env.
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+});
+
 /** The inspector inside a page that keeps the definition, as the editor will. */
 function setup(selectedId: string | null, definition: FunnelDefinitionV2 = testFunnel()) {
   const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
@@ -164,8 +169,13 @@ describe("ScreenInspector", () => {
   });
 
   it("says when a screen's copy is built in", () => {
-    setup("paywall");
-    expect(screen.getByRole("heading", { name: "Paywall" })).toBeInTheDocument();
+    setup("signup", {
+      version: 2,
+      start: "signup",
+      nodes: { signup: { template: "auth_gate", content: {} } },
+      edges: [],
+    });
+    expect(screen.getByRole("heading", { name: "Sign-up" })).toBeInTheDocument();
     expect(screen.getByText(/built in/)).toBeInTheDocument();
     // Only its name in the library can be changed.
     expect(screen.getAllByRole("textbox")).toHaveLength(1);

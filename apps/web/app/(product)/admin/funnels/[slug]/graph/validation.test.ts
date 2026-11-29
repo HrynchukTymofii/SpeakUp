@@ -1,6 +1,12 @@
 import type { FunnelDefinitionV2, FunnelNodeDef } from "@speakup/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canvasProblems } from "./validation";
+
+// validation.ts reads the inspector's slots; the inspector's paywall plans field loads lib/api,
+// which validates the public env on import.
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+});
 
 const statement = (heading: string): FunnelNodeDef => ({
   template: "statement",
