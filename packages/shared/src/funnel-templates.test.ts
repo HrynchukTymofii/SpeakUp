@@ -305,6 +305,37 @@ describe("editor layout", () => {
   });
 });
 
+describe("screen name", () => {
+  const statement = { template: "statement", content: { heading: "Hi", body: "There" } };
+  const parse = (name: unknown) => FunnelNodeSchema.safeParse({ ...statement, name });
+
+  it("is optional and kept trimmed: it names the screen in the library", () => {
+    expect(FunnelNodeSchema.parse(statement).name).toBeUndefined();
+    expect(parse("  Goal question ").data?.name).toBe("Goal question");
+  });
+
+  it("is short, visible text", () => {
+    expect(parse("x".repeat(80)).success).toBe(true);
+    expect(parse("x".repeat(81)).success).toBe(false);
+    expect(parse("   ").success).toBe(false);
+    expect(parse(3).success).toBe(false);
+  });
+
+  it("isn't taken on a union, which isn't a screen", () => {
+    const union = {
+      template: "union",
+      content: {
+        allOf: [
+          { node: "a", option: "x" },
+          { node: "b", option: "y" },
+        ],
+      },
+    };
+    expect(FunnelNodeSchema.safeParse(union).success).toBe(true);
+    expect(FunnelNodeSchema.safeParse({ ...union, name: "Both" }).success).toBe(false);
+  });
+});
+
 describe("variations", () => {
   const statement = { template: "statement", content: { heading: "Hi", body: "There" } };
   const parses = (variants: unknown) =>

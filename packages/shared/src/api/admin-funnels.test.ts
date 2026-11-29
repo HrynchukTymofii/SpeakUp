@@ -4,9 +4,11 @@ import { toV2 } from "../funnel-graph.js";
 import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
+  AdminScreensResponseSchema,
   FUNNEL_PRESENCE_HEARTBEAT_MS,
   FUNNEL_PRESENCE_TTL_MS,
   FunnelPresenceBodySchema,
+  ScreenStarParamsSchema,
   SaveFunnelDraftBodySchema,
 } from "./admin-funnels.js";
 
@@ -86,5 +88,44 @@ describe("FunnelPresenceBodySchema", () => {
 describe("funnel presence timing", () => {
   it("keeps an editor listed through more than two missed heartbeats", () => {
     expect(FUNNEL_PRESENCE_TTL_MS).toBeGreaterThan(2 * FUNNEL_PRESENCE_HEARTBEAT_MS);
+  });
+});
+
+describe("AdminScreensResponseSchema", () => {
+  const screen = {
+    funnel: { slug: "main", name: "Main" },
+    nodeId: "goal",
+    node: { template: "statement", name: "Welcome", content: { heading: "Hi", body: "There" } },
+    starred: true,
+  };
+
+  it("lists screens with the funnel each is in and whether it's starred", () => {
+    expect(AdminScreensResponseSchema.safeParse({ screens: [screen] }).success).toBe(true);
+  });
+
+  it("lists screens only: a union isn't one", () => {
+    const union = {
+      template: "union",
+      content: {
+        allOf: [
+          { node: "a", option: "x" },
+          { node: "b", option: "y" },
+        ],
+      },
+    };
+    const body = { screens: [{ ...screen, node: union }] };
+    expect(AdminScreensResponseSchema.safeParse(body).success).toBe(false);
+  });
+
+  it("is strict: nothing else rides along", () => {
+    const body = { screens: [{ ...screen, createdBy: "user_123" }] };
+    expect(AdminScreensResponseSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("ScreenStarParamsSchema", () => {
+  it("names a screen by its funnel and node id", () => {
+    expect(ScreenStarParamsSchema.safeParse({ slug: "main", nodeId: "goal-2" }).success).toBe(true);
+    expect(ScreenStarParamsSchema.safeParse({ slug: "main", nodeId: "Goal" }).success).toBe(false);
   });
 });

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { StoredFunnelDraftSchema } from "../funnel-graph.js";
 import { EditableFunnelDefinitionSchema } from "../funnel-screens.js";
+import { FunnelStepIdSchema } from "../funnel-definition.js";
+import { FunnelNodeSchema, isUnionNode, type FunnelScreenNodeDef } from "../funnel-templates.js";
 import { FunnelSlugSchema } from "../funnel.js";
 import { FunnelStatusSchema } from "./funnels.js";
 
@@ -145,3 +147,33 @@ export type AdminFunnelPresenceResponse = z.infer<typeof AdminFunnelPresenceResp
  */
 export const FunnelPresenceBodySchema = z.strictObject({});
 export type FunnelPresenceBody = z.infer<typeof FunnelPresenceBodySchema>;
+
+/** A node visitors see: any screen template, never a union. */
+const ScreenNodeSchema = FunnelNodeSchema.refine(
+  (node): node is FunnelScreenNodeDef => !isUnionNode(node),
+  "A union isn't a screen",
+);
+
+/**
+ * One screen of the screen library (brief §3.6a): a screen of a funnel's current graph (its draft,
+ * else what visitors see), with the funnel it's in. The library is every funnel's screens; adding
+ * one to a funnel copies `node`. `starred`: a favourite of the whole team (stars are shared).
+ */
+export const AdminScreenSchema = z.strictObject({
+  funnel: z.strictObject({ slug: FunnelSlugSchema, name: z.string() }),
+  nodeId: FunnelStepIdSchema,
+  node: ScreenNodeSchema,
+  starred: z.boolean(),
+});
+export type AdminScreen = z.infer<typeof AdminScreenSchema>;
+
+/** GET /v1/admin/screens — every funnel's screens, starred first. */
+export const AdminScreensResponseSchema = z.strictObject({ screens: z.array(AdminScreenSchema) });
+export type AdminScreensResponse = z.infer<typeof AdminScreensResponseSchema>;
+
+/** PUT / DELETE /v1/admin/screens/:slug/:nodeId/star — star or unstar one screen (204). */
+export const ScreenStarParamsSchema = z.strictObject({
+  slug: FunnelSlugSchema,
+  nodeId: FunnelStepIdSchema,
+});
+export type ScreenStarParams = z.infer<typeof ScreenStarParamsSchema>;

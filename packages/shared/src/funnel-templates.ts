@@ -297,6 +297,14 @@ export const VariantIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 /** Lowercase letters, digits and -, so the canvas can name a group's node `group:<id>`. */
 const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
+/** Longest screen name: it fits a library card on two lines. */
+export const SCREEN_NAME_MAX = 80;
+/**
+ * What a screen is called in the screen library (brief §3.6a). Optional: a screen without one is
+ * called by its heading (the editor's `nodeTitle`), so screens saved before names still list.
+ */
+export const ScreenNameSchema = z.string().trim().min(1).max(SCREEN_NAME_MAX);
+
 /** Where the editor draws a node, and the collapsible group it's in (layout only). */
 const layout = { position: PositionSchema.optional(), group: GroupIdSchema.optional() };
 
@@ -339,7 +347,8 @@ function variantEntry<V extends z.ZodType<object>>(slots: V) {
  * A screen of one template. `variants`: other copy for some visitors (variantEntry); one of them
  * is the default (the graph rules ask for exactly one). `showIf`: skipped when false. `position`:
  * where the graph editor draws it (layout only). `group`: the collapsible group the editor shows
- * it in (screens with the same id form one; layout only, the runtime ignores it).
+ * it in (screens with the same id form one; layout only, the runtime ignores it). `name`: what
+ * the screen library calls it (an editor label: never shown to visitors).
  */
 function templateNode<T extends FunnelTemplateId, C extends z.ZodType, S extends z.ZodType<object>>(
   id: T,
@@ -347,6 +356,7 @@ function templateNode<T extends FunnelTemplateId, C extends z.ZodType, S extends
 ) {
   return z.strictObject({
     template: z.literal(id),
+    name: ScreenNameSchema.optional(),
     content: contentSchema,
     variants: z.array(variantEntry(slotsSchema)).min(1).max(10).optional(),
     showIf: FunnelRuleSchema.optional(),
@@ -388,7 +398,9 @@ export const FunnelUnionNodeSchema = z.strictObject({
         });
       }),
   }),
-  // Never set; declared so code can read `variants` and `showIf` off any node without narrowing.
+  // Never set; declared so code can read `variants`, `showIf` and `name` off any node without
+  // narrowing.
+  name: z.never().optional(),
   variants: z.never().optional(),
   showIf: z.never().optional(),
   ...layout,
