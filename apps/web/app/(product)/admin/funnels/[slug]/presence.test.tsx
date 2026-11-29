@@ -185,6 +185,26 @@ describe("funnel editor presence", () => {
     await vi.waitFor(() => expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1));
   });
 
+  it("holds a remount's first heartbeat until the old leave lands, so the leave can't delete it", async () => {
+    // Strict mode, a resize across 1024 px or a quick re-entry remount within one round trip.
+    const leave = deferred();
+    api.leaveFunnelPresence.mockReturnValue(leave.promise);
+    const first = renderEditor();
+    await loaded();
+    expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(1);
+    first.unmount();
+    await vi.waitFor(() => expect(api.leaveFunnelPresence).toHaveBeenCalledTimes(1));
+
+    renderEditor();
+    await loaded();
+    await settle();
+    expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(1);
+
+    leave.resolve();
+    await vi.waitFor(() => expect(api.heartbeatFunnelPresence).toHaveBeenCalledTimes(2));
+    expect(api.heartbeatFunnelPresence).toHaveBeenLastCalledWith("spring");
+  });
+
   it("refreshes the list's presence once the leave is done, so the list never shows this tab", async () => {
     const leave = deferred();
     api.leaveFunnelPresence.mockReturnValue(leave.promise);

@@ -26,6 +26,13 @@ export function useEditorFits(): boolean {
 }
 
 /**
+ * Leaves still on their way, by slug. A remount on the same funnel within one round trip (strict
+ * mode in dev, a resize across 1024 px and back, leaving and re-entering quickly) would otherwise
+ * race them: its first heartbeat could land before the old DELETE, which then deletes the new row.
+ */
+const pendingLeaves = new Map<string, Promise<void>>();
+
+/**
  * Tells other admins this funnel is open in the editor (issue #66): a heartbeat at once, every
  * FUNNEL_PRESENCE_HEARTBEAT_MS and when the page is shown again, and a leave when the editor goes
  * away. The API expires entries that stop beating, so a lost leave only means a short delay.
@@ -51,6 +58,11 @@ export function useFunnelPresence(slug: string, enabled: boolean) {
     const inflight = new Set<Promise<void>>();
     const beat = async () => {
       if (gone) return;
+      const pendingLeave = pendingLeaves.get(slug);
+      if (pendingLeave) {
+        await pendingLeave;
+        if (gone) return;
+      }
       const request = apiRef.current.heartbeatFunnelPresence(slug);
       inflight.add(request);
       try {
@@ -100,9 +112,16 @@ export function useFunnelPresence(slug: string, enabled: boolean) {
       gone = true;
       // Back on the list, its presence query may already have read this tab's row: refresh it
       // once the leave has landed (or failed), so the tab you're on never shows you.
-      void Promise.allSettled([...inflight])
+      // An earlier instance's leave goes first too, so the next mount waits for both.
+      const done: Promise<void> = Promise.allSettled([...inflight, pendingLeaves.get(slug)])
         .then(() => leave(false))
-        .then(() => queryClient.invalidateQueries({ queryKey: FUNNEL_PRESENCE_QUERY_KEY }));
+        .then(() => queryClient.invalidateQueries({ queryKey: FUNNEL_PRESENCE_QUERY_KEY }))
+        // A failed refetch is the list's to show; it mustn't reject the heartbeats awaiting this.
+        .catch(() => undefined);
+      pendingLeaves.set(slug, done);
+      void done.then(() => {
+        if (pendingLeaves.get(slug) === done) pendingLeaves.delete(slug);
+      });
     };
   }, [slug, enabled, queryClient]);
 }

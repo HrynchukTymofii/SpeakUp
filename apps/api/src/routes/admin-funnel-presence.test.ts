@@ -200,8 +200,9 @@ describe("PUT /v1/admin/funnels/:slug/presence (heartbeat)", () => {
 
   it("strips format characters (bidi overrides, zero-width) from a Clerk name", async () => {
     const { auth, heartbeat, list } = await server();
-    auth.displayNames.set("user_tim", "‮Ti​m﻿");
-    auth.displayNames.set("user_ana", "‮​‍");
+    auth.displayNames.set("user_tim", "\u202ETi\u200Bm\uFEFF");
+    // Only stripped characters, plus a lone joiner that has nothing left to join.
+    auth.displayNames.set("user_ana", "\u202E\u200B\u2066\u200D\u2060\u200E");
     await heartbeat(TIM);
     await heartbeat(ANA);
 
@@ -209,6 +210,22 @@ describe("PUT /v1/admin/funnels/:slug/presence (heartbeat)", () => {
       { name: "An admin", isYou: false },
       { name: "Tim", isYou: true },
     ]);
+  });
+
+  it("keeps ZWNJ and ZWJ, which Persian and Indic names and emoji sequences need", async () => {
+    const { auth, heartbeat, list } = await server();
+    auth.displayNames.set("user_tim", "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645");
+    auth.displayNames.set("user_ana", "Ana \u{1F469}\u200D\u{1F4BB}\u202E");
+    await heartbeat(TIM);
+    await heartbeat(ANA);
+
+    const editors = (await list(TIM)).json().funnels[0].editors;
+    expect(editors).toEqual(
+      expect.arrayContaining([
+        { name: "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", isYou: true },
+        { name: "Ana \u{1F469}\u200D\u{1F4BB}", isYou: false },
+      ]),
+    );
   });
 
   it("caps a long Clerk name at 80 characters", async () => {

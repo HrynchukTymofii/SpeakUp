@@ -27,20 +27,29 @@ const hasCode = (err: unknown, code: string) =>
 const isMissingTable = (err: unknown) => hasCode(err, "P2021");
 
 /**
- * A Clerk name made safe to show in the funnel list: no control or format characters (a U+202E
- * override could flip the card's text, zero-width ones hide what's there), trimmed, and at most
- * 80 UTF-16 units (the contract's limit) without cutting an emoji in half. Null when nothing is
- * left, so the caller shows "An admin".
+ * Control and format characters (Cc, Cf) except ZWNJ and ZWJ (U+200C, U+200D): those shape
+ * Persian and Indic names and join emoji sequences. The rest can hide or reorder what's shown:
+ * bidi overrides and isolates, zero-width spaces, word joiners, BOMs, invisible operators.
+ */
+const UNSAFE_CHARS = /(?![\u200C\u200D])[\p{Cc}\p{Cf}]/gu;
+/** Something a reader can see: not just spaces and joiners. */
+const VISIBLE_CHAR = /[^\s\u200C\u200D]/u;
+
+/**
+ * A Clerk name made safe to show in the funnel list: no control or format characters other than
+ * the joiners (a U+202E override could flip the card's text, zero-width ones hide what's there),
+ * trimmed, and at most 80 UTF-16 units (the contract's limit) without cutting an emoji in half.
+ * Null when nothing visible is left, so the caller shows "An admin".
  */
 export function normalizeDisplayName(raw: string | null): string | null {
   if (raw === null) return null;
-  let name = raw.replace(/[\p{Cc}\p{Cf}]/gu, "").trim();
+  let name = raw.replace(UNSAFE_CHARS, "").trim();
   if (name.length > MAX_NAME_LENGTH) {
     name = name.slice(0, MAX_NAME_LENGTH);
     if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1);
     name = name.trim();
   }
-  return name || null;
+  return VISIBLE_CHAR.test(name) ? name : null;
 }
 
 /**

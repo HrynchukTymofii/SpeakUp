@@ -315,11 +315,15 @@ publishes at once bump the version once. A stored draft that today's schema reje
 (`FUNNEL_PRESENCE_TTL_MS`, enough for a throttled background tab); older ones are left out of the
 list and deleted by the next heartbeat. The name comes from Clerk on the server (first name, else
 username, else "An admin"), never from the client, so the heartbeat body must be empty (`400`
-otherwise). It's stored without control or format characters (bidi overrides, zero-width
-characters), trimmed and capped at 80 characters; a name with nothing left is "An admin". The response never contains Clerk user ids: `isYou` marks the caller's own entry, which
+otherwise). It's stored without control or format characters (bidi overrides and isolates,
+zero-width spaces, word joiners, BOMs), except ZWNJ and ZWJ, which Persian and Indic names and emoji
+sequences need; then it's trimmed and capped at 80 characters, and a name with nothing visible left
+is "An admin". The response never contains Clerk user ids: `isYou` marks the caller's own entry, which
 means another tab or device of theirs. When the page is closed, the editor sends the leave as a
 `fetch` with `keepalive: true` and the last bearer token (a beacon can't carry `Authorization`);
-if it's lost, the entry simply expires. A heartbeat never writes the funnel, so it doesn't change
+if it's lost, the entry simply expires. On unmount, the editor sends the leave only after its heartbeats
+in flight have landed, and an editor mounted again on the same funnel holds its first heartbeat
+until that leave has landed, so neither request can undo the other. A heartbeat never writes the funnel, so it doesn't change
 `updatedAt` or cause a `409` on the next save. An unknown slug is `404` for both the heartbeat and
 the leave, like every other funnel route. Until the presence migration has run, the list answers
 `{ "funnels": [] }` and the heartbeat and leave answer `503 NOT_CONFIGURED`.
