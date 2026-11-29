@@ -342,7 +342,11 @@ function Editor({
 
   // Publish checks the saved draft, which is what goes live: sign-up on every path is required, a
   // paywall is offered. [Add paywall] only edits the graph; the admin saves and publishes as usual.
-  const savedDraft = useMemo(() => (detail.draft ? toV2(detail.draft) : null), [detail.draft]);
+  // With the default variation added, as the editor shows it and the API publishes it.
+  const savedDraft = useMemo(
+    () => (detail.draft ? withDefaultVariants(toV2(detail.draft)) : null),
+    [detail.draft],
+  );
   const { requestPublish, dialog } = usePublishGate({
     definition: savedDraft ?? saved,
     onPublish: () => publish.mutate(),

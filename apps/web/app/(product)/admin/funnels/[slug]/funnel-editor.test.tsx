@@ -520,6 +520,31 @@ describe("FunnelEditor", () => {
     expect(screen.getByText(/visitors see version 3/)).toBeInTheDocument();
   });
 
+  it("publishes a saved draft whose variations have rules and no default, nothing to fix", async () => {
+    // Saved by the phase-3 editor: a variation chosen by rule, no default yet.
+    const full = graph("goal", "time", "exercise", "auth", "paywall");
+    const time = full.nodes.time;
+    if (time?.template !== "single_choice") throw new Error("time");
+    full.nodes.time = {
+      ...time,
+      variants: [
+        {
+          id: "goal-set",
+          when: { answer: "goal", op: "answered" },
+          content: { heading: "Minutes a day?" },
+        },
+      ],
+    };
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "exercise", "auth"), full));
+    api.publishFunnel.mockResolvedValue(detail(full, null, 3));
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    expect(screen.queryByText(/Choose a default/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Publish to visitors" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.publishFunnel).toHaveBeenCalledWith("spring", "2026-11-02T10:00:00.000Z");
+  });
+
   it("won't publish without a sign-up screen, from a pop-up outside the hidden-below-lg editor", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), graph("goal", "time")));
     const { container } = renderEditor();

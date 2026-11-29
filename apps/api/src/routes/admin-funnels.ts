@@ -19,6 +19,7 @@ import {
   StoredFunnelDefinitionSchema,
   StoredFunnelDraftSchema,
   toV2,
+  withDefaultVariants,
   UpdateFunnelStatusBodySchema,
   type AdminFunnel,
   type FunnelDefinitionV2,
@@ -324,6 +325,15 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     }
   }
 
+  /**
+   * The stored draft with a default variation added where a stack has none (`withDefaultVariants`,
+   * as the editor opens it), as a graph; anything that isn't a draft is left for the checks.
+   */
+  function withDefaultsAdded(draft: unknown): unknown {
+    const editable = EditableFunnelDefinitionSchema.safeParse(draft);
+    return editable.success ? withDefaultVariants(toV2(editable.data)) : draft;
+  }
+
   /** Why the stored draft can't be published, for a draft PublishableFunnelDefinitionSchema refused. */
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
@@ -466,9 +476,12 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       }
       // Re-checked here, before any write: what goes live must pass today's rules, not the ones
       // it was saved under, and needs screens and a sign-up (a draft may be saved without them).
-      const draft = PublishableFunnelDefinitionSchema.safeParse(funnel.draftDefinition);
+      // Variations saved by the phase-3 editor (rules, no default) get the default the editor
+      // shows them with; it changes nothing, so visitors see the same screens.
+      const stored = withDefaultsAdded(funnel.draftDefinition);
+      const draft = PublishableFunnelDefinitionSchema.safeParse(stored);
       if (!draft.success) {
-        throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(funnel.draftDefinition));
+        throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(stored));
       }
       // Publishes exactly the draft this admin saw (a v1 draft saved before graphs goes live as
       // the graph it plays as); two publishes at once bump the version once.
