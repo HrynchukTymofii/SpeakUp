@@ -20,7 +20,7 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/start/<step>`                 | app  | everyone         | The onboarding funnel (below), the bundled default `main`                                     |
 | `/f/<slug>/<step>`              | app  | everyone         | The same funnel shell with a definition from the API (ad links; unknown slug → 404)           |
 | `/sign-in`, `/sign-up`          | app  | everyone         | Clerk forms, themed like the app                                                              |
-| `/pricing`                      | app  | everyone         | Free vs Pro, the Pro price localized by Paddle, upgrade button                                |
+| `/pricing`                      | app  | everyone         | Free vs Pro: the /pricing plans with Paddle's localized terms, upgrade button                 |
 | `/install`                      | app  | everyone         | Put SpeakUp on the home screen, or "Not now, continue" (see "Installing the app" below)       |
 | `/offline`                      | app  | everyone         | Shown by the service worker when a page can't load; `noindex`                                 |
 | `/app`                          | app  | signed in        | Learn tab: warm-up card, LVL · streak · today, "Continue" (or speaking check), picks, courses |
@@ -98,8 +98,14 @@ is unavailable. Both share the visitor's saved progress for `main`.
 9. **Plan loader:** ~12 s "building your plan" with two yes/no questions in a bottom sheet (practice
    out loud now? daily reminders?). The answers are saved; the loader itself is pacing.
 10. **Your 4-week plan:** built from goal, focus and time per day; shows the starting score.
-11. **Paywall:** what Pro includes, the localized monthly price, one upgrade button, "cancel anytime",
+11. **Paywall:** what Pro includes, the plans it offers, one upgrade button, "cancel anytime",
     a visible "continue with the free plan", and two FAQs. No countdowns or fake discounts.
+    The plans are the paywall's own (picked in the editor: 1–4, one picked when it opens, one
+    highlighted), else the /pricing plans (also when none of its own is on sale any more). Several
+    plans are radio cards; one is a single card. Each shows Paddle's live, localized terms: the
+    price per billing period, a free trial ("3 days free, then $9.99 per week") or a paid intro
+    from the plan's Paddle discount ("$1.00 for the first week, then $9.99 per week"). The upgrade
+    buys the chosen plan (`planId`); /pricing and Billing work the same with the /pricing plans.
     Someone who already has Pro sees "You're already on SpeakUp Pro" and a dashboard button
     instead of the upgrade button and the free-plan link (the same applies on `/pricing`).
     Both ways out — the free plan and a completed upgrade — lead to the install screen
@@ -282,6 +288,25 @@ problem) in `learn/catalog.ts`.
   id and, after sign-up, the account id. Never emails, recordings or transcripts
   ([`analytics.md`](./analytics.md)).
 
+## Plans (`/admin/plans`)
+
+Admins only (linked from the funnels page: "Plans: what the paywalls sell"). The plan catalog
+(SPEC §8): the subscriptions /pricing, Billing and funnel paywalls sell. Each plan card shows its
+schedule as Paddle had it when the plan was saved ("Every week · 3 days free"), **Paddle now**
+(the live, localized price and terms), the price id, the intro discount and badge if any, and
+where it's sold ("On /pricing · #1", "Paywalls only", "Archived").
+
+- **Add plan**: a name, a Paddle price id (`pri_…`), optionally a Paddle discount id (`dsc_…`) for
+  a paid intro and a badge ("Best value"), "Show on /pricing and in the app" and its order. The API
+  checks the price with Paddle (it must exist, be active and recurring) and the discount (active,
+  usable at checkout), and shows Paddle's refusal otherwise. One plan per price.
+- **Edit** changes everything but the price: subscribers keep the price they bought, so a new price
+  is a new plan.
+- **Archive** stops selling a plan (refused, naming the funnels, while a funnel's draft or published
+  paywall offers it); **Sell again** undoes it. Plans are never deleted: their subscribers stay Pro.
+- With no plan shown on /pricing (or before the catalog's migration has run), /pricing sells the
+  original monthly price (`PADDLE_PRICE_ID_PRO_MONTHLY`).
+
 ## Funnel admin (`/admin/funnels`)
 
 For the owner, not users: there's no link to it in the app. Admins are the Clerk user ids in the
@@ -369,6 +394,11 @@ a graph.
   panel stays open for the next one. A library screen is added as a **copy** (`copyScreen`): the
   same content, variations and name, with question keys this funnel doesn't ask yet (where the
   answer is saved stays), so editing it changes nothing in the funnel it came from.
+- A **paywall**'s pop-up has **Plans**: the catalog's plans on sale as checkboxes (at most 4), the
+  offered ones in order (move up, down, remove), and which is **picked when it opens** and which
+  is **highlighted**. None picked sells the /pricing plans. An offered plan that was archived is
+  flagged: publishing (and rolling back to a version) is refused while a paywall offers a plan
+  that isn't on sale.
 - A screen's **name** (its pop-up's "Name in the library") is how the board and the library call
   it; left empty, it's called by its heading. Names are an editor label: visitors never see them.
 - **JSON** opens a pop-up with the draft being edited (unsaved changes included) as JSON, in a
