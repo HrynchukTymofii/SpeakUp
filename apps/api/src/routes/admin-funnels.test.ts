@@ -493,6 +493,86 @@ describe("funnel editor: drafts and publishing", () => {
     ]);
   });
 
+  it("lists the published versions, newest first, marking the current one", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    db.funnelVersions.push(
+      { funnelId: "fn_main", version: 2, definition: SHORT, createdAt: new Date("2026-10-01") },
+      {
+        funnelId: "fn_main",
+        version: 3,
+        definition: DEFAULT_FUNNEL_DEFINITION,
+        createdAt: new Date("2026-11-01"),
+      },
+    );
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/main/versions",
+      headers: ADMIN,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      versions: [
+        { version: 3, createdAt: "2026-11-01T00:00:00.000Z", screens: 18, current: true },
+        { version: 2, createdAt: "2026-10-01T00:00:00.000Z", screens: 3, current: false },
+      ],
+    });
+    const forbidden = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/main/versions",
+      headers: NOT_ADMIN,
+    });
+    expect(forbidden.statusCode).toBe(403);
+  });
+
+  it("rolls back by publishing an old version's definition as a new version", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 2,
+      definition: UP_TO_SIGN_UP,
+      createdAt: new Date(),
+    });
+    const rollback = (version: number, expectedUpdatedAt = LOADED) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/admin/funnels/main/rollback",
+        headers: ADMIN,
+        payload: { version, expectedUpdatedAt },
+      });
+
+    expect((await rollback(7)).statusCode).toBe(404);
+    const res = await rollback(2);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: UP_TO_SIGN_UP });
+    expect(db.funnels[0]).toMatchObject({ version: 4, definition: UP_TO_SIGN_UP });
+    expect(db.funnelVersions.find((v) => v.version === 4)?.definition).toEqual(UP_TO_SIGN_UP);
+    // Version 2 itself is untouched, and a stale view is refused like any editor write.
+    expect(db.funnelVersions.find((v) => v.version === 2)?.definition).toEqual(UP_TO_SIGN_UP);
+    expect((await rollback(2)).statusCode).toBe(409);
+  });
+
+  it("refuses to roll back to a version that can't be served", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 1,
+      definition: SHORT,
+      createdAt: new Date(),
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels/main/rollback",
+      headers: ADMIN,
+      payload: { version: 1, expectedUpdatedAt: LOADED },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("Version 1 has no sign-up screen.");
+    expect(db.funnels[0]?.version).toBe(3);
+  });
+
   it("refuses writes based on a stale view: a draft saved meanwhile is neither lost nor published unseen", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });

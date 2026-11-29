@@ -8,6 +8,9 @@ export interface GuestSession {
   id: string;
   answers: unknown;
   userId: string | null;
+  /** The funnel version the session plays (null when it isn't linked to a funnel). */
+  funnelId: string | null;
+  funnelVersion: number | null;
 }
 
 declare module "fastify" {
@@ -37,7 +40,7 @@ export function requireGuest(scope: FastifyInstance, deps: { db: DbClient }) {
     }
     const session = await deps.db.funnelSession.findUnique({
       where: { tokenHash: hashGuestToken(token) },
-      select: { id: true, answers: true, userId: true },
+      select: { id: true, answers: true, userId: true, funnelId: true, funnelVersion: true },
     });
     if (!session) {
       throw new AppError(401, ErrorCode.UNAUTHENTICATED, "Missing or invalid guest token");

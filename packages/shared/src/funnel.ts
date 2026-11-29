@@ -197,9 +197,12 @@ export type CreateFunnelSessionBody = z.infer<typeof CreateFunnelSessionBodySche
 export const CreateFunnelSessionResponseSchema = z.object({ token: z.string() });
 export type CreateFunnelSessionResponse = z.infer<typeof CreateFunnelSessionResponseSchema>;
 
-/** PATCH /v1/funnel/sessions/current — answers are merged into what's stored. */
+/**
+ * PATCH /v1/funnel/sessions/current — answers are merged into what's stored. Keys are the
+ * funnel's question keys; the API checks them against the version the session plays.
+ */
 export const UpdateFunnelSessionBodySchema = z.strictObject({
-  answers: FunnelAnswersSchema,
+  answers: FunnelSessionAnswersSchema,
   currentStep: z
     .string()
     .regex(/^[a-z0-9-]{1,64}$/)

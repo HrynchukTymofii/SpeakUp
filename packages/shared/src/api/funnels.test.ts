@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FUNNEL_DEFINITION } from "../funnel-default.js";
 import { FunnelSlugSchema } from "../funnel.js";
+import { toV2 } from "../funnel-graph.js";
 import { FunnelResponseSchema, FunnelStatusSchema } from "./funnels.js";
 
 describe("FunnelResponseSchema", () => {
-  it("accepts a slug, a content revision and a valid definition", () => {
-    const body = { funnel: { slug: "main", version: 3, definition: DEFAULT_FUNNEL_DEFINITION } };
+  it("accepts a slug, a content revision and a valid v2 definition, not a v1 list", () => {
+    const body = {
+      funnel: { slug: "main", version: 3, definition: toV2(DEFAULT_FUNNEL_DEFINITION) },
+    };
     expect(FunnelResponseSchema.safeParse(body).success).toBe(true);
+    const v1 = { funnel: { slug: "main", version: 3, definition: DEFAULT_FUNNEL_DEFINITION } };
+    expect(FunnelResponseSchema.safeParse(v1).success).toBe(false);
   });
 
   it("rejects an invalid definition", () => {
@@ -17,7 +22,7 @@ describe("FunnelResponseSchema", () => {
   });
 
   it("rejects a version below 1 and a non-URL-safe slug", () => {
-    const definition = DEFAULT_FUNNEL_DEFINITION;
+    const definition = toV2(DEFAULT_FUNNEL_DEFINITION);
     expect(
       FunnelResponseSchema.safeParse({ funnel: { slug: "main", version: 0, definition } }).success,
     ).toBe(false);

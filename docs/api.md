@@ -250,10 +250,13 @@ On `failed`, `attempt.errorCode` is `NO_SPEECH`, `STT_FAILED`, `LLM_INVALID_OUTP
 | ------ | ------------------- | ---- | ------------------------------------------------------------------------------------------------- |
 | GET    | `/v1/funnels/:slug` | —    | A live funnel: `{ "funnel": { slug, version, definition } }`, `Cache-Control: public, max-age=60` |
 
-`version` is the content revision (bumped on publish); `definition` follows `FunnelDefinitionSchema`
-(`packages/shared/src/funnel-definition.ts`). A draft or unknown slug answers `404 NOT_FOUND` with
-`Cache-Control: no-store`; a slug that isn't URL-safe answers `400`. A stored definition that fails
-the schema answers `500` (logged with its slug) instead of reaching visitors.
+`version` is the content revision (bumped on publish). `definition` is always a v2 graph
+(`FunnelDefinitionV2Schema`, `packages/shared/src/funnel-graph.ts`): a stored v1 list is converted
+with `toV2()` first. `?version=N` returns that published version (`FunnelVersion`, immutable) with
+`Cache-Control: public, max-age=31536000, immutable`; the web app asks for it when a visitor's
+session started on an older version. A draft or unknown slug, or an unknown version, answers
+`404 NOT_FOUND` with `Cache-Control: no-store`; a slug that isn't URL-safe answers `400`. A stored
+definition that fails the schema answers `500` (logged with its slug) instead of reaching visitors.
 
 ## Funnel admin
 
@@ -271,6 +274,8 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | PUT    | `/v1/admin/funnels/:slug/draft`     | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them |
 | DELETE | `/v1/admin/funnels/:slug/draft`     | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                               |
 | POST   | `/v1/admin/funnels/:slug/publish`   | admin | Body `{ "expectedUpdatedAt" }`. The draft becomes `definition`, `version` + 1, the draft is cleared → the editor's view |
+| GET    | `/v1/admin/funnels/:slug/versions`  | admin | Version history, newest first: `{ "versions": [{ version, createdAt, screens, current }] }`                             |
+| POST   | `/v1/admin/funnels/:slug/rollback`  | admin | Body `{ version, expectedUpdatedAt }`. Publishes that version's definition again as a new version → the editor's view   |
 | PUT    | `/v1/admin/funnels/:slug/presence`  | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                   |
 | DELETE | `/v1/admin/funnels/:slug/presence`  | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                           |
 | GET    | `/v1/admin/funnel-presence`         | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor     |
@@ -301,14 +306,22 @@ anything, and answers `409 WRONG_STATE` (nothing changes) when there is no draft
 screens ("Add at least one screen before publishing."), when it has no sign-up screen ("Add a
 sign-up screen before publishing."; without one nobody gets an account), or when it no longer
 passes the rules ("The saved changes are invalid"). A draft without a paywall publishes: that
-funnel ends at `/install`, then the app on the free plan.
+funnel ends at `/install`, then the app on the free plan. Each publish inserts an immutable
+`FunnelVersion` row in the same transaction.
+
+Rollback never rewrites history: version N's definition is published again as version
+`current + 1` (a new row), and the draft, if any, is kept. It answers `404` for an unknown
+version and `409 WRONG_STATE` when that version no longer passes today's rules ("Version N is no
+longer valid.") or has no sign-up screen ("Version N has no sign-up screen."). It carries
+`expectedUpdatedAt` like every editor write. There is no UI for history or rollback yet.
 
 Every editor write carries `expectedUpdatedAt`, the funnel's `updatedAt` as the admin loaded it.
 The write only happens if it still matches; otherwise `409` ("changed somewhere else"). So a
 draft another admin saved meanwhile is never overwritten, discarded or published unseen, and two
 publishes at once bump the version once. A stored draft that today's schema rejects is returned as
-`draft: null, draftInvalid: true`, so the editor can still discard or replace it. The public route keeps serving with
-`FunnelDefinitionSchema` only, so the stricter checks never take a live funnel down.
+`draft: null, draftInvalid: true`, so the editor can still discard or replace it. The public route serves anything that
+parses as a stored definition and then as a v2 graph, without the editor's publish checks, so
+those stricter checks never take a live funnel down.
 
 **Presence.** The editor sends a heartbeat when it opens and every 30 s
 (`FUNNEL_PRESENCE_HEARTBEAT_MS`). An entry is listed for 75 s after its last heartbeat
@@ -333,8 +346,8 @@ the leave, like every other funnel route. Until the presence migration has run, 
 | Method | Path                             | Auth  | Description                                                                                                        |
 | ------ | -------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
 | POST   | `/v1/funnel/sessions`            | —     | Start a session; optional body (see below) → `201 { "token": "…" }` (returned once; only its hash is stored)       |
-| PATCH  | `/v1/funnel/sessions/current`    | guest | Save answers (merged) and the current step → `204`                                                                 |
-| GET    | `/v1/funnel/exercise`            | guest | The speaking check for the session's goal (`check-<goal>`, else `check-general`; max 45 s)                         |
+| PATCH  | `/v1/funnel/sessions/current`    | guest | Save answers (merged) and the current step → `204`; answers checked against the session's funnel version           |
+| GET    | `/v1/funnel/exercise`            | guest | The speaking check for the session's goal app field (`check-<goal>`, else `check-general`; max 45 s)               |
 | POST   | `/v1/funnel/attempts`            | guest | Create the baseline attempt; body `{ mimeType, turnstileToken }`                                                   |
 | POST   | `/v1/funnel/attempts/:id/submit` | guest | Same as the signed-in submit                                                                                       |
 | GET    | `/v1/funnel/attempts/:id`        | guest | Progress only: `{ "attempt": { id, status, stage } }` — never the result                                           |
@@ -344,12 +357,25 @@ the leave, like every other funnel route. Until the presence migration has run, 
 `{ "funnel": { slug, version }, "attribution": { utmSource, utmMedium, utmCampaign, utmContent, utmTerm, referrerHost } }`,
 every part optional; no body at all is fine too (older web builds). `funnel.version` is the revision
 the guest was shown. The session links to the funnel only if the slug is a **live** funnel; an
-unknown or draft slug still gets a session, without the link. Attribution is first-touch and
+unknown or draft slug still gets a session, without the link. A linked session is pinned to the
+version shown (`FunnelSession.funnelVersion`), or to the live version when the one shown was never
+published, and plays that version for good. Attribution is first-touch and
 best-effort: control characters are stripped from UTM values, and a field that is still invalid
 (empty, over 200 characters, a `referrerHost` that is not a plain hostname) is dropped, never a
 `400` — it comes from the landing URL, and rejecting it would block that visitor's session on every
 retry. Unknown keys (in the body or in `attribution`) and a bad `funnel` are still `400`. UTM values
 are stored but never logged.
+
+`PATCH /v1/funnel/sessions/current` takes `{ answers: { [questionKey]: value }, currentStep? }`.
+Keys are the funnel's own question keys (`question.key` in the definition), so the body only checks
+their shape (`FunnelSessionAnswersSchema`). The API then checks each answer against the
+**session's version**: the key must be one of its questions and the value one of that question's
+option values (a list of them for a multiple choice, a whole number 1–5 for a slider), else
+`400 VALIDATION_ERROR`. A session not linked to a funnel (older web builds, unknown slugs, admin
+test runs) is checked against the bundled default funnel, i.e. the 10 app fields with their
+values. On claim, only answers whose question saves to an app field (`savesTo`) are copied into
+`User.onboarding`, mapped to the app's values (`toAppAnswers`); everything else stays on the
+session as funnel data. The speaking check uses the same mapping for the goal.
 
 `POST /v1/funnel/attempts` checks: session not yet claimed (`409`), Turnstile (`403 BOT_CHECK_FAILED`),
 one baseline per session (`409 WRONG_STATE`; a re-take before submit replaces the unsubmitted one),

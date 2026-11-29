@@ -3,6 +3,7 @@ import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelResponseSchema,
   AdminFunnelsResponseSchema,
+  AdminFunnelVersionsResponseSchema,
   CreateFunnelBodySchema,
   DEFAULT_FUNNEL_SLUG,
   DuplicateFunnelBodySchema,
@@ -14,7 +15,9 @@ import {
   FunnelWriteGuardSchema,
   missingScreens,
   PublishableFunnelDefinitionSchema,
+  RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
+  StoredFunnelDefinitionSchema,
   UpdateFunnelStatusBodySchema,
   type AdminFunnel,
   type FunnelDraftDefinition,
@@ -23,6 +26,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
+import { servableDefinition } from "../services/funnel-versions.js";
 
 const STATS_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -400,6 +404,70 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         draftDefinition: Prisma.DbNull,
       });
       request.log.info({ slug, version: detail.funnel.version }, "funnel published");
+      return detail;
+    },
+  );
+
+  /** Version history: every published version, newest first (the UI comes with the graph editor). */
+  app.get(
+    "/admin/funnels/:slug/versions",
+    { schema: { params: slugParams, response: { 200: AdminFunnelVersionsResponseSchema } } },
+    async (request) => {
+      const funnel = await findFunnel(request.params.slug);
+      const rows = await db.funnelVersion.findMany({
+        where: { funnelId: funnel.id },
+        orderBy: { version: "desc" },
+        select: { version: true, definition: true, createdAt: true },
+      });
+      return {
+        versions: rows.map((row) => ({
+          version: row.version,
+          createdAt: row.createdAt.toISOString(),
+          screens: Object.keys(servableDefinition(row.definition)?.nodes ?? {}).length,
+          current: row.version === funnel.version,
+        })),
+      };
+    },
+  );
+
+  /**
+   * Rollback: publishes an old version's definition again, as a new version, so history is never
+   * rewritten and sessions on any version keep playing it. Held to the rules of a publish: it must
+   * still be servable today and have a sign-up screen.
+   */
+  app.post(
+    "/admin/funnels/:slug/rollback",
+    {
+      schema: {
+        params: slugParams,
+        body: RollbackFunnelBodySchema,
+        response: { 200: AdminFunnelDetailResponseSchema },
+      },
+    },
+    async (request) => {
+      const { slug } = request.params;
+      const { version, expectedUpdatedAt } = request.body;
+      const funnel = await findFunnel(slug);
+      const row = await db.funnelVersion.findUnique({
+        where: { funnelId_version: { funnelId: funnel.id, version } },
+        select: { definition: true },
+      });
+      if (!row) throw new AppError(404, ErrorCode.NOT_FOUND, `Version ${version} not found`);
+
+      const stored = StoredFunnelDefinitionSchema.safeParse(row.definition);
+      const graph = stored.success ? servableDefinition(stored.data) : null;
+      if (!stored.success || !graph) {
+        throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} is no longer valid.`);
+      }
+      if (!Object.values(graph.nodes).some((node) => node.type === "auth_gate")) {
+        throw new AppError(409, ErrorCode.WRONG_STATE, `Version ${version} has no sign-up screen.`);
+      }
+
+      const detail = await publishVersion(slug, expectedUpdatedAt, stored.data);
+      request.log.info(
+        { slug, from: version, version: detail.funnel.version },
+        "funnel rolled back",
+      );
       return detail;
     },
   );
