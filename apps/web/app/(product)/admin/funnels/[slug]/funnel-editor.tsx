@@ -544,7 +544,7 @@ function Editor({
             aria-label="Funnel graph"
             className="min-w-0 flex-1 overflow-hidden rounded-2xl border border-line"
           >
-            <FunnelCanvas {...graphProps} />
+            <FunnelCanvas {...graphProps} slug={funnel.slug} />
           </section>
           {panel !== null && (
             <SidePanelView

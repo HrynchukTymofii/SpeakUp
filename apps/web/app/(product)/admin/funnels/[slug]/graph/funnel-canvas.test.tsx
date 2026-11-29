@@ -1,14 +1,36 @@
 // @vitest-environment jsdom
 import type { FunnelDefinitionV2 } from "@speakup/shared";
-import { render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderDom, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { FunnelCanvas } from "./funnel-canvas";
 import { stubFlowLayout } from "./flow-test-dom";
 import { withLayout } from "./model";
 
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
+});
+// The board draws the real screens; sign-up and the paywall hold a router, Clerk and the account.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/admin/funnels/spring",
+}));
+vi.mock("@clerk/nextjs", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true }),
+  SignUp: () => null,
+}));
+vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: undefined }) }));
+vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
+
 stubFlowLayout();
+
+/** Renders inside the query client the real screens' hooks need. */
+function render(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderDom(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 /**
  * `pain` routes by answer: "Investors" → `pitch`, "Interviews" → `interview`. `pitch` goes on to
@@ -71,33 +93,58 @@ const card = (title: string) =>
   screen.findByRole("group", { name: (name) => name.startsWith(`${title}, `) });
 
 describe("FunnelCanvas", () => {
-  it("draws a card per screen, with what the screen does", async () => {
+  it("draws each screen as a small phone showing its real template", async () => {
     setup();
     expect(screen.getByRole("application", { name: "Funnel canvas" })).toBeInTheDocument();
     const pain = await card("What's hard?");
+    // The template itself, drawn with sample data: its heading and its answers.
+    expect(within(pain).getByRole("heading", { name: "What's hard?" })).toBeInTheDocument();
+    expect(within(pain).getByRole("button", { name: "Investors" })).toBeInTheDocument();
+    // The caption: what kind of screen it is, the start, and the app field the answer fills.
     expect(within(pain).getByText("Question, one answer")).toBeInTheDocument();
     expect(within(pain).getByText("Start")).toBeInTheDocument();
-    // The app field the answer fills.
     expect(within(pain).getByText("→ Goal")).toBeInTheDocument();
-    expect(within(await card("Pitches")).getByText("2 variants")).toBeInTheDocument();
-    expect(await card("Interviews")).toBeInTheDocument();
-    const paywall = await card("Paywall");
-    expect(within(paywall).getByText("Ends the funnel")).toBeInTheDocument();
-    expect(within(paywall).queryByText("Start")).not.toBeInTheDocument();
+    const pitch = await card("Pitches");
+    expect(within(pitch).getByRole("heading", { name: "Pitches" })).toBeInTheDocument();
+    expect(within(pitch).getByText("Statement")).toBeInTheDocument();
+    expect(within(pitch).queryByText("Start")).not.toBeInTheDocument();
+    expect(await card("Paywall")).toBeInTheDocument();
   });
 
-  it("has a labelled handle per exit, and one to connect into each screen", async () => {
+  it("has a wire handle per option and one for Continue, and one to connect into each screen", async () => {
     setup();
     const pain = await card("What's hard?");
-    expect(within(pain).getByRole("button", { name: "Connect exit “Investors”" })).toBeVisible();
-    expect(within(pain).getByRole("button", { name: "Connect exit “Interviews”" })).toBeVisible();
-    expect(within(pain).getByText("Investors")).toBeInTheDocument();
+    expect(within(pain).getByRole("button", { name: "Connect option “Investors”" })).toBeVisible();
+    expect(within(pain).getByRole("button", { name: "Connect option “Interviews”" })).toBeVisible();
     const pitch = await card("Pitches");
     expect(within(pitch).getByRole("button", { name: "Connect exit “Continue”" })).toBeVisible();
     expect(within(pitch).getByRole("button", { name: "Connect to “Pitches”" })).toBeVisible();
-    // Nobody gets past the paywall: no exit to connect.
+    // Nobody gets past the paywall: nothing to connect from.
     const paywall = await card("Paywall");
-    expect(within(paywall).queryByRole("button", { name: /Connect exit/ })).toBeNull();
+    expect(within(paywall).queryByRole("button", { name: /Connect (exit|option)/ })).toBeNull();
+  });
+
+  it("wires an option of a choice that didn't route by answer, which then does", async () => {
+    const def = funnel();
+    const pain = def.nodes.pain;
+    if (pain?.template !== "single_choice") throw new Error("pain");
+    def.nodes.pain = { ...pain, content: { ...pain.content, routeByAnswer: undefined } };
+    def.edges = [
+      { from: "pain", exit: "next", to: "pitch" },
+      ...def.edges.filter((e) => e.from !== "pain"),
+    ];
+    const { onChange, user } = setup(null, def);
+    const card_ = await card("What's hard?");
+    expect(within(card_).getByRole("button", { name: "Connect exit “Continue”" })).toBeVisible();
+    await user.click(within(card_).getByRole("button", { name: "Connect option “Interviews”" }));
+    await user.click(screen.getByRole("button", { name: "Connect to “Interviews”" }));
+    const next = onChange.mock.lastCall?.[0];
+    const routed = next?.nodes.pain;
+    expect(routed?.template === "single_choice" && routed.content.routeByAnswer).toBe(true);
+    expect(next?.edges.filter((e) => e.from === "pain")).toEqual([
+      { from: "pain", exit: "investors", to: "pitch" },
+      { from: "pain", exit: "interviews", to: "interview" },
+    ]);
   });
 
   it("draws an edge per connected exit, named for where it goes", async () => {

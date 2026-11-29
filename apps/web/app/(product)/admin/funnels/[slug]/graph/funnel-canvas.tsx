@@ -20,22 +20,38 @@ import {
   type NodeChange,
   type NodeProps,
   type OnDelete,
+  useUpdateNodeInternals,
 } from "@xyflow/react";
+import { NEXT_EXIT, type FunnelScreenNodeDef } from "@speakup/shared";
 import "@xyflow/react/dist/style.css";
 import "./funnel-canvas.css";
-import type { KeyboardEvent, ReactNode } from "react";
-import { createContext, use, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import {
+  createContext,
+  memo,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "@/components/icons";
 import type { GraphEditorProps } from "./editor-props";
 import {
   applyPositions,
   canConnect,
+  canConnectOption,
   connect,
+  connectOption,
   disconnect,
   exitsOf,
   groupIds,
   groupNodeId,
   groupNodes,
+  optionHandleId,
+  parseHandle,
   removeNode,
   splitGroupHandle,
   toFlow,
@@ -47,6 +63,7 @@ import {
   type GroupFlowNode,
   type ScreenFlowNode,
 } from "./model";
+import { ScreenThumb, THUMB_HEIGHT, THUMB_WIDTH } from "./screen-thumb";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
 import {
   blocksWord,
@@ -57,8 +74,9 @@ import {
 } from "./validation";
 
 /**
- * The funnel as a graph (funnel builder phase 4, brief §3.6): a card per screen, a handle per
- * exit on its right, edges for where each exit leads. Controlled: the definition comes in, every
+ * The funnel as a graph (funnel builder phase 4, brief §3.6): each screen drawn as a small phone
+ * showing its real template, a wire handle on the right of each option and of Continue, edges for
+ * where each one leads. Controlled: the definition comes in, every
  * edit (connect, delete, move, group) goes out as a new definition through the graph model, and
  * the selection is the page's. React Flow only holds what's in flight: measured sizes, a drag,
  * and several screens picked at once.
@@ -79,7 +97,16 @@ import {
  * definition; whether it's collapsed is only this view's, and every group starts collapsed. A
  * screen selected from elsewhere (the problems list, the page) opens its group.
  */
-export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: GraphEditorProps) {
+export function FunnelCanvas({
+  definition,
+  onChange,
+  selectedId,
+  onSelect,
+  slug = "preview",
+}: GraphEditorProps & {
+  /** The funnel's slug, for the screens drawn on the board (their links and sample session). */
+  slug?: string;
+}) {
   // Screens without positions (a converted v1 chain) are drawn where the layout puts them; the
   // first move saves the whole layout, so nothing jumps afterwards.
   const laidOut = useMemo(() => withLayout(definition), [definition]);
@@ -141,21 +168,28 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
   };
 
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
-  const edges = useMemo(
-    () =>
-      flow.edges.map((edge) => {
-        const marks = edge.data?.problems ?? [];
-        const label = edgeLabel(laidOut, edge);
-        return {
-          ...edge,
-          type: "funnel",
-          selected: edge.id === selectedEdge,
-          className: problemClass(marks),
-          ariaLabel: marks.length > 0 ? `${label}. ${marksText(marks)}` : label,
-        };
-      }),
-    [flow, laidOut, selectedEdge],
-  );
+  const edges = useMemo(() => {
+    // A choice's option is drawn with one handle, whether it's an exit (routing by answer) or not.
+    const optionsOn = new Map(
+      flow.nodes.flatMap((node) =>
+        node.type === "screen" ? [[node.id, new Set(node.data.options.map((o) => o.id))]] : [],
+      ),
+    );
+    return flow.edges.map((edge) => {
+      const marks = edge.data?.problems ?? [];
+      const label = edgeLabel(laidOut, edge);
+      const exit = edge.data?.condition ? undefined : edge.data?.exit;
+      const fromOption = exit !== undefined && optionsOn.get(edge.source)?.has(exit) === true;
+      return {
+        ...edge,
+        ...(fromOption ? { sourceHandle: optionHandleId(exit) } : {}),
+        type: "funnel",
+        selected: edge.id === selectedEdge,
+        className: problemClass(marks),
+        ariaLabel: marks.length > 0 ? `${label}. ${marksText(marks)}` : label,
+      };
+    });
+  }, [flow, laidOut, selectedEdge]);
 
   function onNodesChange(changes: NodeChange<FunnelFlowNode>[]) {
     // Removing goes through onDelete, which edits the definition.
@@ -206,13 +240,24 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
     if (!c.source.startsWith("group:")) return { from: c.source, exit: handle };
     return splitGroupHandle(handle) ?? { from: c.source, exit: handle };
   };
+  // An option's handle wires that answer (connectOption turns routing by answer on if needed).
   const isValidConnection: IsValidConnection<FunnelFlowEdge> = (c) => {
+    const handle = parseHandle(c.sourceHandle);
+    if (handle?.kind === "option") {
+      return canConnectOption(definition, c.source, handle.optionId, c.target);
+    }
     const { from, exit } = exitOf(c);
     return canConnect(definition, from, exit, c.target);
   };
   const onConnect = (c: Connection) => {
+    if (!isValidConnection(c)) return;
+    const handle = parseHandle(c.sourceHandle);
+    if (handle?.kind === "option") {
+      onChange(connectOption(definition, c.source, handle.optionId, c.target));
+      return;
+    }
     const { from, exit } = exitOf(c);
-    if (isValidConnection(c)) onChange(connect(definition, from, exit, c.target));
+    onChange(connect(definition, from, exit, c.target));
   };
 
   const screensPicked = pickedIds.filter((id) => Object.hasOwn(definition.nodes, id));
@@ -245,6 +290,8 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
     },
   };
 
+  const board = useMemo(() => ({ slug }), [slug]);
+
   // Where a screen is drawn: its own card, else the node of the group it's collapsed in. Picking
   // a problem opens that group (the screen is selected), and the card is then drawn at the same
   // place the definition says.
@@ -256,61 +303,63 @@ export function FunnelCanvas({ definition, onChange, selectedId, onSelect }: Gra
   };
 
   return (
-    <GroupActionsContext value={actions}>
-      <ReactFlow<FunnelFlowNode, FunnelFlowEdge>
-        aria-label="Funnel canvas"
-        className="funnel-canvas"
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        edgeTypes={EDGE_TYPES}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onDelete={onDelete}
-        onConnect={onConnect}
-        isValidConnection={isValidConnection}
-        // Shift + drag draws a selection box; Control or Command adds to the selection.
-        selectionKeyCode="Shift"
-        multiSelectionKeyCode={MULTI_SELECT_KEYS}
-        deleteKeyCode={DELETE_KEYS}
-        nodesFocusable
-        edgesFocusable
-        connectOnClick
-        autoPanOnNodeFocus
-        disableKeyboardA11y={false}
-        fitView
-        fitViewOptions={{ maxZoom: 1 }}
-        minZoom={0.2}
-        colorMode="light"
-      >
-        <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
-        <Controls showInteractive={false} />
-        <MiniMap pannable zoomable ariaLabel="Funnel overview" />
-        {nodes.length > 0 && (
-          <Panel position="top-left">
-            <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
-          </Panel>
-        )}
-        {screensPicked.length > 1 && (
-          <Panel position="top-right">
-            <button
-              type="button"
-              className="btn btn-sm min-h-11 btn-primary shadow-soft-sm"
-              onClick={groupPicked}
-            >
-              Group {screensPicked.length} screens
-            </button>
-          </Panel>
-        )}
-        {nodes.length === 0 && (
-          <Panel position="top-center">
-            <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
-              No screens yet.
-            </p>
-          </Panel>
-        )}
-      </ReactFlow>
-    </GroupActionsContext>
+    <BoardContext value={board}>
+      <GroupActionsContext value={actions}>
+        <ReactFlow<FunnelFlowNode, FunnelFlowEdge>
+          aria-label="Funnel canvas"
+          className="funnel-canvas"
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onDelete={onDelete}
+          onConnect={onConnect}
+          isValidConnection={isValidConnection}
+          // Shift + drag draws a selection box; Control or Command adds to the selection.
+          selectionKeyCode="Shift"
+          multiSelectionKeyCode={MULTI_SELECT_KEYS}
+          deleteKeyCode={DELETE_KEYS}
+          nodesFocusable
+          edgesFocusable
+          connectOnClick
+          autoPanOnNodeFocus
+          disableKeyboardA11y={false}
+          fitView
+          fitViewOptions={{ maxZoom: 1 }}
+          minZoom={0.2}
+          colorMode="light"
+        >
+          <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
+          <Controls showInteractive={false} />
+          <MiniMap pannable zoomable ariaLabel="Funnel overview" />
+          {nodes.length > 0 && (
+            <Panel position="top-left">
+              <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
+            </Panel>
+          )}
+          {screensPicked.length > 1 && (
+            <Panel position="top-right">
+              <button
+                type="button"
+                className="btn btn-sm min-h-11 btn-primary shadow-soft-sm"
+                onClick={groupPicked}
+              >
+                Group {screensPicked.length} screens
+              </button>
+            </Panel>
+          )}
+          {nodes.length === 0 && (
+            <Panel position="top-center">
+              <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
+                No screens yet.
+              </p>
+            </Panel>
+          )}
+        </ReactFlow>
+      </GroupActionsContext>
+    </BoardContext>
   );
 }
 
@@ -334,6 +383,9 @@ function useGroupActions(): GroupActions {
 }
 
 const DELETE_KEYS = ["Delete", "Backspace"];
+
+/** What every screen on the board needs from the page. */
+const BoardContext = createContext({ slug: "preview" });
 
 /**
  * The nodes and edges with the problems on them. A collapsed group shows its screens' problems,
@@ -389,8 +441,10 @@ function prefersReducedMotion(): boolean {
     : window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** The card's width (`w-60`) and a typical height, for centring a card not measured yet. */
-const CARD_SIZE = { width: 240, height: 160 };
+/** A typical node's size (caption and phone), for centring one not measured yet. */
+const CARD_SIZE = { width: THUMB_WIDTH, height: THUMB_HEIGHT + 32 };
+/** A problem tip's size, on an edge. */
+const TIP_SIZE = { width: 240, height: 160 };
 
 /**
  * "N problems": a button that opens the list of everything to fix. Picking a problem about a
@@ -501,10 +555,10 @@ function FunnelEdge(props: EdgeProps<FunnelFlowEdge>) {
       {marks.length > 0 && (
         // Tips are HTML (wrapping text on a card), so they sit in a foreignObject on the edge.
         <foreignObject
-          x={labelX - CARD_SIZE.width / 2}
+          x={labelX - TIP_SIZE.width / 2}
           y={labelY + 8}
-          width={CARD_SIZE.width}
-          height={CARD_SIZE.height}
+          width={TIP_SIZE.width}
+          height={TIP_SIZE.height}
           className="funnel-edge-tip"
         >
           <ProblemTip marks={marks} />
@@ -591,76 +645,209 @@ function cardBorder(problems: readonly FlowProblem[], selected: boolean): string
   return selected ? `border-ink ${ring}` : "border-line";
 }
 
+/** Around a phone: red for a problem that blocks, dashed for a suggestion; a ring when selected. */
+function phoneMarks(problems: readonly FlowProblem[], selected: boolean): string {
+  const ring = selected ? "ring-[3px] ring-brand ring-offset-4 ring-offset-page" : "";
+  if (problems.some((p) => p.blocks !== null)) {
+    return `outline-2 outline-offset-2 outline-danger ${ring}`;
+  }
+  if (problems.length > 0) return `outline-2 outline-offset-2 outline-dashed outline-ink ${ring}`;
+  return ring;
+}
+
 /** "2 problems" on a card; the reasons are in its name and its tip. */
-function ProblemBadge({ problems }: { problems: readonly FlowProblem[] }) {
+function ProblemBadge({
+  problems,
+  className = "",
+}: {
+  problems: readonly FlowProblem[];
+  className?: string;
+}) {
   if (problems.length === 0) return null;
   const blocking = problems.some((p) => p.blocks !== null);
   return (
-    <span className={`pill w-fit text-on-pastel ${blocking ? "bg-rose" : "bg-butter"}`}>
+    <span
+      className={`pill w-fit text-on-pastel ${blocking ? "bg-rose" : "bg-butter"} ${className}`}
+    >
       {problems.length} {problems.length === 1 ? "problem" : "problems"}
     </span>
   );
 }
 
-/** One screen on the canvas: what it is, what it saves, and a handle per exit. */
-function ScreenCard({ data, selected }: NodeProps<ScreenFlowNode>) {
-  const { node, exits, isStart, problems = [] } = data;
+/** Where a node's own handles sit, down from its top, in px: one per option, and Continue. */
+type HandleSpots = { options: number[]; next: number };
+
+/** The caption's height above the phone (`min-h-6` and the gap), before anything is measured. */
+const CAPTION_HEIGHT = 30;
+/** Handles stay this far inside the phone's top and bottom. */
+const SPOT_INSET = 12;
+/** The target handle's place: by the top of the phone, where the screen's heading is. */
+const TARGET_TOP = CAPTION_HEIGHT + 40;
+
+/** Spots before the phone is measured (and in tests, which have no layout). */
+function guessedSpots(options: number): HandleSpots {
+  const bottom = CAPTION_HEIGHT + THUMB_HEIGHT - SPOT_INSET;
+  return {
+    options: Array.from({ length: options }, (_, i) =>
+      Math.min(bottom, CAPTION_HEIGHT + THUMB_HEIGHT * 0.5 + i * 26),
+    ),
+    next: bottom - 8,
+  };
+}
+
+/**
+ * Where each option and Continue sits in the drawn screen, so their wire handles line up with
+ * them: the template's own option buttons (`.funnel-option`, in order) and its last primary
+ * button, measured once per version of the screen. Zoom doesn't matter: a length on screen is
+ * divided by the zoom (the node's drawn height over its layout height). What's scrolled out of
+ * the phone is pinned to its bottom.
+ */
+function useHandleSpots(
+  id: string,
+  root: RefObject<HTMLDivElement | null>,
+  node: FunnelScreenNodeDef,
+  variantId: string | undefined,
+  options: number,
+): HandleSpots {
+  const [measured, setMeasured] = useState<HandleSpots>();
+  const updateNodeInternals = useUpdateNodeInternals();
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const phone = el.querySelector<HTMLElement>("[data-thumb]");
+      const box = el.getBoundingClientRect();
+      if (!phone || box.height <= 0 || el.offsetHeight <= 0) return;
+      const scale = el.offsetHeight / box.height;
+      const middle = (r: DOMRect) => (r.top + r.height / 2 - box.top) * scale;
+      const frame = phone.getBoundingClientRect();
+      const top = (frame.top - box.top) * scale + SPOT_INSET;
+      const bottom = (frame.bottom - box.top) * scale - SPOT_INSET;
+      const inPhone = (y: number) => Math.round(Math.min(bottom, Math.max(top, y)));
+      const buttons = phone.querySelectorAll("button.btn-primary");
+      const last = buttons[buttons.length - 1];
+      setMeasured({
+        options: [...phone.querySelectorAll(".funnel-option")].map((option) =>
+          inPhone(middle(option.getBoundingClientRect())),
+        ),
+        next: last ? inPhone(middle(last.getBoundingClientRect())) : Math.round(bottom),
+      });
+    };
+    // Called once when observing starts, and again if the node's layout changes (fonts load).
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+    // The screen as drawn: measured again when it (or the variation shown) changes.
+  }, [root, node, variantId]);
+  // React Flow caches where handles are: tell it they moved.
+  useEffect(() => {
+    if (measured) updateNodeInternals(id);
+  }, [id, measured, updateNodeInternals]);
+  const guessed = guessedSpots(options);
+  if (!measured) return guessed;
+  return {
+    options: guessed.options.map((y, i) => measured.options[i] ?? y),
+    next: measured.next,
+  };
+}
+
+/**
+ * One screen on the board: a caption (what kind of screen, the start, the app fields it fills),
+ * then the screen itself as a small phone (ScreenThumb). A handle on the left takes wires in; on
+ * the right, each option and Continue has its own handle, beside where it's drawn. Exits that
+ * aren't on the screen (a multiple choice's routing rules, Else) are listed under it.
+ */
+const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<ScreenFlowNode>) {
+  const { node, exits, options, isStart, problems = [] } = data;
+  const { slug } = use(BoardContext);
+  const root = useRef<HTMLDivElement>(null);
+  const shownVariant = node.variants?.find((v) => v.default)?.id;
+  const spots = useHandleSpots(id, root, node, shownVariant, options.length);
   const info = TEMPLATE_INFO[node.template];
   const title = nodeTitle(node);
   const fields = savedFields(node);
   const variants = node.variants?.length ?? 0;
+  const optionIds = new Set(options.map((o) => o.id));
+  const next = exits.find((exit) => exit.id === NEXT_EXIT);
+  const listed = exits.filter((exit) => exit.id !== NEXT_EXIT && !optionIds.has(exit.id));
   return (
     <div
-      className={`relative flex w-60 flex-col gap-2 rounded-2xl border-2 bg-card p-3 text-ink shadow-soft-sm ${cardBorder(
-        problems,
-        selected,
-      )}`}
+      ref={root}
+      className="relative flex flex-col gap-1.5 text-ink"
+      style={{ width: THUMB_WIDTH }}
     >
       {problems.length > 0 && <ProblemTip marks={problems} />}
+      <div className="flex min-h-6 flex-wrap items-center gap-1 text-xs">
+        <span className="min-w-0 truncate font-bold text-muted">{info.name}</span>
+        {isStart && <span className="pill bg-ink text-card">Start</span>}
+        {fields.map((field) => (
+          <span key={field} className="pill bg-sage text-on-pastel">
+            → {FIELD_NAMES[field]}
+          </span>
+        ))}
+        {variants > 0 && (
+          <span className="pill bg-butter text-on-pastel">
+            {variants} {variants === 1 ? "variant" : "variants"}
+          </span>
+        )}
+      </div>
+      <div className={`relative rounded-[22px] ${phoneMarks(problems, selected)}`}>
+        <ScreenThumb slug={slug} id={id} node={node} variantId={shownVariant} />
+        <ProblemBadge problems={problems} className="absolute -top-2 -right-2 shadow-soft-sm" />
+      </div>
+      {data.groupId !== undefined && <InGroup groupId={data.groupId} />}
+      {listed.length > 0 && <Exits exits={listed} />}
       <Handle
         type="target"
         position={Position.Left}
+        style={{ top: TARGET_TOP }}
         role="button"
         tabIndex={0}
         aria-label={`Connect to “${title}”`}
         onKeyDown={clickOnKey}
       />
-      <div className="flex items-center gap-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-lav text-on-pastel">
-          <Icon name={info.icon} className="size-4" />
-        </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted">{info.name}</span>
-        {isStart && <span className="pill bg-ink text-card">Start</span>}
-      </div>
-      <ProblemBadge problems={problems} />
-      <p className="line-clamp-2 text-sm leading-snug font-bold break-words">{title}</p>
-      {data.groupId !== undefined && <InGroup groupId={data.groupId} />}
-      {(fields.length > 0 || variants > 0) && (
-        <div className="flex flex-wrap gap-1.5">
-          {fields.map((field) => (
-            <span key={field} className="pill bg-sage text-on-pastel">
-              → {FIELD_NAMES[field]}
-            </span>
-          ))}
-          {variants > 0 && (
-            <span className="pill bg-butter text-on-pastel">
-              {variants} {variants === 1 ? "variant" : "variants"}
-            </span>
-          )}
-        </div>
+      {options.map((option, i) => (
+        <Handle
+          key={option.id}
+          type="source"
+          id={option.handle}
+          position={Position.Right}
+          style={{ top: spots.options[i] }}
+          role="button"
+          tabIndex={0}
+          aria-label={`Connect option “${option.label}”`}
+          onKeyDown={clickOnKey}
+        />
+      ))}
+      {next && (
+        <Handle
+          type="source"
+          id={NEXT_EXIT}
+          position={Position.Right}
+          style={{ top: spots.next }}
+          role="button"
+          tabIndex={0}
+          aria-label={`Connect exit “${next.label}”`}
+          onKeyDown={clickOnKey}
+        />
       )}
-      <Exits exits={exits} />
     </div>
   );
-}
+});
 
 /** A handle per exit, labelled; "Ends the funnel" when there are none. */
-function Exits({ exits }: { exits: readonly { id: string; label: string }[] }) {
+function Exits({
+  exits,
+  className = "",
+}: {
+  exits: readonly { id: string; label: string }[];
+  className?: string;
+}) {
   if (exits.length === 0) return <p className="text-xs text-muted">Ends the funnel</p>;
   return (
-    <ul className="-mr-3 flex flex-col gap-1 border-t border-line pt-2">
+    <ul className={`flex flex-col gap-1 border-t border-line pt-2 ${className}`}>
       {exits.map((exit) => (
-        <li key={exit.id} className="relative flex min-h-6 items-center justify-end pr-5">
+        <li key={exit.id} className="relative flex min-h-6 items-center justify-end pr-3">
           <span className="truncate text-xs font-medium text-muted">{exit.label}</span>
           <Handle
             type="source"
@@ -734,7 +921,7 @@ function GroupCard({ data, selected }: NodeProps<GroupFlowNode>) {
         <CardButton onClick={() => expand(groupId)}>Expand</CardButton>
         <CardButton onClick={() => ungroupIt(groupId)}>Ungroup</CardButton>
       </div>
-      <Exits exits={exits} />
+      <Exits exits={exits} className="-mr-3" />
     </div>
   );
 }

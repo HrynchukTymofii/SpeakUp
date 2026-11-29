@@ -109,3 +109,11 @@
   stroke-dasharray: none;
   stroke-width: 2;
 }
+
+/* A screen on the board is a picture: nothing in it moves (the mascot, the options' fade-in). */
+.funnel-canvas .funnel-thumb *,
+.funnel-canvas .funnel-thumb *::before,
+.funnel-canvas .funnel-thumb *::after {
+  animation: none !important;
+  transition: none !important;
+}

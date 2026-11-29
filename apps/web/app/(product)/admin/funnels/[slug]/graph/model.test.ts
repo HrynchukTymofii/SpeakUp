@@ -17,8 +17,10 @@ import {
   autoLayout,
   canAddUnionInput,
   canConnect,
+  canConnectOption,
   COLUMN_GAP,
   connect,
+  connectOption,
   disconnect,
   duplicateNode,
   exitsOf,
@@ -316,6 +318,49 @@ describe("connecting exits", () => {
     expect(canConnect(def, "paywall", "next", "pain")).toBe(false);
     expect(canConnect(def, "pain", "investors", "gone")).toBe(false);
     expect(connect(def, "auth", "next", "pain")).toBe(def);
+  });
+});
+
+describe("wiring one option", () => {
+  /** `branching()` with `pain` not routing yet: every answer continues to `pitch`. */
+  function oneWay(): FunnelDefinitionV2 {
+    const def = branching();
+    const pain = def.nodes.pain;
+    if (pain?.template !== "single_choice") throw new Error("pain");
+    const { routeByAnswer: _route, ...content } = pain.content;
+    void _route;
+    def.nodes.pain = { ...pain, content };
+    def.edges = [
+      { from: "pain", exit: "next", to: "pitch" },
+      ...def.edges.filter((e) => e.from !== "pain"),
+    ];
+    return def;
+  }
+
+  it("connects an option of a choice that routes by answer like its exit", () => {
+    const def = connectOption(branching(), "pain", "investors", "exercise");
+    expect(def.edges).toContainEqual({ from: "pain", exit: "investors", to: "exercise" });
+    expect(def.edges).toContainEqual({ from: "pain", exit: "interviews", to: "interview" });
+  });
+
+  it("turns routing on for a choice that didn't route, the other answers going where it led", () => {
+    const def = connectOption(oneWay(), "pain", "interviews", "interview");
+    const pain = def.nodes.pain;
+    expect(pain?.template === "single_choice" && pain.content.routeByAnswer).toBe(true);
+    expect(def.edges.filter((e) => e.from === "pain")).toEqual([
+      { from: "pain", exit: "investors", to: "pitch" },
+      { from: "pain", exit: "interviews", to: "interview" },
+    ]);
+    expect(valid(def)).toEqual([]);
+  });
+
+  it("refuses what an exit would refuse, options it doesn't have, and other screens", () => {
+    const def = oneWay();
+    expect(canConnectOption(def, "pain", "investors", "exercise")).toBe(true);
+    expect(canConnectOption(def, "pain", "investors", "pain")).toBe(false);
+    expect(canConnectOption(def, "pain", "nope", "exercise")).toBe(false);
+    expect(canConnectOption(def, "pitch", "investors", "exercise")).toBe(false);
+    expect(connectOption(def, "pain", "nope", "exercise")).toBe(def);
   });
 });
 

@@ -458,9 +458,12 @@ export function applyPositions(
 
 // ---------- Layout ----------
 
-/** Distance between columns (one step along a path) and between rows (branches), in px. */
+/**
+ * Distance between columns (one step along a path) and between rows (branches), in px: room for
+ * a screen drawn as a phone (graph/screen-thumb.tsx) and its caption.
+ */
 export const COLUMN_GAP = 320;
-export const ROW_GAP = 200;
+export const ROW_GAP = 480;
 
 /**
  * A layered layout: each screen one column right of the furthest screen leading to it (so a
@@ -760,6 +763,58 @@ export function connect(
   const edges = def.edges.filter((edge) => edge.from !== from || edge.exit !== exit);
   const edge: FunnelEdge = variant === undefined ? { from, exit, to } : { from, exit, to, variant };
   return { ...def, edges: [...edges, edge] };
+}
+
+/**
+ * The single choice `id` routing by answer: each option is then its own exit, leading where the
+ * screen's Continue led (so nobody's path is cut). Unchanged for anything else.
+ */
+function routedByAnswer(def: FunnelDefinitionV2, id: string): FunnelDefinitionV2 {
+  const node = screenAt(def, id);
+  if (node?.template !== "single_choice" || node.content.routeByAnswer) return def;
+  const { options } = node.content;
+  if (!Array.isArray(options)) return def;
+  const next = def.edges.find((edge) => edge.from === id && edge.exit === NEXT_EXIT);
+  const routed: FunnelDefinitionV2 = {
+    ...setNode(def, id, { ...node, content: { ...node.content, routeByAnswer: true } }),
+    edges: def.edges.filter((edge) => edge.from !== id || edge.exit !== NEXT_EXIT),
+  };
+  if (!next) return routed;
+  return options.reduce((d, option) => connect(d, id, option.id, next.to, next.variant), routed);
+}
+
+/**
+ * Whether option `optionId` of `from` may lead to `to` (its variation `variant`, if given): `from`
+ * is a single choice with that option of its own, and the wire passes `canConnect` once each
+ * option is an exit (`connectOption` switches routing by answer on).
+ */
+export function canConnectOption(
+  def: FunnelDefinitionV2,
+  from: string,
+  optionId: string,
+  to: string,
+  variant?: string,
+): boolean {
+  const node = screenAt(def, from);
+  if (node?.template !== "single_choice") return false;
+  if (!optionsOf(node).some((option) => option.id === optionId)) return false;
+  return canConnect(routedByAnswer(def, from), from, optionId, to, variant);
+}
+
+/**
+ * Option `optionId` of single choice `from` now leads to `to` (to its variation `variant`, if
+ * given). A choice that didn't route by answer starts to (`routedByAnswer`), so on the board any
+ * answer can be wired anywhere.
+ */
+export function connectOption(
+  def: FunnelDefinitionV2,
+  from: string,
+  optionId: string,
+  to: string,
+  variant?: string,
+): FunnelDefinitionV2 {
+  if (!canConnectOption(def, from, optionId, to, variant)) return def;
+  return connect(routedByAnswer(def, from), from, optionId, to, variant);
 }
 
 /** Exit `exit` of `from` leads nowhere now: the funnel ends there until it's connected again. */

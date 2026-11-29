@@ -322,9 +322,10 @@ a graph.
   actions (**Try it**, **Add screens**, **Versions**, **Undo unsaved changes** / **Discard
   changes**, **Save draft** / **Publish to visitors**) with a status line under them. Below: the **canvas** (most of
   the width), the **side panel** when it's open, and the pinned **preview** on the right.
-- **Canvas.** The funnel as a graph (`FunnelCanvas`, below): a card per screen, a handle per exit,
-  drag (or Enter on two handles) to connect, Delete to remove, groups, and the problems marked
-  in red with an **N problems** list.
+- **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
+  showing its real template, a wire handle per option and per Continue, drag (or Enter on two
+  handles) to connect, Delete to remove, groups, and the problems marked in red with an **N
+  problems** list.
 - **Side panel** (320 px, with **Screen**, **Add screens** and **Versions** tabs and a close
   button). Selecting a
   screen opens it on **Screen**: its content (`ScreenInspector`), **Question and routing**
@@ -419,21 +420,30 @@ Removing a screen or an option drops the union inputs on it, and a union left wi
 handle (`option:<id>`), and draws each union as a `union` node whose inputs are condition wires
 from those option handles (`data.condition`, drawn dashed), apart from the navigation wires.
 
-- **`FunnelCanvas`**: the funnel as a graph (React Flow). A card per screen shows its template's
-  icon and name, its heading, **Start** on the first screen, "→ Goal" for each app field its
-  answers fill and "N variants". Each exit is a labelled handle on the card's right (the option's
-  text, "Continue", "Else"); the paywall says "Ends the funnel". Drag from an exit to a screen to
-  connect it, or press Enter on the exit's handle and then on the screen's; connections that would
-  close a loop are refused. Delete or Backspace removes the selected screen or edge. Pan, zoom and
-  a minimap; cards are moved by dragging or with the arrow keys, and the first move saves the
-  layout of a funnel that had none.
+- **`FunnelCanvas`**: the funnel as a graph (React Flow). Each screen is drawn as a small phone
+  (`ScreenThumb`, 176 px wide): its real template, as the preview draws it, with sample data and
+  the default variation's copy, so screens are recognised by sight. The phone is a picture: not
+  focusable, and held still (`FunnelStillContext`: the plan loader stops at 60 %, results show the
+  sample report at once, nothing animates), and it's memoised on the screen, so an edit redraws
+  only the screen it changed. A caption above it names the template, with **Start** on the first
+  screen, "→ Goal" for each app field its answers fill and "N variants". Each option has its own
+  wire handle on the phone's right, beside the option as drawn, and so does Continue (the
+  handles are placed by measuring the drawn screen; what's scrolled out of the phone sits at its
+  bottom). Exits that aren't on the screen (a multiple choice's rules, "Else") are listed under
+  the phone with their own handles. The paywall has none. Drag from a handle to a screen to
+  connect it, or press Enter on the handle and then on the screen's; connections that would close
+  a loop are refused. Wiring an option of a single choice that doesn't route by answer turns
+  routing on (`connectOption`), the other answers keep leading where its Continue did. Delete or
+  Backspace removes the selected screen or edge. Pan, zoom and a minimap; screens are moved by
+  dragging or with the arrow keys, and the first move saves the layout of a funnel that had none
+  (rows 480 px apart, room for a phone).
   **Validation** is on the canvas (`validation.ts`, from the shared draft schema,
   `graphRuleIssues` and `missingScreens`, so it's the API's own rules): a screen whose structure
   is broken ("Fix to save": a field the schema refuses, a question key asked twice) or that breaks
   a graph rule ("Fix to publish": can't be reached, an exit that goes nowhere, part of a loop, an
-  order rule on some path) has a red border and "N problems"; so does the last screen of a path
+  order rule on some path) has a red outline and "N problems"; so does the last screen of a path
   without a sign-up screen, and that path's edges are red. A path without a paywall is only a
-  suggestion: its end screen has a dashed border and its edges are dashed. Each reason is in the
+  suggestion: its end screen has a dashed outline and its edges are dashed. Each reason is in the
   screen's or edge's accessible name and in a tip shown on hover, focus or selection, introduced
   by what it stops: "Fix to save", "Fix to publish" or "Suggested". The **N problems** button (top
   left) opens the list of them all, those that block saving first, each missing-screen path
