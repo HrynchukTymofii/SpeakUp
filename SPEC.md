@@ -339,8 +339,9 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   and the wires from each option and Continue to the screen (or the variation of it) they lead
   to, variation stacks, union nodes wired from earlier options (validation on the board,
   collapsible branch groups), each screen's content, questions, "Saves to" mapping,
-  routing and variations in an edit pop-up, screens added from blank templates or the default
-  funnel's, the draft viewed and edited as JSON (checked by the draft schema before it's applied),
+  routing and variations in an edit pop-up, screens added from a library panel (blank templates, or a copy of
+  any funnel's screen, by click or drag; screens are named, searchable and starred by the team,
+  also browsable in a Library tab on the funnels page), the draft viewed and edited as JSON (checked by the draft schema before it's applied),
   and a phone or desktop preview of the selected screen that can be hidden; saved as a v2 draft and
   published, with the version history and rollback. They try a funnel end to end at `/admin/funnels/<slug>/try`. The funnel cards show
   "who's editing" (admins with that funnel open in the editor, refreshed every 15 s); it warns, it
@@ -348,7 +349,6 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   refuse without one); a missing paywall only warns, offering to add one. Still to build for the
   **graph builder** (epic #62), so a growth partner can build funnels with no developer:
   - image upload (an asset id next to today's site paths);
-  - a searchable screen library, with saved screens;
   - per-paywall Paddle plans (subscriptions with free or paid trials) and A/B split nodes;
   - drop the read-time upgrade of phase-2 (typed) graph nodes once every deployed API sends
     template nodes.
