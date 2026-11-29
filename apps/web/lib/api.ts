@@ -2,6 +2,7 @@ import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   AdminScreensResponseSchema,
+  LEGACY_PLAN_ID,
   AdminPlanResponseSchema,
   AdminPlansResponseSchema,
   AdminFunnelResponseSchema,
@@ -167,11 +168,14 @@ export function createApiClient(getToken: GetToken) {
         `/v1/billing/plans${ids && ids.length > 0 ? `?ids=${encodeURIComponent(ids.join(","))}` : ""}`,
         BillingPlansResponseSchema,
       ),
-    /** Checkout data for one plan; the API sells it only if a page offered it to this user. */
+    /**
+     * Checkout data for one plan; the API sells it only if a page offered it to this user. The
+     * legacy plan is asked for the old way, which the API from before the catalog accepts too.
+     */
     startCheckout: (planId: string): Promise<CheckoutResponse> =>
       request("/v1/billing/checkout", CheckoutResponseSchema, {
         method: "POST",
-        body: JSON.stringify({ planId }),
+        body: JSON.stringify(planId === LEGACY_PLAN_ID ? { plan: LEGACY_PLAN_ID } : { planId }),
       }),
     openPortal: (): Promise<PortalResponse> =>
       request("/v1/billing/portal", PortalResponseSchema, { method: "POST" }),

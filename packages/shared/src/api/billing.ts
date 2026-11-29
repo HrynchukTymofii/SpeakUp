@@ -13,13 +13,15 @@ import { PAYWALL_PLANS_MAX, PlanIdSchema } from "../billing-plans.js";
  */
 export const SellablePlanSchema = z.strictObject({
   id: PlanIdSchema,
-  name: z.string(),
+  // The defaults read the API from before the plan catalog (`{ id: "pro_monthly", priceId }`),
+  // which still answers while a new web build is deployed ahead of it.
+  name: z.string().default("SpeakUp Pro"),
   /** A badge such as "Best value". */
-  label: z.string().nullable(),
+  label: z.string().nullable().default(null),
   priceId: z.string(),
-  discountId: z.string().nullable(),
+  discountId: z.string().nullable().default(null),
 });
-export type SellablePlan = z.infer<typeof SellablePlanSchema>;
+export type SellablePlan = z.output<typeof SellablePlanSchema>;
 
 /**
  * GET /v1/billing/plans (public): the /pricing plans, in order. With `?ids=a,b` (a paywall's
@@ -52,8 +54,8 @@ export type CheckoutBody = z.infer<typeof CheckoutBodySchema>;
  */
 export const CheckoutResponseSchema = z.object({
   priceId: z.string(),
-  /** A paid intro (the plan's Paddle discount), applied by the checkout. */
-  discountId: z.string().nullable(),
+  /** A paid intro (the plan's Paddle discount), applied by the checkout. Absent from old APIs. */
+  discountId: z.string().nullable().default(null),
   customData: z.object({ userId: z.string() }),
   customerEmail: z.string().nullable(),
 });
