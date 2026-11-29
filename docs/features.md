@@ -409,6 +409,16 @@ The editor is built from controlled components in `app/(product)/admin/funnels/[
 Each takes the funnel's v2 definition and the selected screen, and reports every edit as a new
 definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) holds both.
 
+The model also edits variations and unions. `connect` can wire an exit (or a union's exit) to one
+variation of a screen; `addVariant` (a copy of the base copy, with a default added first when the
+screen had none), `removeVariant` (its wires then lead to the screen itself) and
+`setDefaultVariant` edit a stack; `addUnion`, `addUnionInput` and `removeUnionInput` (two to six
+inputs; `canAddUnionInput` refuses an option asked on or after the union's target) edit unions.
+Removing a screen or an option drops the union inputs on it, and a union left with fewer than two.
+`toFlow` gives each variation its own target handle (`variant:<id>`) and each choice option a
+handle (`option:<id>`), and draws each union as a `union` node whose inputs are condition wires
+from those option handles (`data.condition`, drawn dashed), apart from the navigation wires.
+
 - **`FunnelCanvas`**: the funnel as a graph (React Flow). A card per screen shows its template's
   icon and name, its heading, **Start** on the first screen, "→ Goal" for each app field its
   answers fill and "N variants". Each exit is a labelled handle on the card's right (the option's

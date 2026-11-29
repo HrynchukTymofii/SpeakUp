@@ -353,6 +353,9 @@ function withProblems(
       if (node.type === "screen") {
         return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
       }
+      if (node.type === "union") {
+        return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
+      }
       const marks = node.data.members.flatMap((id) =>
         (problems.byNode.get(id) ?? []).map((m) => ({
           ...m,
@@ -523,8 +526,13 @@ function withSelection(
     selected: picked.includes(node.id),
     measured: measured.get(node.id),
     // A group is ungrouped with its button: Delete would remove every screen in it.
-    deletable: node.type === "screen",
-    ariaLabel: node.type === "screen" ? cardLabel(node) : groupLabel(node),
+    deletable: node.type !== "branchGroup",
+    ariaLabel:
+      node.type === "screen"
+        ? cardLabel(node)
+        : node.type === "union"
+          ? TEMPLATE_INFO.union.name
+          : groupLabel(node),
   }));
 }
 
