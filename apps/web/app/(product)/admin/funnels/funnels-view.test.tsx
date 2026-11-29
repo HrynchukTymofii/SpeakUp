@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { AdminFunnel } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { FunnelsView } from "./funnels-view";
 
@@ -28,12 +28,19 @@ const api = vi.hoisted(() => ({
   setFunnelStatus: vi.fn(),
   duplicateFunnel: vi.fn(),
   createFunnel: vi.fn(),
+  getFunnelPresence: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 
+beforeEach(() => {
+  // Nobody else editing unless a test says otherwise.
+  api.getFunnelPresence.mockResolvedValue({ funnels: [] });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
@@ -51,6 +58,10 @@ function renderView({ appRetry = false } = {}) {
 
 function cardFor(name: string) {
   return screen.getByRole("heading", { name }).closest("article") as HTMLElement;
+}
+
+async function findCard(name: string) {
+  return (await screen.findByRole("heading", { name })).closest("article") as HTMLElement;
 }
 
 describe("FunnelsView", () => {
@@ -217,5 +228,56 @@ describe("FunnelsView", () => {
       "href",
       "/admin/funnels/main/try",
     );
+  });
+
+  it("shows who is editing a funnel on its card", async () => {
+    api.getAdminFunnels.mockResolvedValue({
+      funnels: [funnel({}), funnel({ slug: "spring", name: "Spring" })],
+    });
+    api.getFunnelPresence.mockResolvedValue({
+      funnels: [{ slug: "spring", editors: [{ name: "Ana", isYou: false }] }],
+    });
+    renderView();
+
+    expect(await within(await findCard("Spring")).findByText("Ana is editing")).toBeVisible();
+    expect(within(cardFor("Main funnel")).queryByText(/editing/)).not.toBeInTheDocument();
+  });
+
+  it("shows no editing line when nobody is editing", async () => {
+    api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
+    renderView();
+
+    await screen.findByRole("heading", { name: "Main funnel" });
+    await vi.waitFor(() => expect(api.getFunnelPresence).toHaveBeenCalled());
+    expect(screen.queryByText(/editing/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the list working when presence fails (an older API without it)", async () => {
+    api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
+    api.getFunnelPresence.mockRejectedValue(new ApiClientError(404, "NOT_FOUND", "Not found"));
+    renderView({ appRetry: true });
+
+    const main = await findCard("Main funnel");
+    await vi.waitFor(() => expect(api.getFunnelPresence).toHaveBeenCalled());
+    expect(within(main).getByRole("link", { name: "Edit screens" })).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/editing/)).not.toBeInTheDocument();
+    // Presence never retries: the next poll is soon enough.
+    expect(api.getFunnelPresence).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes who is editing every 15 seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
+    api.getFunnelPresence
+      .mockResolvedValueOnce({ funnels: [] })
+      .mockResolvedValue({ funnels: [{ slug: "main", editors: [{ name: "Tim", isYou: false }] }] });
+    renderView();
+
+    await screen.findByRole("heading", { name: "Main funnel" });
+    await vi.waitFor(() => expect(api.getFunnelPresence).toHaveBeenCalledTimes(1));
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(api.getFunnelPresence).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText("Tim is editing")).toBeVisible();
   });
 });

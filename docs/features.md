@@ -289,6 +289,12 @@ days, sessions started and how many signed up.
   to add screens. **Duplicate** is a full copy of the funnel's published screens (unpublished
   changes aren't copied; a funnel that was never published copies as empty).
 - **Edit screens** opens the editor. Cards say "Has unpublished changes" when a draft is saved.
+- **Who's editing.** A card whose funnel is open in the editor says so under its name, with a
+  pencil icon: "Tim is editing", "Tim and Ana are editing", "Tim and 2 others are editing".
+  "You" means another of your own tabs: "You're editing this in another tab", "Tim and you are
+  editing", "Tim, Ana and you are editing", "Tim, 2 others and you are editing". The list asks
+  every 15 s; if that fails (or the API is older), the cards just show no line. It's a heads-up,
+  not a lock: if two admins save, the second is still refused with "changed somewhere else".
 - **Try it** opens a test run (below).
 
 ### Funnel editor (`/admin/funnels/<slug>`)
