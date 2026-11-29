@@ -56,6 +56,29 @@ const slugParams = z.object({ slug: FunnelSlugSchema });
 const lacksSignUp = (steps: readonly FunnelStepDef[]) =>
   missingScreens(steps).some((screen) => screen.type === "auth_gate");
 
+type FunnelUpdate = Parameters<DbClient["funnel"]["updateMany"]>[0]["data"];
+type DbOrTx = Pick<DbClient, "funnel">;
+
+/** One optimistic-locked write: refused when the funnel changed since the admin loaded it. */
+async function updateIfUnchanged(
+  db: DbOrTx,
+  slug: string,
+  expectedUpdatedAt: string,
+  data: FunnelUpdate,
+) {
+  const { count } = await db.funnel.updateMany({
+    where: { slug, updatedAt: new Date(expectedUpdatedAt) },
+    data,
+  });
+  if (count === 0) {
+    throw new AppError(
+      409,
+      ErrorCode.WRONG_STATE,
+      "This funnel was changed somewhere else. Reload to see the latest version.",
+    );
+  }
+}
+
 /**
  * Funnel admin (funnel builder parts 3–4): list funnels, take them live/offline, duplicate one as
  * a new draft, and edit a funnel's screens as a draft that visitors see only once it's published.
@@ -138,22 +161,37 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
    * changes), then answers with the new editor view. Refuses instead of overwriting a draft saved
    * meanwhile or publishing changes this admin hasn't seen.
    */
-  async function writeIfUnchanged(
+  async function writeIfUnchanged(slug: string, expectedUpdatedAt: string, data: FunnelUpdate) {
+    await updateIfUnchanged(db, slug, expectedUpdatedAt, data);
+    return toDetail(await findFunnel(slug));
+  }
+
+  /**
+   * Makes `definition` what visitors see as a new version: bumps `Funnel.version` and inserts the
+   * immutable FunnelVersion row in one transaction, so the row at `Funnel.version` always exists
+   * and equals `Funnel.definition`. Same optimistic lock as every editor write.
+   */
+  async function publishVersion(
     slug: string,
     expectedUpdatedAt: string,
-    data: Parameters<DbClient["funnel"]["updateMany"]>[0]["data"],
+    definition: Prisma.InputJsonValue,
+    data: FunnelUpdate = {},
   ) {
-    const { count } = await db.funnel.updateMany({
-      where: { slug, updatedAt: new Date(expectedUpdatedAt) },
-      data,
+    await db.$transaction(async (tx) => {
+      await updateIfUnchanged(tx, slug, expectedUpdatedAt, {
+        ...data,
+        definition,
+        version: { increment: 1 },
+      });
+      const row = await tx.funnel.findUnique({
+        where: { slug },
+        select: { id: true, version: true },
+      });
+      if (!row) throw notFound();
+      await tx.funnelVersion.create({
+        data: { funnelId: row.id, version: row.version, definition },
+      });
     });
-    if (count === 0) {
-      throw new AppError(
-        409,
-        ErrorCode.WRONG_STATE,
-        "This funnel was changed somewhere else. Reload to see the latest version.",
-      );
-    }
     return toDetail(await findFunnel(slug));
   }
 
@@ -358,10 +396,8 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(funnel.draftDefinition));
       }
       // Publishes exactly the draft this admin saw; two publishes at once bump the version once.
-      const detail = await writeIfUnchanged(slug, request.body.expectedUpdatedAt, {
-        definition: draft.data,
+      const detail = await publishVersion(slug, request.body.expectedUpdatedAt, draft.data, {
         draftDefinition: Prisma.DbNull,
-        version: { increment: 1 },
       });
       request.log.info({ slug, version: detail.funnel.version }, "funnel published");
       return detail;

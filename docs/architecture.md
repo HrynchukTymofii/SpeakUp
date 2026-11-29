@@ -288,6 +288,7 @@ erDiagram
   FunnelSession ||--o{ Attempt : "anonymous baseline"
   Funnel ||--o{ FunnelSession : "is shown in"
   Funnel ||--o{ FunnelPresence : "is being edited by"
+  Funnel ||--o{ FunnelVersion : "was published as"
   Course ||--o{ Lesson : contains
   Lesson ||--o{ Exercise : contains
   Exercise ||--o{ Attempt : "is practiced in"
@@ -306,9 +307,16 @@ erDiagram
   a sign-up screen (`PublishableFunnelDefinitionSchema`), and only a funnel whose `definition`
   passes `FunnelDefinitionSchema` (one screen or more) can be live and served. `draftDefinition`
   holds the editor's saved, unpublished changes (null when there are none, and possibly empty);
-  publishing copies it over and bumps `Funnel.version`, the content revision, separate from the definition's own schema-format
-  `version`. A `FunnelSession` optionally records the funnel
-  and revision it was started on, first-touch UTM values and the referrer **host** only; its
+  publishing copies it over and bumps `Funnel.version`, the content revision, separate from the
+  definition's own schema-format `version`. `definition` may be a v1 list or a v2 graph
+  (`StoredFunnelDefinitionSchema`); readers convert it with `toV2()`.
+- `FunnelVersion` keeps every published revision, immutable: primary key `(funnelId, version)`,
+  the definition as it was published, and `createdAt`. Publishing (and rolling back) inserts the
+  row in the same transaction that bumps `Funnel.version`, so the row at `Funnel.version` always
+  equals `Funnel.definition`. Rows are deleted with their funnel (`ON DELETE CASCADE`). The
+  migration backfilled each published funnel's live revision; older revisions were overwritten in
+  place before the table existed. A `FunnelSession` optionally records the funnel
+  and revision it was started on (the version it keeps playing), first-touch UTM values and the referrer **host** only; its
   `variant` column is reserved for A/B tests and nothing writes it yet. All of these columns are
   nullable, so sessions from before funnels lived in the DB stay valid.
 - `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and

@@ -418,6 +418,43 @@ export class FakeDb {
     },
   };
 
+  /** Published funnel revisions (FunnelVersion rows), immutable. */
+  funnelVersions: { funnelId: string; version: number; definition: unknown; createdAt: Date }[] =
+    [];
+
+  funnelVersion = {
+    /** Mirrors the (funnelId, version) primary key: a duplicate throws Prisma's P2002. */
+    create: async ({
+      data,
+    }: {
+      data: { funnelId: string; version: number; definition: unknown };
+    }) => {
+      if (
+        this.funnelVersions.some((v) => v.funnelId === data.funnelId && v.version === data.version)
+      ) {
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      }
+      const row = { ...data, createdAt: new Date() };
+      this.funnelVersions.push(row);
+      return row;
+    },
+    findUnique: async ({
+      where,
+    }: {
+      where: { funnelId_version: { funnelId: string; version: number } };
+    }) => {
+      const { funnelId, version } = where.funnelId_version;
+      return (
+        this.funnelVersions.find((v) => v.funnelId === funnelId && v.version === version) ?? null
+      );
+    },
+    /** `where: { funnelId }`, newest first (`orderBy: { version: "desc" }`). */
+    findMany: async ({ where }: { where: { funnelId: string } }) =>
+      this.funnelVersions
+        .filter((v) => v.funnelId === where.funnelId)
+        .sort((a, b) => b.version - a.version),
+  };
+
   /** Who has which funnel open in the editor (FunnelPresence rows). */
   funnelPresences: {
     funnelId: string;

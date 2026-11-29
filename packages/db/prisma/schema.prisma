@@ -116,7 +116,7 @@ model FunnelSession {
   // funnels lived in the DB, by older web builds, or for an unknown/draft slug.
   funnelId      String?
   funnel        Funnel? @relation(fields: [funnelId], references: [id], onDelete: SetNull)
-  funnelVersion Int? // Funnel.version at session start
+  funnelVersion Int? // the FunnelVersion it plays: Funnel.version at session start
   // First-touch attribution, captured once on the landing URL.
   utmSource     String?
   utmMedium     String?
@@ -149,6 +149,23 @@ model Funnel {
   updatedAt       DateTime         @updatedAt
   sessions        FunnelSession[]
   presence        FunnelPresence[]
+  versions        FunnelVersion[]
+}
+
+// Every published revision of a funnel, immutable (issue #67). Publishing (and rolling back)
+// inserts a row in the same transaction that bumps `Funnel.version` and copies the definition to
+// `Funnel.definition`, so the row at `Funnel.version` always equals what visitors are served.
+// A funnel session plays the version it started on (`FunnelSession.funnelVersion`), so a publish
+// never changes the graph under a visitor mid-funnel. `definition` is a stored definition (v1 list
+// or v2 graph, `StoredFunnelDefinitionSchema`).
+model FunnelVersion {
+  funnelId   String
+  funnel     Funnel   @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  version    Int
+  definition Json
+  createdAt  DateTime @default(now())
+
+  @@id([funnelId, version])
 }
 
 // Which admins have a funnel open in the editor (issue #66). One row per funnel and Clerk user,

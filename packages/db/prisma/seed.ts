@@ -96,9 +96,16 @@ async function main(): Promise<void> {
 
     // Default funnel `main`: create-only (`update: {}`). Once it exists it is edited in the
     // database; a re-seed must not overwrite a live funnel or reset its version.
-    await tx.funnel.upsert({
+    const funnel = await tx.funnel.upsert({
       where: { slug: defaultFunnel.slug },
       create: { ...defaultFunnel, definition: funnelDefinition },
+      update: {},
+      select: { id: true, version: true, definition: true },
+    });
+    // Its live revision as an immutable version row, like a publish writes (create-only too).
+    await tx.funnelVersion.upsert({
+      where: { funnelId_version: { funnelId: funnel.id, version: funnel.version } },
+      create: { funnelId: funnel.id, version: funnel.version, definition: funnel.definition ?? {} },
       update: {},
     });
   }, SEED_TRANSACTION_OPTIONS);

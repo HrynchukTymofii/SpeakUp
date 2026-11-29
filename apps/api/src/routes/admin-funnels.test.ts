@@ -483,6 +483,16 @@ describe("funnel editor: drafts and publishing", () => {
     expect(db.funnels[0]?.version).toBe(4);
   });
 
+  it("records each publish as an immutable version row", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const saved = (await saveDraft(app, UP_TO_SIGN_UP)).json();
+    await publish(app, saved.funnel.updatedAt);
+    expect(db.funnelVersions).toEqual([
+      expect.objectContaining({ funnelId: "fn_main", version: 4, definition: UP_TO_SIGN_UP }),
+    ]);
+  });
+
   it("refuses writes based on a stale view: a draft saved meanwhile is neither lost nor published unseen", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
