@@ -9,8 +9,17 @@ import { LessonVideo } from "../lesson-video";
 import { OPTIONS_PROVIDERS, PERSONALIZERS, renderText } from "../personalize";
 import { useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
-import { Card, ContinueButton, FunnelSheet, OptionButton, StepHeading, Tick } from "../ui";
-import { ScreenArt } from "./art";
+import {
+  Card,
+  ContinueButton,
+  FunnelSheet,
+  OPTION_LIST_CLASS,
+  OptionButton,
+  QuoteCard,
+  StepHeading,
+  Tick,
+} from "../ui";
+import { ScreenArt, ScreenImage } from "./art";
 import type { StepProps } from "./props";
 import { Icon } from "@/components/icons";
 
@@ -24,22 +33,42 @@ function vibrate() {
 }
 
 type Reaction = NonNullable<FunnelTemplateOption["reaction"]>;
+/** A choice's option: its own (with looks) or one from an options provider (label and value). */
+type ChoiceOption = Pick<FunnelTemplateOption, "value" | "label"> &
+  Partial<Omit<FunnelTemplateOption, "value" | "label">>;
+
+/** An option's photo, filling its grid card. */
+const optionMedia = (option: ChoiceOption) =>
+  option.image && <ScreenImage image={option.image} className="size-full object-cover" />;
+
+/** Today as YYYY-MM-DD in the visitor's time zone: the earliest date the picker offers. */
+const today = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
 
 /**
  * One answer; tapping it saves and moves on immediately (no Continue needed). An option with a
- * reaction first opens its drawer, and Continue there moves on.
+ * reaction first opens its drawer, and one that picks a date opens a date picker; Continue there
+ * moves on.
  */
 export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"single_choice">) {
   const { question } = content;
-  const options = Array.isArray(content.options)
+  const options: ChoiceOption[] = Array.isArray(content.options)
     ? content.options
     : OPTIONS_PROVIDERS[content.options.provider](ctx);
   const current = ctx.questionAnswers[question.key];
-  // The pick whose drawer is open. Options from a provider never carry a reaction.
-  const [reacting, setReacting] = useState<{ value: string; reaction: Reaction } | null>(null);
-  const reactionHeading =
-    reacting?.reaction.heading && renderText(reacting.reaction.heading, ctx.answers);
-  const reactionBody = reacting && renderText(reacting.reaction.body, ctx.answers);
+  const dateKey = `${question.key}-date`;
+  // The pick whose drawer or date picker is open.
+  const [open, setOpen] = useState<ChoiceOption | null>(null);
+  const [date, setDate] = useState(() => {
+    const own = ctx.questionAnswers[dateKey];
+    return typeof own === "string" ? own : "";
+  });
+  const reaction: Reaction | undefined = open?.reaction;
+  const reactionHeading = reaction?.heading && renderText(reaction.heading, ctx.answers);
+  const reactionBody = reaction && renderText(reaction.body, ctx.answers);
+  const look = content.layout ?? "list";
   return (
     <div className="flex flex-col gap-6">
       <ScreenArt mascot={content.mascot} image={content.image} />
@@ -47,24 +76,50 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
         title={renderText(content.heading, ctx.answers)}
         subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
       />
-      <div className="flex flex-col gap-3">
+      {content.quote && <QuoteCard>{renderText(content.quote, ctx.answers)}</QuoteCard>}
+      <div className={OPTION_LIST_CLASS[look]}>
         {options.map((option, i) => (
           <OptionButton
             key={option.value}
             index={i}
+            look={look}
             label={option.label}
-            selected={current === option.value || reacting?.value === option.value}
+            hint={option.hint}
+            media={optionMedia(option)}
+            selected={current === option.value || open?.value === option.value}
             onClick={() => {
               vibrate();
               track("funnel_answer", { step: step.id, value: option.value });
-              const reaction = (option as Partial<FunnelTemplateOption>).reaction;
-              if (reaction) setReacting({ value: option.value, reaction });
+              if (option.reaction || option.pickDate) setOpen(option);
               else onNext({ [question.key]: option.value });
             }}
           />
         ))}
       </div>
-      {reacting && reactionBody && (
+      {open?.pickDate && (
+        <FunnelSheet label={open.label}>
+          <p className="mb-4 font-display text-xl leading-snug font-semibold">{open.label}</p>
+          <label className="mb-6 flex flex-col gap-2 text-sm font-semibold text-muted">
+            Date
+            <input
+              type="date"
+              min={today()}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="min-h-12 rounded-2xl border-[1.5px] border-line bg-page px-4 text-base text-ink"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={date === ""}
+            className="btn btn-primary min-h-14 w-full text-[17px]"
+            onClick={() => onNext({ [question.key]: open.value, [dateKey]: date })}
+          >
+            Continue
+          </button>
+        </FunnelSheet>
+      )}
+      {open && !open.pickDate && reactionBody && (
         <FunnelSheet label={reactionHeading || reactionBody}>
           {reactionHeading && (
             <p className="mb-2 font-display text-xl leading-snug font-semibold">
@@ -75,7 +130,7 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
           <button
             type="button"
             className="btn btn-primary min-h-14 w-full text-[17px]"
-            onClick={() => onNext({ [question.key]: reacting.value })}
+            onClick={() => onNext({ [question.key]: open.value })}
           >
             Continue
           </button>
@@ -85,7 +140,10 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
   );
 }
 
-/** Several answers, then Continue. Where it goes next can depend on the pick (`route`). */
+/**
+ * Several answers, then Continue. Where it goes next can depend on the pick (`route`). With a
+ * `max`, the other options are disabled once that many are picked.
+ */
 export function MultiChoiceStep({ step, content, ctx, onNext }: StepProps<"multi_choice">) {
   const { question } = content;
   const [picked, setPicked] = useState<string[]>(() => {
@@ -94,6 +152,8 @@ export function MultiChoiceStep({ step, content, ctx, onNext }: StepProps<"multi
   });
   const toggle = (value: string) =>
     setPicked((p) => (p.includes(value) ? p.filter((v) => v !== value) : [...p, value]));
+  const full = content.max !== undefined && picked.length >= content.max;
+  const look = content.layout ?? "list";
   return (
     <div className="flex flex-1 flex-col gap-6">
       <ScreenArt mascot={content.mascot} image={content.image} />
@@ -101,20 +161,27 @@ export function MultiChoiceStep({ step, content, ctx, onNext }: StepProps<"multi
         title={renderText(content.heading, ctx.answers)}
         subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
       />
-      <div className="flex flex-col gap-3">
-        {content.options.map((option, i) => (
-          <OptionButton
-            key={option.value}
-            index={i}
-            multi
-            label={option.label}
-            selected={picked.includes(option.value)}
-            onClick={() => {
-              vibrate();
-              toggle(option.value);
-            }}
-          />
-        ))}
+      <div className={OPTION_LIST_CLASS[look]}>
+        {content.options.map((option, i) => {
+          const selected = picked.includes(option.value);
+          return (
+            <OptionButton
+              key={option.value}
+              index={i}
+              multi
+              look={look}
+              label={option.label}
+              hint={option.hint}
+              media={optionMedia(option)}
+              selected={selected}
+              disabled={full && !selected}
+              onClick={() => {
+                vibrate();
+                toggle(option.value);
+              }}
+            />
+          );
+        })}
       </div>
       <ContinueButton
         disabled={picked.length === 0}
