@@ -2,8 +2,8 @@
 
 import { FUNNEL_HOPS_MAX, type FunnelSessionAnswers } from "@speakup/shared";
 import { useRouter } from "next/navigation";
+import { useSlideDirection } from "./slide-direction";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { create } from "zustand";
 import { ApiClientError } from "@/lib/api";
 import { installHref } from "@/lib/pwa/install-href";
 import { setUserProperties, track } from "./analytics";
@@ -42,15 +42,6 @@ const engineState = (s: FunnelState, testRun = false): EngineState => ({
   path: s.path,
   splits: testRun ? (s.splits ?? {}) : s.splits,
 });
-
-/**
- * Which way the last navigation went, so the next step slides in from the right (forward) or the
- * left (back). Set in the click handlers; not persisted (it only matters for the next animation).
- */
-const useSlideDirection = create<{
-  dir: "forward" | "back";
-  set: (dir: "forward" | "back") => void;
-}>((set) => ({ dir: "forward", set: (dir) => set({ dir }) }));
 
 /**
  * Creates the guest session on the first visit (SPEC §15.3: "create the funnel session on step 1"),

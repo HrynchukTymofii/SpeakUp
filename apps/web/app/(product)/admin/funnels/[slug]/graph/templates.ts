@@ -30,6 +30,7 @@ export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; ic
   email_gate: { name: "Email gate", icon: "user" },
   profile: { name: "Profile reveal", icon: "sparkle" },
   plan_ready: { name: "Plan ready", icon: "clipboard" },
+  quiz_screen: { name: "Unmuted quiz screen", icon: "phone" },
   union: { name: "Union", icon: "plus" },
   router: { name: "Router", icon: "route" },
   split: { name: "A/B split", icon: "percent" },

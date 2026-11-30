@@ -1,0 +1,139 @@
+.cal {
+  margin-top: 22px;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.calHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 4px;
+  gap: 8px;
+}
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.wd {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #71717a;
+}
+.cell {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #a1a1aa;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.calDense .cell {
+  aspect-ratio: auto;
+  height: 36px;
+}
+.cell i {
+  display: block;
+  border-radius: 9999px;
+}
+.cellToday {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.cellSession {
+  background: #f3f6fe;
+  color: var(--ink);
+}
+.cellEvent {
+  background: var(--good-tint-f);
+  color: var(--good-ink);
+  font-weight: 700;
+}
+.tick {
+  animation: dotIn 280ms var(--ease) both;
+}
+.evGlow {
+  animation: evGlow 900ms ease-out 900ms both;
+}
+.legend {
+  display: flex;
+  gap: 16px;
+  padding: 2px 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  border-radius: 9999px;
+  display: block;
+}
+@keyframes dotIn {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes evGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+  60% {
+    box-shadow: 0 0 0 8px rgba(22, 163, 74, 0.22);
+  }
+  100% {
+    box-shadow: 0 0 0 5px rgba(22, 163, 74, 0.18);
+  }
+}
+.month {
+  font-size: 17px;
+  font-weight: 700;
+}
+.range {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dotToday {
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+}
+.dotSession {
+  width: 8px;
+  height: 8px;
+  background: var(--cobalt);
+}
+.cell .dotSession {
+  width: 6px;
+  height: 6px;
+}
+.dotEvent {
+  width: 8px;
+  height: 8px;
+  background: var(--good-dot);
+}
+.dotEventLegend {
+  width: 10px;
+  height: 10px;
+  background: var(--good-dot);
+}

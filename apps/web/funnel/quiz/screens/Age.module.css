@@ -1,0 +1,11 @@
+/* Doubled class: wins over the shared row styles regardless of stylesheet order. */
+.ageRow.ageRow {
+  height: 60px;
+  padding: 0 20px;
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.list {
+  margin-top: 22px;
+}

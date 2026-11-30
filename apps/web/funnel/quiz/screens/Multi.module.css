@@ -1,0 +1,35 @@
+/* Doubled class: wins over the shared row styles regardless of stylesheet order. */
+.rowObject.rowObject {
+  padding: 8px 14px 8px 9px;
+}
+.labelLoose {
+  line-height: 1.35;
+}
+
+.or {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.stutter.stutter {
+  margin-top: 14px;
+  animation-delay: 360ms;
+}
+.stutterTile.stutterTile {
+  background: var(--chip);
+  color: var(--muted);
+}
+.bar {
+  margin-top: 24px;
+}
