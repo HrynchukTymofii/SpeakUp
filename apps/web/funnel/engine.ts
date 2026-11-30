@@ -76,12 +76,20 @@ function optionLabels(graph: FunnelGraph): Record<string, Record<string, string>
     const content = node.content as {
       question?: { key: string };
       options?: unknown;
+      archetypes?: unknown;
     };
-    if (!content.question || !Array.isArray(content.options)) continue;
+    if (!content.question) continue;
+    // A choice's options, or a profile's archetypes (id → name).
+    const named = Array.isArray(content.options)
+      ? (content.options as { value: string; label: string }[])
+      : Array.isArray(content.archetypes)
+        ? (content.archetypes as { id: string; name: string }[]).map((a) => ({
+            value: a.id,
+            label: a.name,
+          }))
+        : [];
     const byValue = (labels[content.question.key] ??= {});
-    for (const option of content.options as { value: string; label: string }[]) {
-      byValue[option.value] ??= option.label;
-    }
+    for (const option of named) byValue[option.value] ??= option.label;
   }
   return labels;
 }

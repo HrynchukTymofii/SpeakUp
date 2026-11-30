@@ -18,6 +18,7 @@ export * from "./api/admin-assets.js";
 export * from "./funnel.js";
 export * from "./funnel-definition.js";
 export * from "./funnel-default.js";
+export * from "./funnel-unmuted.js";
 export * from "./funnel-screens.js";
 export * from "./funnel-templates.js";
 export * from "./funnel-graph.js";
