@@ -38,7 +38,6 @@ export function ReflectionStep({ step, content, ctx, onNext }: StepProps<"reflec
     };
   }, [tone, preview]);
 
-  // eslint-disable-next-line react-hooks/purity -- "today" is read once per screen, on purpose.
   const [today] = useState(() => new Date());
   const numbers = reflectionNumbers(content, ctx, today);
   const text = (value: string) => fillText(value, ctx, numbers);
