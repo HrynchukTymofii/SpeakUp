@@ -111,7 +111,9 @@ is unavailable. Both share the visitor's saved progress for `main`.
     from the plan's Paddle discount ("$1.00 for the first week, then $9.99 per week"). The upgrade
     buys the chosen plan (`planId`); /pricing and Billing work the same with the /pricing plans.
     Someone who already has Pro sees "You're already on SpeakUp Pro" and a dashboard button
-    instead of the upgrade button and the free-plan link (the same applies on `/pricing`).
+    instead of the upgrade button and the free-plan link (the same applies on `/pricing`). The
+    editor's preview and an admin's test run always show the visitor's paywall, whatever the
+    admin's own plan.
     Both ways out — the free plan and a completed upgrade — lead to the install screen
     (`/install`, see "Installing the app" above) and from there to `/app`; the installed app skips
     that screen.

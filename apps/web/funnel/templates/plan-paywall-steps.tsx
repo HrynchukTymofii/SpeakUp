@@ -13,7 +13,7 @@ import { hasPaywallSections, PaywallV2 } from "./paywall-v2";
 import { track } from "../analytics";
 import { PRO_FEATURES } from "../plans";
 import { buildPlan } from "../personalize";
-import { useIsFunnelPreview } from "../preview";
+import { useAsVisitor, useIsFunnelPreview } from "../preview";
 import { PREVIEW_SCORE } from "../preview-samples";
 import { useFunnelStore } from "../store";
 import { Card, ContinueButton, StepHeading, Tick } from "../ui";
@@ -95,9 +95,10 @@ export function PaywallStep({ step, content, ctx }: StepProps<"paywall">) {
   const plan = buildPlan(ctx.answers);
   const me = useMe();
   const preview = useIsFunnelPreview();
+  const asVisitor = useAsVisitor();
   // Someone who already has Pro gets the dashboard link from UpgradeButton, not a "free plan" exit.
-  // The editor's preview shows the visitor's paywall, whatever the admin's own plan.
-  const alreadyPro = !preview && me.data?.entitlements.plan === "pro";
+  // The editor's preview and test run show the visitor's paywall, whatever the admin's own plan.
+  const alreadyPro = !asVisitor && me.data?.entitlements.plan === "pro";
   useEffect(() => {
     if (!preview) track("paywall_viewed", { placement: "funnel" });
   }, [preview]);

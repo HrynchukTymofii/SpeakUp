@@ -20,3 +20,15 @@ export const useIsFunnelPreview = () => useContext(FunnelPreviewContext);
 export const FunnelStillContext = createContext(false);
 
 export const useIsFunnelStill = () => useContext(FunnelStillContext);
+
+/**
+ * True in an admin's test run of a funnel (`/admin/funnels/<slug>/try`). It runs for real, unlike
+ * the preview, but still shows what a visitor sees.
+ */
+export const FunnelTestRunContext = createContext(false);
+
+/**
+ * True where an admin sees the funnel as a visitor would (the preview or a test run): their own
+ * account, e.g. being on Pro already, must not change what the screens show.
+ */
+export const useAsVisitor = () => useIsFunnelPreview() || useContext(FunnelTestRunContext);
