@@ -51,6 +51,7 @@ describe("template content schemas", () => {
         "plan_ready",
         "plan_summary",
         "profile",
+        "quiz_screen",
         "reflection",
         "recording",
         "results",
@@ -60,6 +61,13 @@ describe("template content schemas", () => {
         "video",
       ].sort(),
     );
+  });
+
+  it("quiz screen: names one screen of the Unmuted quiz, nothing else", () => {
+    expect(ok("quiz_screen", { screen: "Q1" })).toBe(true);
+    expect(ok("quiz_screen", { screen: "I11" })).toBe(true);
+    expect(ok("quiz_screen", { screen: "PAYWALL" })).toBe(false);
+    expect(ok("quiz_screen", { screen: "Q1", heading: "Hi" })).toBe(false);
   });
 
   it("single choice: static options with unique ids, or a provider that can't route", () => {

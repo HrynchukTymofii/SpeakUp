@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PaywallPlansSchema } from "./billing-plans.js";
 import { FunnelAssetIdSchema } from "./funnel-assets.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
+import { QuizScreenIdSchema } from "./funnel-quiz-screens.js";
 import {
   FunnelAnswerKeySchema,
   FunnelOptionSchema,
@@ -614,6 +615,9 @@ export const FUNNEL_TEMPLATES = {
   email_gate: template(emailGateSlots, z.strictObject(emailGateSlots), next),
   profile: template(profileSlots, ProfileContentSchema, next),
   plan_ready: template(planReadySlots, PlanReadyContentSchema, next),
+  // One screen of the ported Unmuted quiz (#106), drawn exactly as designed: its copy, art and
+  // answers are code (apps/web/funnel/quiz), so it has no slots, only which screen it is.
+  quiz_screen: template({}, z.strictObject({ screen: QuizScreenIdSchema }), next),
   // Nobody gets past the paywall.
   // The plans it offers aren't a slot: a variation can't change them (A/B tests use a split).
   paywall: template(
@@ -871,6 +875,7 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("email_gate", FUNNEL_TEMPLATES.email_gate),
   templateNode("profile", FUNNEL_TEMPLATES.profile),
   templateNode("plan_ready", FUNNEL_TEMPLATES.plan_ready),
+  templateNode("quiz_screen", FUNNEL_TEMPLATES.quiz_screen),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
   FunnelUnionNodeSchema,
   FunnelRouterNodeSchema,
