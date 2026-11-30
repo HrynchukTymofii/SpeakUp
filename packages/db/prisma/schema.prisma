@@ -344,8 +344,11 @@ model Analysis {
 
 model Subscription {
   id                     String        @id @default(cuid())
-  userId                 String
-  user                   User          @relation(fields: [userId], references: [id])
+  // Null for a funnel guest's purchase (Stripe, Unmuted v1) until the buyer signs up and the
+  // guest session is claimed; then the claim (or the next webhook) sets it.
+  userId                 String?
+  user                   User?         @relation(fields: [userId], references: [id])
+  funnelSessionId        String? // the guest session the purchase was made in, if any
   source                 PaymentSource
   providerCustomerId     String?
   providerSubscriptionId String        @unique
@@ -358,6 +361,7 @@ model Subscription {
   updatedAt              DateTime      @updatedAt
 
   @@index([userId])
+  @@index([funnelSessionId])
 }
 
 model WebhookEvent {

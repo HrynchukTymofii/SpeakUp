@@ -35,13 +35,23 @@ export async function processWebhookEvent(
       if (event.kind === "ignored") return "ignored";
 
       const sub = event.subscription;
-      if (!sub.userId) {
-        // Not created through our checkout (e.g. made by hand in the Paddle dashboard).
-        log.warn({ eventId: event.eventId }, "subscription event without customData.userId");
+      // Who it's for: the account named, else (a funnel guest's purchase) the account that has
+      // claimed the guest session since, else nobody yet: it waits on the session for the claim.
+      const guest = sub.funnelSessionId
+        ? await tx.funnelSession.findUnique({
+            where: { id: sub.funnelSessionId },
+            select: { id: true, userId: true },
+          })
+        : null;
+      const userId = sub.userId ?? guest?.userId ?? null;
+      if (!userId && !guest) {
+        log.warn({ eventId: event.eventId }, "subscription event without a user or funnel session");
         return "unlinked";
       }
-      const user = await tx.user.findUnique({ where: { id: sub.userId }, select: { id: true } });
-      if (!user) {
+      const user = userId
+        ? await tx.user.findUnique({ where: { id: userId }, select: { id: true } })
+        : null;
+      if (userId && !user) {
         log.warn({ eventId: event.eventId }, "subscription event for an unknown user");
         return "unlinked";
       }
@@ -63,11 +73,13 @@ export async function processWebhookEvent(
         where: { providerSubscriptionId: sub.providerSubscriptionId },
         create: {
           ...fields,
-          userId: user.id,
+          userId: user?.id ?? null,
+          funnelSessionId: guest?.id ?? null,
           source,
           providerSubscriptionId: sub.providerSubscriptionId,
         },
-        update: fields,
+        // A purchase that waited for its account gets it from the first event after the claim.
+        update: user ? { ...fields, userId: user.id } : fields,
       });
       return "processed";
     });

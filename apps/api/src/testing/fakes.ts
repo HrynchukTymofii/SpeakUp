@@ -148,6 +148,20 @@ export class FakeDb {
     findUnique: async ({ where }: { where: { providerSubscriptionId: string } }) =>
       this.subscriptions.find((s) => s.providerSubscriptionId === where.providerSubscriptionId) ??
       null,
+    /** The claim: a funnel guest's purchases move to the account (`userId: null` only). */
+    updateMany: async ({
+      where,
+      data,
+    }: {
+      where: { funnelSessionId: string; userId: null };
+      data: { userId: string };
+    }) => {
+      const found = this.subscriptions.filter(
+        (s) => s.funnelSessionId === where.funnelSessionId && s.userId === null,
+      );
+      for (const sub of found) Object.assign(sub, data, { updatedAt: new Date() });
+      return { count: found.length };
+    },
     upsert: async (args: {
       where: { providerSubscriptionId: string };
       create: Omit<Subscription, "id" | "updatedAt">;
@@ -1004,6 +1018,7 @@ export class FakeDb {
   makePro(userId: string) {
     this.subscriptions.push({
       userId,
+      funnelSessionId: null,
       plan: "pro",
       status: "active",
       currentPeriodEnd: null,
@@ -1094,23 +1109,40 @@ export class FakeStorage implements Storage {
  * body is then our normalized event as JSON (the real Paddle parsing is unit-tested separately).
  */
 export class FakePayments implements PaymentProvider {
-  readonly source = "paddle" as const;
+  constructor(readonly source: "paddle" | "stripe" = "paddle") {}
   /** Prices Paddle "has": active and recurring unless a test says otherwise. */
   prices = new Map<string, Awaited<ReturnType<PaymentProvider["describePrice"]>>>([
     ["pri_test_monthly", { billing: { interval: "month", frequency: 1 }, trial: null }],
   ]);
   /** Discounts Paddle "has" that can be used at checkout. */
   discounts = new Set<string>();
-  createCheckout(
-    user: { id: string; email: string | null },
+  /** Every checkout opened, for tests to inspect (Stripe's buyer and return URLs). */
+  checkouts: {
+    buyer: { userId: string | null; email: string | null; funnelSessionId: string | null };
+    sale: { priceId: string; discountId: string | null };
+    urls: { success: string; cancel: string };
+  }[] = [];
+  async createCheckout(
+    buyer: { userId: string | null; email: string | null; funnelSessionId: string | null },
     sale: { priceId: string; discountId: string | null },
+    urls: { success: string; cancel: string },
   ) {
+    this.checkouts.push({ buyer, sale, urls });
+    if (this.source === "stripe") {
+      return { provider: "stripe" as const, url: "https://checkout.stripe.com/c/pay/cs_test" };
+    }
+    if (!buyer.userId) throw new Error("Paddle checkout needs an account");
     return {
       priceId: sale.priceId,
       discountId: sale.discountId,
-      customData: { userId: user.id },
-      customerEmail: user.email,
+      customData: { userId: buyer.userId },
+      customerEmail: buyer.email,
     };
+  }
+  /** Stripe's quote: the price as a test sets it (Paddle's pages ask Paddle.js). */
+  quotes = new Map<string, Awaited<ReturnType<PaymentProvider["quote"]>>>();
+  async quote(priceId: string) {
+    return this.source === "stripe" ? (this.quotes.get(priceId) ?? null) : null;
   }
   async describePrice(priceId: string) {
     return this.prices.get(priceId) ?? null;
@@ -1118,11 +1150,11 @@ export class FakePayments implements PaymentProvider {
   async discountUsable(discountId: string) {
     return this.discounts.has(discountId);
   }
-  async getPortalUrl({ providerCustomerId }: { providerCustomerId: string }) {
+  async getPortalUrl({ providerCustomerId }: { providerCustomerId: string }, _returnUrl: string) {
     return `https://sandbox-customer-portal.paddle.com/${providerCustomerId}`;
   }
   async verifyAndParseWebhook(rawBody: string, headers: Record<string, unknown>) {
-    if (headers["paddle-signature"] !== "valid") throw new WebhookSignatureError();
+    if (headers[`${this.source}-signature`] !== "valid") throw new WebhookSignatureError();
     const event = JSON.parse(rawBody) as NormalizedEvent & { occurredAt: string };
     const occurredAt = new Date(event.occurredAt);
     if (event.kind === "ignored") return { ...event, occurredAt };
@@ -1131,6 +1163,7 @@ export class FakePayments implements PaymentProvider {
       occurredAt,
       subscription: {
         ...event.subscription,
+        funnelSessionId: event.subscription.funnelSessionId ?? null,
         currentPeriodEnd: event.subscription.currentPeriodEnd
           ? new Date(event.subscription.currentPeriodEnd)
           : null,
