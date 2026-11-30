@@ -99,6 +99,13 @@ export const FunnelTemplateOptionSchema = z.strictObject({
   id: z.string().min(1).max(64),
   value: FunnelOptionSchema.shape.value,
   label: PlainTextSchema,
+  /**
+   * A drawer (bottom sheet) that reacts to this pick before the funnel moves on, e.g. "You're not
+   * alone. 7 in 10 people say this." Single choice only; keep it to the few emotional questions.
+   */
+  reaction: z
+    .strictObject({ heading: TemplateTextSchema.optional(), body: TemplateTextSchema })
+    .optional(),
 });
 export type FunnelTemplateOption = z.infer<typeof FunnelTemplateOptionSchema>;
 
@@ -356,6 +363,13 @@ export const ScreenNameSchema = z
   .max(SCREEN_NAME_MAX)
   .refine((name) => name.trim() !== "", "Can't be empty");
 
+/** A progress-bar section's label, shown to visitors above the bar. */
+export const FUNNEL_SECTION_MAX = 24;
+export const FunnelSectionSchema = PlainTextSchema.max(FUNNEL_SECTION_MAX).refine(
+  (label) => label.trim() !== "",
+  "Can't be empty",
+);
+
 /** Where the editor draws a node, and the collapsible group it's in (layout only). */
 const layout = { position: PositionSchema.optional(), group: GroupIdSchema.optional() };
 
@@ -399,7 +413,9 @@ function variantEntry<V extends z.ZodType<object>>(slots: V) {
  * is the default (the graph rules ask for exactly one). `showIf`: skipped when false. `position`:
  * where the graph editor draws it (layout only). `group`: the collapsible group the editor shows
  * it in (screens with the same id form one; layout only, the runtime ignores it). `name`: what
- * the screen library calls it (an editor label: never shown to visitors).
+ * the screen library calls it (an editor label: never shown to visitors). `section`: the part of
+ * the funnel the screen belongs to ("You", "How you sound"…); the progress bar is split into the
+ * sections and labels the current one.
  */
 function templateNode<T extends FunnelTemplateId, C extends z.ZodType, S extends z.ZodType<object>>(
   id: T,
@@ -411,6 +427,7 @@ function templateNode<T extends FunnelTemplateId, C extends z.ZodType, S extends
     content: contentSchema,
     variants: z.array(variantEntry(slotsSchema)).min(1).max(10).optional(),
     showIf: FunnelRuleSchema.optional(),
+    section: FunnelSectionSchema.optional(),
     ...layout,
   });
 }

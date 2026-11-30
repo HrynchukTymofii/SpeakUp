@@ -1,0 +1,513 @@
+# Unmuted v1: Onboarding Funnel Spec
+
+**Product:** Unmuted, a voice and speaking coach (web funnel, then subscription)
+**Based on:** a teardown of VocalImage, RiseGuide and Woofz (top competitors), plus SpeakUp (ours) and Unmuted v0 (partner's prototype)
+**Source board:** the Whiteboard "Funnels: VocalImage, RiseGuide, Woofz, SpeakUp, Unmuted"
+**Status:** Draft v1. Copy, answers and prices are starting points to test, not final.
+**Build status:** epic #92. Decisions there override this draft: Stripe, sign-up after payment (no magic link), Meta Pixel and BigQuery later.
+
+---
+
+## 0. TL;DR
+
+- **Structure:** take VocalImage's. Add RiseGuide's loader questions and email-domain helper, Woofz's creative style and paywall quality, and Unmuted v0's quotes and answer drawers.
+- **Length:** about 31 screens in 4 sections (You → How you sound → What it costs → Your plan), then the paywall.
+- **No sign-in before the paywall.** Ask for email only. The account is created after payment.
+- **Must connect:** Stripe (payments), Amplitude (product analytics), Meta Pixel + Conversions API (ads), and BigQuery as the raw data store holding every answer and event.
+
+---
+
+## 1. Design rules for every screen
+
+1. **Buttons at the bottom**, inside thumb reach. Options and CTAs sit in the lower half of the screen (as in VocalImage).
+2. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
+3. **Reflection screens must look different from question screens.** Use a full-colour background, animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
+4. **Animated people instead of static images.** Short loops or Lottie/video of real-looking people, like VocalImage's blue screens. Woofz-level creative quality.
+5. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
+6. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
+7. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.
+8. **Progress bar** split into 4 sections and labelled with the section name.
+9. **Drawers (bottom sheets)** can open after an answer to react to it (from Unmuted v0). Use them on 3–4 emotional questions, not everywhere.
+10. **Desktop layout must work.** On desktop, use a centred card of at most 480 px for the quiz and a two-column paywall. Don't ship Woofz's thin mobile strip.
+11. **Back arrow** on every screen except the first. Answers are kept when going back.
+
+---
+
+## 2. What we liked and didn't like (teardown summary)
+
+### VocalImage (the best overall, our main reference)
+
+| 👍 Like                                                                                           | 👎 Don't like                                |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| First screen: male/female photo cards                                                             | Screen 35 loader: plain, no questions inside |
+| All buttons at the bottom, low effort on phone                                                    | Screens 36 and 37                            |
+| Charts; few emojis                                                                                |                                              |
+| Reflection screens with animated or video people on blue                                          |                                              |
+| Yes/No statement questions                                                                        |                                              |
+| Short authority text (Harvard, APA)                                                               |                                              |
+| Screen 18: big animation with changing text                                                       |                                              |
+| **"Which of these leaders inspire you?"** (must have)                                             |                                              |
+| Screen 34: social proof                                                                           |                                              |
+| Paywall: urgency, discount, two pay buttons, social proof, FAQ, long animated "your plan" section |                                              |
+
+### RiseGuide
+
+| 👍 Like                                                                              | 👎 Don't like                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------- |
+| Age picked from photo cards of people                                                | Too many emojis                    |
+| Chart on screen 18                                                                   | Image reflection screens look weak |
+| "Whose charisma inspires you?"                                                       | Screen 24                          |
+| **Questions that pop up during the loader**                                          | Paywall overall                    |
+| **Email gate that suggests domains** (gmail.com, icloud.com…), screen 34 (must have) |                                    |
+| Plan chart on screen 35                                                              |                                    |
+| Real price increase when the timer ends                                              |                                    |
+
+### Woofz (different topic, best creative)
+
+| 👍 Like                                                         | 👎 Don't like                                |
+| --------------------------------------------------------------- | -------------------------------------------- |
+| Creative style and reflection screens                           | Mobile-only paywall: a thin strip on desktop |
+| Screens where the whole style changes                           | Spin wheel: interesting, but not for now     |
+| Photo upload that gives a result (breed detection)              |                                              |
+| Screen 17: creative + list + chart + social proof on one screen |                                              |
+| Screens 24–27: one screen with constantly changing text         |                                              |
+| Paywall: probably the best-looking one                          |                                              |
+
+### SpeakUp (ours)
+
+| 👍 Like                                                           | 👎 Don't like                                               |
+| ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| Answer options animate in                                         | Results page is too long                                    |
+| Questions that come up from the bottom during the loader          | Too few screens, creatives and reflections                  |
+| The voice test, a real differentiator (needs testing)             | Reflections look the same as questions                      |
+| Video can work (but a forced 10-second video may hurt conversion) | **Sign-in before the analysis.** Replace with an email gate |
+
+### Unmuted v0 (partner's)
+
+| 👍 Like                               | 👎 Don't like                                              |
+| ------------------------------------- | ---------------------------------------------------------- |
+| Quote-style "Is this you?" statements | Paywall is weak                                            |
+| Drawers that open after an answer     | Comparison screen (19) has too much text and weak creative |
+| Dialogue-style elements (screen 18)   | Images are static (should be animated)                     |
+| Screen 34: time-per-day cards         |                                                            |
+| Newsletter opt-in (optional)          |                                                            |
+
+---
+
+## 3. Funnel flow
+
+```
+SECTION 1: YOU (1–8) → SECTION 2: HOW YOU SOUND (9–16) → SECTION 3: WHAT IT COSTS (17–21)
+→ SECTION 4: YOUR PLAN (22–30) → PAYWALL (31) → Stripe checkout → Account (magic link) → App
+```
+
+Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (multi-select + Continue), **Q-yesno** (Yes/No statement), **R** (reflection), **Special**.
+
+---
+
+## 4. Screen by screen
+
+### SECTION 1: YOU
+
+#### 1. Hero + gender (Q-single)
+
+- **Headline:** "You're smarter than you sound."
+- **Sub:** "3-minute quiz · Get your personal voice plan"
+- **Options (2):** photo card **Man** / photo card **Woman** (real people, subtle looping animation)
+- **Footer:** "By continuing you agree to Terms & Privacy" plus the cookie banner
+- **Source:** VocalImage screen 1 + Unmuted v0 screen 1
+- **Why:** one tap to start, with a face to look at. Gender also picks the people shown on later screens.
+- **Data:** `gender`
+
+#### 2. Age (Q-single)
+
+- **Headline:** "How old are you?"
+- **Options (6):** photo cards for 18–24 · 25–34 · 35–44 · 45–54 · 55–64 · 65+ (people of that age and of the chosen gender)
+- **Source:** RiseGuide age cards
+- **Data:** `age_range`
+
+#### 3. Reflection: social proof (R)
+
+- **Visual:** animated people of the chosen age and gender, full blue background
+- **Text:** "**412,000** people aged {age_range} already train their voice with Unmuted."
+- **Sub:** "Most see a difference in 2 weeks."
+- **CTA:** Continue
+- **Note:** use real numbers once we have them. Until then, phrase it softly or remove it.
+
+#### 4. Main goal (Q-single)
+
+- **Headline:** "What do you want to sound better at?"
+- **Options (7):**
+  1. Meetings & calls at work
+  2. Job interviews
+  3. Presentations & public speaking
+  4. Pitching (clients, investors)
+  5. Small talk & social life
+  6. Dates
+  7. Speaking English clearly
+- **Data:** `main_goal` (drives copy everywhere after this)
+
+#### 5. Reflection: science (R)
+
+- **Visual:** split animation. On the left, a page of text ("read it"); on the right, a sound wave ("heard it"). The "heard it" bar fills higher.
+- **Headline:** "Same words. Different result."
+- **Text:** "In a study, people who _heard_ a pitch rated the speaker as smarter than people who _read_ the same words."
+- **Source line:** "Schroeder & Epley, Psychological Science, 2015"
+- **Source:** Unmuted v0 screen 7, restyled like VocalImage
+
+#### 6. Where you feel least confident (Q-multi)
+
+- **Headline:** "When do you feel least confident speaking?"
+- **Sub:** "Pick all that apply"
+- **Options (8):** In meetings · On video calls · Speaking to a group · With my boss · With strangers · When I'm put on the spot · On the phone · In a second language
+- **Data:** `weak_situations[]`
+
+#### 7. Leaders who inspire you (Q-single, photo grid) ⭐ must have
+
+- **Headline:** "Whose way of speaking inspires you most?"
+- **Options (6–8), photo grid:** Barack Obama · Michelle Obama · Steve Jobs · Oprah Winfrey · Simon Sinek · Brené Brown · Keanu Reeves · "Someone else"
+- **Source:** VocalImage + RiseGuide
+- **Legal note:** using real people's photos and names needs a legal check. The fallback is illustrated portraits or style labels ("The Calm Leader", "The Storyteller").
+- **Data:** `role_model`
+
+#### 8. Reflection tied to the leader (R, dynamic)
+
+- **Visual:** animated speaker silhouette with a pulsing sound wave
+- **Text (examples by `role_model`):**
+  - Obama: "Obama's secret? Pauses. He pauses almost twice as often as the average speaker."
+  - Jobs: "Jobs rehearsed for weeks so 3 sentences sounded effortless."
+  - Oprah: "Oprah slows down on the words that matter."
+- **Sub:** "We'll build that habit into your plan."
+- **Note:** fact-check every claim before launch.
+
+---
+
+### SECTION 2: HOW YOU SOUND
+
+#### 9. "Is this you?" quote 1 (Q-yesno + drawer)
+
+- **Card:** a quote bubble: "I sound smarter when I write than when I talk."
+- **Options (3):** That's me · Sometimes · Not really
+- **Drawer after "That's me":** "You're not alone. 7 in 10 people say this. It's a speaking skill, and it can be trained."
+- **Source:** Unmuted v0 quotes + drawer
+- **Data:** `q_write_vs_talk`
+
+#### 10. "Is this you?" quote 2 (Q-yesno)
+
+- **Card:** "People ask me to repeat myself."
+- **Options (2):** Yes · No
+- **Data:** `q_repeat`
+
+#### 11. "Is this you?" quote 3 (Q-yesno)
+
+- **Card:** "I say 'um', 'like' and 'you know' a lot."
+- **Options (2):** Yes · No
+- **Data:** `q_fillers`
+
+#### 12. Reflection: you've never heard your real voice (R, dialogue/comparison)
+
+- **Visual:** two cards side by side. "What you hear" (inside your head: deeper, fuller) and "What they hear" (through the air: the real you). Animated sound waves.
+- **Headline:** "You've never really heard your own voice."
+- **Text (1 line):** "Unmuted shows you what others hear."
+- **Source:** Unmuted v0 screens 18–19, with **much less text** and better creative
+
+#### 13. Group talk (Q-single)
+
+- **Headline:** "When people talk in a group, you usually…"
+- **Options (3):** Talk a lot · Listen more · It depends
+- **Data:** `group_style`
+
+#### 14. Being talked over (Q-single + drawer)
+
+- **Headline:** "Someone talks over you. What do you do?"
+- **Options (5):** I stop talking · I try, then give up · I keep talking, louder · I keep talking, calmly · It doesn't happen much
+- **Drawer after "I stop talking" or "I try, then give up":** "Ouch. That hurts. Good news: holding the floor is a technique. It's in your plan."
+- **Data:** `talked_over`
+
+#### 15. How a friend would describe your voice (Q-multi, max 2, chips)
+
+- **Headline:** "How would a friend describe your voice?"
+- **Sub:** "Pick up to 2"
+- **Options (8 chips):** Quiet · Fast · Flat · Soft · Nervous · Clear · Warm · Loud
+- **Data:** `voice_now[]` (used as "NOW" on the plan chart)
+
+#### 16. Changing-text animation (R, special)
+
+- **One screen** whose headline changes every ~1.5 s with a smooth animation (as in VocalImage 18 and Woofz 24–27):
+  1. "Louder wins the moment."
+  2. "Faster sounds nervous."
+  3. "Calm and clear wins the room."
+- **Background:** dark, looping animated sound wave. A visible style change.
+- **CTA appears after the last line.**
+
+---
+
+### SECTION 3: WHAT IT COSTS
+
+#### 17. Staying quiet (Q-single)
+
+- **Headline:** "Last month, how many times did you stay quiet when you had something to say?"
+- **Options (4):** Never · 1–3 times · 4–10 times · Too many to count
+- **Data:** `quiet_count` (map to a number: 0 / 2 / 7 / 12)
+
+#### 18. Cost of staying quiet (R, full style change)
+
+- **Visual:** dark navy full screen, a big animated number counting up, and a grid of dots filling in
+- **Headline:** "**{quiet_count × 12}** times a year your best ideas stay in your head."
+- **Sub:** "People don't remember who had the idea. They remember who said it."
+- **Source:** Unmuted v0 screen 29, restyled like Woofz
+- **Hide this screen if `quiet_count` = Never.**
+
+#### 19. Big moment (Q-single)
+
+- **Headline:** "Do you have a big moment coming up?"
+- **Options (7):** A job interview · A presentation · A talk about my job or pay · A hard conversation · A date · A speech at a wedding or party · No, I just want to get better
+- **Data:** `big_moment`
+
+#### 20. When is it? (Q-single; skipped if "No" on screen 19)
+
+- **Headline:** "When is it?"
+- **Sub:** "We'll plan backwards from that day."
+- **Options (5):** This week · In 2 weeks · In a month · Later · Pick a date (opens a date picker)
+- **Data:** `moment_date`
+
+#### 21. Reflection: enough time (R)
+
+- **Visual:** mini calendar from today to the moment's date, with sessions dotted on each day
+- **Headline:** "**{days} days.** That's enough time."
+- **Sub:** "{days} short practices before your {big_moment}. To sound like you, on a good day."
+- **If there's no moment:** "4 weeks is enough to hear a real difference."
+
+---
+
+### SECTION 4: YOUR PLAN
+
+#### 22. Target voice (Q-multi, max 2, chips)
+
+- **Headline:** "How do you want to sound?"
+- **Sub:** "Pick up to 2"
+- **Options (11 chips):** Calm · Clear · Confident · Warm · Convincing · Strong · Friendly · Relaxed · Smart · Interesting · Natural
+- **Data:** `voice_goal[]` (used as "GOAL" on the plan chart)
+
+#### 23. Time per day (Q-single, cards)
+
+- **Headline:** "How much time can you practice each day?"
+- **Sub:** "A little every day works better than a lot once a week."
+- **Options (4 cards with dials):** 5 min (Easy) · 10 min (Normal) · 15 min (Serious) · 20 min (Intense)
+- **Source:** Unmuted v0 screen 34
+- **Data:** `minutes_per_day`
+
+#### 24. Optional voice check (Special; **A/B test, variant B only**)
+
+- **Headline:** "Want a free 30-second voice check?"
+- **Sub:** "Read one short sentence out loud. We'll measure pace, pauses and filler words."
+- **Buttons:** **Try it (30 sec)** / Skip for now (always visible)
+- **Flow:** mic permission → record (max 30–45 s) → upload in the background, so it never blocks the funnel
+- **Privacy line:** "Your recording is private and deleted if you don't sign up."
+- **Source:** SpeakUp (our differentiator)
+- **Risk:** high effort, so it could drop conversion. That's why it's a variant and is always skippable.
+
+#### 25. Loader with questions (Special)
+
+- **Headline:** "Building your plan…"
+- **Progress (3 lines, filling one by one):** Checking your speaking habits · Picking practice for {main_goal} · Planning around your {big_moment} on {date}
+- **Bottom-sheet questions that pop up mid-load (pick 2–3):**
+  - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
+  - "Would a 2-minute warm-up before big calls help?" Yes / No
+  - "Do you practice speaking out loud now?" Yes / No
+- **Also shows:** a rotating review card and a short "From the research" card
+- **Source:** RiseGuide + SpeakUp loader questions. Fixes VocalImage 35.
+
+#### 26. Email gate (Special) ⭐
+
+- **Headline:** "Your plan is ready. Where should we send it?"
+- **Field:** email, with **domain suggestion chips** under it: gmail.com · icloud.com · outlook.com · yahoo.com · hotmail.com. Tapping a chip completes the email. Also autocorrect typos ("gmial.com" → "gmail.com").
+- **Checkbox (A/B):** "Send me 1 short speaking tip a week" (replaces v0's separate newsletter screen)
+- **Line:** "We'll only use it to save your plan. No spam."
+- **CTA:** Show my plan
+- **No password and no sign-in here.**
+- **Source:** RiseGuide 34 + Unmuted v0 38
+- **Data:** `email`, `marketing_opt_in`
+
+#### 27. Profile reveal (R / result)
+
+- **Visual:** dark card with an animated portrait (matching gender) and the archetype name
+- **Headline:** "You're **The Rusher**." (archetypes: The Rusher · The Quiet Expert · The Over-Explainer · The Mumbler · The Monotone)
+- **Sub:** "You have lots to say, but you say it fast."
+- **Block:** "You showed **10 of 28** signs we look for" with a bar
+- **Block:** "Habits to change first: 1. A fast voice · 2. 'Um' and 'like'"
+- **If the voice check was done (variant B):** add 3 real metrics (pace in words per minute, filler words per minute, number of pauses). **Keep it short.** It must not become SpeakUp's long results page.
+
+#### 28. Plan ready (Special) ⭐
+
+- **Layout (like Woofz screen 17):**
+  - Creative at the top (animated person + plan ID, e.g. "Plan #UM-4821")
+  - **Now → Goal chart:** "NOW: {voice_now}" → "GOAL: {voice_goal}" with the date
+  - Plan list:
+    1. Slowing down and pausing (Days 1–3)
+    2. Fewer "ums" (Days 4–6)
+    3. Breathing (Days 7–9)
+    4. Staying clear under pressure (Days 10–13)
+  - Social proof strip: rating + "X people with the same goal"
+- **Headline:** "Presentation-ready by {date}" (or "{goal}-ready in 4 weeks")
+- **CTA:** Get my plan
+
+#### 29. Changing-text commitment (R, special)
+
+- One screen with changing text (like Woofz 24–27):
+  1. "By {date − 9 days}: Pause when it matters."
+  2. "By {date}: Say it once, be understood."
+- **CTA:** See my plan options
+
+#### 30. (Optional) Newsletter opt-in as its own screen
+
+- Only if the checkbox on screen 26 under-performs. Default: **off.**
+
+---
+
+### 31. PAYWALL ⭐
+
+**Goal:** VocalImage's paywall content with Woofz's visual quality, and a real desktop layout.
+
+**Structure, top to bottom:**
+
+1. **Sticky timer bar:** "Your personal discount is reserved for 09:59" (counts down)
+2. **Plan recap:** Moment · Profile · Focus · Daily time (4 rows with checkmarks)
+3. **Now → Goal chart** (same as screen 28)
+4. **Plan picker #1** (3 plans; see the prices below)
+5. **CTA #1:** "Get my plan", with **Apple Pay / Google Pay** inline (Stripe Payment Request) and card
+6. **Fine print** under the CTA (renewal terms; required)
+7. **Social proof:** rating (e.g. 4.7★ App Store / Trustpilot), user count, 3–5 reviews with photos
+8. **"What's inside":** a long, animated app preview (a looping video of a session, "Day 5 · 3 drills · 5 min"), like VocalImage's plan section
+9. **Science block** (one study line)
+10. **30-day money-back guarantee** (badge)
+11. **FAQ** (accordion, 5–6 questions): How do I get the app? · Is my voice private? · Will it work with my accent? · How much time does it take? · How do I cancel? · What if it's not for me?
+12. **Plan picker #2 + CTA #2** (the second place to pay)
+13. Footer: Terms · Privacy · Subscription terms · Support email · Legal entity (**fill in real values**; v0 still has placeholders)
+
+**Plans (start from v0 prices; A/B test them):**
+
+| Plan         | Intro price       | Then              | Per day | Badge                          |
+| ------------ | ----------------- | ----------------- | ------- | ------------------------------ |
+| 1-week trial | $6.99 for 7 days  | $29.99 / 4 weeks  | $1.00   |                                |
+| 4-week       | ~~$29.99~~ $19.99 | $29.99 / 4 weeks  | $0.71   | **Most popular (preselected)** |
+| 12-week      | ~~$59.99~~ $39.99 | $59.99 / 12 weeks | $0.48   | Best value                     |
+
+- Competitors preselect the middle plan. Test 4-week vs 12-week as the preselected one.
+- **When the timer ends:** prices go up to the full price (as RiseGuide does). This must be real, not fake.
+- **Exit intent / back button:** a one-time downsell (e.g. an extra 10% off). This is optional and comes later.
+- **Spin-the-wheel discount (Woofz):** parked. Maybe a later test.
+
+**Desktop:** two columns, with the plan recap + chart + social proof on the left and a sticky plan picker + CTA on the right.
+
+---
+
+## 5. Sign-in and abuse protection
+
+**Problem:** SpeakUp asks for sign-in before the analysis to stop abuse (bots or DDoS on the paid analysis API). Sign-in before the paywall kills conversion.
+
+**Solution: email only before the paywall. The account is created after payment.**
+
+- After a Stripe payment succeeds, create the account automatically from the email and send a **magic link**. No password is needed.
+- Protect the voice check (screen 24) without sign-in:
+  - **Cloudflare Turnstile** (invisible bot check) before the upload
+  - **Rate limits** per IP and per device fingerprint (e.g. 3 analyses per day)
+  - **Max recording length** of 45 s, and a file-size limit
+  - **One free analysis** per session or email
+  - **Queue** analysis jobs. Never call the AI API directly from the browser.
+  - Signed, short-lived upload URLs
+
+---
+
+## 6. Integrations to connect
+
+### 6.1 Stripe (payments)
+
+- Stripe Checkout or Payment Element embedded on the paywall
+- **Apple Pay / Google Pay** via the Payment Request button (one tap)
+- Subscriptions with an **intro price** (coupon or a first-phase price via Subscription Schedules), then auto-renew
+- Trial plan: 7-day paid trial ($6.99), then the 4-week price
+- **Webhooks:** `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`
+- Webhook → create the user account → send the magic link
+- Store the Stripe `customer_id` and `subscription_id` against our `user_id` and `email`
+- Refunds for the 30-day money-back guarantee: handled via the Stripe dashboard or support tooling
+
+### 6.2 Amplitude (product analytics)
+
+- One anonymous `device_id` / `session_id` from the first screen. Call `identify` with the email at screen 26 and the user ID after payment.
+- **Events:**
+  - `funnel_started` (screen 1)
+  - `screen_viewed` {screen_id, screen_name, section, variant}
+  - `answer_selected` {screen_id, question_key, answer_value(s)}
+  - `voice_check_started` / `voice_check_completed` / `voice_check_skipped`
+  - `email_submitted` {domain, opt_in}
+  - `paywall_viewed` {timer_seconds_left, variant}
+  - `plan_selected` {plan_id}
+  - `checkout_started` {plan_id, price}
+  - `purchase_completed` {plan_id, revenue}, sent server-side from the Stripe webhook
+  - `timer_expired`
+- **User properties:** every quiz answer (gender, age_range, main_goal, role_model, archetype…), the A/B variant, UTM parameters
+- **Dashboards:** step-by-step funnel drop-off, conversion by variant, conversion by answer
+
+### 6.3 Meta Pixel + Conversions API (ads)
+
+- Pixel in the browser **and** the Conversions API server-side, with the **same `event_id`** so events are counted once
+- **Events:**
+  - `PageView` (first screen)
+  - `ViewContent` (screen 1 tapped / quiz started)
+  - `Lead` (email submitted, screen 26)
+  - `InitiateCheckout` (paywall CTA tapped)
+  - `AddPaymentInfo` (optional)
+  - `Purchase` {value, currency}, **from the Stripe webhook via CAPI**
+- Pass hashed email + `fbp`/`fbc` cookies to CAPI for better matching
+- Capture and store UTM parameters + `fbclid` on the first screen
+
+### 6.4 BigQuery (raw data store for all data)
+
+> The CEO asked for a place that stores **all** data, so it can be extracted and analyzed later. The tool is **Google BigQuery**.
+
+- **What to store:** every event above, every answer (raw), the A/B variant, UTMs and ad IDs (`fbclid`, `fbp`, `fbc`), the email, Stripe payments and subscription status, voice-check metrics (not the audio, unless consent is given)
+- **How data gets in (recommended setup):**
+  1. **Funnel events → our backend → BigQuery.** The funnel sends every event to our own endpoint. The backend writes it to BigQuery (Storage Write API, or streaming inserts) and forwards it to Amplitude and Meta CAPI. This is the one source of truth we own.
+  2. **Amplitude → BigQuery:** turn on Amplitude's BigQuery export as a backup copy and for Amplitude-computed fields.
+  3. **Stripe → BigQuery:** Stripe Data Pipeline (native BigQuery destination), or write the Stripe webhooks to BigQuery from our backend.
+  4. **Meta ad spend → BigQuery (later):** a connector (e.g. Fivetran, Airbyte, or BigQuery Data Transfer) for ROAS / CAC reporting.
+- **Suggested tables (dataset `unmuted_funnel`):**
+  - `events`: event_id, event_name, timestamp, session_id, device_id, user_id, email_hash, screen_id, variant, properties (JSON), utm_* fields, ad IDs
+  - `funnel_sessions`: one row per session, with every answer as a column + variant + UTMs + furthest screen reached + converted (yes/no)
+  - `payments`: Stripe customer_id, subscription_id, plan_id, amount, currency, status, created_at, refunded_at
+  - `users`: user_id, email, created_at, first-touch UTMs, archetype, plan
+- **Partition** `events` by date and **cluster** by `event_name` and `session_id` to keep queries cheap.
+- **Use it for:** funnel drop-off by screen and variant, conversion by answer (e.g. by `main_goal` or `role_model`), LTV and refunds by plan, ad ROAS, and exports for anything else later (Looker Studio dashboards).
+- **GDPR / privacy:** cookie consent before Pixel/Amplitude in the EU, hashed emails in analytics tables, a privacy policy, and data deletion on request (delete by email/user_id across all tables).
+
+### 6.5 Other
+
+- **Cookie consent banner** (screen 1), required for the EU
+- **Feature flags / A/B testing** (e.g. Amplitude Experiment, PostHog, GrowthBook) so we can run funnel variations fast
+- **Error monitoring** (Sentry)
+- **Email sending** for the magic link and plan email (Resend / Postmark / SendGrid)
+
+---
+
+## 7. A/B test backlog (in priority order)
+
+1. **Voice check (screen 24):** off vs optional
+2. **Reflections:** static images vs animated / video people
+3. **Preselected plan:** 4-week vs 12-week
+4. **Timer:** real price increase vs no increase
+5. **Newsletter:** checkbox on the email screen vs a separate screen vs none
+6. **Leader question (screen 7):** real photos vs illustrated archetypes
+7. **Funnel length:** about 31 screens vs a short ~20-screen version
+8. **Spin-the-wheel discount** (later)
+9. **Photo/voice "detect" feature** like Woofz's breed upload (e.g. "upload a voice note, we tell your speaking type"). This is an idea for later.
+
+---
+
+## 8. Open questions
+
+- What are the real user and review numbers for the social-proof screens?
+- Is the legal team OK with real leaders' photos and names on screen 7?
+- Final prices and currencies (US vs other markets). RiseGuide charges about 2× in the US.
+- What happens after payment: a web app link, or app store download?
+- Who makes the animations and videos (in-house, a motion designer, or AI video)?

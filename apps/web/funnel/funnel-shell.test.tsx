@@ -441,3 +441,22 @@ describe("A/B splits and the wires walked", () => {
     await waitFor(() => expect(useFunnelStore.getState().hops).toEqual([]));
   });
 });
+
+describe("FunnelProgressBar with sections", () => {
+  it("draws one bar per section and names the current one", async () => {
+    const { FunnelProgressBar } = await import("./funnel-shell");
+    render(
+      <FunnelProgressBar
+        value={0.4}
+        sections={{ sections: ["You", "How you sound", "Your plan"], index: 1, value: 0.5 }}
+        canGoBack
+        onBack={() => {}}
+      />,
+    );
+    const bars = screen.getAllByRole("progressbar");
+    expect(bars).toHaveLength(3);
+    expect(bars.map((bar) => bar.getAttribute("aria-valuenow"))).toEqual(["100", "50", "0"]);
+    expect(bars[1]).toHaveAccessibleName("How you sound");
+    expect(screen.getByText("How you sound")).toBeVisible();
+  });
+});

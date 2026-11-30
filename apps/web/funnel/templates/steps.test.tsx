@@ -380,3 +380,43 @@ describe("look slots", () => {
     );
   });
 });
+
+describe("answer drawers", () => {
+  const quote: FunnelStep = {
+    id: "write-vs-talk",
+    template: "single_choice",
+    content: {
+      question: { key: "write-vs-talk" },
+      heading: "I sound smarter when I write than when I talk.",
+      options: [
+        {
+          id: "me",
+          value: "me",
+          label: "That's me",
+          reaction: {
+            heading: "You're not alone.",
+            body: "It's a speaking skill, and it can be trained.",
+          },
+        },
+        { id: "not", value: "not", label: "Not really" },
+      ],
+    },
+  };
+
+  it("opens the option's drawer and moves on only from it", async () => {
+    const { onNext } = renderDef(quote);
+    await userEvent.click(screen.getByRole("button", { name: "That's me" }));
+    const drawer = screen.getByRole("dialog", { name: "You're not alone." });
+    expect(within(drawer).getByText("It's a speaking skill, and it can be trained.")).toBeVisible();
+    expect(onNext).not.toHaveBeenCalled();
+    await userEvent.click(within(drawer).getByRole("button", { name: "Continue" }));
+    expect(onNext).toHaveBeenCalledWith({ "write-vs-talk": "me" });
+  });
+
+  it("an option without a drawer moves on at once", async () => {
+    const { onNext } = renderDef(quote);
+    await userEvent.click(screen.getByRole("button", { name: "Not really" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onNext).toHaveBeenCalledWith({ "write-vs-talk": "not" });
+  });
+});

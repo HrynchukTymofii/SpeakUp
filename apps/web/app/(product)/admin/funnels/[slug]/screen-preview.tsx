@@ -9,7 +9,7 @@ import {
 } from "@speakup/shared";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NO_BACK_STEP_TYPES, PROGRESS_STEP_TYPES } from "@/funnel/config";
-import { contextOf, progressOf } from "@/funnel/engine";
+import { contextOf, progressOf, sectionProgressOf } from "@/funnel/engine";
 import { FunnelPreviewScope } from "@/funnel/funnel-context";
 import { FunnelProgressBar } from "@/funnel/funnel-shell";
 import { FunnelScreen } from "@/funnel/templates";
@@ -202,6 +202,7 @@ function PreviewContent({
             {showProgress && (
               <FunnelProgressBar
                 value={progressOf(graph, path, step, ctx)}
+                sections={sectionProgressOf(graph, path, step, ctx)}
                 canGoBack={canGoBack}
                 onBack={noop}
               />

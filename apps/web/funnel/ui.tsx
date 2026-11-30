@@ -16,7 +16,7 @@ export function StepHeading({ title, subtitle }: { title: string; subtitle?: str
   );
 }
 
-/** A big tappable answer. `index` staggers the fade-in (40 ms per option, like the reference). */
+/** A big tappable answer. `index` staggers the fade-in (60 ms per option). */
 export function OptionButton({
   label,
   selected,
@@ -35,7 +35,7 @@ export function OptionButton({
       type="button"
       onClick={onClick}
       aria-pressed={multi ? selected : undefined}
-      style={{ animationDelay: `${index * 40}ms` }}
+      style={{ animationDelay: `${index * 60}ms` }}
       className={`funnel-option flex min-h-15 w-full items-center justify-between gap-3 rounded-[20px] border-[1.5px] px-5 py-4 text-left text-base font-bold transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] ${
         selected
           ? "border-ink bg-card text-ink shadow-soft"
@@ -99,5 +99,21 @@ export function Tick({ tone = "sage" }: { tone?: "sage" | "peach" }) {
     >
       <Icon name="check" className="size-3.5" strokeWidth={2.5} />
     </span>
+  );
+}
+
+/** A bottom sheet over the step (answer drawers, loader questions). Named by its heading. */
+export function FunnelSheet({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/70 backdrop-blur-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="funnel-sheet w-full max-w-md rounded-t-[32px] border-t border-line bg-card p-6 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-soft"
+      >
+        {children}
+      </div>
+    </div>
   );
 }

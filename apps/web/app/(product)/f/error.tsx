@@ -28,7 +28,7 @@ export default function FunnelError({
 
   return (
     // Same mobile column as the funnel itself (start/layout.tsx).
-    <main className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-col items-center justify-center gap-5 px-4 pb-10 text-center">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-5 px-4 pb-10 text-center">
       <Mascot mood="thinking" size={96} />
       <div>
         <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] text-ink">

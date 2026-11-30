@@ -13,6 +13,7 @@ import {
   pathAt,
   previousNode,
   progressOf,
+  sectionProgressOf,
   resolvePath,
   shownVariant,
   startNode,
@@ -925,5 +926,54 @@ describe("walkFrom (the wires reported for the funnel insights)", () => {
       { from: "tip", exit: "next", to: "exercise" },
     ]);
     expect(walkFrom(BRANCHING, "paywall", investor)).toEqual([]);
+  });
+});
+
+describe("sectionProgressOf", () => {
+  const screen = (section?: string) =>
+    ({
+      template: "statement",
+      content: { heading: "H", body: "B" },
+      ...(section ? { section } : {}),
+    }) as const;
+  // You (a, b) → Sound (c, d, e) → plan (no section).
+  const graph = FunnelDefinitionV2Schema.parse({
+    version: 2,
+    start: "a",
+    nodes: {
+      a: screen("You"),
+      b: screen("You"),
+      c: screen("How you sound"),
+      d: screen("How you sound"),
+      e: screen("How you sound"),
+      plan: { template: "plan_summary", content: {} },
+    },
+    edges: [
+      { from: "a", exit: "next", to: "b" },
+      { from: "b", exit: "next", to: "c" },
+      { from: "c", exit: "next", to: "d" },
+      { from: "d", exit: "next", to: "e" },
+      { from: "e", exit: "next", to: "plan" },
+    ],
+  }) as FunnelGraph;
+  const at = (path: string[]) => {
+    const id = path.at(-1) ?? "";
+    const current = nodeOf(graph, id);
+    if (!current) throw new Error(id);
+    return sectionProgressOf(graph, path, current, contextOf(graph, { ...empty, path }));
+  };
+
+  it("lists the sections in the order the funnel reaches them", () => {
+    expect(at(["a"])?.sections).toEqual(["You", "How you sound"]);
+  });
+
+  it("fills the current section by its own screens", () => {
+    expect(at(["a"])).toMatchObject({ index: 0, value: 1 / 2 });
+    expect(at(["a", "b", "c"])).toMatchObject({ index: 1, value: 1 / 3 });
+    expect(at(["a", "b", "c", "d", "e"])).toMatchObject({ index: 1, value: 1 });
+  });
+
+  it("is null on a screen without a section, so the plain bar is drawn", () => {
+    expect(at(["a", "b", "c", "d", "e", "plan"])).toBeNull();
   });
 });
