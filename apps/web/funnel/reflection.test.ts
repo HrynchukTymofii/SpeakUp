@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { daysUntil, fillText, reflectionNumbers } from "./personalize";
-import type { FunnelContext } from "./types";
+import { contextOf } from "./engine";
+import type { FunnelContext, FunnelGraph } from "./types";
 
 const ctx = (questionAnswers: FunnelContext["questionAnswers"]): FunnelContext => ({
   answers: {},
@@ -44,5 +45,41 @@ describe("reflectionNumbers", () => {
   it("daysUntil never goes below 1", () => {
     expect(daysUntil("2026-11-30", today)).toBe(1);
     expect(daysUntil("not a date", today)).toBeNull();
+  });
+});
+
+describe("labels for {{q:…}}", () => {
+  it("names a profile's archetype, not its id", () => {
+    const graph = {
+      version: 2,
+      start: "p",
+      nodes: {
+        p: {
+          template: "profile",
+          content: {
+            question: { key: "archetype" },
+            archetypes: [
+              {
+                id: "rusher",
+                name: "The Rusher",
+                tagline: "t",
+                habits: ["h"],
+                signs: [{ answer: "a", values: ["x"] }],
+              },
+              {
+                id: "mumbler",
+                name: "The Mumbler",
+                tagline: "t",
+                habits: ["h"],
+                signs: [{ answer: "a", values: ["y"] }],
+              },
+            ],
+          },
+        },
+      },
+      edges: [],
+    } as unknown as FunnelGraph;
+    const ctx = contextOf(graph, { answers: { archetype: "rusher" }, topIssues: [] });
+    expect(fillText("You're {{q:archetype}}", ctx)).toBe("You're The Rusher");
   });
 });
