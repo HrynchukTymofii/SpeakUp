@@ -1,0 +1,131 @@
+.hearGrid {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hearCard {
+  height: 300px;
+  border-radius: 22px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: f-rise 560ms var(--ease) both;
+}
+.hearInner {
+  background: radial-gradient(90% 70% at 50% 40%, #fff6dd 0%, #fdf0d2 55%, #f8e6c2 100%);
+}
+.hearOuter {
+  background: radial-gradient(90% 70% at 50% 40%, #eef2fe 0%, #e6ecfd 60%, #d9e2fc 100%);
+  box-shadow:
+    0 0 0 2px var(--cobalt),
+    var(--glow-card);
+  animation-delay: 80ms;
+}
+.hearPill {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.hearPill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+}
+.hearCap {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.hearFoot {
+  font-size: 12px;
+  font-weight: 600;
+}
+.travel {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--cobalt-bright);
+  animation: travel 1400ms ease-in-out 2;
+}
+@keyframes travel {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.pillInner {
+  background: #fff;
+  color: var(--work-ink);
+}
+.pillInner i {
+  background: #e0a526;
+}
+.pillOuter {
+  background: var(--cobalt);
+  color: #fff;
+}
+.pillOuter i {
+  background: #fff;
+}
+.larynx {
+  margin-top: 14px;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+}
+.mouth {
+  margin-top: 10px;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+.ear {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+.travelSlot {
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+.capInner {
+  margin-top: 6px;
+  color: var(--work-ink);
+}
+.capOuter {
+  margin-top: 4px;
+  color: var(--cobalt);
+}
+.footInner {
+  color: #a16207;
+}
+.cobalt {
+  color: var(--cobalt);
+}
+.waveSlot {
+  margin-top: auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+}
+.innerWave {
+  opacity: 0.75;
+}

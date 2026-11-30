@@ -1,0 +1,135 @@
+.legal {
+  margin-top: auto;
+  padding-top: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: center;
+}
+.legal a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sheetFig {
+  margin-top: 14px;
+  height: 220px;
+  border-radius: 20px;
+}
+.sheetObj {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheetObj img {
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  animation: f-pop 560ms var(--ease) 200ms both;
+}
+.sheetTitle {
+  margin-top: 20px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.waveBubble {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  box-shadow: 0 12px 26px -12px rgba(15, 27, 61, 0.45);
+}
+.badge {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 12px 26px -12px rgba(15, 27, 61, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: f-pop 560ms var(--ease) 420ms both;
+}
+.badge img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+.navyCard {
+  margin-top: 22px;
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.navyBody {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--navy-body);
+}
+.navyBody strong {
+  font-weight: 600;
+  color: #fff;
+}
+.habitChip {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: var(--work-tint);
+  color: var(--work-ink);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Plain text answer rows (Q11, statements). */
+/* Doubled class: wins over the shared row styles regardless of stylesheet order. */
+.rowText.rowText {
+  min-height: 58px;
+  padding: 0 18px;
+  border-radius: 16px;
+}
+.sheetScene {
+  left: 12px;
+  top: 10px;
+  width: calc(100% - 24px);
+  height: 210px;
+}
+.sheetBody {
+  margin-top: 10px;
+}
+.sheetCta {
+  margin-top: 22px;
+}
+/* Body copy right under a title. */
+.lead {
+  margin-top: 12px;
+}
+/* Answer list under a title. */
+.options {
+  margin-top: 22px;
+}
+.optionsTight {
+  margin-top: 20px;
+}
+/* Illustration / card at the top of a screen, and the title under it. */
+.figure {
+  margin-top: 20px;
+}
+.titleAfterFigure {
+  margin-top: 22px;
+}
+.titleAfterCard {
+  margin-top: 24px;
+}
