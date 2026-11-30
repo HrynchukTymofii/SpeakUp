@@ -31,6 +31,7 @@ export default async function FunnelBySlugLayout({
         slug={funnel.slug}
         version={funnel.version}
         definition={funnel.definition}
+        assets={funnel.assets}
         basePath={`/f/${funnel.slug}`}
       >
         {children}

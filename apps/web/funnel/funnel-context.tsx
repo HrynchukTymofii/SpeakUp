@@ -2,6 +2,7 @@
 
 import {
   toV2,
+  type FunnelAssetsMeta,
   type FunnelDefinitionV2,
   type FunnelDraftDefinition,
   type FunnelStepDef,
@@ -18,6 +19,7 @@ import {
 import { publicEnv } from "@/lib/env";
 import { setEventContext } from "./analytics";
 import { funnelApi } from "./api";
+import { FunnelAssetsProvider } from "./assets";
 import { readAttribution } from "./attribution";
 import { FunnelPreviewContext } from "./preview";
 import { useFunnelStore } from "./store";
@@ -58,15 +60,15 @@ function ownHosts(): string[] {
  */
 function usePlayedFunnel(
   slug: string,
-  loaded: { version: number; graph: FunnelGraph },
+  loaded: PlayedFunnel,
   storeKey: string,
   testRun: boolean,
-) {
+): PlayedFunnel | null {
   const pinned = useFunnelStore((s) =>
     !testRun && s.funnelSlug === storeKey && s.guestToken ? s.funnelVersion : null,
   );
   const wanted = pinned !== null && pinned !== loaded.version ? pinned : null;
-  const [fetched, setFetched] = useState<{ version: number; graph: FunnelGraph | null } | null>(
+  const [fetched, setFetched] = useState<{ version: number; played: PlayedFunnel | null } | null>(
     null,
   );
   useEffect(() => {
@@ -74,8 +76,15 @@ function usePlayedFunnel(
     let live = true;
     funnelApi
       .getFunnelVersion(slug, wanted)
-      .then(({ funnel }) => live && setFetched({ version: wanted, graph: funnel.definition }))
-      .catch(() => live && setFetched({ version: wanted, graph: null }));
+      .then(
+        ({ funnel }) =>
+          live &&
+          setFetched({
+            version: wanted,
+            played: { version: wanted, graph: funnel.definition, assets: funnel.assets },
+          }),
+      )
+      .catch(() => live && setFetched({ version: wanted, played: null }));
     return () => {
       live = false;
     };
@@ -83,8 +92,17 @@ function usePlayedFunnel(
 
   if (wanted === null) return loaded;
   if (fetched?.version !== wanted) return null; // still loading
-  return fetched.graph ? { version: wanted, graph: fetched.graph } : loaded;
+  return fetched.played ?? loaded;
 }
+
+/** A version of the funnel as played: its graph and the sizes of its uploaded media. */
+interface PlayedFunnel {
+  version: number;
+  graph: FunnelGraph;
+  assets: FunnelAssetsMeta;
+}
+
+const NO_ASSETS: FunnelAssetsMeta = {};
 
 /**
  * Makes one funnel definition available to the shell and the steps. Before any step mounts it
@@ -97,6 +115,7 @@ export function FunnelProvider({
   slug,
   version,
   definition,
+  assets = NO_ASSETS,
   basePath,
   testRun = false,
   children,
@@ -104,6 +123,8 @@ export function FunnelProvider({
   slug: string;
   version: number;
   definition: FunnelDraftDefinition | FunnelDefinitionV2;
+  /** The sizes of the uploaded media the screens use (issue #72); none: they load unsized. */
+  assets?: FunnelAssetsMeta | undefined;
   basePath: string;
   /** An admin's test run (`/admin/funnels/<slug>/try`): events carry `test_run: true`. */
   testRun?: boolean;
@@ -112,7 +133,10 @@ export function FunnelProvider({
   // Steps render only once the store belongs to this funnel, never with another funnel's state.
   const storeKey = funnelStoreKey(slug, testRun);
   const entered = useFunnelStore((s) => s.funnelSlug === storeKey);
-  const loaded = useMemo(() => ({ version, graph: toV2(definition) }), [version, definition]);
+  const loaded = useMemo(
+    () => ({ version, graph: toV2(definition), assets }),
+    [version, definition, assets],
+  );
   const played = usePlayedFunnel(slug, loaded, storeKey, testRun);
   const playedVersion = played?.version ?? version;
 
@@ -142,7 +166,9 @@ export function FunnelProvider({
   const value = { slug, version: played.version, graph: played.graph, basePath, testRun };
   return (
     <FunnelContext.Provider value={value}>
-      {entered ? children : <div className="flex-1" aria-busy />}
+      <FunnelAssetsProvider assets={played.assets}>
+        {entered ? children : <div className="flex-1" aria-busy />}
+      </FunnelAssetsProvider>
     </FunnelContext.Provider>
   );
 }

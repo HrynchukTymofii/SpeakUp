@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setEventContext } from "./analytics";
 import { funnelApi } from "./api";
+import { useFunnelAssetMeta } from "./assets";
 import { FunnelProvider, useFunnel } from "./funnel-context";
 import { useFunnelStore } from "./store";
 
@@ -110,5 +111,56 @@ describe("a visitor whose session started on an older version", () => {
       </FunnelProvider>,
     );
     expect(await screen.findByText("v3 starts at goal")).toBeInTheDocument();
+  });
+});
+
+describe("the sizes of the funnel's uploaded media", () => {
+  const LOADED_IMG = "cloaded00000000000000001";
+  const OLD_IMG = "cold00000000000000000001";
+
+  /** Shows what size the screens get for each image. */
+  function Sizes() {
+    const loaded = useFunnelAssetMeta(LOADED_IMG);
+    const old = useFunnelAssetMeta(OLD_IMG);
+    return <p>{`loaded ${loaded?.width ?? "-"}, old ${old?.width ?? "-"}`}</p>;
+  }
+
+  it("come with the loaded funnel, or with the older version a visitor still plays", async () => {
+    useFunnelStore.setState({ funnelSlug: "spring", funnelVersion: 3, guestToken: null });
+    const view = render(
+      <FunnelProvider
+        slug="spring"
+        version={3}
+        definition={DEFAULT_FUNNEL_DEFINITION}
+        assets={{ [LOADED_IMG]: { kind: "image", width: 640, height: 480 } }}
+        basePath="/f/spring"
+      >
+        <Sizes />
+      </FunnelProvider>,
+    );
+    expect(await screen.findByText("loaded 640, old -")).toBeInTheDocument();
+    view.unmount();
+
+    vi.spyOn(funnelApi, "getFunnelVersion").mockResolvedValue({
+      funnel: {
+        slug: "spring",
+        version: 2,
+        definition: toV2(DEFAULT_FUNNEL_DEFINITION),
+        assets: { [OLD_IMG]: { kind: "image", width: 320, height: 240 } },
+      },
+    });
+    useFunnelStore.setState({ funnelSlug: "spring", funnelVersion: 2, guestToken: "t" });
+    render(
+      <FunnelProvider
+        slug="spring"
+        version={3}
+        definition={DEFAULT_FUNNEL_DEFINITION}
+        assets={{ [LOADED_IMG]: { kind: "image", width: 640, height: 480 } }}
+        basePath="/f/spring"
+      >
+        <Sizes />
+      </FunnelProvider>,
+    );
+    expect(await screen.findByText("loaded -, old 320")).toBeInTheDocument();
   });
 });
