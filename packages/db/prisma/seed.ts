@@ -7,8 +7,12 @@
  */
 import {
   FunnelDefinitionSchema,
+  FunnelDefinitionV2Schema,
   PublishableFunnelDefinitionSchema,
   UNMUTED_DEFINITION,
+  UNMUTED_QUIZ_DEFINITION,
+  UNMUTED_QUIZ_NAME,
+  UNMUTED_QUIZ_SLUG,
   UNMUTED_NAME,
   UNMUTED_SLUG,
 } from "@speakup/shared";
@@ -126,6 +130,20 @@ async function main(): Promise<void> {
         status: "draft",
         definition: { version: 2, start: "", nodes: {}, edges: [] },
         draftDefinition: unmutedDraft,
+      },
+      update: {},
+      select: { id: true },
+    });
+
+    // The ported Unmuted quiz (#106): create-only, as an unpublished draft, like Unmuted v1.
+    await tx.funnel.upsert({
+      where: { slug: UNMUTED_QUIZ_SLUG },
+      create: {
+        slug: UNMUTED_QUIZ_SLUG,
+        name: UNMUTED_QUIZ_NAME,
+        status: "draft",
+        definition: { version: 2, start: "", nodes: {}, edges: [] },
+        draftDefinition: FunnelDefinitionV2Schema.parse(UNMUTED_QUIZ_DEFINITION),
       },
       update: {},
       select: { id: true },
