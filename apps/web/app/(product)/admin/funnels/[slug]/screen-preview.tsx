@@ -16,7 +16,6 @@ import { FunnelScreen } from "@/funnel/templates";
 import type { FunnelStep } from "@/funnel/types";
 import { DEVICES, DeviceFrame, FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
-import { VisitorHeader } from "./visitor-header";
 
 const noop = () => {};
 
@@ -60,8 +59,8 @@ type ScreenPreviewProps = { slug: string } & PreviewSource &
   );
 
 /**
- * One screen of the funnel as visitors see it, in the same frame as the test run: the visitor
- * header, the progress bar and the funnel's own column, laid out at the device's real size. The
+ * One screen of the funnel as visitors see it, in the same frame as the test run: no site header
+ * (the live funnel hides it), the progress bar and the funnel's own column, laid out at the device's real size. The
  * screen is `definition.nodes[nodeId]` drawn through its template (with `variant`'s copy when one
  * is asked for), or a screen of a v1 list, drawn as the chain it plays as.
  *
@@ -187,10 +186,6 @@ function PreviewContent({
   const ctx = contextOf(graph, { answers: {}, topIssues: [] });
   return (
     <>
-      {/* The viewport's own child, so it stays put while a long screen scrolls, as on the site. */}
-      <div inert className="sticky top-0 z-20">
-        <VisitorHeader />
-      </div>
       {/* The same column as the real funnel's layout (app/(product)/start/layout.tsx). */}
       <div
         inert

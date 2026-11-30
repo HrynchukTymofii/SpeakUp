@@ -111,7 +111,9 @@ is unavailable. Both share the visitor's saved progress for `main`.
     from the plan's Paddle discount ("$1.00 for the first week, then $9.99 per week"). The upgrade
     buys the chosen plan (`planId`); /pricing and Billing work the same with the /pricing plans.
     Someone who already has Pro sees "You're already on SpeakUp Pro" and a dashboard button
-    instead of the upgrade button and the free-plan link (the same applies on `/pricing`).
+    instead of the upgrade button and the free-plan link (the same applies on `/pricing`). The
+    editor's preview and an admin's test run always show the visitor's paywall, whatever the
+    admin's own plan.
     Both ways out — the free plan and a completed upgrade — lead to the install screen
     (`/install`, see "Installing the app" above) and from there to `/app`; the installed app skips
     that screen.
@@ -477,8 +479,8 @@ a graph.
   `preview-shown.ts`, and the server render always shows it so hydration agrees) shows the
   selected screen (else the first) of the graph being edited, unsaved
   changes included, through its template, in a phone frame or a desktop browser frame (the
-  **Phone / Desktop** switch in its header), under the header a signed-out visitor sees, with the
-  progress bar (as on the shortest path from the start) and the funnel's column. The phone is laid
+  **Phone / Desktop** switch in its header), without the site header (the live funnel hides it),
+  with the progress bar (as on the shortest path from the start) and the funnel's column. The phone is laid
   out at a 390 × 844 viewport and scaled down as a whole to fit the panel. The desktop frame is a
   1280 px wide laptop browser window, as tall as the panel allows, scaled down as a whole (browser
   bar included) to the panel's width, so dragging the panel wider makes it bigger, up to real
@@ -643,7 +645,7 @@ longer pass the checks, so the run uses what visitors see. Switching the frame d
 the run, and the choice is remembered in this browser and shared with the editor's preview. The
 phone keeps a real phone's proportions: the whole phone, bezel included, is scaled down evenly to
 fit the window below the admin header and centered there. The desktop frame fills that space. A long
-step scrolls inside the frame's screen while the visitor header stays at its top. Below 640 px there
+step scrolls inside the frame's screen, with no site header above it (the live funnel has none). Below 640 px there
 is no frame and no switch: the funnel fills the screen as it does for a visitor, and the dock floats
 above the sticky Continue button and behind the loader's question sheet, so it stays clear of both;
 longer steps scroll under it at the right edge.

@@ -31,7 +31,9 @@ import {
   FunnelQuestionSchema,
   isRouterNode,
   isRoutingNode,
+  isMultiChoice,
   isScreenNode,
+  isSingleChoice,
   isUnionNode,
   NEXT_EXIT,
   VOICE_CHECK_KEY,
@@ -154,7 +156,8 @@ function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
   const at = (...rest: (string | number)[]) => ["nodes", id, "content", ...rest];
   const values = (options: readonly FunnelTemplateOption[]) => options.map((o) => o.value);
   switch (node.template) {
-    case "single_choice": {
+    case "single_choice":
+    case "single_choice_bottom": {
       const { options, question } = node.content;
       return [
         {
@@ -168,6 +171,7 @@ function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
       ];
     }
     case "multi_choice":
+    case "multi_choice_bottom":
       return [
         {
           nodeId: id,
@@ -188,6 +192,7 @@ function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
         },
       ];
     case "loader_with_questions":
+    case "loader_ring":
       return node.content.questions.map((q, i) => ({
         nodeId: id,
         question: q.question,
@@ -621,8 +626,8 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
 
 /** The options a union can name on a node: a single choice's (static ones) or a multiple choice's. */
 function choiceOptions(node: FunnelNodeDef): readonly FunnelTemplateOption[] | undefined {
-  if (node.template === "multi_choice") return node.content.options;
-  if (node.template === "single_choice" && Array.isArray(node.content.options)) {
+  if (isMultiChoice(node)) return node.content.options;
+  if (isSingleChoice(node) && Array.isArray(node.content.options)) {
     return node.content.options;
   }
   return undefined;

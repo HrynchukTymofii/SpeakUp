@@ -16,7 +16,6 @@ import { DeviceFrame, FRAME_SIZE } from "../device-frame";
 import { fitScale } from "../fit-scale";
 import { useFunnelMediaSizes } from "../graph/media";
 import { useFunnelPreviewDevice } from "../preview-device";
-import { VisitorHeader } from "../visitor-header";
 import { TryDock } from "./try-dock";
 
 /**
@@ -28,7 +27,8 @@ import { TryDock } from "./try-dock";
  * account, checkout charges. Events carry `test_run: true`. A session for a draft funnel isn't
  * linked to it, so it doesn't count in its numbers; a live funnel's test sessions do count.
  *
- * It's drawn in a phone or desktop frame (the admin's last choice) with the visitor's header, and
+ * It's drawn in a phone or desktop frame (the admin's last choice) without the site header (the
+ * live funnel hides it), and
  * the controls float in a dock, so the screens look as a visitor sees them. Switching the frame
  * (or crossing `sm`, or rescaling the phone) only changes classes and styles around the funnel,
  * never its position in the tree, so the run keeps going.
@@ -94,13 +94,6 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
     <main className="sm:flex sm:h-[calc(100dvh-57px-env(safe-area-inset-top))] sm:flex-col sm:px-6 sm:py-7">
       <FitPhone on={device === "phone"}>
         <DeviceFrame device={device} address={`/f/${slug}`} scrollResetKey={pathname}>
-          {/*
-           * What a new visitor sees above the funnel; a picture only, so it can't be tapped. The
-           * wrapper is the sticky box: as the viewport's own child it stays put while a step scrolls.
-           */}
-          <div inert className="sticky top-0 z-20 hidden sm:block">
-            <VisitorHeader />
-          </div>
           {/*
            * The same column as the real funnel's layout (app/(product)/start/layout.tsx). Below
            * 640 px there's no frame, so the column itself fills the window (sticky Continue sits at

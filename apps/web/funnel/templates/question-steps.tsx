@@ -1,12 +1,17 @@
 "use client";
 
-import { VOICE_CHECK_KEY, type FunnelTemplateOption } from "@speakup/shared";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  VOICE_CHECK_KEY,
+  type FunnelTemplateOption,
+  type MultiChoiceTemplateId,
+  type SingleChoiceTemplateId,
+} from "@speakup/shared";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot";
 import { publicEnv } from "@/lib/env";
 import { track } from "../analytics";
 import { LessonVideo } from "../lesson-video";
-import { OPTIONS_PROVIDERS, PERSONALIZERS, renderText } from "../personalize";
+import { fillText, OPTIONS_PROVIDERS, PERSONALIZERS } from "../personalize";
 import { useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
 import {
@@ -20,6 +25,7 @@ import {
   Tick,
 } from "../ui";
 import { ScreenArt, ScreenImage } from "./art";
+import type { FunnelNode } from "../types";
 import type { StepProps } from "./props";
 import { Icon } from "@/components/icons";
 
@@ -52,7 +58,14 @@ const today = () => {
  * reaction first opens its drawer, and one that picks a date opens a date picker; Continue there
  * moves on.
  */
-export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"single_choice">) {
+export function SingleChoiceStep<T extends SingleChoiceTemplateId>({
+  step,
+  content,
+  ctx,
+  onNext,
+}: StepProps<T>) {
+  // A generic step can't be read field by field; it is one of the SingleChoiceTemplateId templates' nodes.
+  const node = step as FunnelNode<SingleChoiceTemplateId>;
   const { question } = content;
   const options: ChoiceOption[] = Array.isArray(content.options)
     ? content.options
@@ -66,18 +79,26 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
     return typeof own === "string" ? own : "";
   });
   const reaction: Reaction | undefined = open?.reaction;
-  const reactionHeading = reaction?.heading && renderText(reaction.heading, ctx.answers);
-  const reactionBody = reaction && renderText(reaction.body, ctx.answers);
+  const reactionHeading = reaction?.heading && fillText(reaction.heading, ctx);
+  const reactionBody = reaction && fillText(reaction.body, ctx);
   const look = content.layout ?? "list";
+  const bottom = node.template === "single_choice_bottom";
   return (
-    <div className="flex flex-col gap-6">
+    // single_choice_bottom: the question at the top, the options at the bottom in thumb reach.
+    <div
+      className={
+        bottom
+          ? "flex flex-1 flex-col gap-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+          : "flex flex-col gap-6"
+      }
+    >
       <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading
-        title={renderText(content.heading, ctx.answers)}
-        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
+        title={fillText(content.heading, ctx)}
+        subtitle={content.subtitle && fillText(content.subtitle, ctx)}
       />
-      {content.quote && <QuoteCard>{renderText(content.quote, ctx.answers)}</QuoteCard>}
-      <div className={OPTION_LIST_CLASS[look]}>
+      {content.quote && <QuoteCard>{fillText(content.quote, ctx)}</QuoteCard>}
+      <div className={`${bottom ? "mt-auto " : ""}${OPTION_LIST_CLASS[look]}`}>
         {options.map((option, i) => (
           <OptionButton
             key={option.value}
@@ -89,7 +110,7 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
             selected={current === option.value || open?.value === option.value}
             onClick={() => {
               vibrate();
-              track("funnel_answer", { step: step.id, value: option.value });
+              track("funnel_answer", { step: node.id, value: option.value });
               if (option.reaction || option.pickDate) setOpen(option);
               else onNext({ [question.key]: option.value });
             }}
@@ -144,7 +165,14 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
  * Several answers, then Continue. Where it goes next can depend on the pick (`route`). With a
  * `max`, the other options are disabled once that many are picked.
  */
-export function MultiChoiceStep({ step, content, ctx, onNext }: StepProps<"multi_choice">) {
+export function MultiChoiceStep<T extends MultiChoiceTemplateId>({
+  step,
+  content,
+  ctx,
+  onNext,
+}: StepProps<T>) {
+  // A generic step can't be read field by field; it is one of the MultiChoiceTemplateId templates' nodes.
+  const node = step as FunnelNode<MultiChoiceTemplateId>;
   const { question } = content;
   const [picked, setPicked] = useState<string[]>(() => {
     const own = ctx.questionAnswers[question.key];
@@ -154,46 +182,55 @@ export function MultiChoiceStep({ step, content, ctx, onNext }: StepProps<"multi
     setPicked((p) => (p.includes(value) ? p.filter((v) => v !== value) : [...p, value]));
   const full = content.max !== undefined && picked.length >= content.max;
   const look = content.layout ?? "list";
+  // multi_choice_bottom: options and Continue together at the bottom, in thumb reach.
+  const bottom = node.template === "multi_choice_bottom";
   return (
     <div className="flex flex-1 flex-col gap-6">
       <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading
-        title={renderText(content.heading, ctx.answers)}
-        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
+        title={fillText(content.heading, ctx)}
+        subtitle={content.subtitle && fillText(content.subtitle, ctx)}
       />
-      <div className={OPTION_LIST_CLASS[look]}>
-        {content.options.map((option, i) => {
-          const selected = picked.includes(option.value);
-          return (
-            <OptionButton
-              key={option.value}
-              index={i}
-              multi
-              look={look}
-              label={option.label}
-              hint={option.hint}
-              media={optionMedia(option)}
-              selected={selected}
-              disabled={full && !selected}
-              onClick={() => {
-                vibrate();
-                toggle(option.value);
-              }}
-            />
-          );
-        })}
-      </div>
-      <ContinueButton
-        disabled={picked.length === 0}
-        onClick={() => {
-          track("funnel_answer", { step: step.id, value: picked });
-          onNext({ [question.key]: picked });
-        }}
-      >
-        {content.buttonLabel ?? "Continue"}
-      </ContinueButton>
+      <AtBottom on={bottom}>
+        <div className={OPTION_LIST_CLASS[look]}>
+          {content.options.map((option, i) => {
+            const selected = picked.includes(option.value);
+            return (
+              <OptionButton
+                key={option.value}
+                index={i}
+                multi
+                look={look}
+                label={option.label}
+                hint={option.hint}
+                media={optionMedia(option)}
+                selected={selected}
+                disabled={full && !selected}
+                onClick={() => {
+                  vibrate();
+                  toggle(option.value);
+                }}
+              />
+            );
+          })}
+        </div>
+        <ContinueButton
+          disabled={picked.length === 0}
+          onClick={() => {
+            track("funnel_answer", { step: node.id, value: picked });
+            onNext({ [question.key]: picked });
+          }}
+        >
+          {content.buttonLabel ?? "Continue"}
+        </ContinueButton>
+      </AtBottom>
     </div>
   );
+}
+
+/** Pushes its children to the bottom of the step when `on`; otherwise adds no element at all. */
+function AtBottom({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <div className="mt-auto flex flex-col gap-6">{children}</div> : <>{children}</>;
 }
 
 /** 1–5 rating with a native range input (keyboard + screen-reader friendly). */
@@ -203,7 +240,7 @@ export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) 
     const own = ctx.questionAnswers[question.key];
     return typeof own === "number" ? own : 3;
   });
-  const title = renderText(content.heading, ctx.answers);
+  const title = fillText(content.heading, ctx);
   return (
     <div className="flex flex-1 flex-col gap-8">
       <ScreenArt mascot={content.mascot} image={content.image} />
@@ -229,8 +266,8 @@ export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) 
           style={{ "--range-fill": `${((value - 1) / 4) * 100}%` } as CSSProperties}
         />
         <div className="flex justify-between text-sm font-semibold text-muted">
-          <span>{renderText(content.lowLabel, ctx.answers)}</span>
-          <span>{renderText(content.highLabel, ctx.answers)}</span>
+          <span>{fillText(content.lowLabel, ctx)}</span>
+          <span>{fillText(content.highLabel, ctx)}</span>
         </div>
       </Card>
       <ContinueButton
@@ -252,8 +289,8 @@ export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) 
 export function StatementStep({ step, content, ctx, onNext }: StepProps<"statement">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const personalized = content.personalizer ? PERSONALIZERS[content.personalizer](ctx) : undefined;
-  const title = content.heading ? renderText(content.heading, ctx.answers) : personalized?.title;
-  const body = content.body ? renderText(content.body, ctx.answers) : personalized?.body;
+  const title = content.heading ? fillText(content.heading, ctx) : personalized?.title;
+  const body = content.body ? fillText(content.body, ctx) : personalized?.body;
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-1 flex-col justify-center gap-4 py-8">
@@ -307,7 +344,7 @@ export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <StepHeading title={renderText(content.heading, ctx.answers)} />
+      <StepHeading title={fillText(content.heading, ctx)} />
       {still ? (
         <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-3xl bg-ink text-sm font-semibold text-card">
           <Icon name="play" className="size-10" />
@@ -325,7 +362,7 @@ export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
         {content.takeaways.map((t) => (
           <li key={t} className="flex gap-3 text-ink/90">
             <Tick />
-            {renderText(t, ctx.answers)}
+            {fillText(t, ctx)}
           </li>
         ))}
       </ul>
@@ -391,13 +428,11 @@ export function MicPermissionStep({ step, content, ctx, onNext }: StepProps<"mic
       <Mascot mood="listening" size={104} className="-ml-2" />
       <StepHeading
         title={
-          content.heading
-            ? renderText(content.heading, ctx.answers)
-            : "Next: a 45-second speaking check"
+          content.heading ? fillText(content.heading, ctx) : "Next: a 45-second speaking check"
         }
         subtitle={
           content.subtitle
-            ? renderText(content.subtitle, ctx.answers)
+            ? fillText(content.subtitle, ctx)
             : "You’ll read a short paragraph out loud. We need your microphone to record it."
         }
       />

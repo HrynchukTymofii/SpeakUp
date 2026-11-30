@@ -5,6 +5,9 @@ import {
   FUNNEL_TEMPLATE_IDS,
   FUNNEL_TEMPLATES,
   FunnelNodeSchema,
+  isLoader,
+  isMultiChoice,
+  isSingleChoice,
   nodeContent,
   nodeExits,
   skippedExit,
@@ -44,9 +47,11 @@ describe("template content schemas", () => {
       [
         "auth_gate",
         "email_gate",
+        "loader_ring",
         "loader_with_questions",
         "mic_permission",
         "multi_choice",
+        "multi_choice_bottom",
         "paywall",
         "plan_ready",
         "plan_summary",
@@ -55,6 +60,7 @@ describe("template content schemas", () => {
         "recording",
         "results",
         "single_choice",
+        "single_choice_bottom",
         "slider",
         "statement",
         "video",
@@ -688,5 +694,49 @@ describe("paywall v2", () => {
       }),
     ).toBe(true);
     expect(ok("paywall", { timer: { minutes: 0 } })).toBe(false);
+  });
+});
+
+describe("options at the bottom (single_choice_bottom, multi_choice_bottom)", () => {
+  const route = {
+    rules: [{ exit: "phone", when: ["calls"] }],
+  };
+  it.each([
+    ["single_choice", "single_choice_bottom", { ...single, routeByAnswer: true }],
+    ["multi_choice", "multi_choice_bottom", { ...multi, route }],
+  ] as const)("%s and %s take the same content and route the same way", (top, bottom, content) => {
+    const a = node({ template: top, content });
+    const b = node({ template: bottom, content });
+    expect(nodeExits(b)).toEqual(nodeExits(a));
+    expect(skippedExit(b)).toEqual(skippedExit(a));
+    const answers: Record<string, string | string[]> =
+      top === "single_choice" ? { pain: "interviews" } : { kinds: ["calls"] };
+    expect(exitTaken(b, answers)).toEqual(exitTaken(a, answers));
+    expect(exitTaken(b, answers)).not.toBe(undefined);
+  });
+
+  it("are told apart from other screens only by layout", () => {
+    expect(isSingleChoice(node({ template: "single_choice_bottom", content: single }))).toBe(true);
+    expect(isSingleChoice(node({ template: "single_choice", content: single }))).toBe(true);
+    expect(isMultiChoice(node({ template: "multi_choice_bottom", content: multi }))).toBe(true);
+    expect(isMultiChoice(node({ template: "single_choice_bottom", content: single }))).toBe(false);
+    expect(isSingleChoice(undefined)).toBe(false);
+  });
+});
+
+describe("loader_ring", () => {
+  const loader = {
+    heading: "Building your plan",
+    checklist: ["Checking your habits"],
+    durationMs: 6000,
+    questions: [{ atPct: 30, heading: "Replay talks?", question: question("replay") }],
+  };
+  it("takes the classic loader's content and exits, and counts as a loader", () => {
+    const ring = node({ template: "loader_ring", content: loader });
+    const classic = node({ template: "loader_with_questions", content: loader });
+    expect(nodeExits(ring)).toEqual(nodeExits(classic));
+    expect(isLoader(ring)).toBe(true);
+    expect(isLoader(classic)).toBe(true);
+    expect(isLoader(node({ template: "single_choice", content: single }))).toBe(false);
   });
 });
