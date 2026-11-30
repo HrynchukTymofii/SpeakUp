@@ -212,6 +212,11 @@ Implementation notes:
 | Paddle checkout               | `settings.theme: "light"`                                           | `components/upgrade-button.tsx` |
 | Cloudflare Turnstile          | `theme: "light"` (only visible when Cloudflare is unsure)           | `funnel/turnstile.tsx`          |
 
+**One scoped exception: the Unmuted quiz screens** (`quiz_screen`, #106). They keep the design they
+were made with (Cobalt Glow: Inter, cobalt and navy, its own WebP art) instead of this system. Every
+rule is in `apps/web/funnel/quiz/quiz.css` under `.uq` / `.uq-layer` with `:where()` resets, so
+nothing leaks into the rest of the app, and the app's base styles don't reach into the quiz.
+
 Clerk gotchas (Clerk 7):
 
 - The text color variable is **`colorForeground`** (older docs say `colorText`).
