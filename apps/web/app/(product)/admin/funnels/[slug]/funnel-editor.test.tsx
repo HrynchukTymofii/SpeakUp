@@ -404,6 +404,27 @@ describe("FunnelEditor", () => {
     expect(screen.getByRole("button", { name: "Add screen" })).toHaveFocus();
   });
 
+  it("refreshes the screen library after a save, so new and renamed screens are listed", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    api.getAdminScreens.mockResolvedValue({ screens: [] });
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal", "time"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    renderEditor();
+    await userEvent.click(await screen.findByRole("button", { name: "Add screen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Screens" }));
+    await screen.findByText("No screen matches.");
+    expect(api.getAdminScreens).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Templates" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByRole("button", { name: "Publish to visitors" });
+    // Opened again within its 30 s freshness, the library still asks for the saved screens.
+    await userEvent.click(screen.getByRole("button", { name: "Add screen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Screens" }));
+    await vi.waitFor(() => expect(api.getAdminScreens).toHaveBeenCalledTimes(2));
+  });
+
   it("adds a screen dragged from the library where it's dropped on the board", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     renderEditor();

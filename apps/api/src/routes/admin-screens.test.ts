@@ -226,4 +226,62 @@ describe("starring screens", () => {
       "fn_spring/hello",
     ]);
   });
+
+  it("discarding a draft drops the stars of screens the published funnel doesn't have", async () => {
+    // spring-sale's published graph is empty; its draft has "hello".
+    const { app, db, put } = await server();
+    await put("spring-sale", "hello");
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/v1/admin/funnels/spring-sale/draft?expectedUpdatedAt=${LOADED}`,
+      headers: ADMIN,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(db.screenStars).toEqual([]);
+  });
+
+  it("rolling back drops the stars of screens the restored version doesn't have", async () => {
+    const { app, db, put } = await server();
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 1,
+      createdAt: new Date(),
+      // A servable funnel: sign-up needs the recording before it.
+      definition: {
+        version: 2,
+        start: "mic",
+        nodes: {
+          mic: { template: "mic_permission", content: {} },
+          rec: { template: "recording", content: {} },
+          signup: { template: "auth_gate", content: {} },
+        },
+        edges: [
+          { from: "mic", exit: "next", to: "rec" },
+          { from: "rec", exit: "next", to: "signup" },
+        ],
+      },
+    });
+    await put("main", "welcome");
+    await put("main", "signup");
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/admin/funnels/main/rollback",
+      headers: ADMIN,
+      payload: { version: 1, expectedUpdatedAt: LOADED },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(db.screenStars.map((s) => s.nodeId)).toEqual(["signup"]);
+  });
+
+  it("a draft still saves when dropping stale stars fails", async () => {
+    const { app, db } = await server();
+    db.screenStarTableMissing = true;
+    const res = await app.inject({
+      method: "PUT",
+      url: "/v1/admin/funnels/main/draft",
+      headers: ADMIN,
+      payload: { definition: MAIN, expectedUpdatedAt: LOADED },
+    });
+    expect(res.statusCode).toBe(200);
+  });
 });

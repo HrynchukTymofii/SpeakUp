@@ -47,6 +47,22 @@ async function assetSizes(
   }
 }
 
+/**
+ * The graph without screen names (#89): they're the editor's labels, not for visitors, and web
+ * bundles from before names (a strict schema) can't read a node that has one.
+ */
+function withoutScreenNames(def: FunnelDefinitionV2): FunnelDefinitionV2 {
+  const nodes = Object.fromEntries(
+    Object.entries(def.nodes).map(([id, node]) => {
+      if (node.name === undefined) return [id, node];
+      const copy = { ...node };
+      delete copy.name;
+      return [id, copy];
+    }),
+  );
+  return { ...def, nodes };
+}
+
 /** Public funnel definitions (SPEC §7): anonymous visitors load them before any session exists. */
 export const funnelPublicRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async (app, { db }) => {
   app.get(
@@ -102,7 +118,7 @@ export const funnelPublicRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async
         funnel: {
           slug: funnel.slug,
           version: wanted ?? funnel.version,
-          definition,
+          definition: withoutScreenNames(definition),
           ...(assets && { assets }),
         },
       };
