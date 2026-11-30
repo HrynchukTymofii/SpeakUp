@@ -53,15 +53,15 @@ export interface FunnelAssetRef {
 }
 
 /**
- * Every uploaded asset a graph's screens use (their content and their variations'), once each, in
- * the order first met: an image slot's `asset`, a video slot's `asset` (a video) and `poster` (an
+ * Every uploaded asset a graph's screens use (their content and their variations'), once per id and
+ * kind (so one id used as a video and as a poster shows up as both), in the order first met: an image slot's `asset`, a video slot's `asset` (a video) and `poster` (an
  * image). The API checks they all exist and are ready before a publish (an asset the slot can't
  * show would leave a hole on the screen).
  */
 export function funnelAssetRefs(graph: FunnelDefinitionV2): FunnelAssetRef[] {
   const refs = new Map<string, FunnelAssetRef>();
   const add = (id: FunnelAssetId | undefined, kind: FunnelAssetKind) => {
-    if (id !== undefined && !refs.has(id)) refs.set(id, { id, kind });
+    if (id !== undefined && !refs.has(`${id}:${kind}`)) refs.set(`${id}:${kind}`, { id, kind });
   };
   for (const node of Object.values(graph.nodes)) {
     const contents: object[] = [node.content, ...(node.variants ?? []).map((v) => v.content)];

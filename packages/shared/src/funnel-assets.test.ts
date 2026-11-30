@@ -45,6 +45,24 @@ describe("funnelAssetRefs", () => {
     ]);
   });
 
+  it("keeps both uses of an id slotted as two kinds, for the API to refuse", () => {
+    const graph = {
+      version: 2,
+      start: "b",
+      nodes: {
+        b: {
+          template: "statement",
+          content: { heading: "H", body: "B", video: { asset: VID, poster: VID, alt: "" } },
+        },
+      },
+      edges: [],
+    } as unknown as FunnelDefinitionV2;
+    expect(funnelAssetRefs(graph)).toEqual([
+      { id: VID, kind: "video" },
+      { id: VID, kind: "image" },
+    ]);
+  });
+
   it("is empty for a graph without uploads", () => {
     const graph = { version: 2, start: "", nodes: {}, edges: [] } as FunnelDefinitionV2;
     expect(funnelAssetRefs(graph)).toEqual([]);
