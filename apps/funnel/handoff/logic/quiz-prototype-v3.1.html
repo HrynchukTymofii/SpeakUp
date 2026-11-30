@@ -1,0 +1,1594 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unmuted quiz — prototype v3.1 (logic source)</title>
+    <style>
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        max-width: 440px;
+        margin: 0 auto;
+        padding: 12px 16px 48px;
+        line-height: 1.45;
+      }
+      .bar {
+        font-size: 13px;
+        color: #555;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 8px;
+        margin-bottom: 14px;
+      }
+      .bar button {
+        width: auto;
+        margin: 0;
+        padding: 4px 8px;
+        text-align: center;
+        font-size: 13px;
+      }
+      #crumb {
+        text-align: center;
+        flex: 1;
+      }
+      button {
+        display: block;
+        width: 100%;
+        margin: 8px 0;
+        padding: 12px;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      button.primary {
+        text-align: center;
+        font-weight: 600;
+        margin-top: 16px;
+      }
+      button.link {
+        border: 0;
+        background: none;
+        text-align: center;
+        text-decoration: underline;
+        color: #333;
+        padding: 6px;
+      }
+      button[aria-pressed="true"] {
+        font-weight: 700;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.45;
+      }
+      .chips button {
+        display: inline-block;
+        width: auto;
+        margin: 4px 4px 4px 0;
+        padding: 8px 14px;
+        border-radius: 999px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .tiles button {
+        margin: 0;
+        min-height: 72px;
+        text-align: center;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 6px 0 8px;
+      }
+      .hook {
+        font-size: 26px;
+        font-weight: 700;
+        line-height: 1.15;
+        margin: 4px 0;
+      }
+      .chip {
+        display: inline-block;
+        font-size: 12px;
+        border: 1px solid #999;
+        border-radius: 999px;
+        padding: 2px 10px;
+        margin-bottom: 8px;
+      }
+      .sub {
+        color: #444;
+      }
+      .small {
+        font-size: 13px;
+        color: #666;
+      }
+      .kicker {
+        font-size: 19px;
+        font-weight: 600;
+        margin: 16px 0;
+      }
+      .big {
+        font-size: 56px;
+        font-weight: 700;
+        line-height: 1;
+        margin: 10px 0 4px;
+      }
+      .note {
+        border-left: 3px solid #888;
+        padding: 6px 10px;
+        margin: 12px 0;
+      }
+      .quote {
+        border: 1px solid #bbb;
+        border-radius: 12px;
+        padding: 18px;
+        font-size: 20px;
+        font-weight: 600;
+        margin: 10px 0;
+      }
+      .card {
+        border: 1px solid #bbb;
+        border-radius: 12px;
+        padding: 12px;
+        margin: 10px 0;
+      }
+      .vis {
+        display: none;
+        background: #f3f3f1;
+        border: 1px dashed #aaa;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12.5px;
+        color: #555;
+        margin: 14px 0;
+      }
+      body.shownotes .vis {
+        display: block;
+      }
+      input[type="email"],
+      input[type="date"],
+      input[type="text"] {
+        width: 100%;
+        padding: 10px;
+        font: inherit;
+        font-size: 16px;
+        box-sizing: border-box;
+        margin: 6px 0;
+      }
+      details {
+        margin-top: 32px;
+        font-size: 12px;
+        color: #555;
+        border-top: 1px solid #ddd;
+        padding-top: 8px;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      ul,
+      ol {
+        padding-left: 20px;
+      }
+      li {
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <button id="back" type="button">← Back</button><span id="crumb"></span
+      ><button id="notes" type="button">Notes: off</button
+      ><button id="restart" type="button">Restart</button>
+    </div>
+    <main id="app"></main>
+    <details>
+      <summary>Prototype data: answers, scores, profile</summary>
+      <pre id="debug"></pre>
+    </details>
+
+    <script>
+      const app = document.getElementById("app");
+      const STAGES = { 1: "You", 2: "How you sound", 3: "What it costs", 4: "Your plan" };
+      const GOAL_LABEL = {
+        work: "work talks",
+        interview: "job interviews",
+        presentation: "public speaking",
+        english: "speaking English clearly",
+        friends: "talking with friends",
+        dates: "dates",
+        confidence: "feeling confident",
+      };
+      const HOOK = {
+        work: "You have the idea. Does the room hear it?",
+        interview: "Your answers are good. Do they sound good?",
+        presentation: "Your slides are ready. Is your voice?",
+        english: "Your English is good. Does it sound as smart as you?",
+      };
+      const EVENT = {
+        interview: "interview",
+        presentation: "presentation",
+        review: "talk",
+        conversation: "conversation",
+        date: "date",
+        speech: "speech",
+      };
+      const READY = {
+        interview: "Interview-ready",
+        presentation: "Presentation-ready",
+        review: "Ready for your talk",
+        conversation: "Ready for your conversation",
+        date: "Date-ready",
+        speech: "Speech-ready",
+      };
+      const REM = { 5: "Easy", 10: "Normal", 15: "Serious", 20: "Intense" };
+      const MONTHS = [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+      ];
+
+      const PROFILES = {
+        QE: {
+          name: "The Quiet Expert",
+          tag: "You know a lot, but you say little.",
+          hear: "No opinion.",
+          truth: "You think before you talk. Your ideas are often the best ones.",
+          focus: [
+            "Speaking up early",
+            "Short, clear points",
+            "Keeping the floor",
+            "Practice for the big day",
+          ],
+          goals: ["Speak up in the first 10 minutes", "Keep talking until your point lands"],
+        },
+        RU: {
+          name: "The Rusher",
+          tag: "You have lots to say, but you say it fast.",
+          hear: "Nervous. Hard to follow.",
+          truth: "You think fast and have a lot to share.",
+          focus: [
+            "Slowing down and pausing",
+            "Fewer “ums”",
+            "Breathing",
+            "Staying clear under pressure",
+          ],
+          goals: ["Pause when it matters", "Say it once, be understood"],
+        },
+        SO: {
+          name: "The Softener",
+          tag: "You soften everything you say.",
+          hear: "Not sure. Easy to talk over.",
+          truth: "You're kind and you care about others.",
+          focus: [
+            "Dropping “sorry” and “maybe”",
+            "Sounding sure",
+            "Handling interruptions",
+            "Saying what you think",
+          ],
+          goals: ["Say it like you mean it", "Give your answer, not a maybe"],
+        },
+        OP: {
+          name: "The Over-Preparer",
+          tag: "Great with a script. Shaky without one.",
+          hear: "Flat. Shaky with questions.",
+          truth: "You're careful and you prepare well.",
+          focus: [
+            "Making your voice lively",
+            "Talking without a script",
+            "Handling questions",
+            "Telling stories",
+          ],
+          goals: ["Sound alive, not rehearsed", "Stay calm with surprise questions"],
+        },
+        L2: {
+          name: "The Second-Language Self",
+          tag: "Sharp in your language. Quieter in English.",
+          hear: "Less smart than you are.",
+          truth: "You're just as smart in English. It just doesn't show yet.",
+          focus: [
+            "Clear sounds",
+            "The rhythm of English",
+            "Handy phrases for meetings",
+            "Thinking fast in English",
+          ],
+          goals: ["Be understood the first time", "Sound as smart as you are"],
+        },
+      };
+      const HEARD = {
+        repeat: ["“Could you repeat that?”", "Your point didn't land the first time."],
+        sure: ["“Are you sure?”", "Doubt, even when you're right."],
+        sorry: ["Saying “sorry” first", "“It's OK to take me less seriously.”"],
+        uptalk: ["Statements that sound like questions", "A question, not a point."],
+        fillers: ["“Um” and “like”", "You're not sure what to say."],
+        speed: ["Talking fast", "Nerves. And they miss your point."],
+        fast: ["A fast voice", "Nerves. And they miss your point."],
+        trail: ["Trailing off", "Your best part gets lost."],
+        lookaway: ["Looking away", "You don't believe it yourself."],
+        rehearse: ["Practicing in your head", "Silence. Like you have no opinion."],
+        blank: ["Going blank", "You know less than you really do."],
+        flat: ["A flat voice", "You don't care."],
+        bored: ["“You sound bored”", "You don't care."],
+      };
+
+      let A = {},
+        hist = [],
+        cur = null,
+        preset = null,
+        timer = null,
+        lp = 0,
+        uiNote = false,
+        showDate = false;
+      const nonNative = () => A.Q6 === "no";
+      const val = (x) => (typeof x === "function" ? x() : x);
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const g = () => (A.Q1 === "woman" ? "woman" : A.Q1 === "man" ? "man" : "neutral");
+
+      const S = {
+        Q1: {
+          stage: 1,
+          type: "tiles",
+          hook: () => (preset && HOOK[preset] ? HOOK[preset] : "You're smarter than you sound."),
+          chip: "3-minute quiz",
+          opts: [
+            { v: "man", t: "Man" },
+            { v: "woman", t: "Woman" },
+          ],
+          footer: "You must be 18 or older. Terms · Privacy",
+          proto: true,
+          vis: "Opener. No question text: hook title + two portrait tiles. Man (p-man-mid) on the LEFT, Woman (p-woman-blonde-mid) on the RIGHT. No badges or bubbles on the portraits. This answer picks the “you” character in later pictures.",
+        },
+        Q2: {
+          stage: 1,
+          type: "single",
+          title: "How old are you?",
+          opts: [
+            { v: "18", t: "18–24" },
+            { v: "25", t: "25–34" },
+            { v: "35", t: "35–44" },
+            { v: "45", t: "45–54" },
+            { v: "55", t: "55–64" },
+            { v: "65", t: "65+" },
+          ],
+          vis: "Six text-only rows. No pictures, no icons.",
+        },
+        Q3: {
+          stage: 1,
+          type: "single",
+          title: "What do you want to get better at?",
+          opts: [
+            { v: "work", t: "Work talks (meetings, calls)", i: "briefcase" },
+            { v: "interview", t: "Job interviews", i: "handshake" },
+            { v: "presentation", t: "Public speaking and presentations", i: "presentation-chart" },
+            { v: "english", t: "Speaking English clearly", i: "translate" },
+            { v: "friends", t: "Talking with friends", i: "users-three" },
+            { v: "dates", t: "Dates", i: "heart" },
+            { v: "confidence", t: "Feeling confident", i: "sparkle" },
+          ],
+          vis: "List rows with icons on the left in a 36px cobalt-tint tile: briefcase, handshake, presentation-chart, translate, users-three, heart, sparkle.",
+        },
+        Q4: {
+          stage: 1,
+          type: "multi",
+          title: "What matters most to you?",
+          sub: "Pick all that apply.",
+          opts: () =>
+            ({
+              work: [
+                "Speaking up in meetings",
+                "Leading my team",
+                "Talking to my boss",
+                "Calls with clients",
+                "Giving hard feedback",
+              ],
+              interview: [
+                "“Tell me about yourself”",
+                "Hard questions",
+                "Video interviews",
+                "Asking for more money",
+                "Small talk",
+              ],
+              presentation: [
+                "Starting strong",
+                "Keeping people interested",
+                "Answering questions",
+                "Nerves before I start",
+                "Pitching an idea",
+              ],
+              english: [
+                "Being understood the first time",
+                "Sounding as smart as I am",
+                "Calls and video meetings",
+                "Small talk",
+                "Thinking fast in English",
+              ],
+              friends: [
+                "Talking to new people",
+                "Being heard in a group",
+                "Making small talk",
+                "Telling good stories",
+                "Hard talks",
+              ],
+              dates: [
+                "First dates",
+                "Keeping the conversation going",
+                "Sounding relaxed",
+                "Being playful",
+                "Talking about myself",
+              ],
+              confidence: [
+                "Sounding sure",
+                "Speaking without practicing first",
+                "Standing my ground",
+                "Being taken seriously",
+                "Saying sorry less",
+              ],
+            })[A.Q3 || "work"].map((t, i) => ({ v: "m" + i, t })),
+          vis: "List rows with checkboxes on the right and an icon on the left that fits each moment (e.g. chat-circle-dots, users, phone, video-camera, coffee, heart).",
+        },
+        I1: {
+          stage: 1,
+          type: "info",
+          title: "Great choice. This is where it counts.",
+          body: () => [
+            {
+              work: "Big career moments happen in meetings. People remember who spoke, and how it sounded.",
+              interview:
+                "Interviewers decide fast. They decide by ear. Good answers need to sound good too.",
+              presentation:
+                "People forget slides. They remember how you made them feel. That's your voice.",
+              english:
+                "You don't need perfect English. You need English that shows who you really are.",
+              friends:
+                "People decide how they feel about you fast. Your tone does it before your words do.",
+              dates:
+                "On a date, how you sound says more than what you say. Warm, calm and sure goes a long way.",
+              confidence:
+                "Confidence isn't just a feeling. It's a sound. And you can practice a sound.",
+            }[A.Q3 || "work"],
+          ],
+          vis: () =>
+            `Illustration: the “you” character (${g()}) in a scene for “${GOAL_LABEL[A.Q3] || "work talks"}”, soft cobalt glow behind them, small waveform bars by their mouth. Bars rise from flat to open once (800ms).`,
+        },
+        Q5: {
+          stage: 1,
+          type: "single",
+          title: "What do you do?",
+          opts: [
+            { v: "ic", t: "I work for a company", i: "user" },
+            { v: "manager", t: "I manage people", i: "users-four" },
+            { v: "founder", t: "I run a business or sell", i: "rocket" },
+            { v: "job", t: "I'm looking for a job", i: "magnifying-glass" },
+            { v: "student", t: "I'm a student", i: "graduation-cap" },
+            { v: "other", t: "Something else", i: "dots-three" },
+          ],
+          vis: "List rows with icons: user, users-four, rocket, magnifying-glass, graduation-cap, dots-three.",
+        },
+        I2: {
+          stage: 1,
+          type: "info",
+          title: "Same words. Different result.",
+          body: () => {
+            const b = [
+              "In a study, some people heard job pitches. Others read the exact same words. The ones who heard them thought the speaker was smarter.",
+            ];
+            if (A.Q5 === "job") b.push("They also wanted to hire them more.");
+            return b;
+          },
+          kicker: "Like it or not, people judge how smart you are by how you sound.",
+          small: "Schroeder & Epley, Psychological Science, 2015",
+          vis: "Two cards side by side: “Read it” (text lines, short rating bar) and “Heard it” (cobalt waveform, longer rating bar). Both bars fill; “Heard it” wins and glows (900ms).",
+        },
+        Q6: {
+          stage: 1,
+          type: "single",
+          title: "Is English your first language?",
+          opts: [
+            { v: "yes", t: "Yes", i: "check" },
+            { v: "no", t: "No", i: "translate" },
+            { v: "both", t: "I grew up with two languages", i: "globe" },
+          ],
+          vis: "List rows with icons: check, translate, globe.",
+        },
+        Q6a: {
+          stage: 1,
+          type: "lang",
+          show: nonNative,
+          title: "What is your first language?",
+          vis: "Search field plus pinned rows. Language names only, no flags.",
+        },
+        I3: {
+          stage: 1,
+          type: "info",
+          show: nonNative,
+          title: "Same you. Smaller voice?",
+          body: () => [
+            `In ${A.Q6a || "your language"}, you're quick and funny. In English, some of that gets lost.`,
+            "That's not about how smart you are. It's a skill. You can learn it.",
+          ],
+          vis: () =>
+            `Navy card. Two speech bubbles: “${A.Q6a || "Your language"}” full and lively, “English” smaller and faded. The English bubble grows to match (900ms).`,
+        },
+
+        Q7: {
+          stage: 2,
+          type: "single",
+          title: "When people talk in a group, you usually…",
+          opts: [
+            { v: "talk", t: "Talk a lot", i: "megaphone-simple", p: { RU: 1 } },
+            { v: "listen", t: "Listen", i: "ear", p: { QE: 2 } },
+            { v: "depends", t: "It depends", i: "shuffle" },
+          ],
+          vis: "List rows with icons: megaphone-simple, ear, shuffle.",
+        },
+        Q8: {
+          stage: 2,
+          type: "statement",
+          title: "Small talk makes me uncomfortable.",
+          opts: [
+            { v: "me", t: "That's me", p: { QE: 1, SO: 1 }, s: 1 },
+            { v: "some", t: "Sometimes", p: { QE: 1 } },
+            { v: "no", t: "Not really" },
+          ],
+          vis: "Label “IS THIS YOU?”, white quote card with big cobalt quote marks, three answers below.",
+        },
+        Q9: {
+          stage: 2,
+          type: "single",
+          title: "A conversation goes quiet. What do you do?",
+          opts: [
+            { v: "fill", t: "I talk to fill the silence", i: "wave-sine", p: { RU: 2 }, s: 1 },
+            {
+              v: "wait",
+              t: "I wait, but it feels awkward",
+              i: "hourglass",
+              p: { SO: 1, QE: 1 },
+              s: 1,
+            },
+            { v: "fine", t: "I don't mind the quiet", i: "pause" },
+          ],
+          vis: "List rows with icons: wave-sine, hourglass, pause.",
+        },
+        I4: {
+          stage: 2,
+          type: "info",
+          title: () =>
+            ({
+              listen: "Being quiet is OK. Being unseen is not.",
+              talk: "Talking is OK. Getting lost is not.",
+              depends: "You can switch. That's rare.",
+            })[A.Q7 || "depends"],
+          body: () => [
+            {
+              listen:
+                "Listeners often have the best ideas. But nobody can use an idea they never hear. You don't need to talk more. You need your words to land.",
+              talk: "When you fill every gap, people stop listening closely. The trick is to make the important part stand out.",
+              depends: "Now let's make sure the strong you shows up when it matters.",
+            }[A.Q7 || "depends"],
+          ],
+          vis: () =>
+            `The “you” character (${g()}) at a table with three people. ${{ listen: "Your speech bubble is small and grey, then turns cobalt and grows.", talk: "Many bubbles come from you while two people look at phones; they merge into one bold bubble.", depends: "You hold two bubbles, one calm and one lively; the calm one glows." }[A.Q7 || "depends"]}`,
+        },
+        Q10: {
+          stage: 2,
+          type: "statement",
+          title: "I sound smarter when I write than when I talk.",
+          opts: [
+            { v: "me", t: "That's me", p: { QE: 2, OP: 1 }, s: 1 },
+            { v: "some", t: "Sometimes", p: { QE: 1 } },
+            { v: "no", t: "Not really" },
+          ],
+          vis: "Statement card, same as Q8.",
+        },
+        Q11: {
+          stage: 2,
+          type: "single",
+          title: "Did you ever keep an idea to yourself, then hear someone else say it?",
+          opts: [
+            {
+              v: "more",
+              t: "Yes, more than once",
+              i: "arrows-clockwise",
+              p: { QE: 2 },
+              s: 1,
+              note: "Ouch. That hurts. Good news: you can fix this. Your plan starts here.",
+            },
+            { v: "once", t: "Once or twice", i: "arrow-u-up-left", p: { QE: 1 }, s: 1 },
+            { v: "no", t: "No", i: "x-circle" },
+          ],
+          vis: "List rows with icons: arrows-clockwise, arrow-u-up-left, x-circle. “Yes, more than once” opens a small bottom sheet.",
+        },
+        Q12: {
+          stage: 2,
+          type: "single",
+          title: "Someone talks over you. What do you do?",
+          opts: [
+            { v: "stop", t: "I stop talking", i: "hand-palm", p: { SO: 2 }, s: 1 },
+            {
+              v: "give",
+              t: "I try, then give up",
+              i: "arrow-bend-down-left",
+              p: { SO: 1, RU: 1 },
+              s: 1,
+            },
+            { v: "louder", t: "I keep talking, louder", i: "speaker-high", p: { RU: 1 }, s: 1 },
+            { v: "hold", t: "I keep talking, calmly", i: "shield" },
+            { v: "rare", t: "It doesn't happen much", i: "check-circle" },
+          ],
+          vis: "List rows with icons: hand-palm, arrow-bend-down-left, speaker-high, shield, check-circle.",
+        },
+        I5: {
+          stage: 2,
+          type: "info",
+          title: () =>
+            A.Q12 === "stop" || A.Q12 === "give"
+              ? "Each time you stop, people learn something."
+              : A.Q12 === "louder"
+                ? "Louder wins the moment. Not the room."
+                : "You keep the floor. Most people can't.",
+          body: () =>
+            A.Q12 === "stop" || A.Q12 === "give"
+              ? [
+                  "They learn your point can wait. No one means it. Groups just follow the most sure voice.",
+                  "The good news? This changes fast. Keep going calmly a few times, and people start to wait for you.",
+                ]
+              : A.Q12 === "louder"
+                ? [
+                    "Talking over someone works for a second. But people remember it as tense, not strong.",
+                    "Calm and steady keeps the floor longer. That's something you can practice.",
+                  ]
+                : ["Now let's make your words hit harder."],
+          vis: () =>
+            A.Q12 === "stop" || A.Q12 === "give"
+              ? "Navy card. Three overlapping speech bubbles; yours is pushed under. Then yours slides back on top and glows (900ms)."
+              : A.Q12 === "louder"
+                ? "Navy card. Two bubbles grow bigger and bigger, pushing each other. Then yours shrinks to a calm size and stays on top with a soft glow."
+                : "Navy card. Three speech bubbles; yours sits on top with a soft glow.",
+        },
+        Q13: {
+          stage: 2,
+          type: "multi",
+          layout: "chips",
+          max: 2,
+          title: "How would a friend describe your voice?",
+          sub: "Pick up to 2.",
+          opts: () =>
+            [
+              { v: "quiet", t: "Quiet", p: { QE: 1 }, s: 1 },
+              { v: "fast", t: "Fast", p: { RU: 2 }, s: 1 },
+              { v: "flat", t: "Flat", p: { OP: 2 }, s: 1 },
+              { v: "soft", t: "Soft", p: { SO: 1 }, s: 1 },
+              { v: "nervous", t: "Nervous", p: { OP: 1, SO: 1 }, s: 1 },
+              { v: "clear", t: "Clear" },
+              { v: "warm", t: "Warm" },
+            ].concat(
+              nonNative()
+                ? [{ v: "hard", t: "Hard to understand sometimes", p: { L2: 2 }, s: 1 }]
+                : [],
+            ),
+          vis: "Chips, text only, no icons.",
+        },
+        I6: {
+          stage: 2,
+          type: "info",
+          title: "You've never really heard your own voice.",
+          body: [
+            "You hear yourself from inside your head. It sounds deeper to you. Everyone else hears it through the air.",
+            "That's why recordings sound weird. And why you may not know how you really sound.",
+          ],
+          kicker: "Unmuted shows you what others hear.",
+          vis: () =>
+            `The “you” character (${g()}) from the side. A warm path inside the head says “What you hear”. Cobalt waves travel through the air to a listener: “What they hear”. Waves move out twice, then stop.`,
+        },
+        Q14: {
+          stage: 2,
+          type: "single",
+          title: "Have you ever listened to a recording of your voice?",
+          opts: [
+            {
+              v: "hated",
+              t: "Yes, and I hated it",
+              i: "smiley-nervous",
+              note: "Almost everyone does. It gets easier after a few times.",
+            },
+            { v: "ok", t: "Yes, it was OK", i: "smiley" },
+            { v: "no", t: "Not really", i: "minus-circle" },
+            { v: "avoid", t: "I avoid it", i: "eye-slash" },
+          ],
+          vis: "List rows with icons: smiley-nervous, smiley, minus-circle, eye-slash. “I hated it” opens a small bottom sheet.",
+        },
+        Q15: {
+          stage: 2,
+          type: "multi",
+          title: "What have people told you?",
+          sub: "Pick all that apply.",
+          opts: [
+            { v: "sorrywhat", t: "“Sorry, what?”", p: { RU: 1, L2: 1 }, s: 1 },
+            { v: "repeat", t: "“Could you repeat that?”", p: { L2: 2, SO: 1 }, s: 1 },
+            { v: "speakup", t: "“Can you speak up a bit?”", p: { QE: 2 }, s: 1 },
+            { v: "slowdown", t: "“Slow down a little”", p: { RU: 2 }, s: 1 },
+            { v: "mean", t: "“What do you mean?”", p: { RU: 1, OP: 1 }, s: 1 },
+            { v: "sure", t: "“Are you sure?”", p: { SO: 2 }, s: 1 },
+            { v: "nervous", t: "“You seem nervous”", p: { OP: 1, RU: 1 }, s: 1 },
+            { v: "none", t: "No one says anything", x: true },
+          ],
+          vis: "List rows, answers shown as quotes, no icons.",
+        },
+        Q16: {
+          stage: 2,
+          type: "multi",
+          title: "What do you catch yourself doing?",
+          sub: "Pick all that apply.",
+          noneLink: "None of these",
+          opts: [
+            { v: "sorry", t: "Saying “sorry” before I talk", i: "hand-palm", p: { SO: 2 }, s: 1 },
+            {
+              v: "uptalk",
+              t: "Making statements sound like questions",
+              i: "question",
+              p: { SO: 2 },
+              s: 1,
+            },
+            {
+              v: "fillers",
+              t: "Saying “um” and “like” a lot",
+              i: "dots-three",
+              p: { RU: 1 },
+              s: 1,
+            },
+            {
+              v: "speed",
+              t: "Talking faster when people look at me",
+              i: "fast-forward",
+              p: { RU: 2 },
+              s: 1,
+            },
+            {
+              v: "trail",
+              t: "Trailing off at the end",
+              i: "trend-down",
+              p: { SO: 1, QE: 1 },
+              s: 1,
+            },
+            { v: "lookaway", t: "Looking away when I talk", i: "eye-slash", p: { SO: 1 }, s: 1 },
+            {
+              v: "rehearse",
+              t: "Practicing in my head until it's too late",
+              i: "arrows-clockwise",
+              p: { QE: 2 },
+              s: 1,
+            },
+            {
+              v: "blank",
+              t: "Going blank on surprise questions",
+              i: "circle-dashed",
+              p: { OP: 2 },
+              s: 1,
+            },
+          ],
+          vis: "List rows with icons on the left and checkboxes on the right. “None of these” is a text link under the button.",
+        },
+        I7: {
+          stage: 2,
+          type: "info",
+          title: () =>
+            heardRows().length ? "This is what people hear." : "Most people never hear this.",
+          body: () => {
+            const r = heardRows();
+            if (!r.length)
+              return [
+                "People rarely tell you how you sound. You see it in who gets picked to speak, and who doesn't.",
+              ];
+            return [
+              "<ul>" +
+                r.map((k) => `<li><b>${HEARD[k][0]}</b> → ${HEARD[k][1]}</li>`).join("") +
+                "</ul>",
+              "These aren't who you are. They're habits. And habits can change.",
+            ];
+          },
+          vis: "No illustration. Up to 3 rows: your habit as a soft-yellow chip → what people hear in dark text. Rows slide in one by one; the arrow draws itself.",
+        },
+        Q17: {
+          stage: 2,
+          type: "single",
+          title: "You know what you want to say, but the words don't come. How often?",
+          opts: [
+            { v: "often", t: "Often", i: "cell-signal-high", p: { L2: 1, OP: 1 }, s: 1 },
+            { v: "some", t: "Sometimes", i: "cell-signal-medium", p: { L2: 1 } },
+            { v: "rare", t: "Rarely", i: "cell-signal-low" },
+          ],
+          vis: "List rows with signal-strength icons.",
+        },
+
+        Q18: {
+          stage: 3,
+          type: "single",
+          title: "It's your turn to speak in front of people. How do you feel?",
+          opts: [
+            { v: "excited", t: "Excited", i: "rocket-launch" },
+            { v: "calm", t: "Calm", i: "smiley" },
+            { v: "ok", t: "A bit nervous, but OK", i: "heartbeat", p: { RU: 1 } },
+            {
+              v: "very",
+              t: "Very nervous. Shaky voice, blank mind",
+              i: "lightning",
+              p: { OP: 2, RU: 1 },
+              s: 1,
+            },
+            { v: "out", t: "I try to get out of it", i: "door-open", p: { QE: 2 }, s: 1 },
+          ],
+          vis: "List rows with icons: rocket-launch, smiley, heartbeat, lightning, door-open.",
+        },
+        I8: {
+          stage: 3,
+          type: "info",
+          title: () =>
+            A.Q18 === "very" || A.Q18 === "out"
+              ? "That's not weakness. Your body is trying to protect you."
+              : A.Q18 === "excited"
+                ? "Love that energy."
+                : "You're ahead already.",
+          body: () =>
+            A.Q18 === "very" || A.Q18 === "out"
+              ? [
+                  "A fast heartbeat before speaking is normal. You can't turn it off. But you can train it, with breathing, pace and practice.",
+                ]
+              : A.Q18 === "excited"
+                ? [
+                    "Excitement and nerves feel almost the same in your body. You already enjoy the moment. Now let's aim that energy so people feel it too.",
+                  ]
+                : ["Staying calm is the hardest part. You have some of it. We'll build on that."],
+          vis: "A jagged heartbeat line on the left turns into a smooth cobalt waveform on the right, drawing left to right (1s). Calm version: the line is already gentle.",
+        },
+        Q19: {
+          stage: 3,
+          type: "single",
+          title: "Last month, how many times did you stay quiet when you had something to say?",
+          opts: [
+            { v: "never", t: "Never", i: "circle" },
+            { v: "low", t: "1–3 times", i: "number-circle-one" },
+            { v: "mid", t: "4–10 times", i: "number-circle-five", p: { QE: 1 } },
+            { v: "high", t: "Too many to count", i: "infinity", p: { QE: 2 } },
+          ],
+          vis: "List rows with icons: circle, number-circle-one, number-circle-five, infinity.",
+        },
+        I9: {
+          stage: 3,
+          type: "stat",
+          vis: "Big number counts up (700ms). Under it a grid of small grey dots, one per moment (36 or 120). The dots fill fast; then the last row turns cobalt as “Let's change that.” appears.",
+        },
+        Q20: {
+          stage: 3,
+          type: "single",
+          title: "Do you have a big moment coming up?",
+          opts: [
+            { v: "interview", t: "A job interview", i: "handshake" },
+            { v: "presentation", t: "A presentation", i: "presentation-chart" },
+            { v: "review", t: "A talk about my job or pay", i: "currency-circle-dollar" },
+            { v: "conversation", t: "A hard conversation", i: "chats-circle" },
+            { v: "date", t: "A date", i: "heart" },
+            { v: "speech", t: "A speech at a wedding or party", i: "microphone-stage" },
+            { v: "none", t: "No, I just want to get better", i: "path" },
+          ],
+          vis: "List rows with icons: handshake, presentation-chart, currency-circle-dollar, chats-circle, heart, microphone-stage, path.",
+        },
+        Q20a: {
+          stage: 3,
+          type: "date",
+          show: () => A.Q20 && A.Q20 !== "none",
+          title: "When is it?",
+          sub: "We'll plan backwards from that day.",
+          vis: "List rows with calendar icons. “Pick a date” opens the phone's date picker.",
+        },
+        I10: {
+          stage: 3,
+          type: "info",
+          title: () =>
+            eventDate() ? `${daysUntil()} days. That's enough time.` : "No deadline? Even better.",
+          body: () =>
+            eventDate()
+              ? [
+                  `That's ${daysUntil()} short practices before your ${EVENT[A.Q20]}. Not to become someone else. To sound like you, on a good day.`,
+                ]
+              : ["Practice works best before it matters."],
+          vis: () =>
+            eventDate()
+              ? `A calendar strip of the next ${daysUntil()} days. Today is a dark dot, ${fmt(eventDate())} is a green dot. Small cobalt ticks fill each day left to right (800ms).`
+              : "A 28-day calendar strip, day 28 marked “Goal”. Ticks fill left to right.",
+        },
+
+        Q21: {
+          stage: 4,
+          type: "multi",
+          layout: "chips",
+          max: 2,
+          title: "How do you want to sound?",
+          sub: "Pick up to 2.",
+          opts: [
+            "Calm",
+            "Clear",
+            "Confident",
+            "Warm",
+            "Convincing",
+            "Strong",
+            "Friendly",
+            "Relaxed",
+            "Smart",
+            "Interesting",
+            "Natural",
+          ].map((t) => ({ v: t.toLowerCase(), t })),
+          vis: "Chips, text only.",
+        },
+        Q22: {
+          stage: 4,
+          type: "tiles",
+          title: "How much time can you practice each day?",
+          sub: "A little every day works better than a lot once a week.",
+          opts: [
+            { v: "5", t: "5 min · Easy" },
+            { v: "10", t: "10 min · Normal" },
+            { v: "15", t: "15 min · Serious" },
+            { v: "20", t: "20 min · Intense" },
+          ],
+          vis: "2×2 tiles. Each has a cobalt ring filled to its share of 20 minutes, minutes in the centre. Rings fill on entry (600ms).",
+        },
+        LOAD: {
+          stage: 4,
+          type: "loader",
+          vis: "A waveform under the title opens up as the bars finish. Questions pop up as bottom sheets. A fact card sits under the bars.",
+        },
+        EMAIL: {
+          stage: 4,
+          type: "email",
+          vis: "Behind the form: a blurred preview of the real result card (navy, profile name hidden). Lock icon by the privacy line.",
+        },
+        CONSENT: {
+          stage: 4,
+          type: "consent",
+          vis: "Envelope icon in a cobalt-tint circle. Primary button + text link.",
+        },
+        RESULT: {
+          stage: 4,
+          type: "result",
+          vis: () =>
+            `Navy hero card with the ${g()} portrait for this profile, name and tagline. The signal count counts up, then the gap meter fills (700ms). Habits as soft-yellow chips.`,
+        },
+        PLAN: {
+          stage: 4,
+          type: "plan",
+          vis: "Navy Now → Goal card: dotted cobalt curve from an ink dot (Now) to a green dot (Goal) with real dates. Week blocks below; the first is highlighted “Starts today”.",
+        },
+        I11: {
+          stage: 4,
+          type: "sequence",
+          vis: "Plain screen. Big text (30/700), date in cobalt. Each line appears for 1.6s; tap to skip. Button appears after the last line.",
+        },
+        END: { stage: 4, type: "end" },
+      };
+      const ORDER = [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4",
+        "I1",
+        "Q5",
+        "I2",
+        "Q6",
+        "Q6a",
+        "I3",
+        "Q7",
+        "Q8",
+        "Q9",
+        "I4",
+        "Q10",
+        "Q11",
+        "Q12",
+        "I5",
+        "Q13",
+        "I6",
+        "Q14",
+        "Q15",
+        "Q16",
+        "I7",
+        "Q17",
+        "Q18",
+        "I8",
+        "Q19",
+        "I9",
+        "Q20",
+        "Q20a",
+        "I10",
+        "Q21",
+        "Q22",
+        "LOAD",
+        "EMAIL",
+        "CONSENT",
+        "RESULT",
+        "PLAN",
+        "I11",
+        "END",
+      ];
+
+      /* ---------- logic ---------- */
+      function visited() {
+        return hist.concat(cur ? [cur] : []);
+      }
+      function optsOf(id) {
+        return val(S[id].opts) || [];
+      }
+      function sel(id) {
+        const a = A[id];
+        if (a == null) return [];
+        const arr = Array.isArray(a) ? a : [a];
+        return optsOf(id).filter((o) => arr.includes(o.v));
+      }
+      function weight(o) {
+        let w = 0;
+        for (const k in o.p || {}) {
+          if (k === "L2" && !nonNative()) continue;
+          w += o.p[k];
+        }
+        return w;
+      }
+      function scores() {
+        const sc = { QE: 0, RU: 0, SO: 0, OP: 0, L2: 0 };
+        visited().forEach((id) => {
+          if (S[id].opts)
+            sel(id).forEach((o) => {
+              for (const k in o.p || {}) sc[k] += o.p[k];
+            });
+        });
+        if (!nonNative()) sc.L2 = 0;
+        return sc;
+      }
+      function ranking() {
+        const sc = scores();
+        const pref =
+          {
+            interview: "OP",
+            presentation: "OP",
+            work: "QE",
+            english: "L2",
+            friends: "SO",
+            dates: "SO",
+            confidence: "SO",
+          }[A.Q3] || "QE";
+        const keys = ["QE", "RU", "SO", "OP", "L2"].filter((k) => k !== "L2" || nonNative());
+        const order = [pref, ...keys.filter((k) => k !== pref)].filter((k) => keys.includes(k));
+        order.sort((a, b) => sc[b] - sc[a] || order.indexOf(a) - order.indexOf(b));
+        const p = order[0],
+          s = order[1];
+        return {
+          sc,
+          primary: p,
+          secondary: sc[p] > 0 && sc[s] > 0 && sc[s] >= 0.6 * sc[p] ? s : null,
+        };
+      }
+      function signals() {
+        let n = 0;
+        visited().forEach((id) => {
+          if (S[id].opts)
+            sel(id).forEach((o) => {
+              if (o.s) n++;
+            });
+        });
+        n += { never: 0, low: 1, mid: 2, high: 3 }[A.Q19] || 0;
+        if (A.L_replay === "Often") n++;
+        return n;
+      }
+      function gap() {
+        const n = signals();
+        return { signals: n, level: n <= 6 ? "Small" : n <= 13 ? "Medium" : "Big" };
+      }
+      function habitPicks() {
+        const out = [];
+        ["Q16", "Q15", "Q13"].forEach((id) => {
+          if (visited().includes(id))
+            sel(id).forEach((o) => {
+              if (!o.x && o.s) out.push(o);
+            });
+        });
+        return out;
+      }
+      function topHabits() {
+        return habitPicks()
+          .map((o, i) => ({ o, i }))
+          .sort((a, b) => weight(b.o) - weight(a.o) || a.i - b.i)
+          .slice(0, 3)
+          .map((x) => x.o.t);
+      }
+      function heardRows() {
+        const seen = new Set();
+        return habitPicks()
+          .filter((o) => HEARD[o.v])
+          .map((o, i) => ({ o, i }))
+          .sort((a, b) => weight(b.o) - weight(a.o) || a.i - b.i)
+          .map((x) => x.o.v)
+          .filter((v) => {
+            const k = HEARD[v][1];
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+          .slice(0, 3);
+      }
+      function today() {
+        const d = new Date();
+        d.setHours(12, 0, 0, 0);
+        return d;
+      }
+      function eventDate() {
+        return A.Q20 && A.Q20 !== "none" && A.Q20a ? new Date(A.Q20a + "T12:00:00") : null;
+      }
+      function daysUntil() {
+        const e = eventDate();
+        return e ? Math.max(1, Math.round((e - today()) / 864e5)) : null;
+      }
+      function fmt(d) {
+        return MONTHS[d.getMonth()] + " " + d.getDate();
+      }
+      function iso(d) {
+        const z = (n) => String(n).padStart(2, "0");
+        return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+      }
+      function addDays(d, n) {
+        const x = new Date(d);
+        x.setDate(x.getDate() + n);
+        return x;
+      }
+      function planType() {
+        const d = daysUntil();
+        if (d == null) return "standard";
+        if (d <= 7) return "sprint";
+        if (d <= 30) return "countdown";
+        return "standard";
+      }
+      function planHeadline() {
+        const pt = planType(),
+          e = eventDate();
+        if (pt !== "standard" && e) return `${READY[A.Q20]} by ${fmt(addDays(e, -1))}`;
+        return "Your 28-day plan";
+      }
+
+      /* ---------- navigation ---------- */
+      function stop() {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      }
+      function nextId() {
+        for (let i = ORDER.indexOf(cur) + 1; i < ORDER.length; i++) {
+          const id = ORDER[i];
+          if (!S[id].show || S[id].show()) return id;
+        }
+        return "END";
+      }
+      function go(id) {
+        stop();
+        hist.push(cur);
+        cur = id;
+        uiNote = false;
+        showDate = false;
+        lp = 0;
+        render();
+        window.scrollTo(0, 0);
+      }
+      function advance() {
+        go(nextId());
+      }
+      function back() {
+        stop();
+        if (!hist.length) return;
+        cur = hist.pop();
+        uiNote = false;
+        showDate = false;
+        lp = 0;
+        render();
+      }
+      function start() {
+        stop();
+        A = {};
+        hist = [];
+        uiNote = false;
+        showDate = false;
+        lp = 0;
+        const m = location.hash.match(/^#ctx-(work|interview|presentation|english)$/);
+        preset = m ? m[1] : null;
+        cur = "Q1";
+        render();
+      }
+      document.getElementById("back").onclick = back;
+      document.getElementById("restart").onclick = () => {
+        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+        start();
+      };
+      document.getElementById("notes").onclick = (e) => {
+        document.body.classList.toggle("shownotes");
+        e.target.textContent =
+          "Notes: " + (document.body.classList.contains("shownotes") ? "on" : "off");
+      };
+      window.addEventListener("hashchange", start);
+
+      /* ---------- render ---------- */
+      function head(s) {
+        let h = "";
+        if (s.hook) h += `<p class="hook">${esc(val(s.hook))}</p>`;
+        if (s.chip) h += `<span class="chip">${esc(s.chip)}</span>`;
+        if (s.title) h += `<h1>${esc(val(s.title))}</h1>`;
+        if (s.sub) h += `<p class="sub">${esc(val(s.sub))}</p>`;
+        return h;
+      }
+      function cont(l, d) {
+        return `<button class="primary" id="cont" type="button"${d ? " disabled" : ""}>${l || "Continue"}</button>`;
+      }
+      function vis(s) {
+        const v = val(s.vis);
+        return v ? `<div class="vis"><b>Visual:</b> ${esc(v)}</div>` : "";
+      }
+      function icon(o) {
+        return o.i ? `<span class="small">[${o.i}]</span> ` : "";
+      }
+
+      function render() {
+        const s = S[cur],
+          t = s.type;
+        let h = "";
+        document.getElementById("crumb").textContent = `${STAGES[s.stage]} · [${cur}]`;
+        document.getElementById("back").disabled = !hist.length;
+
+        if (t === "single" || t === "statement" || t === "tiles") {
+          if (t === "statement")
+            h += `<p class="small">IS THIS YOU?</p><div class="quote">“${esc(s.title)}”</div>`;
+          else h += head(s);
+          const os = optsOf(cur);
+          const wrap = t === "tiles" ? '<div class="tiles">' : "<div>";
+          h += wrap;
+          os.forEach(
+            (o) =>
+              (h += `<button type="button" data-v="${o.v}" aria-pressed="${A[cur] === o.v}"${o.wide ? ' style="grid-column:1/3"' : ""}>${t === "tiles" ? "" : A[cur] === o.v ? "● " : "○ "}${icon(o)}${esc(o.t)}</button>`),
+          );
+          h += "</div>";
+          const so = sel(cur)[0];
+          if (uiNote && so && so.note) h += `<p class="note">${esc(so.note)}</p>` + cont();
+          if (s.footer) h += `<p class="small">${esc(s.footer)}</p>`;
+          if (s.proto)
+            h += `<p class="small">Prototype: open as if from an ad → <a href="#ctx-work">work</a> · <a href="#ctx-interview">interview</a> · <a href="#ctx-presentation">presentation</a> · <a href="#ctx-english">English</a></p>`;
+          h += vis(s);
+          app.innerHTML = h;
+          app.querySelectorAll("button[data-v]").forEach(
+            (b) =>
+              (b.onclick = () => {
+                A[cur] = b.dataset.v;
+                const o = os.find((x) => x.v === b.dataset.v);
+                if (o.note) {
+                  uiNote = true;
+                  render();
+                } else advance();
+              }),
+          );
+          const c = document.getElementById("cont");
+          if (c) c.onclick = advance;
+        } else if (t === "multi") {
+          h += head(s);
+          const a = A[cur] || [];
+          const os = optsOf(cur);
+          const chips = s.layout === "chips";
+          h += chips ? '<div class="chips">' : "<div>";
+          os.forEach(
+            (o) =>
+              (h += `<button type="button" data-v="${o.v}" aria-pressed="${a.includes(o.v)}">${a.includes(o.v) ? "☑ " : chips ? "" : "☐ "}${chips ? "" : icon(o)}${esc(o.t)}</button>`),
+          );
+          h += "</div>" + cont(a.length ? `Continue · ${a.length}` : "Continue", !a.length);
+          if (s.noneLink)
+            h += `<button class="link" type="button" id="none">${esc(s.noneLink)}</button>`;
+          h += vis(s);
+          app.innerHTML = h;
+          app.querySelectorAll("button[data-v]").forEach(
+            (b) =>
+              (b.onclick = () => {
+                const v = b.dataset.v,
+                  o = os.find((x) => x.v === v);
+                let arr = (A[cur] || []).slice();
+                if (arr.includes(v)) arr = arr.filter((x) => x !== v);
+                else if (o.x) arr = [v];
+                else {
+                  arr = arr.filter((x) => !(os.find((y) => y.v === x) || {}).x);
+                  if (s.max && arr.length >= s.max) arr.shift();
+                  arr.push(v);
+                }
+                A[cur] = arr;
+                render();
+              }),
+          );
+          document.getElementById("cont").onclick = advance;
+          const n = document.getElementById("none");
+          if (n)
+            n.onclick = () => {
+              A[cur] = [];
+              advance();
+            };
+        } else if (t === "info") {
+          h += `<h1>${esc(val(s.title))}</h1>`;
+          (val(s.body) || []).forEach((p) => (h += p.startsWith("<ul") ? p : `<p>${esc(p)}</p>`));
+          const k = val(s.kicker);
+          if (k) h += `<p class="kicker">${esc(k)}</p>`;
+          const sm = val(s.small);
+          if (sm) h += `<p class="small">${esc(sm)}</p>`;
+          h += cont() + vis(s);
+          app.innerHTML = h;
+          document.getElementById("cont").onclick = advance;
+        } else if (t === "stat") {
+          if (A.Q19 === "never" || !A.Q19) {
+            h += `<h1>Great. Let's keep it that way.</h1><p>It's best to practice before the big moment, not after.</p>`;
+          } else {
+            const n = { low: "36", mid: "120", high: "120+" }[A.Q19];
+            h += `<p class="big">${n}</p><p>times a year your best ideas stay in your head.</p><p class="kicker">People don't remember who had the idea. They remember who said it.</p><p><b>Let's change that.</b></p><p class="small">Your answer × 12 months.</p>`;
+          }
+          h += cont() + vis(s);
+          app.innerHTML = h;
+          document.getElementById("cont").onclick = advance;
+        } else if (t === "lang") {
+          const pin = ["Spanish", "Portuguese", "Hindi", "Chinese", "Arabic", "French", "German"],
+            rest = [
+              "Bengali",
+              "Dutch",
+              "Greek",
+              "Hebrew",
+              "Indonesian",
+              "Italian",
+              "Japanese",
+              "Korean",
+              "Polish",
+              "Romanian",
+              "Russian",
+              "Swedish",
+              "Tagalog",
+              "Thai",
+              "Turkish",
+              "Ukrainian",
+              "Urdu",
+              "Vietnamese",
+              "Other",
+            ];
+          h +=
+            head(s) +
+            `<input type="text" id="lang" list="langs" placeholder="Type to search" value="${esc(A.Q6a || "")}"><datalist id="langs">${pin
+              .concat(rest)
+              .map((l) => `<option value="${l}">`)
+              .join("")}</datalist>`;
+          pin.forEach((l) => (h += `<button type="button" data-v="${l}">${l}</button>`));
+          h += cont("Continue", !A.Q6a) + vis(s);
+          app.innerHTML = h;
+          const inp = document.getElementById("lang"),
+            c = document.getElementById("cont");
+          inp.oninput = () => {
+            A.Q6a = inp.value.trim();
+            c.disabled = !A.Q6a;
+          };
+          app.querySelectorAll("button[data-v]").forEach(
+            (b) =>
+              (b.onclick = () => {
+                A.Q6a = b.dataset.v;
+                advance();
+              }),
+          );
+          c.onclick = advance;
+        } else if (t === "date") {
+          h += head(s);
+          [
+            ["5", "This week"],
+            ["14", "In 2 weeks"],
+            ["30", "In a month"],
+            ["45", "Later"],
+          ].forEach(([d, l]) => (h += `<button type="button" data-d="${d}">○ ${l}</button>`));
+          h += `<button type="button" id="pick">○ Pick a date</button>`;
+          if (showDate)
+            h +=
+              `<input type="date" id="dt" min="${iso(today())}" value="${esc(A.Q20a || "")}">` +
+              cont("Continue", !A.Q20a);
+          h += vis(s);
+          app.innerHTML = h;
+          app.querySelectorAll("button[data-d]").forEach(
+            (b) =>
+              (b.onclick = () => {
+                A.Q20a = iso(addDays(today(), Number(b.dataset.d)));
+                advance();
+              }),
+          );
+          document.getElementById("pick").onclick = () => {
+            showDate = true;
+            render();
+          };
+          const dt = document.getElementById("dt");
+          if (dt) {
+            const c = document.getElementById("cont");
+            dt.oninput = () => {
+              A.Q20a = dt.value;
+              c.disabled = !dt.value;
+            };
+            c.onclick = advance;
+          }
+        } else if (t === "loader") {
+          const n = habitPicks().length,
+            e = eventDate();
+          const steps = [
+            n ? `Checking your ${n} speaking habits` : "Checking your answers",
+            `Picking practice for ${GOAL_LABEL[A.Q3] || "you"}`,
+            e ? `Planning around your ${EVENT[A.Q20]} on ${fmt(e)}` : "Planning your 28 days",
+          ];
+          const at = [0, 2, 4];
+          h += `<h1>Making your plan</h1><ul>`;
+          steps.forEach((x, i) => {
+            if (lp > at[i]) h += `<li>✓ ${esc(x)}</li>`;
+            else if (lp === at[i]) h += `<li>… ${esc(x)}</li>`;
+          });
+          h += "</ul>";
+          if (lp === 1)
+            h += `<div class="note"><p><b>Quick question</b><br>Do you replay talks in your head afterwards?</p>${["Often", "Sometimes", "Rarely"].map((x) => `<button type="button" data-q="L_replay" data-v="${x}">${x}</button>`).join("")}</div>`;
+          if (lp === 3)
+            h += `<div class="note"><p><b>Quick question</b><br>Would a 2-minute warm-up before big calls help?</p>${["Yes", "No"].map((x) => `<button type="button" data-q="L_warm" data-v="${x}">${x}</button>`).join("")}</div>`;
+          h +=
+            `<div class="card small"><b>Fact:</b> People who hear you speak think you're smarter than people who only read your words. (Schroeder & Epley, 2015)</div>` +
+            vis(s);
+          app.innerHTML = h;
+          app.querySelectorAll("button[data-q]").forEach(
+            (b) =>
+              (b.onclick = () => {
+                A[b.dataset.q] = b.dataset.v;
+                lp++;
+                render();
+              }),
+          );
+          if (at.includes(lp))
+            timer = setTimeout(() => {
+              lp++;
+              render();
+            }, 1300);
+          if (lp === 5) timer = setTimeout(advance, 700);
+        } else if (t === "email") {
+          h +=
+            `<h1>Your results are ready.</h1><p class="sub">Enter your email to see them.</p><input type="email" id="em" placeholder="you@example.com" value="${esc(A.email || "")}"><p class="small" id="err"></p>` +
+            cont("Show my results") +
+            `<p class="small">🔒 We'll only use it to save your plan. No spam.</p>` +
+            vis(s);
+          app.innerHTML = h;
+          document.getElementById("cont").onclick = () => {
+            const v = document.getElementById("em").value.trim();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+              document.getElementById("err").textContent = "Please check your email.";
+              return;
+            }
+            A.email = v;
+            advance();
+          };
+        } else if (t === "consent") {
+          h +=
+            `<h1>Want short speaking tips?</h1><p>One email a week. Stop anytime.</p><button class="primary" type="button" id="yes">Yes, please</button><button class="link" type="button" id="no">No thanks</button>` +
+            vis(s);
+          app.innerHTML = h;
+          document.getElementById("yes").onclick = () => {
+            A.marketing = true;
+            advance();
+          };
+          document.getElementById("no").onclick = () => {
+            A.marketing = false;
+            advance();
+          };
+        } else if (t === "result") {
+          const { primary, secondary } = ranking(),
+            P = PROFILES[primary],
+            gp = gap(),
+            hab = topHabits();
+          h += `<p class="small">YOUR PROFILE</p><div class="card"><h1>You're ${P.name}</h1>${secondary ? `<p>with a bit of ${PROFILES[secondary].name}</p>` : ""}<p><b>${P.tag}</b></p></div>`;
+          h += `<p>You showed <b>${gp.signals} of 28</b> signs we look for.</p><p>Sound Gap: <b>${gp.level}</b></p>`;
+          h += `<div class="card"><b>What people hear</b><br>${esc(P.hear)}</div><div class="card"><b>What's really true</b><br>${esc(P.truth)}</div>`;
+          if (hab.length)
+            h += `<p><b>Habits to change first</b></p><ol>${hab.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+          if (A.Q10 === "me")
+            h += `<p class="kicker">You said you sound smarter when you write. That's the gap.</p>`;
+          h +=
+            `<p class="small">This is based on your answers. In your first session, Unmuted listens to your voice and makes it more exact.</p>` +
+            cont("See my plan") +
+            vis(s);
+          app.innerHTML = h;
+          document.getElementById("cont").onclick = advance;
+        } else if (t === "plan") {
+          const { primary } = ranking(),
+            P = PROFILES[primary],
+            pt = planType(),
+            hab = topHabits(),
+            tones = A.Q21 || [];
+          const m = sel("Q4")[0];
+          h += `<h1>${planHeadline()}</h1><p class="sub">${A.Q22 || 10} min a day${tones.length ? " · Sound " + tones.join(" and ") : ""}${m ? " · Focus: " + esc(m.t) : ""}</p>`;
+          h += `<div class="card"><b>Now:</b> ${esc(hab[0] || P.hear)}<br><b>Goal:</b> ${tones.length ? "Sound " + esc(tones.join(" and ")) : esc(P.goals[1])}</div>`;
+          let blocks = [];
+          if (pt === "standard") blocks = P.focus.map((f, i) => [`Week ${i + 1}`, f]);
+          else {
+            const D = Math.max(daysUntil() - 1, 1);
+            for (let i = 0; i < 4; i++) {
+              const a = Math.floor((i * D) / 4) + 1,
+                b = Math.floor(((i + 1) * D) / 4);
+              if (a > b) {
+                blocks[blocks.length - 1][1] += " + " + P.focus[i];
+                continue;
+              }
+              blocks.push([a === b ? `Day ${a}` : `Days ${a}–${b}`, P.focus[i]]);
+            }
+          }
+          h += `<ol style="list-style:none;padding-left:0">${blocks.map((b, i) => `<li><b>${b[0]}:</b> ${esc(b[1])}${i === 0 ? " ← starts today" : ""}</li>`).join("")}</ol>`;
+          if (A.L_warm === "Yes") h += `<p>Includes: a 2-minute warm-up before big calls</p>`;
+          if (pt === "sprint" && A.Q22 === "5")
+            h += `<p class="note">We suggest 10 min a day until your ${EVENT[A.Q20]}.</p>`;
+          h += cont("Get my plan") + vis(s);
+          app.innerHTML = h;
+          document.getElementById("cont").onclick = advance;
+        } else if (t === "sequence") {
+          const { primary } = ranking(),
+            P = PROFILES[primary],
+            e = eventDate();
+          const end = e ? addDays(e, -1) : addDays(today(), 28),
+            mid = addDays(today(), Math.max(1, Math.round((end - today()) / 864e5 / 3)));
+          const lines = [`By ${fmt(mid)}: ${P.goals[0]}.`, `By ${fmt(end)}: ${P.goals[1]}.`];
+          h += lines
+            .slice(0, Math.min(lp + 1, 2))
+            .map((l) => `<p class="kicker">${esc(l)}</p>`)
+            .join("");
+          if (lp >= 1) h += cont("See my plan options");
+          h += vis(s);
+          app.innerHTML = h;
+          if (lp < 1)
+            timer = setTimeout(() => {
+              lp++;
+              render();
+            }, 1600);
+          const c = document.getElementById("cont");
+          if (c) c.onclick = advance;
+        } else if (t === "end") {
+          const { primary } = ranking();
+          h += `<h1>→ Paywall</h1><p class="sub">Not part of this prototype. Example headline from these answers:</p><p class="kicker">${esc(planHeadline())} · Your ${PROFILES[primary].name.replace(/^The /, "")} plan · ${A.Q22 || 10} min a day</p><button class="primary" type="button" id="again">Restart</button>`;
+          app.innerHTML = h;
+          document.getElementById("again").onclick = () =>
+            document.getElementById("restart").click();
+        }
+
+        const r = ranking();
+        document.getElementById("debug").textContent = JSON.stringify(
+          {
+            screen: cur,
+            nonNative: nonNative(),
+            path: visited(),
+            answers: A,
+            scores: r.sc,
+            primary: r.primary,
+            secondary: r.secondary,
+            gap: gap(),
+            plan: planType(),
+          },
+          null,
+          2,
+        );
+      }
+      start();
+    </script>
+  </body>
+</html>

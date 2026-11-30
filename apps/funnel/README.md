@@ -1,0 +1,77 @@
+# Unmuted — web funnel (front end)
+
+Meta ad → 3-minute quiz → result → plan → paywall → Stripe checkout → handoff to the Unmuted app.
+Same stack and style as the app: Next.js 16 (App Router) · React 19 · TypeScript · CSS Modules on the Cobalt Glow tokens
+(`src/styles/tokens.css`). Imported from the hand-coded funnel repo `andrikarpenko/unmuted-funnel`; built from its handoff (HANDOFF.md and the logic prototype are in `handoff/`).
+
+Everything that needs a server is mocked behind service contracts — see **[INTEGRATION.md](INTEGRATION.md)**.
+
+## Run
+
+This app is `@speakup/funnel` in the SpeakUp monorepo. It is its own service (own Vercel project and
+subdomain) and only renders funnels: no admin, no sign-in. From the repo root:
+
+```bash
+pnpm install
+cp apps/funnel/.env.example apps/funnel/.env.local   # optional, all values have dev defaults
+pnpm --filter @speakup/funnel dev                    # http://localhost:3200
+```
+
+| Command                                            | What it does                                                                                                                  |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --filter @speakup/funnel test`               | vitest: runs the handoff prototype in Node and compares 3000 random answer sets with our logic (`src/lib/quiz/logic.test.ts`) |
+| `pnpm --filter @speakup/funnel lint` / `typecheck` | ESLint / `tsc --noEmit`                                                                                                       |
+| `pnpm turbo run build --filter=@speakup/funnel`    | production build                                                                                                              |
+
+Unlike `apps/web`, this app reads its env from its own folder (`apps/funnel/.env.local`), not the
+repo-root `.env`: it is deployed on its own. The repo CI (`.github/workflows/ci.yml`) runs its
+format check, lint, typecheck and test with every other package.
+
+The Playwright suites (Instagram/Facebook/Safari flows, visual review) and the design screenshots
+from the source repo were not imported; they come back with the launch phase.
+
+## Try it
+
+- `/` — the quiz. Ad hooks: `/?ctx=work|interview|presentation|english`.
+- `/?debug=1` — QA panel: answers, scores, profile, Sound Gap, plan, experiments, consent, and every call the mocks made (Pixel, CAPI, Stripe, API, analytics, monitoring). Jump to any screen; restart.
+- `/?v=default_plan:w4` — force an experiment variant (docs/EXPERIMENTS.md).
+- `/plan` — paywall + checkout (needs a finished quiz). Test cards are one tap in the sheet.
+- `/success?view=inapp|browser` — both success variants.
+
+The debug panel and test cards are on locally and on Vercel preview links, off on production (`NEXT_PUBLIC_DEMO_TOOLS`).
+
+## Structure
+
+```
+src/
+  app/                  routes: / (quiz), /plan (paywall), /success, /legal/[doc], error + 404 pages
+  screens/              one file per quiz screen + its CSS module; registry.ts maps screen id → component
+    shared/             Frame (header + progress), shared parts (option rows, sheets, scene card, count-up)
+  components/
+    ui/                 buttons, rows, chips, Sheet (accessible), Rich (copy markup), icons
+    funnel/             Boot (attribution, tracking, web vitals), ConsentBanner, NowGoal, DebugPanel, ErrorScreen
+    checkout/           checkout sheet (+ mock card fields)
+  content/              all copy: quiz.ts (questions, points, profiles), screens.ts, paywall.ts, images.ts
+  config/funnel.ts      prices, experiments, flags, TTLs, footer details
+  lib/
+    quiz/               logic (path, scoring, profile, Sound Gap, habits, plan) — pure, tested against the prototype
+    store.ts            persisted state: resume, expiry, migration
+    nav.ts              history API: back/forward/reload inside the quiz
+    consent.ts          who is asked, measurement gate
+    experiments.ts      sticky variant assignment
+    attribution.ts      fbclid → _fbc, _fbp, UTM
+  services/             contracts, registry (index.ts), mocks, Meta Pixel adapter, tracking facade
+docs/                   DEVICE-TESTING.md, EXPERIMENTS.md, LAUNCH-CHECKLIST.md
+handoff/                HANDOFF.md + the logic prototype the parity test runs (design screenshots stay in the source repo)
+```
+
+## Behaviour worth knowing
+
+- **Quiz logic** is a 1:1 port of the prototype. One intended difference: the prototype crashes when the event is 1–4 days away; here the plan blocks merge.
+- **Saved progress** resumes on reload; it expires after 7 days, and an event date that has passed sends the visitor back to "When is it?".
+- **Navigation**: one history entry per screen, stamped with its step, so Back, Forward and the in-app browsers' own back all work; the loader is skipped on Back.
+- **Consent**: EEA/UK/CH visitors (by device time zone) get a cookie banner on the opener and the paywall. Until they accept, nothing goes to Meta or analytics and no cookies are set; held events are sent on Accept and dropped on Decline.
+- **Measurement**: every screen shown is an analytics event (with step, time on the previous screen, variants, ad context, in-app flag) → drop-off per question. Errors and web vitals go to `services.monitoring`.
+- **Q16 "I stutter or stammer"** (design only) is stored as `Q16_stutter` and continues; not scored. Decide what it should trigger.
+
+Launch: **[docs/LAUNCH-CHECKLIST.md](docs/LAUNCH-CHECKLIST.md)**.

@@ -1,0 +1,18 @@
+/* Unmuted funnel additions to the app's Cobalt Glow tokens (tokens.css is copied unchanged from the app).
+   Values from handoff/design/source/Foundations.dc.html. */
+:root {
+  --object-tile: #f3f5fc;
+  --check-ring: #a1a1aa;
+  --good-dot: #16a34a;
+  --good-tint-f: #dcfce7;
+  --good-line: #86efac;
+  --navy-body: #e4e8f4;
+  --navy-bubble: #33406a;
+  --backdrop-warm: radial-gradient(90% 80% at 50% 30%, #fff2df 0%, #f6f0f1 42%, #e6ecfd 100%);
+  --backdrop-portrait: radial-gradient(85% 75% at 50% 32%, #fff3e2 0%, #f5f0f3 45%, #e6ecfd 100%);
+  --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #f3f1ee 0%, #eceef3 55%, #e3e7f1 100%);
+  --navy-light: radial-gradient(closest-side, rgba(52, 97, 245, 0.35), rgba(52, 97, 245, 0));
+  --scrim: rgba(15, 27, 61, 0.42);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fs-q: 26px;
+}

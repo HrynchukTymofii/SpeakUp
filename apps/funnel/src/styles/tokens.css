@@ -1,0 +1,125 @@
+/* Unmuted · Cobalt Glow design tokens
+   Import once at the app root. All components read from these variables. */
+
+:root {
+  /* ---------- Colour: light app ---------- */
+  --bg: #f5f5f4; /* app background */
+  --surface: #ffffff; /* cards, sheets, inputs */
+  --ink: #18181b; /* primary text, icons */
+  --muted: #52525b; /* secondary text (7.7:1 on white) */
+  --subtle: #71717a; /* chevrons, inactive dots — non-text only */
+  --line: #e4e4e7; /* hairlines, card outline (inset 1px) */
+  --border: #d4d4d8; /* secondary button border, future streak bars */
+  --chip: #ededec; /* chips, tracks, neutral tiles */
+
+  /* ---------- Colour: accent ---------- */
+  --cobalt: #1f4fd8; /* primary buttons, links, active tab, streak, "You" */
+  --cobalt-bright: #3461f5; /* primary button on navy cards */
+  --cobalt-rec: #3b6cf0; /* record button, play on navy */
+  --cobalt-tint: #e6ecfd; /* light icon tiles */
+  --cobalt-hover: #163ba6;
+  --glow-rgb: 47, 94, 240; /* glow colour (#2F5EF0) as rgb for rgba() */
+
+  /* ---------- Colour: navy cards ---------- */
+  --navy: #0f1b3d; /* session card, prompt card, plan card, D2 compare */
+  --navy-text: #ffffff;
+  --navy-muted: #aeb9d6;
+  --navy-tile: rgba(255, 255, 255, 0.1);
+  --navy-icon: #9db8ff;
+
+  /* ---------- Colour: Stage (recording screens) ---------- */
+  --stage: #111113;
+  --stage-text: #fafafa;
+  --stage-muted: #a1a1aa;
+  --stage-track: rgba(161, 161, 170, 0.25);
+  --stage-pill: rgba(157, 184, 255, 0.12);
+  --wave-quiet: #2a2a2e;
+  --wave-mid: #6e86cf;
+  --wave-loud: #9db8ff; /* also progress fill + countdown ring on Stage */
+  --ref: #a1a1aa; /* reference waveform on light */
+
+  /* ---------- Colour: feedback (never red on the user's voice) ---------- */
+  --good: #15803d;
+  --good-tint: #e7f5ec;
+  --good-ink: #166534;
+  --good-on-stage: #86efac;
+  --good-on-stage-bg: rgba(134, 239, 172, 0.1);
+  --work-tint: #fef3c7;
+  --work-ink: #854d0e;
+  --work-ring: #f5c04a;
+  --work-border: #e6d9a8; /* secondary button border on the yellow sheet */
+  --success-dot: #22c55e;
+  --danger: #b91c1c; /* destructive actions & billing errors ONLY */
+  --danger-tint: #fee2e2;
+
+  /* ---------- Glow recipes (use only on actionable / live elements) ---------- */
+  --glow-btn: 0 0 0 1px rgba(var(--glow-rgb), 0.3), 0 10px 30px -8px rgba(var(--glow-rgb), 0.75);
+  --glow-btn-navy: 0 10px 30px -8px rgba(var(--glow-rgb), 0.8);
+  --glow-card: 0 24px 48px -24px rgba(var(--glow-rgb), 0.55);
+  --glow-rec: 0 0 0 8px rgba(var(--glow-rgb), 0.14), 0 0 44px rgba(var(--glow-rgb), 0.6);
+  --glow-stop: 0 0 36px rgba(var(--glow-rgb), 0.45);
+  --glow-ring: drop-shadow(0 0 6px rgba(var(--glow-rgb), 0.9)); /* filter */
+  --glow-wave: drop-shadow(0 0 7px rgba(157, 184, 255, 0.6)); /* filter */
+  --glow-lit-card: 0 0 0 1px rgba(var(--glow-rgb), 0.4), 0 0 32px rgba(var(--glow-rgb), 0.5);
+  --glow-streak-today: 0 0 16px rgba(var(--glow-rgb), 0.6);
+  --stage-light: radial-gradient(75% 60% at 50% 78%, rgba(var(--glow-rgb), 0.24), transparent 72%);
+  --stage-light-top: radial-gradient(
+    75% 60% at 50% 30%,
+    rgba(var(--glow-rgb), 0.18),
+    transparent 72%
+  );
+  --sheet-shadow: 0 -10px 32px rgba(0, 0, 0, 0.35);
+
+  /* ---------- Type ---------- */
+  --font: "Inter", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+  --fs-score: 72px;
+  --lh-score: 1;
+  --tr-score: -0.04em; /* 700 */
+  --fs-display: 36px;
+  --lh-display: 1.1;
+  --tr-display: -0.03em; /* 700 */
+  --fs-title: 32px;
+  --lh-title: 1.15;
+  --tr-title: -0.025em; /* 700, tab roots */
+  --fs-drill: 30px;
+  --lh-drill: 1.25;
+  --tr-drill: -0.02em; /* 700, sentence to say */
+  --fs-h2: 24px; /* 700, band label, verdict 30px */
+  --fs-stat: 22px; /* 700, tabular-nums */
+  --fs-body: 17px;
+  --lh-body: 1.5; /* 400; headline = 17/600 */
+  --fs-callout: 15px;
+  --lh-callout: 1.45;
+  --fs-caption: 14px;
+  --fs-label: 13px;
+  --tr-label: 0.06em; /* 600 uppercase */
+  --fs-tab: 11px;
+
+  /* ---------- Shape & space ---------- */
+  --r-btn: 12px;
+  --r-tile: 10px;
+  --r-row: 14px; /* grouped lists, compare player */
+  --r-card: 18px;
+  --r-sheet: 26px; /* top corners only */
+  --r-pill: 9999px;
+  --gutter: 20px;
+  --btn-h: 56px;
+  --row-h: 52px;
+  --tap: 44px;
+  --tabbar-h: 98px; /* 64 + 34 home-indicator */
+  --col-max: 430px; /* desktop: centered column */
+
+  /* ---------- Motion ---------- */
+  --t-tap: 150ms;
+  --t-sheet: 250ms;
+  --t-reveal: 400ms;
+  --ease-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-tap: 0ms;
+    --t-sheet: 0ms;
+    --t-reveal: 0ms;
+  }
+}

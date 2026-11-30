@@ -1,0 +1,82 @@
+.quizChip {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border-radius: 9999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hook {
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.hook span {
+  color: var(--cobalt);
+}
+.portraits {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.portraitTile {
+  height: 300px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: f-rise 560ms var(--ease) both;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.portraitTile:active {
+  transform: scale(0.985);
+}
+.portraitOn {
+  box-shadow: inset 0 0 0 2px var(--cobalt);
+  background: var(--cobalt-tint);
+}
+.portraitMedia {
+  position: relative;
+  flex: 1;
+  margin: 6px 6px 0;
+  border-radius: 15px;
+  overflow: hidden;
+  background: var(--backdrop-portrait);
+}
+.portraitMedia img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 206px;
+  max-width: none;
+  height: auto;
+  transform: translateX(-50%);
+}
+.portraitLabel {
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 19px;
+  font-weight: 600;
+}
+.top {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

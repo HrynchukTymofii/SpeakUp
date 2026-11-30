@@ -1,0 +1,143 @@
+.locked {
+  margin-top: 16px;
+  position: relative;
+  height: 168px;
+  border-radius: 22px;
+  flex: none;
+}
+.blurred {
+  position: absolute;
+  inset: 0;
+  filter: blur(7px);
+  transform: scale(1.04);
+}
+.shimmer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 90px;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.14),
+    rgba(255, 255, 255, 0)
+  );
+  animation: shimmer 1600ms ease-in-out 300ms 2 both;
+}
+.readyPill {
+  position: absolute;
+  left: 20px;
+  bottom: 16px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.domains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.domain {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 15px;
+  font-weight: 500;
+}
+.domain:active {
+  background: var(--cobalt-tint);
+}
+.privacy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+@keyframes shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(520%);
+  }
+}
+.portrait {
+  position: absolute;
+  right: -4px;
+  bottom: 0;
+  width: 150px;
+  height: auto;
+}
+.fake {
+  position: absolute;
+  left: 22px;
+}
+.fakeName {
+  top: 44px;
+  width: 150px;
+  height: 22px;
+  border-radius: 6px;
+  background: #fff;
+}
+.fakeTag {
+  top: 78px;
+  width: 120px;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--navy-muted);
+}
+.fakeChip {
+  top: 112px;
+  width: 170px;
+  height: 26px;
+  border-radius: 9999px;
+  background: var(--work-tint);
+}
+.yourResults {
+  position: absolute;
+  left: 20px;
+  top: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--navy-muted);
+}
+.padlock {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
+}
+.head.head {
+  margin-top: 22px;
+}
+.form {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fix {
+  align-self: flex-start;
+}
+.privacy {
+  margin-top: 2px;
+}
+.submit {
+  margin-top: 6px;
+}

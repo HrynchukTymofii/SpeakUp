@@ -1,0 +1,866 @@
+[
+  {
+    "name": "baton",
+    "kind": "objects",
+    "path": "/img/objects/baton.webp",
+    "width": 226,
+    "height": 191,
+    "bytes": 5570,
+    "used_on": []
+  },
+  {
+    "name": "bell",
+    "kind": "objects",
+    "path": "/img/objects/bell.webp",
+    "width": 146,
+    "height": 209,
+    "bytes": 5806,
+    "used_on": []
+  },
+  {
+    "name": "book-sound",
+    "kind": "objects",
+    "path": "/img/objects/book-sound.webp",
+    "width": 219,
+    "height": 155,
+    "bytes": 7540,
+    "used_on": ["L1-loader", "Q04-moments", "R1-result"]
+  },
+  {
+    "name": "bubble-bolt",
+    "kind": "objects",
+    "path": "/img/objects/bubble-bolt.webp",
+    "width": 176,
+    "height": 159,
+    "bytes": 5152,
+    "used_on": ["Q04-moments", "Q20-moment"]
+  },
+  {
+    "name": "bubble-check",
+    "kind": "objects",
+    "path": "/img/objects/bubble-check.webp",
+    "width": 177,
+    "height": 159,
+    "bytes": 4840,
+    "used_on": ["I08-body", "Q04-moments"]
+  },
+  {
+    "name": "bubble-dots",
+    "kind": "objects",
+    "path": "/img/objects/bubble-dots.webp",
+    "width": 177,
+    "height": 160,
+    "bytes": 4808,
+    "used_on": ["I09-moments", "Q04-moments"]
+  },
+  {
+    "name": "bubble-heart",
+    "kind": "objects",
+    "path": "/img/objects/bubble-heart.webp",
+    "width": 175,
+    "height": 158,
+    "bytes": 4920,
+    "used_on": ["Q03-goal", "Q04-moments", "Q20-moment"]
+  },
+  {
+    "name": "bubble-star",
+    "kind": "objects",
+    "path": "/img/objects/bubble-star.webp",
+    "width": 178,
+    "height": 157,
+    "bytes": 4708,
+    "used_on": ["I08-body", "Q04-moments"]
+  },
+  {
+    "name": "bubbles-two",
+    "kind": "objects",
+    "path": "/img/objects/bubbles-two.webp",
+    "width": 195,
+    "height": 166,
+    "bytes": 5772,
+    "used_on": ["Q03-goal", "Q04-moments"]
+  },
+  {
+    "name": "cable",
+    "kind": "objects",
+    "path": "/img/objects/cable.webp",
+    "width": 195,
+    "height": 182,
+    "bytes": 10508,
+    "used_on": []
+  },
+  {
+    "name": "cassette",
+    "kind": "objects",
+    "path": "/img/objects/cassette.webp",
+    "width": 191,
+    "height": 140,
+    "bytes": 5416,
+    "used_on": []
+  },
+  {
+    "name": "checklist",
+    "kind": "objects",
+    "path": "/img/objects/checklist.webp",
+    "width": 157,
+    "height": 187,
+    "bytes": 5184,
+    "used_on": []
+  },
+  {
+    "name": "clapping",
+    "kind": "objects",
+    "path": "/img/objects/clapping.webp",
+    "width": 167,
+    "height": 168,
+    "bytes": 7396,
+    "used_on": ["SU-inapp"]
+  },
+  {
+    "name": "cue-cards",
+    "kind": "objects",
+    "path": "/img/objects/cue-cards.webp",
+    "width": 202,
+    "height": 155,
+    "bytes": 8174,
+    "used_on": ["I02-verdict"]
+  },
+  {
+    "name": "drum",
+    "kind": "objects",
+    "path": "/img/objects/drum.webp",
+    "width": 198,
+    "height": 187,
+    "bytes": 11206,
+    "used_on": []
+  },
+  {
+    "name": "ear-waves",
+    "kind": "objects",
+    "path": "/img/objects/ear-waves.webp",
+    "width": 168,
+    "height": 182,
+    "bytes": 6256,
+    "used_on": ["I06-own-voice", "Q04-moments"]
+  },
+  {
+    "name": "flipchart",
+    "kind": "objects",
+    "path": "/img/objects/flipchart.webp",
+    "width": 162,
+    "height": 170,
+    "bytes": 6100,
+    "used_on": ["Q04-moments", "Q20-moment"]
+  },
+  {
+    "name": "gong",
+    "kind": "objects",
+    "path": "/img/objects/gong.webp",
+    "width": 204,
+    "height": 188,
+    "bytes": 10624,
+    "used_on": []
+  },
+  {
+    "name": "guitar",
+    "kind": "objects",
+    "path": "/img/objects/guitar.webp",
+    "width": 186,
+    "height": 231,
+    "bytes": 8550,
+    "used_on": []
+  },
+  {
+    "name": "hand-to-ear",
+    "kind": "objects",
+    "path": "/img/objects/hand-to-ear.webp",
+    "width": 174,
+    "height": 183,
+    "bytes": 7708,
+    "used_on": ["I04-reframe", "Q04-moments", "Q07-group"]
+  },
+  {
+    "name": "handshake",
+    "kind": "objects",
+    "path": "/img/objects/handshake.webp",
+    "width": 227,
+    "height": 132,
+    "bytes": 7264,
+    "used_on": ["Q03-goal", "Q04-moments", "Q20-moment"]
+  },
+  {
+    "name": "headphones",
+    "kind": "objects",
+    "path": "/img/objects/headphones.webp",
+    "width": 186,
+    "height": 204,
+    "bytes": 8892,
+    "used_on": []
+  },
+  {
+    "name": "headset",
+    "kind": "objects",
+    "path": "/img/objects/headset.webp",
+    "width": 161,
+    "height": 201,
+    "bytes": 6680,
+    "used_on": ["Q04-moments"]
+  },
+  {
+    "name": "hourglass",
+    "kind": "objects",
+    "path": "/img/objects/hourglass.webp",
+    "width": 122,
+    "height": 181,
+    "bytes": 7248,
+    "used_on": ["I05-room"]
+  },
+  {
+    "name": "keyboard",
+    "kind": "objects",
+    "path": "/img/objects/keyboard.webp",
+    "width": 219,
+    "height": 137,
+    "bytes": 8818,
+    "used_on": []
+  },
+  {
+    "name": "knob",
+    "kind": "objects",
+    "path": "/img/objects/knob.webp",
+    "width": 137,
+    "height": 142,
+    "bytes": 4554,
+    "used_on": []
+  },
+  {
+    "name": "laptop-call",
+    "kind": "objects",
+    "path": "/img/objects/laptop-call.webp",
+    "width": 200,
+    "height": 136,
+    "bytes": 4660,
+    "used_on": ["Q03-goal", "Q04-moments"]
+  },
+  {
+    "name": "larynx",
+    "kind": "objects",
+    "path": "/img/objects/larynx.webp",
+    "width": 134,
+    "height": 188,
+    "bytes": 7222,
+    "used_on": ["I06-own-voice"]
+  },
+  {
+    "name": "lungs",
+    "kind": "objects",
+    "path": "/img/objects/lungs.webp",
+    "width": 179,
+    "height": 179,
+    "bytes": 8202,
+    "used_on": ["I08-body"]
+  },
+  {
+    "name": "maracas",
+    "kind": "objects",
+    "path": "/img/objects/maracas.webp",
+    "width": 186,
+    "height": 201,
+    "bytes": 8710,
+    "used_on": []
+  },
+  {
+    "name": "masks",
+    "kind": "objects",
+    "path": "/img/objects/masks.webp",
+    "width": 212,
+    "height": 183,
+    "bytes": 9924,
+    "used_on": ["I04-reframe", "Q04-moments", "Q07-group"]
+  },
+  {
+    "name": "megaphone",
+    "kind": "objects",
+    "path": "/img/objects/megaphone.webp",
+    "width": 205,
+    "height": 202,
+    "bytes": 7734,
+    "used_on": ["I04-reframe", "I05-room", "Q04-moments", "Q07-group"]
+  },
+  {
+    "name": "metronome",
+    "kind": "objects",
+    "path": "/img/objects/metronome.webp",
+    "width": 168,
+    "height": 201,
+    "bytes": 6910,
+    "used_on": []
+  },
+  {
+    "name": "mic-handheld",
+    "kind": "objects",
+    "path": "/img/objects/mic-handheld.webp",
+    "width": 167,
+    "height": 206,
+    "bytes": 6742,
+    "used_on": ["Q04-moments", "Q20-moment"]
+  },
+  {
+    "name": "mic-lapel",
+    "kind": "objects",
+    "path": "/img/objects/mic-lapel.webp",
+    "width": 151,
+    "height": 202,
+    "bytes": 4734,
+    "used_on": []
+  },
+  {
+    "name": "mic-studio",
+    "kind": "objects",
+    "path": "/img/objects/mic-studio.webp",
+    "width": 142,
+    "height": 223,
+    "bytes": 11406,
+    "used_on": []
+  },
+  {
+    "name": "mic-vintage",
+    "kind": "objects",
+    "path": "/img/objects/mic-vintage.webp",
+    "width": 122,
+    "height": 208,
+    "bytes": 9152,
+    "used_on": []
+  },
+  {
+    "name": "mirror",
+    "kind": "objects",
+    "path": "/img/objects/mirror.webp",
+    "width": 161,
+    "height": 195,
+    "bytes": 8596,
+    "used_on": ["Q04-moments"]
+  },
+  {
+    "name": "mixer",
+    "kind": "objects",
+    "path": "/img/objects/mixer.webp",
+    "width": 176,
+    "height": 146,
+    "bytes": 3494,
+    "used_on": []
+  },
+  {
+    "name": "mouth-waves",
+    "kind": "objects",
+    "path": "/img/objects/mouth-waves.webp",
+    "width": 188,
+    "height": 143,
+    "bytes": 5268,
+    "used_on": ["I02-verdict", "I06-own-voice", "Q03-goal"]
+  },
+  {
+    "name": "music-box",
+    "kind": "objects",
+    "path": "/img/objects/music-box.webp",
+    "width": 214,
+    "height": 208,
+    "bytes": 10902,
+    "used_on": []
+  },
+  {
+    "name": "padlock-open",
+    "kind": "objects",
+    "path": "/img/objects/padlock-open.webp",
+    "width": 126,
+    "height": 173,
+    "bytes": 4522,
+    "used_on": ["E1-email"]
+  },
+  {
+    "name": "paper-plane",
+    "kind": "objects",
+    "path": "/img/objects/paper-plane.webp",
+    "width": 211,
+    "height": 144,
+    "bytes": 5282,
+    "used_on": ["E2-consent"]
+  },
+  {
+    "name": "phone-recording",
+    "kind": "objects",
+    "path": "/img/objects/phone-recording.webp",
+    "width": 110,
+    "height": 175,
+    "bytes": 3996,
+    "used_on": []
+  },
+  {
+    "name": "podium",
+    "kind": "objects",
+    "path": "/img/objects/podium.webp",
+    "width": 178,
+    "height": 175,
+    "bytes": 4130,
+    "used_on": ["Q03-goal"]
+  },
+  {
+    "name": "profile-speaking",
+    "kind": "objects",
+    "path": "/img/objects/profile-speaking.webp",
+    "width": 147,
+    "height": 195,
+    "bytes": 7482,
+    "used_on": []
+  },
+  {
+    "name": "quill",
+    "kind": "objects",
+    "path": "/img/objects/quill.webp",
+    "width": 181,
+    "height": 193,
+    "bytes": 6842,
+    "used_on": []
+  },
+  {
+    "name": "radio",
+    "kind": "objects",
+    "path": "/img/objects/radio.webp",
+    "width": 198,
+    "height": 191,
+    "bytes": 8550,
+    "used_on": []
+  },
+  {
+    "name": "recorder",
+    "kind": "objects",
+    "path": "/img/objects/recorder.webp",
+    "width": 110,
+    "height": 174,
+    "bytes": 4606,
+    "used_on": []
+  },
+  {
+    "name": "reel-to-reel",
+    "kind": "objects",
+    "path": "/img/objects/reel-to-reel.webp",
+    "width": 189,
+    "height": 182,
+    "bytes": 9470,
+    "used_on": []
+  },
+  {
+    "name": "ribbon",
+    "kind": "objects",
+    "path": "/img/objects/ribbon.webp",
+    "width": 152,
+    "height": 179,
+    "bytes": 7856,
+    "used_on": ["P1-paywall", "Q04-moments"]
+  },
+  {
+    "name": "shell",
+    "kind": "objects",
+    "path": "/img/objects/shell.webp",
+    "width": 200,
+    "height": 169,
+    "bytes": 7726,
+    "used_on": []
+  },
+  {
+    "name": "signal-bars",
+    "kind": "objects",
+    "path": "/img/objects/signal-bars.webp",
+    "width": 155,
+    "height": 121,
+    "bytes": 2474,
+    "used_on": []
+  },
+  {
+    "name": "speaker-monitor",
+    "kind": "objects",
+    "path": "/img/objects/speaker-monitor.webp",
+    "width": 158,
+    "height": 202,
+    "bytes": 6602,
+    "used_on": []
+  },
+  {
+    "name": "speaker-pa",
+    "kind": "objects",
+    "path": "/img/objects/speaker-pa.webp",
+    "width": 150,
+    "height": 220,
+    "bytes": 9074,
+    "used_on": []
+  },
+  {
+    "name": "spotlight",
+    "kind": "objects",
+    "path": "/img/objects/spotlight.webp",
+    "width": 189,
+    "height": 193,
+    "bytes": 8196,
+    "used_on": ["Q04-moments"]
+  },
+  {
+    "name": "stage",
+    "kind": "objects",
+    "path": "/img/objects/stage.webp",
+    "width": 191,
+    "height": 179,
+    "bytes": 7922,
+    "used_on": []
+  },
+  {
+    "name": "stopwatch",
+    "kind": "objects",
+    "path": "/img/objects/stopwatch.webp",
+    "width": 146,
+    "height": 178,
+    "bytes": 7596,
+    "used_on": ["Q04-moments"]
+  },
+  {
+    "name": "tambourine",
+    "kind": "objects",
+    "path": "/img/objects/tambourine.webp",
+    "width": 192,
+    "height": 196,
+    "bytes": 10278,
+    "used_on": []
+  },
+  {
+    "name": "target",
+    "kind": "objects",
+    "path": "/img/objects/target.webp",
+    "width": 183,
+    "height": 170,
+    "bytes": 8834,
+    "used_on": ["I09-moments", "Q20-moment", "R2-plan"]
+  },
+  {
+    "name": "tea",
+    "kind": "objects",
+    "path": "/img/objects/tea.webp",
+    "width": 200,
+    "height": 201,
+    "bytes": 9628,
+    "used_on": ["Q04-moments"]
+  },
+  {
+    "name": "triangle",
+    "kind": "objects",
+    "path": "/img/objects/triangle.webp",
+    "width": 174,
+    "height": 209,
+    "bytes": 7128,
+    "used_on": []
+  },
+  {
+    "name": "trophy",
+    "kind": "objects",
+    "path": "/img/objects/trophy.webp",
+    "width": 162,
+    "height": 170,
+    "bytes": 8106,
+    "used_on": ["I05-room", "Q03-goal", "Q04-moments", "SU-browser"]
+  },
+  {
+    "name": "trumpet",
+    "kind": "objects",
+    "path": "/img/objects/trumpet.webp",
+    "width": 219,
+    "height": 145,
+    "bytes": 9426,
+    "used_on": ["Q04-moments"]
+  },
+  {
+    "name": "tuning-fork",
+    "kind": "objects",
+    "path": "/img/objects/tuning-fork.webp",
+    "width": 123,
+    "height": 209,
+    "bytes": 5570,
+    "used_on": []
+  },
+  {
+    "name": "turntable",
+    "kind": "objects",
+    "path": "/img/objects/turntable.webp",
+    "width": 198,
+    "height": 193,
+    "bytes": 8532,
+    "used_on": []
+  },
+  {
+    "name": "two-chairs",
+    "kind": "objects",
+    "path": "/img/objects/two-chairs.webp",
+    "width": 210,
+    "height": 122,
+    "bytes": 6312,
+    "used_on": ["Q04-moments", "Q20-moment"]
+  },
+  {
+    "name": "vinyl",
+    "kind": "objects",
+    "path": "/img/objects/vinyl.webp",
+    "width": 195,
+    "height": 168,
+    "bytes": 6822,
+    "used_on": []
+  },
+  {
+    "name": "water-glass",
+    "kind": "objects",
+    "path": "/img/objects/water-glass.webp",
+    "width": 128,
+    "height": 185,
+    "bytes": 6828,
+    "used_on": []
+  },
+  {
+    "name": "waveform",
+    "kind": "objects",
+    "path": "/img/objects/waveform.webp",
+    "width": 177,
+    "height": 122,
+    "bytes": 3092,
+    "used_on": []
+  },
+  {
+    "name": "whistle",
+    "kind": "objects",
+    "path": "/img/objects/whistle.webp",
+    "width": 206,
+    "height": 177,
+    "bytes": 9988,
+    "used_on": []
+  },
+  {
+    "name": "wind-chimes",
+    "kind": "objects",
+    "path": "/img/objects/wind-chimes.webp",
+    "width": 114,
+    "height": 221,
+    "bytes": 7986,
+    "used_on": []
+  },
+  {
+    "name": "p-man-blond-mid",
+    "kind": "people",
+    "path": "/img/people/p-man-blond-mid.webp",
+    "width": 344,
+    "height": 369,
+    "bytes": 17296,
+    "used_on": []
+  },
+  {
+    "name": "p-man-blond-young",
+    "kind": "people",
+    "path": "/img/people/p-man-blond-young.webp",
+    "width": 348,
+    "height": 369,
+    "bytes": 18200,
+    "used_on": []
+  },
+  {
+    "name": "p-man-mid",
+    "kind": "people",
+    "path": "/img/people/p-man-mid.webp",
+    "width": 342,
+    "height": 362,
+    "bytes": 17590,
+    "used_on": ["E1-email", "Q01-opener-gender", "R1-result"]
+  },
+  {
+    "name": "p-man-older",
+    "kind": "people",
+    "path": "/img/people/p-man-older.webp",
+    "width": 353,
+    "height": 368,
+    "bytes": 21116,
+    "used_on": []
+  },
+  {
+    "name": "p-man-silver",
+    "kind": "people",
+    "path": "/img/people/p-man-silver.webp",
+    "width": 353,
+    "height": 369,
+    "bytes": 19058,
+    "used_on": []
+  },
+  {
+    "name": "p-man-young",
+    "kind": "people",
+    "path": "/img/people/p-man-young.webp",
+    "width": 348,
+    "height": 368,
+    "bytes": 17658,
+    "used_on": []
+  },
+  {
+    "name": "p-woman-blonde-mid",
+    "kind": "people",
+    "path": "/img/people/p-woman-blonde-mid.webp",
+    "width": 344,
+    "height": 367,
+    "bytes": 26706,
+    "used_on": ["E1-email", "Q01-opener-gender", "R1-result"]
+  },
+  {
+    "name": "p-woman-blonde-young",
+    "kind": "people",
+    "path": "/img/people/p-woman-blonde-young.webp",
+    "width": 348,
+    "height": 370,
+    "bytes": 25600,
+    "used_on": []
+  },
+  {
+    "name": "p-woman-mid",
+    "kind": "people",
+    "path": "/img/people/p-woman-mid.webp",
+    "width": 344,
+    "height": 369,
+    "bytes": 25172,
+    "used_on": []
+  },
+  {
+    "name": "p-woman-older",
+    "kind": "people",
+    "path": "/img/people/p-woman-older.webp",
+    "width": 352,
+    "height": 369,
+    "bytes": 26812,
+    "used_on": []
+  },
+  {
+    "name": "p-woman-silver",
+    "kind": "people",
+    "path": "/img/people/p-woman-silver.webp",
+    "width": 353,
+    "height": 370,
+    "bytes": 23698,
+    "used_on": []
+  },
+  {
+    "name": "p-woman-young",
+    "kind": "people",
+    "path": "/img/people/p-woman-young.webp",
+    "width": 340,
+    "height": 369,
+    "bytes": 25412,
+    "used_on": ["Q13-voice"]
+  },
+  {
+    "name": "call-man-neg",
+    "kind": "scenes",
+    "path": "/img/scenes/call-man-neg.webp",
+    "width": 693,
+    "height": 596,
+    "bytes": 63000,
+    "used_on": []
+  },
+  {
+    "name": "call-man-pos",
+    "kind": "scenes",
+    "path": "/img/scenes/call-man-pos.webp",
+    "width": 691,
+    "height": 619,
+    "bytes": 66400,
+    "used_on": ["I01-start"]
+  },
+  {
+    "name": "coffee-neg",
+    "kind": "scenes",
+    "path": "/img/scenes/coffee-neg.webp",
+    "width": 623,
+    "height": 537,
+    "bytes": 62054,
+    "used_on": []
+  },
+  {
+    "name": "coffee-pos",
+    "kind": "scenes",
+    "path": "/img/scenes/coffee-pos.webp",
+    "width": 624,
+    "height": 545,
+    "bytes": 68306,
+    "used_on": ["I01-start", "I04-reframe"]
+  },
+  {
+    "name": "flipchart-woman",
+    "kind": "scenes",
+    "path": "/img/scenes/flipchart-woman.webp",
+    "width": 653,
+    "height": 562,
+    "bytes": 71488,
+    "used_on": ["I01-start"]
+  },
+  {
+    "name": "group-man",
+    "kind": "scenes",
+    "path": "/img/scenes/group-man.webp",
+    "width": 669,
+    "height": 622,
+    "bytes": 68138,
+    "used_on": ["I01-start", "I04-reframe", "Q07-group"]
+  },
+  {
+    "name": "meeting-neg",
+    "kind": "scenes",
+    "path": "/img/scenes/meeting-neg.webp",
+    "width": 631,
+    "height": 513,
+    "bytes": 59796,
+    "used_on": ["Q11-credit"]
+  },
+  {
+    "name": "meeting-pos",
+    "kind": "scenes",
+    "path": "/img/scenes/meeting-pos.webp",
+    "width": 630,
+    "height": 522,
+    "bytes": 59572,
+    "used_on": ["I01-start", "I04-reframe"]
+  },
+  {
+    "name": "phone-woman-neg",
+    "kind": "scenes",
+    "path": "/img/scenes/phone-woman-neg.webp",
+    "width": 391,
+    "height": 665,
+    "bytes": 33168,
+    "used_on": ["I08-body"]
+  },
+  {
+    "name": "phone-woman-pos",
+    "kind": "scenes",
+    "path": "/img/scenes/phone-woman-pos.webp",
+    "width": 394,
+    "height": 670,
+    "bytes": 34408,
+    "used_on": ["I08-body"]
+  },
+  {
+    "name": "podium-woman",
+    "kind": "scenes",
+    "path": "/img/scenes/podium-woman.webp",
+    "width": 585,
+    "height": 622,
+    "bytes": 57306,
+    "used_on": ["I01-start"]
+  },
+  {
+    "name": "presenter-man",
+    "kind": "scenes",
+    "path": "/img/scenes/presenter-man.webp",
+    "width": 600,
+    "height": 613,
+    "bytes": 60020,
+    "used_on": ["I01-start"]
+  }
+]

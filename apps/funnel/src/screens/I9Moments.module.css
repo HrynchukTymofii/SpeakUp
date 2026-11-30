@@ -1,0 +1,110 @@
+.bigNum {
+  display: flex;
+  align-items: baseline;
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.dots {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 7px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.dot {
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--navy-bubble);
+  animation: dotIn 260ms var(--ease) both;
+}
+.dotLit {
+  animation:
+    dotIn 260ms var(--ease) both,
+    lit 400ms ease-out 1200ms both;
+}
+.change {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--navy-icon);
+  animation: f-fade 400ms ease-out 1300ms both;
+}
+@keyframes dotIn {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes lit {
+  from {
+    background: var(--navy-bubble);
+  }
+  to {
+    background: var(--cobalt-bright);
+    box-shadow: 0 0 10px rgba(52, 97, 245, 0.9);
+  }
+}
+.target {
+  margin-top: 22px;
+  height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.target img {
+  width: 170px;
+  height: 170px;
+  object-fit: contain;
+  animation: f-pop 600ms var(--ease) both;
+}
+.card.card {
+  padding: 24px 22px 22px;
+  gap: 16px;
+}
+.light {
+  right: -80px;
+  bottom: -110px;
+  width: 300px;
+  height: 300px;
+}
+.bubble {
+  position: absolute;
+  right: 16px;
+  top: 18px;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.numberBlock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.plus {
+  color: var(--navy-icon);
+}
+.caption {
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--navy-body);
+  max-width: 280px;
+}
+.kicker {
+  margin-top: 20px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}

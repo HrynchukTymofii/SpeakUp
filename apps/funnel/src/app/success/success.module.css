@@ -1,0 +1,197 @@
+.placeholder {
+  min-height: 100dvh;
+}
+
+/* ---------- In-app browser ---------- */
+.hero.hero {
+  margin-top: 16px;
+  border-radius: 18px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.clap {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+}
+.wave {
+  height: 44px;
+  max-width: 220px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+.heroText {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.heroText p {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--navy-body);
+}
+.open {
+  margin-top: 20px;
+}
+.fallback.fallback {
+  margin-top: 24px;
+  padding: 16px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fallback h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stepNum {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--chip);
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stepText {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 24px;
+  margin: 0 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--chip);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+.emailed {
+  margin-top: auto;
+  padding-top: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.emailed strong {
+  color: var(--ink);
+}
+
+/* ---------- Normal browser ---------- */
+.trophy {
+  margin-top: 20px;
+  width: 96px;
+  height: 96px;
+  border-radius: 28px;
+  background: radial-gradient(circle at 50% 40%, #fff4d6 0%, #fdecc0 60%, #f8e1a8 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.trophy img {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  animation: f-pop 600ms var(--ease) both;
+}
+.title {
+  margin-top: 20px;
+}
+.sub {
+  margin-top: 8px;
+}
+.form {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.field.field {
+  gap: 6px;
+}
+.locked {
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--chip);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.locked input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.password.password {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 14px;
+  border-radius: 12px;
+}
+.password input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+.password button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+.hintError {
+  color: var(--danger);
+}
+.submit {
+  margin-top: 8px;
+}
+.footnote {
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: center;
+}

@@ -1,0 +1,60 @@
+.bubbles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+  height: 150px;
+}
+.bubbleCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bubble {
+  height: 104px;
+  border-radius: 24px 24px 24px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.bubbleCap {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-muted);
+}
+.grow {
+  transform-origin: left bottom;
+  animation: growIn 1300ms var(--ease) both;
+}
+@keyframes growIn {
+  0%,
+  35% {
+    transform: scale(0.62);
+    opacity: 0.45;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.light {
+  right: -90px;
+  top: -90px;
+  width: 300px;
+  height: 300px;
+}
+.mine {
+  background: var(--cobalt);
+  box-shadow: 0 14px 34px -12px rgba(52, 97, 245, 0.8);
+}
+.english {
+  background: var(--cobalt-bright);
+}
+.text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

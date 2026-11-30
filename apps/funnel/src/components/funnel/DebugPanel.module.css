@@ -1,0 +1,61 @@
+.toggle,
+.row button,
+.row a {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+}
+.toggle {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  z-index: 100;
+  opacity: 0.8;
+}
+.panel {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  z-index: 100;
+  max-width: min(96vw, 420px);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.row select {
+  font-size: 14px;
+  padding: 4px;
+}
+.row .close {
+  background: var(--line);
+  color: var(--ink);
+}
+.json {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+}
+.payload {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 10px;
+}

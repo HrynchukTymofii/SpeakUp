@@ -1,0 +1,221 @@
+.hero {
+  margin-top: 10px;
+  padding: 22px 20px 0;
+  min-height: 206px;
+  border-radius: 22px;
+  animation: up 600ms var(--ease) both;
+}
+.heroText {
+  position: relative;
+  max-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 22px;
+}
+.heroName {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.secondary {
+  margin-top: 8px;
+  align-self: flex-start;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--navy-body);
+}
+.secondary strong {
+  font-weight: 600;
+  color: #fff;
+}
+.gapCard {
+  margin-top: 12px;
+  padding: 18px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gapBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 44px;
+}
+.gapBars span {
+  flex: 1;
+  border-radius: 9999px;
+  transform-origin: bottom;
+}
+.gapBarLit {
+  animation: barLit 420ms var(--ease) both;
+}
+.gapMeter {
+  display: grid;
+  grid-template-columns: 7fr 7fr 14fr;
+  gap: 4px;
+}
+.gapMeter span {
+  height: 30px;
+  border-radius: 9999px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.gapMeter .gapOn {
+  background: var(--work-tint);
+  box-shadow: inset 0 0 0 1.5px #e6c770;
+  font-weight: 700;
+  color: var(--work-ink);
+}
+.truthGrid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.truth {
+  padding: 14px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.truthHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.truthText {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.trueCard {
+  box-shadow: inset 0 0 0 1.5px var(--good-line);
+}
+.trueCard .truthHead {
+  color: var(--good-ink);
+}
+.habitNum {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gapQuote {
+  margin-top: 22px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--cobalt-tint);
+  font-size: 17px;
+  line-height: 1.5;
+}
+@keyframes barLit {
+  from {
+    transform: scaleY(0.3);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.label {
+  margin-top: 18px;
+}
+.glow {
+  position: absolute;
+  right: -50px;
+  top: -20px;
+  width: 260px;
+  height: 260px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(52, 97, 245, 0.55), rgba(52, 97, 245, 0));
+}
+.portrait {
+  position: absolute;
+  right: -10px;
+  bottom: 0;
+  width: 170px;
+  height: auto;
+}
+.book {
+  position: absolute;
+  right: 118px;
+  top: 16px;
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.35));
+}
+.youre {
+  font-size: 13px;
+  color: var(--navy-muted);
+}
+.tag {
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--navy-muted);
+}
+.showed {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.showed strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.barLight {
+  background: var(--navy-icon);
+}
+.barCobalt {
+  background: var(--cobalt);
+}
+.barOff {
+  background: var(--chip);
+}
+.habitsTitle {
+  margin-top: 22px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.habits {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.habit {
+  min-height: 34px;
+}
+.bar {
+  margin-top: 24px;
+}

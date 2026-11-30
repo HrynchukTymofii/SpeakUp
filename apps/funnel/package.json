@@ -1,0 +1,25 @@
+{
+  "name": "@speakup/funnel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SpeakUp public funnels (Next.js App Router). Renders funnels only; no admin, no auth.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3200",
+    "build": "next build",
+    "start": "next start --port 3200",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "eslint-config-next": "16.4.6"
+  }
+}
