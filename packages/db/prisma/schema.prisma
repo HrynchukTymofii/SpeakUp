@@ -115,7 +115,7 @@ model FunnelSession {
   // Which funnel (and which revision of it) the visitor saw. Null for sessions created before
   // funnels lived in the DB, by older web builds, or for an unknown/draft slug.
   funnelId      String?
-  funnel        Funnel? @relation(fields: [funnelId], references: [id], onDelete: SetNull)
+  funnel        Funnel?     @relation(fields: [funnelId], references: [id], onDelete: SetNull)
   funnelVersion Int? // the FunnelVersion it plays: Funnel.version at session start
   // First-touch attribution, captured once on the landing URL.
   utmSource     String?
@@ -124,7 +124,14 @@ model FunnelSession {
   utmContent    String?
   utmTerm       String?
   referrerHost  String? // hostname only, never the full referrer URL
-  variant       String? // reserved for A/B tests (funnel builder part 5); nothing writes it yet
+  variant       String? // reserved; A/B splits use `splits` below. Nothing writes it.
+  // The branch drawn for each A/B split node of the version played: { [splitNodeId]: branchId }
+  // (funnel builder phase 7). Drawn by the API when the session starts (or when a session from
+  // before a split first needs it), never by the client, so a visitor keeps their branch.
+  // dbgenerated: Postgres fills the default, so Prisma leaves the column out of its INSERTs and
+  // this API version still creates sessions before the migration that adds it has run.
+  splits        Json        @default(dbgenerated("'{}'::jsonb"))
+  hops          FunnelHop[]
 
   @@index([createdAt]) // cleanup job for unclaimed sessions
   @@index([funnelId, createdAt]) // per-funnel conversion reports
@@ -151,6 +158,7 @@ model Funnel {
   presence        FunnelPresence[]
   versions        FunnelVersion[]
   screenStars     ScreenStar[]
+  hops            FunnelHop[]
 }
 
 // Every published revision of a funnel, immutable (issue #67). Publishing (and rolling back)
@@ -198,6 +206,35 @@ model ScreenStar {
   @@id([funnelId, nodeId])
 }
 
+// One wire of a funnel's graph a session walked (funnel builder phase 7): from node `from`, out of
+// its exit `exit`, into node `to`, including wires through nodes without UI (routers, splits,
+// unions). The funnel insights (drop-off per node and wire, results per split branch) count
+// distinct visits over these rows. The web app reports them with the session PATCH; a hop is
+// stored once per visit (going back and forth doesn't count twice). The start is `from` = "" and
+// `exit` = "" (not NULL: Postgres treats NULLs as distinct, so the unique key wouldn't hold).
+// Hops outlive their session: the daily cleanup deletes unclaimed sessions after 7 days, and the
+// insights must still count those visitors. So `sessionId` (the link, for sign-ups and purchases)
+// is set to NULL then, and `visitId` (the session's id, copied, not a link) keeps counting the
+// visit once. A hop holds no personal data: graph ids and an opaque id. `funnelId` /
+// `funnelVersion` are copied from the session so a report needs no join.
+model FunnelHop {
+  id            String         @id @default(cuid())
+  sessionId     String? // null once the session is deleted (unclaimed, after 7 days)
+  session       FunnelSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  visitId       String // the session's id when it was recorded; never cleared
+  funnelId      String
+  funnel        Funnel         @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  funnelVersion Int
+  from          String // "" = the start
+  exit          String // "" for the start
+  to            String
+  createdAt     DateTime       @default(now())
+
+  @@unique([visitId, from, exit, to])
+  @@index([funnelId, createdAt]) // insights for one funnel over a date range
+  @@index([sessionId]) // the cleanup's SET NULL when it deletes a session
+}
+
 // A sellable plan of the admin's catalog (issue #71, brief §3.6b): a name for a Paddle price.
 // What it costs, how often it bills and any free trial live in Paddle; `billing*` and `trial*` are
 // what Paddle said when the plan was saved (for the admin's lists). A paid intro is a Paddle
@@ -218,6 +255,37 @@ model BillingPlan {
   archivedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+}
+
+enum FunnelAssetKind {
+  image
+  video
+}
+
+enum FunnelAssetStatus {
+  pending // row and pre-signed upload created; the file may not be in S3 yet
+  ready // the upload was checked (it exists, at the declared size): screens may use it
+}
+
+// An image or video admins uploaded for funnel screens (issue #72, brief §3.8). The file lives in
+// the recordings bucket under `funnel-assets/` (`key`); definitions store only this row's id, and
+// visitors load the file through GET /v1/assets/:id. `width`/`height` are what the editor measured
+// before uploading, so screens reserve the space (no layout shift). Assets are never deleted:
+// published versions keep pointing at them.
+model FunnelAsset {
+  id          String            @id @default(cuid())
+  kind        FunnelAssetKind
+  contentType String
+  sizeBytes   Int
+  key         String            @unique
+  status      FunnelAssetStatus @default(pending)
+  name        String // the file name the admin picked, for the media picker
+  width       Int?
+  height      Int?
+  createdBy   String // Clerk user id of the admin who uploaded it
+  createdAt   DateTime          @default(now())
+
+  @@index([status, kind, createdAt]) // the media picker: ready assets of a kind, newest first
 }
 
 model Attempt {

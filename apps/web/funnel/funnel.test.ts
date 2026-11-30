@@ -1,4 +1,4 @@
-import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isUnionNode } from "@speakup/shared";
+import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isScreenNode } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { FUNNEL_DEFINITION, FUNNEL_GRAPH, FUNNEL_STEPS } from "./config";
 import {
@@ -16,6 +16,8 @@ import {
   resolvePath,
   shownVariant,
   startNode,
+  awaitsDraws,
+  walkFrom,
   type EngineState,
 } from "./engine";
 import { funnelExerciseKey } from "./query-keys";
@@ -180,7 +182,7 @@ const BRANCHING: FunnelGraph = {
 
 const node = (id: string) => {
   const found = BRANCHING.nodes[id];
-  if (!found || isUnionNode(found)) throw new Error(`no screen ${id}`);
+  if (!found || !isScreenNode(found)) throw new Error(`no screen ${id}`);
   return { ...found, id };
 };
 
@@ -583,7 +585,7 @@ describe("engine on a multiple choice that routes by the pick", () => {
 
   it("passes a skipped routing screen through else", () => {
     const kinds = ROUTED.nodes.kinds;
-    if (!kinds || isUnionNode(kinds)) throw new Error("fixture");
+    if (!kinds || !isScreenNode(kinds)) throw new Error("fixture");
     const skipped: FunnelGraph = {
       ...ROUTED,
       nodes: { ...ROUTED.nodes, kinds: { ...kinds, showIf: { answer: "goal", op: "answered" } } },
@@ -750,5 +752,178 @@ describe("engine: variations picked by wires and unions", () => {
     if (!plan) throw new Error("fixture");
     // hard, why, trips, plan, exercise, auth: the union isn't one of them.
     expect(progressOf(graph, [...path, "plan"], plan, contextOf(graph, state))).toBeCloseTo(4 / 6);
+  });
+});
+
+/**
+ * `goal` saves the app's goal; `route` (a router) sends pitching to `pitch` (its "short"
+ * variation) and everyone else to `general`.
+ */
+const ROUTER: FunnelGraph = {
+  version: 2,
+  start: "goal",
+  nodes: {
+    goal: {
+      template: "single_choice",
+      content: {
+        heading: "Your goal?",
+        question: { key: "goal", savesTo: { field: "goal" } },
+        options: [
+          { id: "pitching", value: "pitching", label: "Pitching" },
+          { id: "job-interviews", value: "job-interviews", label: "Interviews" },
+        ],
+      },
+    },
+    route: {
+      template: "router",
+      content: {
+        rules: [{ id: "pitch", when: { answer: "goal", op: "equals", value: "pitching" } }],
+      },
+    },
+    pitch: {
+      template: "statement",
+      content: { heading: "Pitches", body: "Out loud." },
+      variants: [
+        { id: "base", default: true, content: {} },
+        { id: "short", content: { heading: "Pitch it" } },
+      ],
+    },
+    general: { template: "statement", content: { heading: "Speaking", body: "Every day." } },
+    exercise: { template: "recording", content: {} },
+  },
+  edges: [
+    { from: "goal", exit: "next", to: "route" },
+    { from: "route", exit: "pitch", to: "pitch", variant: "short" },
+    { from: "route", exit: "else", to: "general" },
+    { from: "pitch", exit: "next", to: "exercise" },
+    { from: "general", exit: "next", to: "exercise" },
+  ],
+};
+
+describe("engine through a router", () => {
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(ROUTER).error?.issues ?? []).toEqual([]);
+  });
+
+  it("goes where the first matching rule leads, else through else, and never shows the router", () => {
+    const pitcher = { ...empty, answers: { goal: "pitching" }, path: ["goal"] };
+    const other = { ...empty, answers: { goal: "job-interviews" }, path: ["goal"] };
+    expect(nextNode(ROUTER, "goal", pitcher)?.id).toBe("pitch");
+    expect(nextNode(ROUTER, "goal", other)?.id).toBe("general");
+    expect(nodeOf(ROUTER, "route")).toBeUndefined();
+    expect(canOpen(ROUTER, pitcher, ["goal"], "route")).toBe(false);
+  });
+
+  it("counts the wire out of the router as the way in, so it can show a variation", () => {
+    const state = { ...empty, answers: { goal: "pitching" } };
+    expect(arrivedVia(ROUTER, state, ["goal", "pitch"])).toEqual({
+      from: "route",
+      exit: "pitch",
+      to: "pitch",
+      variant: "short",
+    });
+    expect(shownVariant(ROUTER, state, ["goal", "pitch"])).toBe("short");
+  });
+
+  it("starts the funnel through a router at the start", () => {
+    const graph: FunnelGraph = {
+      ...ROUTER,
+      start: "route",
+      edges: ROUTER.edges.filter((e) => e.from !== "goal"),
+    };
+    expect(startNode(graph, empty)?.id).toBe("general");
+  });
+});
+
+describe("engine through an A/B split", () => {
+  /** ROUTER with its router swapped for a 50/50 split between the same two screens. */
+  const SPLIT: FunnelGraph = {
+    ...ROUTER,
+    nodes: {
+      ...ROUTER.nodes,
+      route: {
+        template: "split",
+        content: {
+          branches: [
+            { id: "a", label: "Pitch copy", weight: 50 },
+            { id: "b", label: "General copy", weight: 50 },
+          ],
+        },
+      },
+    },
+    edges: [
+      ...ROUTER.edges.filter((e) => e.from !== "route"),
+      { from: "route", exit: "a", to: "pitch", variant: "short" },
+      { from: "route", exit: "b", to: "general" },
+    ],
+  };
+
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(SPLIT).error?.issues ?? []).toEqual([]);
+  });
+
+  it("follows the branch the session drew, whatever the answers", () => {
+    const state = { ...empty, answers: { goal: "pitching" }, path: ["goal"] };
+    expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "b" } })?.id).toBe("general");
+    expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "a" } })?.id).toBe("pitch");
+    expect(shownVariant(SPLIT, { ...state, splits: { route: "a" } }, ["goal", "pitch"])).toBe(
+      "short",
+    );
+  });
+
+  it("goes nowhere through a split while the session's draws aren't known yet", () => {
+    const state = { ...empty, answers: { goal: "pitching" }, path: ["goal"], splits: null };
+    expect(nextNode(SPLIT, "goal", state)).toBeUndefined();
+    expect(awaitsDraws(SPLIT, "goal", state)).toBe(true);
+    expect(walkFrom(SPLIT, "goal", state)).toEqual([]);
+    const atStart: FunnelGraph = {
+      ...SPLIT,
+      start: "route",
+      edges: SPLIT.edges.filter((e) => e.from !== "goal"),
+    };
+    expect(startNode(atStart, { ...empty, splits: null })).toBeUndefined();
+    expect(awaitsDraws(atStart, undefined, { ...empty, splits: null })).toBe(true);
+    // Known draws, or a walk that meets no split, never wait.
+    expect(awaitsDraws(SPLIT, "goal", { ...state, splits: { route: "b" } })).toBe(false);
+    expect(awaitsDraws(SPLIT, "pitch", { ...state, path: ["goal", "pitch"] })).toBe(false);
+  });
+
+  it("takes the first branch when nothing was drawn (offline): it never draws by itself", () => {
+    const state = { ...empty, answers: { goal: "job-interviews" }, path: ["goal"] };
+    expect(nextNode(SPLIT, "goal", state)?.id).toBe("pitch");
+    expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "gone" } })?.id).toBe("pitch");
+  });
+});
+
+describe("walkFrom (the wires reported for the funnel insights)", () => {
+  it("from the start: the start hop, then through a router at the start", () => {
+    const graph: FunnelGraph = {
+      ...ROUTER,
+      start: "route",
+      edges: ROUTER.edges.filter((e) => e.from !== "goal"),
+    };
+    expect(walkFrom(graph, undefined, empty)).toEqual([
+      { from: null, exit: null, to: "route" },
+      { from: "route", exit: "else", to: "general" },
+    ]);
+    expect(walkFrom(ROUTER, undefined, empty)).toEqual([{ from: null, exit: null, to: "goal" }]);
+  });
+
+  it("from a screen: its exit's wire, then on through a router to the next screen", () => {
+    const state = { ...empty, answers: { goal: "pitching" }, path: ["goal"] };
+    expect(walkFrom(ROUTER, "goal", state)).toEqual([
+      { from: "goal", exit: "next", to: "route" },
+      { from: "route", exit: "pitch", to: "pitch" },
+    ]);
+  });
+
+  it("through skipped screens and unions; nothing past the end", () => {
+    const investor = { ...empty, answers: { pain: "interviews" }, path: ["pain"] };
+    // interview → tip (skipped: not pitching) → exercise
+    expect(walkFrom(BRANCHING, "interview", { ...investor, path: ["pain", "interview"] })).toEqual([
+      { from: "interview", exit: "next", to: "tip" },
+      { from: "tip", exit: "next", to: "exercise" },
+    ]);
+    expect(walkFrom(BRANCHING, "paywall", investor)).toEqual([]);
   });
 });

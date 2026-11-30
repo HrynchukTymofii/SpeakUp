@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PaywallPlansSchema } from "./billing-plans.js";
+import { FunnelAssetIdSchema } from "./funnel-assets.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
 import {
   FunnelAnswerKeySchema,
@@ -16,7 +17,8 @@ import {
  * Screen templates (funnel builder phase 3, SPEC §15.3). A screen of a v2 funnel is
  * `{ template, content, variants?, showIf?, position?, group? }`: the template is code (its
  * renderer in apps/web/funnel/templates), the content is data that fills the template's slots.
- * Slots are only approved pieces — copy, a mascot mood, a site image, options, a button label —
+ * Slots are only approved pieces — copy, a mascot mood, a site image or an uploaded image or video
+ * (an asset id), options, a button label —
  * so a stored definition can never carry CSS or markup: the renderers apply the design system.
  *
  * Content templates (questions, statement, video, loader) are filled entirely by their content.
@@ -33,22 +35,59 @@ export type FunnelMascotMood = z.infer<typeof FunnelMascotMoodSchema>;
 /** Plain text on screen (labels, alt text): `{{` / `}}` would show as typed, so they're refused. */
 const PlainTextSchema = FunnelOptionSchema.shape.label;
 
+/** Alt text: plain text, empty for decorative media. */
+const AltTextSchema = z
+  .string()
+  .max(200)
+  .refine((alt) => !alt.includes("{{") && !alt.includes("}}"), {
+    message: "Alt text is plain text: {{ and }} aren't allowed",
+  });
+
 /**
  * An image the web app ships (a path under its `public/`): only our own origin, only image
- * files, no `..`. Uploaded assets (an asset id) come with the upload feature (SPEC §12).
+ * files, no `..`.
  */
 const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
-export const FunnelImageSchema = z.strictObject({
-  src: z.string().max(300).regex(IMAGE_PATH, "Use an image path on this site, like /funnel/x.png"),
-  /** Empty for a decorative image. */
-  alt: z
-    .string()
-    .max(200)
-    .refine((alt) => !alt.includes("{{") && !alt.includes("}}"), {
-      message: "Alt text is plain text: {{ and }} aren't allowed",
-    }),
-});
+/**
+ * A screen's image: a site path (`src`, as before uploads) or an uploaded image (`asset`, its
+ * id), exactly one of them. One object rather than a union, so a bad path is reported on `src`.
+ * That the asset exists, is ready and is an image is checked by the API when publishing.
+ */
+export const FunnelImageSchema = z
+  .strictObject({
+    src: z
+      .string()
+      .max(300)
+      .regex(IMAGE_PATH, "Use an image path on this site, like /funnel/x.png")
+      .optional(),
+    asset: FunnelAssetIdSchema.optional(),
+    alt: AltTextSchema,
+  })
+  .superRefine((image, ctx) => {
+    if ((image.src === undefined) === (image.asset === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: image.src === undefined ? ["asset"] : ["src"],
+        message:
+          image.src === undefined
+            ? "Pick an image"
+            : "Use a path on this site or an uploaded image, not both",
+      });
+    }
+  });
 export type FunnelImage = z.infer<typeof FunnelImageSchema>;
+
+/**
+ * An uploaded video (asset id), shown muted, looping and inline, with an optional uploaded image
+ * as its poster (shown before it plays, and instead of it when motion is reduced). `alt` describes
+ * it for screen readers; empty when it's only decoration.
+ */
+export const FunnelVideoSchema = z.strictObject({
+  asset: FunnelAssetIdSchema,
+  poster: FunnelAssetIdSchema.optional(),
+  alt: AltTextSchema,
+});
+export type FunnelVideo = z.infer<typeof FunnelVideoSchema>;
 
 const ButtonLabelSchema = PlainTextSchema.max(40);
 
@@ -197,6 +236,11 @@ const statementSlots = {
   heading: TemplateTextSchema.optional(),
   body: TemplateTextSchema.optional(),
   ...looks,
+  /**
+   * Only the statement has a video slot: question screens keep their options above the fold on a
+   * phone. Shown instead of the image when both are set (a variation may set either).
+   */
+  video: FunnelVideoSchema.optional(),
   buttonLabel: ButtonLabelSchema.optional(),
 };
 /** A calm screen of copy. A personalizer writes the copy from the answers unless it's given. */
@@ -414,6 +458,100 @@ export const FunnelUnionNodeSchema = z.strictObject({
 });
 export type FunnelUnionNodeDef = z.infer<typeof FunnelUnionNodeSchema>;
 
+// ---------- Router and split (no UI) ----------
+
+/** Fewest and most rules one router checks. */
+export const ROUTER_RULES_MIN = 1;
+export const ROUTER_RULES_MAX = 8;
+/** Fewest and most branches one split sends visitors down. */
+export const SPLIT_BRANCHES_MIN = 2;
+export const SPLIT_BRANCHES_MAX = 4;
+
+/** What the editor calls a router rule or a split branch: plain text, never shown to visitors. */
+const RouteLabelSchema = PlainTextSchema.max(60);
+
+/** Never set on a router or split; declared so code can read screen fields off any node. */
+const noScreenFields = {
+  name: z.never().optional(),
+  variants: z.never().optional(),
+  showIf: z.never().optional(),
+};
+
+/** Ids are exits: unique, and never "else" (the exit for no rule matching). */
+function checkExitIds(items: readonly { id: string }[], ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  items.forEach(({ id }, i) => {
+    if (id === ELSE_EXIT) {
+      ctx.addIssue({
+        code: "custom",
+        path: [i, "id"],
+        message: `"${ELSE_EXIT}" is a reserved exit`,
+      });
+    } else if (seen.has(id)) {
+      ctx.addIssue({ code: "custom", path: [i, "id"], message: "Duplicate id" });
+    }
+    seen.add(id);
+  });
+}
+
+/**
+ * A router (brief §3.1), not a screen: navigation that reaches one checks its rules in order
+ * (the `FunnelRule` language, on the app's view of the answers) and leaves through the first
+ * that matches, else through "else". That its rules only read answers known by then is a graph
+ * rule (funnel-graph.ts).
+ */
+export const FunnelRouterNodeSchema = z.strictObject({
+  template: z.literal("router"),
+  content: z.strictObject({
+    rules: z
+      .array(
+        z.strictObject({
+          id: ExitNameSchema,
+          when: FunnelRuleSchema,
+          label: RouteLabelSchema.optional(),
+        }),
+      )
+      .min(ROUTER_RULES_MIN)
+      .max(ROUTER_RULES_MAX)
+      .superRefine(checkExitIds),
+  }),
+  ...noScreenFields,
+  ...layout,
+});
+export type FunnelRouterNodeDef = z.infer<typeof FunnelRouterNodeSchema>;
+
+/**
+ * A split (brief §3.6b), not a screen: an A/B test. Each branch gets that share of visitors
+ * (whole percents adding up to 100; 0 pauses a branch). The API draws every split of the session's
+ * version when the session starts (`FunnelSession.splits`), so a visitor always takes the same
+ * branch and can't pick one.
+ */
+export const FunnelSplitNodeSchema = z.strictObject({
+  template: z.literal("split"),
+  content: z.strictObject({
+    branches: z
+      .array(
+        z.strictObject({
+          id: ExitNameSchema,
+          label: RouteLabelSchema.min(1),
+          weight: z.number().int().min(0).max(100),
+        }),
+      )
+      .min(SPLIT_BRANCHES_MIN)
+      .max(SPLIT_BRANCHES_MAX)
+      .superRefine((branches, ctx) => {
+        checkExitIds(branches, ctx);
+        const total = branches.reduce((sum, branch) => sum + branch.weight, 0);
+        if (total !== 100) {
+          ctx.addIssue({ code: "custom", message: `Shares add up to ${total}%, not 100%` });
+        }
+      }),
+  }),
+  ...noScreenFields,
+  ...layout,
+});
+export type FunnelSplitNodeDef = z.infer<typeof FunnelSplitNodeSchema>;
+
 export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("single_choice", FUNNEL_TEMPLATES.single_choice),
   templateNode("multi_choice", FUNNEL_TEMPLATES.multi_choice),
@@ -428,21 +566,41 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("plan_summary", FUNNEL_TEMPLATES.plan_summary),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
   FunnelUnionNodeSchema,
+  FunnelRouterNodeSchema,
+  FunnelSplitNodeSchema,
 ]);
-/** Any node of a graph: a screen, or a union. */
+/** Any node of a graph: a screen, or a node without UI (union, router, split). */
 export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
+/** A node visitors never see: it only steers navigation or picks a variation. */
+export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef | FunnelSplitNodeDef;
 /** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES). */
-export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelUnionNodeDef>;
+export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
 /** One variation of a screen, whatever its template. */
 export type FunnelVariantDef = NonNullable<FunnelScreenNodeDef["variants"]>[number];
 
 export const isUnionNode = (node: FunnelNodeDef): node is FunnelUnionNodeDef =>
   node.template === "union";
+export const isRouterNode = (node: FunnelNodeDef): node is FunnelRouterNodeDef =>
+  node.template === "router";
+export const isSplitNode = (node: FunnelNodeDef): node is FunnelSplitNodeDef =>
+  node.template === "split";
+/**
+ * A node navigation passes through by itself (a router or a split): every one of its exits must
+ * lead on.
+ */
+export const isRoutingNode = (
+  node: FunnelNodeDef,
+): node is FunnelRouterNodeDef | FunnelSplitNodeDef => isRouterNode(node) || isSplitNode(node);
+/** A node visitors see (not a union, router or split). */
+export const isScreenNode = (node: FunnelNodeDef): node is FunnelScreenNodeDef =>
+  !isUnionNode(node) && !isRoutingNode(node);
 
 /** A screen's exits, from its template and content. */
 export function nodeExits(node: FunnelNodeDef): string[] {
   if (isUnionNode(node)) return [UNION_EXIT];
+  if (isRouterNode(node)) return [...node.content.rules.map((rule) => rule.id), ELSE_EXIT];
+  if (isSplitNode(node)) return node.content.branches.map((branch) => branch.id);
   // TypeScript can't pair `node.template` with `node.content` through the union; the registry's
   // own type guarantees each template's `exits` reads its own content.
   const exits = FUNNEL_TEMPLATES[node.template].exits as (content: unknown) => string[];
@@ -456,6 +614,8 @@ export function nodeExits(node: FunnelNodeDef): string[] {
  */
 export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
   if (isUnionNode(node)) return UNION_EXIT;
+  // Not the visitor's choice: the answers or the session's split draw decide (funnel-routing.ts).
+  if (isRoutingNode(node)) return undefined;
   if (node.template === "single_choice" && node.content.routeByAnswer) {
     const { options, question } = node.content;
     const answer = answers[question.key];

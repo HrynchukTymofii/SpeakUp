@@ -65,10 +65,14 @@ To use a **real AWS bucket** instead (region `us-east-1`, next to the database):
 3. Lifecycle rule `expire-abandoned-uploads`: prefix `recordings/` + tag
    `upload-status=pending` → expire after 1 day. Every upload is signed with that tag; submitting
    the attempt removes it, so only recordings that were uploaded but never submitted are deleted.
+   Add the same rule as `expire-abandoned-asset-uploads` for prefix `funnel-assets/` (funnel
+   media admins upload: completing an upload removes the tag, so finished media never expires).
 4. A dev IAM user (no console access) whose policy allows `s3:PutObject`, `GetObject`,
    `DeleteObject`, `PutObjectTagging`, `GetObjectTagging`, `DeleteObjectTagging` on
-   `arn:aws:s3:::<bucket>/recordings/*`, plus `s3:ListBucket` limited to prefix `recordings/*`
-   (so a missing file is a 404, not a 403). In prod the ECS task role gets the same permissions.
+   `arn:aws:s3:::<bucket>/recordings/*` and `arn:aws:s3:::<bucket>/funnel-assets/*`, plus
+   `s3:ListBucket` limited to those prefixes (so a missing file is a 404, not a 403). In prod the
+   API's task role gets the same (no delete on `funnel-assets/*`); the worker's only
+   `recordings/*`.
 5. In `.env`: `S3_BUCKET`, `AWS_REGION`, the access key pair, and **empty** `S3_ENDPOINT`.
 
 ### Analysis (speech-to-text + AI feedback)
@@ -211,7 +215,8 @@ Everything on AWS is defined in [`infra/cdk`](./infra/cdk) (one stack, region `u
 - **Monitoring:** 12 CloudWatch alarms, an email each time the API or the workers scale out
   (with the reason), and a monthly AWS budget, all sent through SNS to `speakup:alarmEmail`;
   one dashboard ([`docs/runbook.md`](./docs/runbook.md#alarms)).
-- **Permissions:** IAM task roles that can only touch `recordings/*`. API keys live in Secrets
+- **Permissions:** IAM task roles that can only touch `recordings/*` (and, for the API, uploaded
+  funnel media under `funnel-assets/*`). API keys live in Secrets
   Manager and reach the containers as environment variables when the tasks start.
 
 **Cost:** roughly **$125–135/month** before traffic (NAT gateway ~$33, two Fargate tasks ~$36,
@@ -332,6 +337,19 @@ The migrate task logs go to CloudWatch (log group `SpeakUp-MigrateLogs…`). See
 - **Schema changes:** run `MigrateCommand` **before** deploying code that needs the change, and
   keep migrations backwards-compatible (add a column first, drop the old one in a later release).
   During a rollout, old and new tasks run side by side.
+- **Funnel routing (`20261130120000_funnel_routing`):** adds `FunnelSession.splits` and the
+  `FunnelHop` table. The API from the same release keeps serving funnels without A/B splits before
+  it has run (hops are then not stored and the editor's Insights answer `503`), so run
+  `MigrateCommand` right after `pnpm cdk:deploy`; publishing a funnel with a split answers `503`
+  until it has run.
+- **Funnel media (`20261130160000_funnel_assets`):** adds the `FunnelAsset` table. Until it has
+  run, the new API answers the editor's media routes (`/v1/admin/assets…`) with `503`, serves no
+  uploaded media (`404`) and refuses to publish a screen that uses some. Run `MigrateCommand` right
+  after `pnpm cdk:deploy`, with the routing migration above.
+- **Rolling back past the funnel builder's routers, A/B splits and uploaded media:** an older web
+  app or API can't read a published funnel that has a router, a split or uploaded media (it fails
+  its schema, so the funnel stops being served). Before rolling either back past this release, roll
+  those funnels back (editor → Versions) to a version without them. See `docs/runbook.md`.
 - **Funnels (`20261127202017_funnels`):** after this migration, run the seed task once (the
   `prisma db seed` override above) so the `main` funnel row exists. Without it, `/f/main` serves
   the bundled copy and new funnel sessions get `funnelId` null (no per-funnel numbers).

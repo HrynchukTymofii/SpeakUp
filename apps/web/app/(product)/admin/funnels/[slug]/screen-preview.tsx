@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  isUnionNode,
+  isScreenNode,
   pickVariant,
   toV2,
   type FunnelDefinitionV2,
@@ -161,7 +161,7 @@ export function pathTo(graph: FunnelDefinitionV2, id: string): string[] {
 /** The screen to preview: undefined for an unknown id or a union (it isn't a screen). */
 function previewStep(graph: FunnelDefinitionV2, id: string): FunnelStep | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  return node && !isUnionNode(node) ? { ...node, id } : undefined;
+  return node && isScreenNode(node) ? { ...node, id } : undefined;
 }
 
 /** What the viewport holds: the same pieces as the test run (try/try-funnel.tsx). */

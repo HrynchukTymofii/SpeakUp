@@ -3,7 +3,7 @@
 import {
   ELSE_EXIT,
   NEXT_EXIT,
-  isUnionNode,
+  isScreenNode,
   type FunnelDefinitionV2,
   type FunnelEdge,
   type FunnelNodeDef,
@@ -79,7 +79,7 @@ export function ScreenDialog({
   const node: FunnelNodeDef | undefined = Object.hasOwn(definition.nodes, nodeId)
     ? definition.nodes[nodeId]
     : undefined;
-  if (!node || isUnionNode(node)) return null;
+  if (!node || !isScreenNode(node)) return null;
 
   const variants = node.variants ?? [];
   const defaultId = variants.find((v) => v.default)?.id;

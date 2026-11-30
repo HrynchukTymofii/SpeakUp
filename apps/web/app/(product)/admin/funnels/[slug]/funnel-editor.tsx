@@ -2,7 +2,9 @@
 
 import {
   FUNNEL_MAX_NODES,
+  FUNNEL_INSIGHTS_DAYS,
   FunnelDraftDefinitionV2Schema,
+  isRoutingNode,
   missingScreens,
   nodeExits,
   toV2,
@@ -10,6 +12,7 @@ import {
   type AdminFunnelDetailResponse,
   type AdminScreensResponse,
   type FunnelDefinitionV2,
+  type FunnelInsightsDays,
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -34,8 +37,10 @@ import { DeviceSwitch } from "./device-switch";
 import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
 import { JsonDialog } from "./graph/json-dialog";
+import { EditorAssetSizes } from "./graph/media";
 import { LibraryPanel, droppedScreen } from "./graph/library-panel";
-import { addNode, arrangeIfOverlapping, autoLayout } from "./graph/model";
+import { addNode, arrangeIfOverlapping, autoLayout, screenShownFrom } from "./graph/model";
+import { RoutingDialog } from "./graph/routing-dialog";
 import { ScreenDialog } from "./graph/screen-dialog";
 import { blankNode, insertAfter } from "./graph/templates-blank";
 import { screensKey } from "../screen-library";
@@ -114,17 +119,20 @@ export function FunnelEditor({ slug }: { slug: string }) {
         ) : detail.isError ? (
           <LoadError error={detail.error} retry={() => void detail.refetch()} />
         ) : (
-          <Editor
-            // Re-mounts with the server's state after every save, publish or discard.
-            key={`${detail.data.funnel.version}-${detail.data.funnel.updatedAt}`}
-            slug={slug}
-            detail={detail.data}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            announce={setAnnouncement}
-            initialFocus={focusAfterRemount}
-            focusAfterRemount={setFocusAfterRemount}
-          />
+          // Previews reserve uploaded media's space like the funnel does (issue #72).
+          <EditorAssetSizes>
+            <Editor
+              // Re-mounts with the server's state after every save, publish or discard.
+              key={`${detail.data.funnel.version}-${detail.data.funnel.updatedAt}`}
+              slug={slug}
+              detail={detail.data}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              announce={setAnnouncement}
+              initialFocus={focusAfterRemount}
+              focusAfterRemount={setFocusAfterRemount}
+            />
+          </EditorAssetSizes>
         )}
       </div>
       <p aria-live="polite" className="sr-only">
@@ -226,6 +234,16 @@ function Editor({
   const [modal, setModal] = useState<Modal | null>(null);
   // The screen library, on the left of the board (closed until "Add screen").
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // The Insights overlay: off, or on over the last 7, 30 or 90 days.
+  const [insightsOn, setInsightsOn] = useState(false);
+  const [insightsDays, setInsightsDays] = useState<FunnelInsightsDays>(30);
+  const insights = useQuery({
+    queryKey: ["funnel-insights", slug, insightsDays],
+    queryFn: () => api.getFunnelInsights(slug, insightsDays),
+    enabled: insightsOn,
+    // Counts move slowly; a minute old is fresh enough while the admin looks at the board.
+    staleTime: 60_000,
+  });
   // The row of canvas, splitter and preview: the preview's width limits come from its
   // width. Held in state, not a ref: the panel measures it in a layout effect, which runs before
   // this parent's refs are attached.
@@ -235,8 +253,12 @@ function Editor({
   const has = (id: string | null): id is string =>
     id !== null && Object.hasOwn(definition.nodes, id);
   const selected = has(selectedId) ? selectedId : null;
-  // The preview shows the selected screen, else the first one.
-  const shown = selected ?? (has(definition.start) ? definition.start : null);
+  // The preview shows the selected screen, else the first one; for a router or a split (no
+  // UI), the screen it leads to first.
+  const picked = selected ?? (has(definition.start) ? definition.start : null);
+  const shown = picked === null ? null : (screenShownFrom(definition, picked) ?? null);
+  // The node open in a pop-up: a router or split has its own.
+  const editingNode = editing !== null && has(editing) ? definition.nodes[editing] : undefined;
 
   // Every action that hides its own button would drop keyboard focus to <body>: put it on the
   // control that comes next. A plain Map held in state (never replaced), so ref callbacks can fill
@@ -374,6 +396,7 @@ function Editor({
           {...graphProps}
           slug={funnel.slug}
           onOpen={setEditing}
+          insights={insightsOn ? (insights.data ?? null) : null}
           onDropScreen={(data, at) => {
             if (Object.keys(definition.nodes).length >= FUNNEL_MAX_NODES) return;
             const screens = queryClient.getQueryData<AdminScreensResponse>(screensKey)?.screens;
@@ -440,6 +463,15 @@ function Editor({
                 onClick={() => setModal("versions")}
               >
                 Versions
+              </button>
+              <button
+                type="button"
+                aria-pressed={insightsOn}
+                className={`${HUD_BUTTON} ${insightsOn ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setInsightsOn((on) => !on)}
+              >
+                <Icon name="chart" className="size-3.5" />
+                Insights
               </button>
               <button
                 type="button"
@@ -560,6 +592,19 @@ function Editor({
               {errorText(failed)}
             </p>
           )}
+          {insightsOn && (
+            <InsightsBar
+              days={insightsDays}
+              onDays={setInsightsDays}
+              state={
+                insights.isPending
+                  ? "loading"
+                  : insights.isError
+                    ? errorText(insights.error)
+                    : `${insights.data.sessions} ${insights.data.sessions === 1 ? "visitor" : "visitors"} since ${new Date(insights.data.since).toLocaleDateString()}`
+              }
+            />
+          )}
           <div className="pointer-events-auto">
             <MissingScreens definition={definition} />
           </div>
@@ -574,7 +619,20 @@ function Editor({
        */}
       {dialog && createPortal(dialog, document.body)}
       {editing !== null &&
-        has(editing) &&
+        editingNode &&
+        isRoutingNode(editingNode) &&
+        createPortal(
+          <RoutingDialog
+            definition={definition}
+            onChange={setDefinition}
+            nodeId={editing}
+            onClose={() => setEditing(null)}
+          />,
+          document.body,
+        )}
+      {editing !== null &&
+        editingNode &&
+        !isRoutingNode(editingNode) &&
         createPortal(
           <ScreenDialog
             slug={funnel.slug}
@@ -618,6 +676,57 @@ function Editor({
           </Dialog>,
           document.body,
         )}
+    </div>
+  );
+}
+
+/**
+ * While Insights is on: the range, how many visitors it covers (or that it's loading, or why it
+ * failed), and how a visitor is counted.
+ */
+function InsightsBar({
+  days,
+  onDays,
+  state,
+}: {
+  days: FunnelInsightsDays;
+  onDays: (days: FunnelInsightsDays) => void;
+  state: string;
+}) {
+  const id = useId();
+  return (
+    <div
+      role="group"
+      aria-label="Insights"
+      className="pointer-events-auto flex max-w-xl flex-col gap-1 rounded-2xl bg-card px-3 py-2 text-xs shadow-soft-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor={id} className="font-bold">
+          Insights for
+        </label>
+        <select
+          id={id}
+          value={days}
+          onChange={(e) => {
+            const picked = FUNNEL_INSIGHTS_DAYS.find((d) => String(d) === e.target.value);
+            if (picked) onDays(picked);
+          }}
+          className="min-h-9 rounded-lg border border-line-2 bg-card px-2 text-xs text-ink"
+        >
+          {FUNNEL_INSIGHTS_DAYS.map((d) => (
+            <option key={d} value={d}>
+              the last {d} days
+            </option>
+          ))}
+        </select>
+        <span role="status" className="text-muted">
+          {state === "loading" ? "Loading…" : state}
+        </span>
+      </div>
+      <p className="text-muted">
+        Counts are visitors, on every screen and wire. A visitor who went back and took another way
+        counts once on each screen.
+      </p>
     </div>
   );
 }

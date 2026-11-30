@@ -80,6 +80,12 @@ that is currently running. Migration logs: CloudWatch log group `SpeakUp-Migrate
 | Database data        | RDS keeps 7 days of automated backups: RDS console → the instance → **Restore to point in time** (creates a new instance; point the stack at it or copy data back). Deletion protection is on.                                                |
 | Configuration secret | Secrets Manager keeps the previous value of `speakup/app` (label `AWSPREVIOUS`); put it back with `put-secret-value`, then force a new deployment.                                                                                            |
 
+**Funnels with routers, A/B splits or uploaded media** (issue #72): a web app or API from before
+them can't read such a published funnel (its definition fails the older schema, so `/f/<slug>`
+stops serving it). Before rolling the web app or the API back past that release, open each such
+funnel in the editor, **Versions**, and roll it back to a version without them (or publish one).
+The new tables and the `splits` column can stay: older code ignores them.
+
 ## Logs
 
 CloudWatch → Log groups, kept **30 days**, JSON lines:
@@ -196,6 +202,7 @@ Count there (immediate); the next `cdk deploy` restores it.
 | --------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
 | Delete unclaimed funnel sessions + their recordings | daily 03:00 UTC, older than 7 days | worker, `maintenance` queue (`apps/worker/src/cleanup.ts`) |
 | Delete uploads that were never submitted            | 1 day after upload                 | S3 lifecycle rule `expire-abandoned-uploads`               |
+| Delete funnel media uploads never completed         | 1 day after upload                 | S3 lifecycle rule `expire-abandoned-asset-uploads`         |
 | Abort incomplete multipart uploads                  | after 1 day                        | S3 lifecycle rule                                          |
 
 The cleanup schedule lives in Redis (a BullMQ job scheduler), so it runs once a day however many

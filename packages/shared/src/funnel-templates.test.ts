@@ -409,3 +409,52 @@ describe("union node", () => {
     expect(skippedExit(node)).toBe(UNION_EXIT);
   });
 });
+
+describe("uploaded media slots (issue #72)", () => {
+  const ASSET = "cimage000000000000000001";
+  const VIDEO = "cvideo000000000000000001";
+  const statement = { heading: "You're not alone", body: "Most people feel it." };
+
+  it("an image is a site path (as before) or an uploaded asset, never both or neither", () => {
+    expect(ok("statement", { ...statement, image: { src: "/funnel/x.png", alt: "" } })).toBe(true);
+    expect(ok("single_choice", { ...single, image: { asset: ASSET, alt: "A stage" } })).toBe(true);
+    expect(contentIssues("statement", { ...statement, image: { alt: "" } })).toContain(
+      "Pick an image",
+    );
+    expect(ok("statement", { ...statement, image: { src: "/a.png", asset: ASSET, alt: "" } })).toBe(
+      false,
+    );
+    expect(ok("statement", { ...statement, image: { asset: "../x", alt: "" } })).toBe(false);
+  });
+
+  it("a statement may show an uploaded video with an optional poster image", () => {
+    expect(
+      ok("statement", { ...statement, video: { asset: VIDEO, alt: "A speaker on stage" } }),
+    ).toBe(true);
+    expect(ok("statement", { ...statement, video: { asset: VIDEO, poster: ASSET, alt: "" } })).toBe(
+      true,
+    );
+    expect(ok("statement", { ...statement, video: { src: "/v.mp4", alt: "" } })).toBe(false);
+    expect(ok("statement", { ...statement, video: { asset: VIDEO, alt: "{{answer:goal}}" } })).toBe(
+      false,
+    );
+    // Question screens keep their options above the fold: no video there.
+    expect(ok("single_choice", { ...single, video: { asset: VIDEO, alt: "" } })).toBe(false);
+  });
+
+  it("a variation of a statement may change its video", () => {
+    const parsed = FunnelNodeSchema.safeParse({
+      template: "statement",
+      content: statement,
+      variants: [
+        { id: "base", default: true, content: {} },
+        {
+          id: "b",
+          when: { answer: "goal", op: "answered" },
+          content: { video: { asset: VIDEO, alt: "" } },
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+  });
+});

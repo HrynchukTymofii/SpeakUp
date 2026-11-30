@@ -35,6 +35,7 @@ import {
   removeNode,
   removeUnionInput,
   removeVariant,
+  screenShownFrom,
   setDefaultVariant,
   splitGroupHandle,
   toFlow,
@@ -807,5 +808,100 @@ describe("toFlow: variations and unions", () => {
     expect(parseHandle(variantHandleId("calm"))).toEqual({ kind: "variant", variantId: "calm" });
     expect(parseHandle(optionHandleId("calls"))).toEqual({ kind: "option", optionId: "calls" });
     expect(parseHandle("next")).toBeNull();
+  });
+});
+
+describe("routers", () => {
+  /** a → route → (b | c); a union picks a variation-less screen. */
+  const routed = (): FunnelDefinitionV2 => ({
+    version: 2,
+    start: "a",
+    nodes: {
+      a: statement("A"),
+      route: {
+        template: "router",
+        content: {
+          rules: [
+            { id: "pitch", when: { answer: "goal", op: "answered" }, label: "Has a goal" },
+            { id: "time", when: { answer: "time", op: "answered" } },
+          ],
+        },
+      },
+      b: statement("B"),
+      c: statement("C"),
+    },
+    edges: [
+      { from: "a", exit: "next", to: "route" },
+      { from: "route", exit: "pitch", to: "b" },
+    ],
+  });
+
+  it("labels each rule's exit (its label, else its place), then Else", () => {
+    const route = routed().nodes.route;
+    if (!route) throw new Error("fixture");
+    expect(exitsOf(route)).toEqual([
+      { id: "pitch", label: "Has a goal" },
+      { id: "time", label: "Daily time is answered" },
+      { id: "else", label: "Else" },
+    ]);
+  });
+
+  it("previews the screen a router's first wired exit leads to", () => {
+    expect(screenShownFrom(routed(), "route")).toBe("b");
+    expect(screenShownFrom(routed(), "a")).toBe("a");
+    const unwired = { ...routed(), edges: [] };
+    expect(screenShownFrom(unwired, "route")).toBeUndefined();
+  });
+
+  it("draws a router as its own kind of node with its exits", () => {
+    const node = toFlow(routed()).nodes.find((n) => n.id === "route");
+    expect(node?.type).toBe("router");
+    expect(node?.type === "router" && node.data.exits.map((e) => e.id)).toEqual([
+      "pitch",
+      "time",
+      "else",
+    ]);
+  });
+
+  it("wires screens into routers and routers on, never into a union or from a union to a router", () => {
+    const def = routed();
+    expect(canConnect(def, "route", "time", "c")).toBe(true);
+    expect(canConnect(def, "c", "next", "route")).toBe(true);
+    expect(canConnect(def, "b", "next", "route")).toBe(false); // a loop: route leads to b
+    const withUnion = addUnion(def, [
+      { node: "a", option: "x" },
+      { node: "b", option: "y" },
+    ]);
+    expect(canConnect(withUnion.def, withUnion.id, "out", "route")).toBe(false);
+    expect(canConnect(withUnion.def, "route", "time", withUnion.id)).toBe(false);
+  });
+});
+
+describe("splits", () => {
+  it("draws a split as its own kind of node, each branch an exit with its share", () => {
+    const def: FunnelDefinitionV2 = {
+      version: 2,
+      start: "test",
+      nodes: {
+        test: {
+          template: "split",
+          content: {
+            branches: [
+              { id: "a", label: "Weekly", weight: 70 },
+              { id: "b", label: "Monthly", weight: 30 },
+            ],
+          },
+        },
+        b: statement("B"),
+      },
+      edges: [{ from: "test", exit: "a", to: "b" }],
+    };
+    const node = toFlow(def).nodes.find((n) => n.id === "test");
+    expect(node?.type).toBe("split");
+    expect(node?.type === "split" && node.data.exits).toEqual([
+      { id: "a", label: "Weekly · 70%" },
+      { id: "b", label: "Monthly · 30%" },
+    ]);
+    expect(canConnect(def, "test", "b", "b")).toBe(true);
   });
 });

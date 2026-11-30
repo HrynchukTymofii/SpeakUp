@@ -66,13 +66,17 @@ state is kept in the browser so a reload resumes where the visitor left off. The
 (`packages/shared`) — add, remove or reorder steps there. Conditions are declarative rules and text can insert earlier answers (`{{answer:goal}}`).
 Each screen is a template (question, multiple choice, slider, statement, video, plan loader, and
 the fixed microphone, recording, sign-up, results, plan and paywall screens) filled with content:
-its heading and copy, an optional mascot mood or image, its options and button label. The look
+its heading and copy, an optional mascot mood or image (uploaded, or on this site), on statements
+an optional uploaded video, its options and button label. The look
 comes from the template, so every funnel stays on the design system. A screen can have **variations**:
 other copy for some visitors (for example a different heading for people who want to pitch). A
 visitor sees the variation the option they picked is wired to, else the one a **union** of options
 they all picked earlier points at (the union with the most options wins), else one whose rule their
 answers match, else the screen's default. A multiple-choice screen either just continues, or **routes
 by the pick** (the first rule naming any picked option decides the next screen, otherwise "else").
+Two kinds of node have no screen: a **router** sends visitors on by their earlier answers (the first
+of its rules that holds, otherwise "else"), and an **A/B split** sends a set share of visitors down
+each branch (drawn once per visitor by the server, so they keep it).
 `/start` always renders that bundled definition. `/f/<slug>` renders the live `Funnel` row with
 that slug from the database (seeded: `main`); `/f/main` falls back to the bundled copy when the API
 is unavailable. Both share the visitor's saved progress for `main`.
@@ -357,10 +361,10 @@ a graph.
   bar. Floating over the board's top-left corner, in small text: **All funnels**, the funnel's
   name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
   **Save** (while there are unsaved changes; "Save draft" to screen readers) or **Publish**
-  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **JSON**,
-  **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line, the discard
-  question, errors and a folded **Missing screens** note sit under them. The problems list and
-  **Add union** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
+  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **Insights**,
+  **JSON**, **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line,
+  the discard question, errors, the Insights bar and a folded **Missing screens** note sit under
+  them. The problems list, **Add union**, **Add router** and **Add A/B split** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
   the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
   the funnel open is shown on the funnel list (the editor sends the heartbeat, below).
 - **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
@@ -382,6 +386,24 @@ a graph.
   There is no rule builder: wires and unions on the board decide which variation a visitor sees
   (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
   **Done** (or Escape) closes it and focus goes back to the board.
+- **Routers and A/B splits.** **Add router** and **Add A/B split** add one after the selected node
+  (wired from its first open exit, like a new screen) and open it. Each is a card on the board with
+  a handle per exit. A router's pop-up (`RoutingDialog`) lists its rules in order (up to 8): a
+  name for the board (optional; without one the board shows the rule in words, "Goal is
+  Pitching") and conditions on the app fields, all or any of which must hold (the answer, a test:
+  is, is not, is one of, includes, answered, not answered, and the value or values); rules nested
+  deeper are kept and edited as JSON. Everyone else leaves through **Else**. A split's pop-up lists
+  its 2–4 branches, each a name and a share of visitors; a change applies only once the shares add
+  up to 100% (the total turns red until then), **Add branch** starts a new one at 0% and **Split
+  evenly** shares out 100. Every exit of a router or split must be wired before publishing. The
+  preview of a router or split shows the screen its first wired exit leads to.
+- **Insights.** The **Insights** toggle draws the funnel's numbers on the board for the last 7, 30
+  or 90 days (`GET /v1/admin/funnels/:slug/insights`, fetched only while it's on): each screen,
+  router and split shows its visitors and drop-off (the share that went no further; none at an
+  end), each wire its visitors and their share of the node it leaves, and each split a table of
+  its branches' visitors, sign-ups and purchases with their rates. A bar under the actions holds
+  the range and the visitor count. Visitors who never signed up are counted in every range, even
+  after their session is deleted. There's no revenue yet.
 - **Add screen** opens the **screen library** on the left of the board (`LibraryPanel`, brief
   §3.6a; the button shows it's open, and closing the panel puts focus back on it). It has a search
   bar and two tabs: **Templates**, a blank screen of each template, grouped (questions; copy and
@@ -560,10 +582,16 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   screen, and a screen selected from elsewhere (the problems list) opens its group. A copy of a
   grouped screen isn't in the group. Delete doesn't remove a group card.
 - **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
-  template: heading, subtitle, body, the mascot's mood (or none), an image on this site with its
-  alt text, the button label, lists of lines (takeaways, the loader's checklist), timings in
+  template: heading, subtitle, body, the mascot's mood (or none), an image with its alt text, a
+  statement's video (with an optional poster image and alt text), the button label, lists of lines (takeaways, the loader's checklist), timings in
   seconds, and the options (add, rename, move up or down, remove; removing one also drops it from
   the routing rules and the `savesTo` mapping that name it). Screens whose copy is built in say so.
+  An image or video slot has **Upload** (a file picker: PNG, JPEG or WebP up to 5 MB, MP4 or WebM
+  up to 50 MB, checked before anything is sent; the file goes straight to S3 with a progress bar
+  and is measured first, so screens reserve its space) and **Choose from uploaded** (a grid of the
+  team's uploads of that kind, newest first); an image can still be a path on this site. Upload
+  errors show inline under the slot. Visitors get the video muted, inline and looping, with its
+  controls instead of autoplay under reduced motion; the board shows only its poster.
   Each field shows its error under it, in the schema's words ("Can't be empty", "Unknown
   placeholder {{name}}"); only a screen that passes the schema reaches the definition, so the
   preview follows every valid edit and a draft never holds a screen the API would refuse.
@@ -605,7 +633,10 @@ the paywall's "Continue with the free plan", at `/install` and then the app.
 There's no banner over the funnel: it's drawn in a phone frame (390 px screen) or a desktop
 browser frame (up to 1280 px, with `/f/<slug>` in the address bar), under the header a signed-out
 visitor sees. A small dock in the bottom-right corner holds the **Phone / Desktop** switch,
-**Start over** (forget this run's answers, recording and sign-up), **Back to the editor** and a
+**A/B split branches** (only for a funnel with splits: a test run's session draws nothing, so each
+split takes its first branch unless a branch is picked here; Start over goes back to the first
+branches), **Start over** (forget this run's answers, recording and sign-up), **Back to the
+editor** and a
 dot that marks the test run: its tooltip (and screen-reader text) names the funnel, says when the
 unpublished changes run, and says checkout is real. The dot turns red when the saved changes no
 longer pass the checks, so the run uses what visitors see. Switching the frame doesn't restart

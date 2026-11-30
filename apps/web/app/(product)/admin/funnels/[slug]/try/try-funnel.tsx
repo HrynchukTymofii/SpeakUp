@@ -1,6 +1,6 @@
 "use client";
 
-import { FunnelDefinitionV2Schema, toV2 } from "@speakup/shared";
+import { FunnelDefinitionV2Schema, isSplitNode, toV2 } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ import { useApi } from "@/lib/use-api";
 import { FunnelProviderClient } from "../../../../start/funnel-client";
 import { DeviceFrame, FRAME_SIZE } from "../device-frame";
 import { fitScale } from "../fit-scale";
+import { useFunnelMediaSizes } from "../graph/media";
 import { useFunnelPreviewDevice } from "../preview-device";
 import { VisitorHeader } from "../visitor-header";
 import { TryDock } from "./try-dock";
@@ -37,6 +38,10 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const [device, setDevice] = useFunnelPreviewDevice();
+  // The draft's uploaded media, sized as visitors will get it (issue #72).
+  const assetSizes = useFunnelMediaSizes();
+  // The branch each A/B split takes in this run, as the admin picked it (the store's draws).
+  const picks = useFunnelStore((s) => s.splits) ?? {};
   const detail = useQuery({
     queryKey: ["admin-funnel", slug],
     queryFn: () => api.getAdminFunnel(slug),
@@ -140,6 +145,7 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
                 slug={slug}
                 version={funnel.version}
                 definition={runs}
+                assets={assetSizes}
                 basePath={basePath}
                 testRun
               >
@@ -157,6 +163,20 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
         device={device}
         onDeviceChange={setDevice}
         onStartOver={startOver}
+        splits={Object.entries(runs.nodes).flatMap(([id, node]) =>
+          isSplitNode(node)
+            ? [
+                {
+                  id,
+                  branches: node.content.branches,
+                  picked: picks[id] ?? node.content.branches[0]?.id ?? "",
+                },
+              ]
+            : [],
+        )}
+        onPickBranch={(splitId, branchId) =>
+          useFunnelStore.getState().setSplits({ ...picks, [splitId]: branchId })
+        }
       />
     </main>
   );

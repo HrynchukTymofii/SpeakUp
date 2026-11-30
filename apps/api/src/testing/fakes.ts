@@ -15,6 +15,7 @@ import { createInMemoryKeyedLock } from "../services/user-lock.js";
 import type { AuthProvider } from "../services/auth-provider.js";
 import { createAttemptEventHub, type AttemptEventHub } from "../services/attempt-events.js";
 import type { BotCheck } from "../services/bot-check.js";
+import type { FunnelInsightsCounts, FunnelInsightsRepo } from "../services/funnel-insights.js";
 import {
   WebhookSignatureError,
   type NormalizedEvent,
@@ -288,6 +289,9 @@ export class FakeDb {
     ipHash: string | null;
     createdAt: Date;
     claimedAt: Date | null;
+    splits: unknown;
+    /** Whether a write named `splits` (a funnel without splits must never touch the column). */
+    splitsWritten: boolean;
   } & FunnelSessionOrigin)[] = [];
 
   funnelSession = {
@@ -301,11 +305,13 @@ export class FakeDb {
     create: async ({
       data,
     }: {
-      data: { tokenHash: string; ipHash: string } & Partial<FunnelSessionOrigin>;
+      data: { tokenHash: string; ipHash: string; splits?: unknown } & Partial<FunnelSessionOrigin>;
     }) => {
       const session = {
         id: `fs_${this.nextId++}`,
         answers: {},
+        splits: {},
+        splitsWritten: "splits" in data,
         currentStep: null,
         userId: null,
         createdAt: new Date(),
@@ -323,13 +329,45 @@ export class FakeDb {
       this.funnelSessions.push(session);
       return { id: session.id };
     },
-    findUnique: async ({ where }: { where: { tokenHash: string } }) =>
-      this.funnelSessions.find((s) => s.tokenHash === where.tokenHash) ?? null,
+    findUnique: async ({ where }: { where: { tokenHash?: string; id?: string } }) =>
+      this.funnelSessions.find((s) =>
+        where.id !== undefined ? s.id === where.id : s.tokenHash === where.tokenHash,
+      ) ?? null,
     update: async ({ where, data }: { where: { id: string }; data: object }) => {
       const session = this.funnelSessions.find((s) => s.id === where.id);
       if (!session) throw new Error("not found");
       Object.assign(session, data);
+      if ("splits" in data) session.splitsWritten = true;
       return session;
+    },
+    /** Any session's draws: what publishing asks to see the column exists. */
+    findFirst: async (_args: { select: { splits: true } }) => {
+      if (this.missingSplitsColumn) {
+        throw Object.assign(new Error("The column `splits` does not exist"), { code: "P2022" });
+      }
+      const [session] = this.funnelSessions;
+      return session ? { splits: session.splits } : null;
+    },
+    /**
+     * `where: { id, splits: { equals } }`: the conditional write of a session's draws (jsonb
+     * equality, so key order doesn't matter). `beforeSplitsWrite` runs first (a racing save).
+     */
+    updateMany: async ({
+      where,
+      data,
+    }: {
+      where: { id: string; splits?: { equals: unknown } };
+      data: { splits: unknown };
+    }) => {
+      this.beforeSplitsWrite?.();
+      const session = this.funnelSessions.find((s) => s.id === where.id);
+      const same = (a: unknown, b: unknown) => sortedJson(a) === sortedJson(b);
+      if (!session || (where.splits && !same(session.splits, where.splits.equals))) {
+        return { count: 0 };
+      }
+      Object.assign(session, data);
+      session.splitsWritten = true;
+      return { count: 1 };
     },
     /**
      * The admin list's per-funnel counts: `by: ["funnelId"]` with `funnelId: { in }`,
@@ -352,6 +390,50 @@ export class FakeDb {
         counts.set(s.funnelId, (counts.get(s.funnelId) ?? 0) + 1);
       }
       return [...counts].map(([funnelId, all]) => ({ funnelId, _count: { _all: all } }));
+    },
+  };
+
+  /** FunnelHop rows; `failHopInserts` makes the next inserts throw (a DB hiccup). */
+  funnelHops: {
+    sessionId: string | null;
+    visitId: string;
+    funnelId: string;
+    funnelVersion: number;
+    from: string;
+    exit: string;
+    to: string;
+    createdAt: Date;
+  }[] = [];
+  failHopInserts = false;
+  /** `FunnelSession.splits` reads fail as before the migration that adds the column. */
+  missingSplitsColumn = false;
+  /** Runs just before a session's draws are written conditionally (simulates a racing save). */
+  beforeSplitsWrite: (() => void) | undefined = undefined;
+  /** Insights fail as Postgres does before the FunnelHop migration has run. */
+  missingHopsTable = false;
+
+  funnelHop = {
+    /** Mirrors the (visitId, from, exit, to) unique key with `skipDuplicates`. */
+    createMany: async ({
+      data,
+      skipDuplicates,
+    }: {
+      data: Omit<FakeDb["funnelHops"][number], "createdAt">[];
+      skipDuplicates?: boolean;
+    }) => {
+      if (this.failHopInserts) throw new Error("connection reset");
+      const key = (h: Omit<FakeDb["funnelHops"][number], "createdAt">) =>
+        [h.visitId, h.from, h.exit, h.to].join("\u0000");
+      let count = 0;
+      for (const hop of data) {
+        if (this.funnelHops.some((h) => key(h) === key(hop))) {
+          if (skipDuplicates) continue;
+          throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+        }
+        this.funnelHops.push({ ...hop, createdAt: new Date() });
+        count++;
+      }
+      return { count };
     },
   };
 
@@ -708,6 +790,106 @@ export class FakeDb {
     },
   };
 
+  /** Uploaded funnel media (FunnelAsset rows). */
+  funnelAssets: {
+    id: string;
+    kind: "image" | "video";
+    contentType: string;
+    sizeBytes: number;
+    key: string;
+    status: "pending" | "ready";
+    name: string;
+    width: number | null;
+    height: number | null;
+    createdBy: string;
+    createdAt: Date;
+  }[] = [];
+  /** Every funnelAsset call throws Prisma's P2021, as before the migration has run. */
+  assetTableMissing = false;
+
+  private assetGuard() {
+    if (this.assetTableMissing) {
+      throw Object.assign(new Error("The table `public.FunnelAsset` does not exist"), {
+        code: "P2021",
+      });
+    }
+  }
+
+  /** A ready asset with defaults and a cuid-like id, for tests to push into `funnelAssets`. */
+  static asset(over: Partial<FakeDb["funnelAssets"][number]> & { id: string }) {
+    return {
+      kind: "image" as const,
+      contentType: "image/png",
+      sizeBytes: 1000,
+      key: `funnel-assets/${over.id}.png`,
+      status: "ready" as const,
+      name: `${over.id}.png`,
+      width: 800,
+      height: 600,
+      createdBy: "user_admin",
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+      ...over,
+    };
+  }
+
+  funnelAsset = {
+    create: async ({
+      data,
+    }: {
+      data: Omit<FakeDb["funnelAssets"][number], "id" | "status" | "createdAt">;
+    }) => {
+      this.assetGuard();
+      if (this.funnelAssets.some((a) => a.key === data.key)) {
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      }
+      // Ids sort by creation, like cuids, and differ in more than the last character.
+      const row = FakeDb.asset({
+        ...data,
+        id: `casset${String(this.nextId++).padStart(19, "0")}`,
+        status: "pending",
+        createdAt: new Date(),
+      });
+      this.funnelAssets.push(row);
+      return row;
+    },
+    findUnique: async ({ where }: { where: { id: string } }) => {
+      this.assetGuard();
+      return this.funnelAssets.find((a) => a.id === where.id) ?? null;
+    },
+    update: async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Partial<FakeDb["funnelAssets"][number]>;
+    }) => {
+      this.assetGuard();
+      const row = this.funnelAssets.find((a) => a.id === where.id);
+      if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
+      Object.assign(row, data);
+      return row;
+    },
+    /** `status`, optional `kind` and `id: { in }`; newest first (`orderBy: { createdAt: "desc" }`). */
+    findMany: async ({
+      where,
+      take,
+    }: {
+      where: { status?: "pending" | "ready"; kind?: "image" | "video"; id?: { in: string[] } };
+      take?: number;
+    }) => {
+      this.assetGuard();
+      return this.funnelAssets
+        .filter(
+          (a) =>
+            (where.status === undefined || a.status === where.status) &&
+            (where.kind === undefined || a.kind === where.kind) &&
+            (where.id === undefined || where.id.in.includes(a.id)),
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, take);
+    },
+  };
+
   /**
    * Both Prisma transaction forms: an array of (already running) fake ops, or an interactive
    * callback that gets the client. The fake can't roll back — tests don't rely on rollback.
@@ -871,14 +1053,22 @@ export class FakeAuth implements AuthProvider {
 /** In-memory "bucket": tests put objects in `objects` to simulate a finished browser upload. */
 export class FakeStorage implements Storage {
   objects = new Map<string, number>(); // key → size in bytes
-  uploads: { key: string; contentType: string }[] = [];
+  uploads: {
+    key: string;
+    contentType: string;
+    size?: { minBytes: number; maxBytes: number };
+  }[] = [];
 
-  async createUpload(key: string, contentType: string): Promise<PresignedUpload> {
-    this.uploads.push({ key, contentType });
+  async createUpload(
+    key: string,
+    contentType: string,
+    size?: { minBytes: number; maxBytes: number },
+  ): Promise<PresignedUpload> {
+    this.uploads.push({ key, contentType, ...(size && { size }) });
     return {
       url: "https://s3.example.com/test-bucket",
       fields: { key, "Content-Type": contentType, Policy: "signed-policy" },
-      maxBytes: 10 * 1024 * 1024,
+      maxBytes: size?.maxBytes ?? 10 * 1024 * 1024,
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
     };
   }
@@ -891,6 +1081,11 @@ export class FakeStorage implements Storage {
 
   async markSubmitted(key: string) {
     this.submitted.push(key);
+  }
+
+  /** A stand-in for a pre-signed GET: the key and expiry, readable by tests. */
+  async createDownloadUrl(key: string, expiresInSec: number) {
+    return `https://s3.example.com/test-bucket/${key}?expires=${expiresInSec}`;
   }
 }
 
@@ -1011,5 +1206,78 @@ export function buildTestServer(
     attemptEvents: opts.events ?? createAttemptEventHub(),
     payments: opts.payments === undefined ? new FakePayments() : opts.payments,
     healthChecks: { db: up, redis: up },
+    funnelInsights: new FakeFunnelInsights(db),
   });
+}
+
+/** The insights' counts over the fake DB's arrays, with the same meaning as the SQL. */
+export class FakeFunnelInsights implements FunnelInsightsRepo {
+  constructor(private readonly db: FakeDb) {}
+
+  async counts(
+    funnelId: string,
+    since: Date,
+    splitIds: readonly string[],
+  ): Promise<FunnelInsightsCounts> {
+    if (this.db.missingHopsTable) {
+      throw Object.assign(new Error("The table `FunnelHop` does not exist"), { code: "P2021" });
+    }
+    const hops = this.db.funnelHops.filter((h) => h.funnelId === funnelId && h.createdAt >= since);
+    const distinct = (rows: typeof hops) => new Set(rows.map((h) => h.visitId)).size;
+    const groups = <K extends string>(key: (h: (typeof hops)[number]) => K) => {
+      const out = new Map<K, typeof hops>();
+      for (const hop of hops) out.set(key(hop), [...(out.get(key(hop)) ?? []), hop]);
+      return out;
+    };
+    const session = (id: string | null) => this.db.funnelSessions.find((s) => s.id === id);
+    const paid = (userId: string | null | undefined) =>
+      userId != null && this.db.subscriptions.some((s) => s.userId === userId && s.plan === "pro");
+
+    const edges = [...groups((h) => `${h.from}\u0000${h.exit}\u0000${h.to}`).values()].map(
+      (rows) => {
+        const [first] = rows;
+        return {
+          from: first?.from ?? "",
+          exit: first?.exit ?? "",
+          to: first?.to ?? "",
+          sessions: rows.length,
+        };
+      },
+    );
+    const branches = [...groups((h) => `${h.from}\u0000${h.exit}`).entries()].flatMap(
+      ([key, rows]) => {
+        const [node = "", branch = ""] = key.split("\u0000");
+        if (!splitIds.includes(node)) return [];
+        // One row per visit; its session is gone (null) once the cleanup deleted it.
+        const visits = [...new Map(rows.map((h) => [h.visitId, h.sessionId])).values()];
+        return [
+          {
+            node,
+            branch,
+            visitors: visits.length,
+            signups: visits.filter((id) => session(id)?.userId != null).length,
+            purchases: visits.filter((id) => paid(session(id)?.userId)).length,
+          },
+        ];
+      },
+    );
+    return {
+      sessions: distinct(hops),
+      nodes: [...groups((h) => h.to).entries()].map(([to, rows]) => ({
+        to,
+        sessions: distinct(rows),
+      })),
+      edges,
+      branches,
+    };
+  }
+}
+
+/** JSON with object keys sorted, to compare JSON values as Postgres compares jsonb. */
+function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
 }

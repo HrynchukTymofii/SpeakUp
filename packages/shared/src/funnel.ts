@@ -193,13 +193,49 @@ export const CreateFunnelSessionBodySchema = z.strictObject({
 });
 export type CreateFunnelSessionBody = z.infer<typeof CreateFunnelSessionBodySchema>;
 
-/** POST /v1/funnel/sessions → the guest token, shown ONCE (the server keeps only its hash). */
-export const CreateFunnelSessionResponseSchema = z.object({ token: z.string() });
+/**
+ * A session's A/B split draws (`FunnelSession.splits`): split node id → the branch id drawn. Both
+ * are ids of the funnel graph (lowercase letters, digits and -).
+ */
+export const SessionSplitsSchema = z.record(
+  z.string().regex(/^[a-z0-9-]{1,64}$/),
+  z.string().regex(/^[a-z0-9-]{1,64}$/),
+);
+export type SessionSplits = z.infer<typeof SessionSplitsSchema>;
+
+/**
+ * POST /v1/funnel/sessions → the guest token, shown ONCE (the server keeps only its hash), and
+ * the branch drawn for each A/B split of the version the session plays. `splits` is missing from
+ * an API older than splits.
+ */
+export const CreateFunnelSessionResponseSchema = z.object({
+  token: z.string(),
+  splits: SessionSplitsSchema.optional(),
+});
 export type CreateFunnelSessionResponse = z.infer<typeof CreateFunnelSessionResponseSchema>;
+
+/** Most hops one PATCH carries: the wires walked since the last save, a handful at most. */
+export const FUNNEL_HOPS_MAX = 20;
+
+const GraphIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+
+/**
+ * One wire of the funnel graph a visitor walked: out of exit `exit` of node `from` into node `to`
+ * (also through nodes without UI: routers, splits, unions). The start is `from` and `exit` null,
+ * `to` the start node. The funnel insights count these (FunnelHop).
+ */
+export const FunnelHopSchema = z.strictObject({
+  from: GraphIdSchema.nullable(),
+  exit: GraphIdSchema.nullable(),
+  to: GraphIdSchema,
+});
+export type FunnelHop = z.infer<typeof FunnelHopSchema>;
 
 /**
  * PATCH /v1/funnel/sessions/current — answers are merged into what's stored. Keys are the
- * funnel's question keys; the API checks them against the version the session plays.
+ * funnel's question keys; the API checks them against the version the session plays. `hops`: the
+ * wires walked since the last PATCH (older web builds send none); the API keeps those that are
+ * wires of that version.
  */
 export const UpdateFunnelSessionBodySchema = z.strictObject({
   answers: FunnelSessionAnswersSchema,
@@ -207,8 +243,16 @@ export const UpdateFunnelSessionBodySchema = z.strictObject({
     .string()
     .regex(/^[a-z0-9-]{1,64}$/)
     .optional(),
+  hops: z.array(FunnelHopSchema).max(FUNNEL_HOPS_MAX).optional(),
 });
 export type UpdateFunnelSessionBody = z.infer<typeof UpdateFunnelSessionBodySchema>;
+
+/**
+ * PATCH /v1/funnel/sessions/current → the session's split draws (a session that had none for a
+ * split of its version gets it now). An API older than splits answers 204 with no body.
+ */
+export const UpdateFunnelSessionResponseSchema = z.object({ splits: SessionSplitsSchema });
+export type UpdateFunnelSessionResponse = z.infer<typeof UpdateFunnelSessionResponseSchema>;
 
 /** POST /v1/funnel/attempts — the anonymous baseline. Turnstile proves a human is recording. */
 export const CreateFunnelAttemptBodySchema = z.strictObject({

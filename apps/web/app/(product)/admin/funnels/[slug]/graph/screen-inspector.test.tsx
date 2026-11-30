@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { FunnelDefinitionV2 } from "@speakup/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -11,6 +12,10 @@ import { ScreenInspector } from "./screen-inspector";
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
 });
+// The image slot lists the uploaded media (media.test.tsx covers uploading and picking).
+vi.mock("@/lib/use-api", () => ({
+  useApi: () => ({ getAdminAssets: async () => ({ assets: [] }) }),
+}));
 
 /** The inspector inside a page that keeps the definition, as the editor will. */
 function setup(selectedId: string | null, definition: FunnelDefinitionV2 = testFunnel()) {
@@ -29,7 +34,11 @@ function setup(selectedId: string | null, definition: FunnelDefinitionV2 = testF
       />
     );
   }
-  render(<Host />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Host />
+    </QueryClientProvider>,
+  );
   const last = () => onChange.mock.lastCall?.[0];
   return { onChange, last, user: userEvent.setup() };
 }
@@ -98,7 +107,7 @@ describe("ScreenInspector", () => {
 
   it("sets an image with its alt text, and checks the path", async () => {
     const { last, user } = setup("goal");
-    const src = screen.getByRole("textbox", { name: "Image (optional)" });
+    const src = screen.getByRole("textbox", { name: "Or an image on this site" });
     await user.type(src, "photo.png");
     expect(src).toHaveAccessibleDescription(/Use an image path on this site/);
     await user.clear(src);

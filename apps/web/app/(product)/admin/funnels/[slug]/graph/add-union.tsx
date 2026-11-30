@@ -1,6 +1,6 @@
 "use client";
 
-import { isUnionNode, type FunnelDefinitionV2, type FunnelUnionInput } from "@speakup/shared";
+import { isScreenNode, type FunnelDefinitionV2, type FunnelUnionInput } from "@speakup/shared";
 import { useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { addUnion } from "./model";
@@ -29,7 +29,8 @@ function unionOptions(def: FunnelDefinitionV2): { value: string; label: string }
 /** Where a union can lead: a screen (its default decides), or one of its variations. */
 function unionTargets(def: FunnelDefinitionV2): { value: string; label: string }[] {
   return Object.entries(def.nodes).flatMap(([id, node]) => {
-    if (isUnionNode(node)) return [];
+    // A union picks a screen's variation: never a union, router or split.
+    if (!isScreenNode(node)) return [];
     const title = nodeTitle(node);
     return [
       { value: id, label: title },

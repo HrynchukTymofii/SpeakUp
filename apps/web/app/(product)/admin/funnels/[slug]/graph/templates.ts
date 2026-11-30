@@ -1,8 +1,13 @@
-import type { FunnelAnswerKey, FunnelNodeDef } from "@speakup/shared";
+import {
+  FUNNEL_OPTIONS,
+  type FunnelAnswerKey,
+  type FunnelNodeDef,
+  type FunnelOption,
+} from "@speakup/shared";
 import type { IconName } from "@/components/icons";
 
 /**
- * What the graph editor calls each template (and the union node), and the line icon its canvas
+ * What the graph editor calls each template (and the nodes without UI), and the line icon its canvas
  * card shows. A Record, so a new template in packages/shared can't be left without a name here.
  */
 export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; icon: IconName }> = {
@@ -19,6 +24,8 @@ export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; ic
   plan_summary: { name: "Plan summary", icon: "clipboard" },
   paywall: { name: "Paywall", icon: "card" },
   union: { name: "Union", icon: "plus" },
+  router: { name: "Router", icon: "route" },
+  split: { name: "A/B split", icon: "percent" },
 };
 
 /** Screens whose copy is built in: what they're called without a heading of their own. */
@@ -61,6 +68,20 @@ export const FIELD_NAMES: Record<FunnelAnswerKey, string> = {
   focus: "Focus",
   "practice-now": "Practice now",
   reminders: "Reminders",
+};
+
+/** The values each app field holds (FunnelAnswers), with their labels; the slider's is a number. */
+export const FIELD_VALUES: Record<FunnelAnswerKey, readonly FunnelOption[]> = {
+  goal: FUNNEL_OPTIONS.goal,
+  situations: FUNNEL_OPTIONS.situations,
+  language: FUNNEL_OPTIONS.language,
+  symptoms: FUNNEL_OPTIONS.symptoms,
+  "self-rating": [],
+  time: FUNNEL_OPTIONS.time,
+  deadline: FUNNEL_OPTIONS.deadline,
+  focus: FUNNEL_OPTIONS.focus,
+  "practice-now": FUNNEL_OPTIONS.yesNo,
+  reminders: FUNNEL_OPTIONS.yesNo,
 };
 
 /** The app fields a screen's questions fill (`savesTo`), in order. */

@@ -29,6 +29,9 @@ import {
 import {
   FunnelNodeSchema,
   FunnelQuestionSchema,
+  isRouterNode,
+  isRoutingNode,
+  isScreenNode,
   isUnionNode,
   NEXT_EXIT,
   nodeExits,
@@ -342,7 +345,7 @@ function checkSavesTo(info: FunnelQuestionInfo, issue: Issue): void {
  * at most one default (a draft may have none yet: publishing asks for one, checkGraphRules).
  */
 function checkNode(id: string, node: FunnelNodeDef, issue: Issue): void {
-  if (isUnionNode(node)) return;
+  if (!isScreenNode(node)) return;
   const seen = new Set<string>();
   let defaults = 0;
   node.variants?.forEach((variant: FunnelVariantDef, i) => {
@@ -440,14 +443,14 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
   const successors = (id: string) => [...new Set(out.get(id)?.values() ?? [])];
 
   for (const [id, n] of Object.entries(nodes)) {
-    if (!isUnionNode(n) && n.variants && !n.variants.some((v: FunnelVariantDef) => v.default)) {
+    if (isScreenNode(n) && n.variants && !n.variants.some((v: FunnelVariantDef) => v.default)) {
       issue(["nodes", id, "variants"], "Choose a default variation");
     }
   }
   def.edges.forEach((edge, i) => {
     const to = node(edge.to);
     if (edge.variant === undefined || !to) return;
-    const variants: readonly FunnelVariantDef[] = isUnionNode(to) ? [] : (to.variants ?? []);
+    const variants: readonly FunnelVariantDef[] = isScreenNode(to) ? (to.variants ?? []) : [];
     if (!variants.some((v) => v.id === edge.variant)) {
       issue(["edges", i, "variant"], `Screen "${edge.to}" has no variation "${edge.variant}"`);
     }
@@ -455,9 +458,10 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
 
   for (const [id, n] of Object.entries(nodes)) {
     const connected = out.get(id);
-    if (!connected) continue; // an end screen
+    // A screen with no exit connected ends the funnel; a router can't: it shows nothing.
+    if (!connected && !isRoutingNode(n)) continue;
     for (const exit of nodeExits(n)) {
-      if (!connected.has(exit)) issue(["nodes", id], `Exit "${exit}" goes nowhere`);
+      if (!connected?.has(exit)) issue(["nodes", id], `Exit "${exit}" goes nowhere`);
     }
   }
 
@@ -507,17 +511,24 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
       }
     }
     // A rule only means what it says if its answers are known by the time the screen shows.
-    const variants: readonly FunnelVariantDef[] = isUnionNode(n) ? [] : (n.variants ?? []);
+    const variants: readonly FunnelVariantDef[] = isScreenNode(n) ? (n.variants ?? []) : [];
     const rules = [
-      ...(!isUnionNode(n) && n.showIf ? [{ rule: n.showIf, path: [...at, "showIf"] }] : []),
+      ...(isScreenNode(n) && n.showIf ? [{ rule: n.showIf, path: [...at, "showIf"] }] : []),
       ...variants.flatMap((v, i) =>
         v.when ? [{ rule: v.when, path: [...at, "variants", i, "when"] }] : [],
       ),
+      ...(isRouterNode(n)
+        ? n.content.rules.map((r, i) => ({
+            rule: r.when,
+            path: [...at, "content", "rules", i, "when"],
+          }))
+        : []),
     ];
+    const kind = isRouterNode(n) ? "router" : "screen";
     for (const { rule, path } of rules) {
       for (const key of new Set(ruleKeys(rule))) {
         if (!seen.fields.has(key)) {
-          issue(path, `"${key}" isn't saved on every path before this screen`);
+          issue(path, `"${key}" isn't saved on every path before this ${kind}`);
         }
       }
     }
@@ -664,7 +675,7 @@ export function pickVariant(
   visit: { arrivedVia?: FunnelEdge; answers: FunnelSessionAnswers; path: readonly string[] },
 ): FunnelVariantDef | undefined {
   const node = Object.hasOwn(def.nodes, nodeId) ? def.nodes[nodeId] : undefined;
-  if (!node || isUnionNode(node) || !node.variants) return undefined;
+  if (!node || !isScreenNode(node) || !node.variants) return undefined;
   const variants: readonly FunnelVariantDef[] = node.variants;
   const { arrivedVia, answers } = visit;
 

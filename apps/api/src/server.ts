@@ -24,10 +24,17 @@ import type { AttemptEvents } from "./services/attempt-events.js";
 import { billingPublicRoutes, billingRoutes } from "./routes/billing.js";
 import { funnelClaimRoutes, funnelGuestRoutes } from "./routes/funnel.js";
 import { funnelPublicRoutes } from "./routes/funnels.js";
+import { assetPublicRoutes } from "./routes/assets.js";
 import { adminFunnelRoutes } from "./routes/admin-funnels.js";
+import { adminFunnelInsightsRoutes } from "./routes/admin-funnel-insights.js";
+import {
+  createPrismaFunnelInsightsRepo,
+  type FunnelInsightsRepo,
+} from "./services/funnel-insights.js";
 import { adminFunnelPresenceRoutes } from "./routes/admin-funnel-presence.js";
 import { adminScreenRoutes } from "./routes/admin-screens.js";
 import { adminPlanRoutes } from "./routes/admin-plans.js";
+import { adminAssetRoutes } from "./routes/admin-assets.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import type { AnalysisQueue } from "./services/analysis-queue.js";
 import type { AuthProvider } from "./services/auth-provider.js";
@@ -58,6 +65,8 @@ export interface ServerDeps {
   errorReporter?: ErrorReporter;
   /** Tests only: capture log output to check redaction. */
   logStream?: Writable;
+  /** The funnel insights' counts. Omitted → the SQL over `db` (tests count over the fake DB). */
+  funnelInsights?: FunnelInsightsRepo;
 }
 
 /** JSON bodies we accept are small; anything bigger is a mistake or an attack (→ 413). */
@@ -148,6 +157,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   });
   // Published funnel definitions: anonymous visitors load them before any session exists.
   await app.register(funnelPublicRoutes, { prefix: "/v1", db: deps.db });
+  // Uploaded funnel media: the same visitors load the screens' images and videos.
+  await app.register(assetPublicRoutes, { prefix: "/v1", db: deps.db, storage: deps.storage });
 
   // Anonymous funnel routes: no Clerk session, a guest token instead (SPEC §7).
   await app.register(funnelGuestRoutes, {
@@ -191,9 +202,18 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       await authed.register(async (admin) => {
         requireAdmin(admin, env.ADMIN_CLERK_USER_IDS);
         await admin.register(adminFunnelRoutes, { db: deps.db });
+        await admin.register(adminFunnelInsightsRoutes, {
+          db: deps.db,
+          insights: deps.funnelInsights ?? createPrismaFunnelInsightsRepo(deps.db),
+        });
         await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
         await admin.register(adminScreenRoutes, { db: deps.db });
         await admin.register(adminPlanRoutes, { db: deps.db, payments: deps.payments });
+        await admin.register(adminAssetRoutes, {
+          db: deps.db,
+          storage: deps.storage,
+          rateLimiter: deps.rateLimiter,
+        });
       });
     },
     { prefix: "/v1" },

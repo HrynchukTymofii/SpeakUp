@@ -131,7 +131,8 @@ The app host can be installed to the home screen; the marketing host cannot.
 - **Public subnets:** only the load balancer (HTTPS, certificate from ACM).
 - **App subnets (private):** API and worker tasks, and the one-off migration task.
 - **Data subnets (private, isolated):** Postgres and Redis; only the app security groups may connect.
-- S3 is reached through a VPC gateway endpoint. Task roles may only touch `recordings/*`.
+- S3 is reached through a VPC gateway endpoint. Task roles may only touch `recordings/*`; the API
+  may also touch `funnel-assets/*` (uploaded funnel media), without delete.
 - Secrets reach containers as environment variables at task start (Secrets Manager), never in
   images, templates or git.
 
@@ -209,7 +210,10 @@ its slug, the version played (`Funnel.version`), the graph (definition v2; a v1 
 in the store for Back and the deep-link guard. A node is a screen template filled with content
 (`packages/shared/src/funnel-templates.ts`): `FunnelScreen` (`apps/web/funnel/templates/`) merges
 the visitor's variation into it (`pickVariant`: the wire they came through, a union of options they
-picked, a rule, else the default) and draws it with the template's renderer. The
+picked, a rule, else the default) and draws it with the template's renderer. Nodes without UI are
+passed through: a union to the screen it points at, a router through its first rule that holds, an
+A/B split through the branch the API drew for the session when it was created. Each step forward
+reports the wires walked with the answers PATCH (`FunnelHop`), which the editor's Insights count. The
 runtime, the editor's preview and the test run all draw screens this way. `/start` passes the bundled
 default funnel `main` (`packages/shared/src/funnel-default.ts`) and never calls the API for it.
 `/f/<slug>` loads the live definition once per visit in the server layout
@@ -330,8 +334,17 @@ erDiagram
   migration backfilled each published funnel's live revision; older revisions were overwritten in
   place before the table existed. A `FunnelSession` optionally records the funnel
   and revision it was started on (the version it keeps playing), first-touch UTM values and the referrer **host** only; its
-  `variant` column is reserved for A/B tests and nothing writes it yet. All of these columns are
-  nullable, so sessions from before funnels lived in the DB stay valid.
+  `variant` column is reserved and nothing writes it (A/B splits use `splits`). All of these
+  columns are nullable, so sessions from before funnels lived in the DB stay valid. `splits` (JSON,
+  default `{}`) holds the branch the API drew for each A/B split of the version the session plays,
+  drawn when the session starts.
+- `FunnelHop` records the wires of a funnel's graph each session walked (`from`, `exit`, `to`; the
+  start is `""` / `""`, not NULL, so the unique key `(visitId, from, exit, to)` stores each wire
+  once per visit), with the funnel and version copied from the session and indexed by
+  `(funnelId, createdAt)` for the editor's insights. They outlive their session: the daily cleanup
+  of unclaimed sessions sets `sessionId` to NULL (`ON DELETE SET NULL`) and `visitId`, the
+  session's id copied, keeps the visit counted once. They're deleted with their funnel
+  (`ON DELETE CASCADE`). A hop holds graph ids and an opaque id only.
 - `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and
   Clerk user id (the primary key), with the display name looked up from Clerk and `lastSeenAt`,
   which the editor's heartbeat touches. Rows older than the 75 s TTL (`FUNNEL_PRESENCE_TTL_MS` in
@@ -346,6 +359,12 @@ erDiagram
   (unique) and an optional Paddle discount, with the billing period and free trial Paddle reported
   when it was saved. Rows are archived (`archivedAt`), never deleted, so a renewal at an old price
   is still recognised as Pro.
+- `FunnelAsset` is an image or video admins uploaded for funnel screens (issue #72): kind, type,
+  size, the S3 key under `funnel-assets/` (random, unique), `pending` until the upload is
+  completed (the API checks the file is there at the declared size) then `ready`, the file name,
+  the width and height the editor measured, and the Clerk id of the uploader. Definitions store
+  only the id; visitors load the file through `GET /v1/assets/:id`, a redirect to a pre-signed GET
+  of the private bucket. Rows are never deleted: published versions keep pointing at them.
 - `WebhookEvent` exists only for webhook idempotency.
 - Full schema: [`packages/db/prisma/schema.prisma`](../packages/db/prisma/schema.prisma).
 

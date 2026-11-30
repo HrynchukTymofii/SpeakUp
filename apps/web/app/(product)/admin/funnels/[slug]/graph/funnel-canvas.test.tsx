@@ -665,3 +665,159 @@ describe("FunnelCanvas unions", () => {
     expect(onSelect).toHaveBeenLastCalledWith("union");
   });
 });
+
+describe("FunnelCanvas routers", () => {
+  it("adds a router after the selected screen, wired from its open exit, and opens it", async () => {
+    const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
+    const onOpen = vi.fn<(id: string) => void>();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={funnel()}
+          onChange={onChange}
+          selectedId="interview"
+          onSelect={() => {}}
+          onOpen={onOpen}
+        />
+      </div>,
+    );
+    await card("Interviews");
+    await userEvent.click(screen.getByRole("button", { name: "Add router" }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next?.nodes.router).toMatchObject({ template: "router" });
+    expect(next?.edges).toContainEqual({ from: "interview", exit: "next", to: "router" });
+    expect(onOpen).toHaveBeenCalledWith("router");
+  });
+
+  it("draws a router as a card with a handle per rule and Else", async () => {
+    const def = funnel();
+    def.nodes.route = {
+      template: "router",
+      content: {
+        rules: [{ id: "has-goal", when: { answer: "goal", op: "answered" }, label: "Has a goal" }],
+      },
+    };
+    def.edges.push({ from: "interview", exit: "next", to: "route" });
+    setup(null, def);
+    const router = await screen.findByRole("group", {
+      name: (name) => name.startsWith("Router: Has a goal, Else"),
+    });
+    expect(within(router).getByText("Router · first match")).toBeInTheDocument();
+    expect(within(router).getByRole("button", { name: "Connect exit “Has a goal”" })).toBeVisible();
+    expect(within(router).getByRole("button", { name: "Connect exit “Else”" })).toBeVisible();
+  });
+});
+
+describe("FunnelCanvas A/B splits", () => {
+  it("adds a 50/50 split and opens it; draws each branch with its share", async () => {
+    const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
+    const onOpen = vi.fn<(id: string) => void>();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={funnel()}
+          onChange={onChange}
+          selectedId="interview"
+          onSelect={() => {}}
+          onOpen={onOpen}
+        />
+      </div>,
+    );
+    await card("Interviews");
+    await userEvent.click(screen.getByRole("button", { name: "Add A/B split" }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next?.nodes.split).toMatchObject({ template: "split" });
+    expect(next?.edges).toContainEqual({ from: "interview", exit: "next", to: "split" });
+    expect(onOpen).toHaveBeenCalledWith("split");
+  });
+
+  it("draws a split as a card with a handle per branch", async () => {
+    const def = funnel();
+    def.nodes.test = {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "Weekly", weight: 70 },
+          { id: "b", label: "Monthly", weight: 30 },
+        ],
+      },
+    };
+    setup(null, def);
+    const split = await screen.findByRole("group", {
+      name: (name) => name.startsWith("A/B split: Weekly · 70%, Monthly · 30%"),
+    });
+    expect(
+      within(split).getByRole("button", { name: "Connect exit “Weekly · 70%”" }),
+    ).toBeVisible();
+  });
+});
+
+describe("FunnelCanvas insights overlay", () => {
+  it("shows each split branch's visitors, sign-ups and purchases", async () => {
+    const def = funnel();
+    def.nodes.test = {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "Weekly", weight: 50 },
+          { id: "b", label: "Monthly", weight: 50 },
+        ],
+      },
+    };
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={def}
+          onChange={() => {}}
+          selectedId={null}
+          onSelect={() => {}}
+          insights={{
+            days: 30,
+            since: "2026-11-01T00:00:00.000Z",
+            sessions: 10,
+            nodes: { test: { sessions: 10 } },
+            edges: [],
+            splits: { test: { a: { visitors: 8, signups: 4, purchases: 2 } } },
+          }}
+        />
+      </div>,
+    );
+    const split = await screen.findByRole("group", { name: (n) => n.startsWith("A/B split") });
+    const table = within(split).getByRole("table", { name: "Results per branch" });
+    const weekly = within(table).getByRole("row", { name: /Weekly/ });
+    expect(weekly).toHaveTextContent("Weekly84 (50%)2 (25%)");
+    expect(within(table).getByRole("row", { name: /Monthly/ })).toHaveTextContent(
+      "Monthly00 (—)0 (—)",
+    );
+    expect(within(split).getByText("10 visitors")).toBeInTheDocument();
+  });
+});
+
+describe("FunnelCanvas Add union", () => {
+  it("offers only screens (and their variations) as what the union shows", async () => {
+    const def = funnel();
+    def.nodes.route = {
+      template: "router",
+      content: { rules: [{ id: "has-goal", when: { answer: "goal", op: "answered" } }] },
+    };
+    def.nodes.test = {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "A", weight: 50 },
+          { id: "b", label: "B", weight: 50 },
+        ],
+      },
+    };
+    const { user } = setup(null, def);
+    await card("Pitches");
+    await user.click(screen.getByRole("button", { name: "Add union" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a union" });
+    const targets = within(within(dialog).getByRole("combobox", { name: "Then show" }))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(targets).toContain("Pitches");
+    expect(targets).not.toContain("Router");
+    expect(targets).not.toContain("A/B split");
+  });
+});

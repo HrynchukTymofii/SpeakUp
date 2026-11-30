@@ -2,7 +2,7 @@ import { z } from "zod";
 import { StoredFunnelDraftSchema } from "../funnel-graph.js";
 import { EditableFunnelDefinitionSchema } from "../funnel-screens.js";
 import { FunnelStepIdSchema } from "../funnel-definition.js";
-import { FunnelNodeSchema, isUnionNode, type FunnelScreenNodeDef } from "../funnel-templates.js";
+import { FunnelNodeSchema, isScreenNode, type FunnelScreenNodeDef } from "../funnel-templates.js";
 import { FunnelSlugSchema } from "../funnel.js";
 import { FunnelStatusSchema } from "./funnels.js";
 
@@ -148,10 +148,10 @@ export type AdminFunnelPresenceResponse = z.infer<typeof AdminFunnelPresenceResp
 export const FunnelPresenceBodySchema = z.strictObject({});
 export type FunnelPresenceBody = z.infer<typeof FunnelPresenceBodySchema>;
 
-/** A node visitors see: any screen template, never a union. */
+/** A node visitors see: any screen template, never a node without UI (union, router). */
 const ScreenNodeSchema = FunnelNodeSchema.refine(
-  (node): node is FunnelScreenNodeDef => !isUnionNode(node),
-  "A union isn't a screen",
+  (node): node is FunnelScreenNodeDef => isScreenNode(node),
+  "Only a screen can be in the library",
 );
 
 /**

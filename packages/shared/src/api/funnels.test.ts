@@ -65,3 +65,27 @@ describe("FunnelStatusSchema", () => {
     expect(FunnelStatusSchema.options).toEqual(["draft", "live"]);
   });
 });
+
+describe("the sizes of a funnel's uploaded media (issue #72)", () => {
+  const definition = toV2(DEFAULT_FUNNEL_DEFINITION);
+  const ID = "cimage000000000000000001";
+
+  it("come with the funnel when it uses any, and read as none from an API that sends none", () => {
+    const assets = { [ID]: { kind: "image", width: 800, height: 600 } };
+    const body = { funnel: { slug: "main", version: 3, definition, assets } };
+    expect(FunnelResponseSchema.parse(body).funnel.assets).toEqual(assets);
+    expect(
+      FunnelResponseReadSchema.parse({ funnel: { slug: "main", version: 3, definition } }).funnel
+        .assets,
+    ).toEqual({});
+  });
+
+  it("may lack a size (an upload the editor couldn't measure)", () => {
+    const assets = { [ID]: { kind: "video", width: null, height: null } };
+    expect(
+      FunnelResponseReadSchema.safeParse({
+        funnel: { slug: "main", version: 3, definition, assets },
+      }).success,
+    ).toBe(true);
+  });
+});

@@ -2,7 +2,7 @@
 
 import {
   FunnelMascotMoodSchema,
-  isUnionNode,
+  isScreenNode,
   type FunnelMascotMood,
   type FunnelNodeDef,
   type FunnelTemplateOption,
@@ -26,6 +26,7 @@ import {
   withContent,
   type NodeDraft,
 } from "./node-form";
+import { ImageField, VideoField } from "./media";
 import { PaywallPlansField } from "./paywall-plans";
 import { TEMPLATE_INFO, nodeTitle } from "./templates";
 
@@ -39,6 +40,7 @@ export type Slot =
   | { key: string; kind: "text" | "longText"; label: string; optional: boolean; variant: true }
   | { key: "mascot"; kind: "mascot"; variant: true }
   | { key: "image"; kind: "image"; variant: true }
+  | { key: "video"; kind: "video"; variant: true }
   | { key: "buttonLabel"; kind: "button"; variant: true }
   | { key: string; kind: "lines"; label: string; item: string; variant: true }
   | { key: "options"; kind: "options"; variant: false }
@@ -64,10 +66,11 @@ const heading = text("heading", "Heading");
 const subtitle = text("subtitle", "Subtitle", true);
 const mascot: Slot = { key: "mascot", kind: "mascot", variant: true };
 const image: Slot = { key: "image", kind: "image", variant: true };
+const video: Slot = { key: "video", kind: "video", variant: true };
 const button: Slot = { key: "buttonLabel", kind: "button", variant: true };
 const options: Slot = { key: "options", kind: "options", variant: false };
 
-/** A union node isn't a screen: it has no slots. */
+/** A union, router or split isn't a screen: it has no slots. */
 export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
   multi_choice: [heading, subtitle, mascot, image, button, options],
@@ -86,6 +89,7 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
     { key: "body", kind: "longText", label: "Body", optional: true, variant: true },
     mascot,
     image,
+    video,
     button,
   ],
   video: [
@@ -122,6 +126,8 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   plan_summary: [button],
   paywall: [],
   union: [],
+  router: [],
+  split: [],
 };
 
 const MOOD_NAMES: Record<FunnelMascotMood, string> = {
@@ -216,7 +222,7 @@ export function ScreenInspector({
 
 /** The screen with this name in the library; an empty one is left out (it's called by its heading). */
 function withName(node: FunnelNodeDef, name: string): FunnelNodeDef {
-  if (isUnionNode(node)) return node;
+  if (!isScreenNode(node)) return node;
   const named: FunnelNodeDef = { ...node };
   if (name === "") delete named.name;
   else named.name = name;
@@ -274,6 +280,8 @@ export function SlotField({
       );
     case "image":
       return <ImageField value={value} set={set} draft={draft} path={path} />;
+    case "video":
+      return <VideoField value={value} set={set} draft={draft} path={path} />;
     case "lines":
       return (
         <LinesField
@@ -311,41 +319,6 @@ export function SlotField({
     case "options":
       return <OptionsField draft={draft} />;
   }
-}
-
-function ImageField({
-  value,
-  set,
-  draft,
-  path,
-}: {
-  value: unknown;
-  set: (value: unknown) => void;
-  draft: NodeDraft;
-  path: string;
-}) {
-  const current = value as { src?: string; alt?: string } | undefined;
-  const src = current?.src ?? "";
-  return (
-    <div className="flex flex-col gap-4">
-      <TextField
-        label="Image (optional)"
-        hint="An image on this site, like /funnel/coach.png."
-        value={src}
-        onChange={(next) => set(next === "" ? undefined : { src: next, alt: current?.alt ?? "" })}
-        error={draft.errorAt(`${path}.src`) ?? draft.errorAt(path)}
-      />
-      {src !== "" && (
-        <TextField
-          label="Alt text"
-          hint="What the image shows. Leave it empty if it's only decoration."
-          value={current?.alt ?? ""}
-          onChange={(alt) => set({ src, alt })}
-          error={draft.errorAt(`${path}.alt`)}
-        />
-      )}
-    </div>
-  );
 }
 
 /** A list of lines (takeaways, a checklist): add, edit, reorder, remove. */

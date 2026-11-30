@@ -108,6 +108,8 @@ function addSession(db: FakeDb, funnelId: string | null, ageDays: number, claime
     ipHash: null,
     createdAt: new Date(Date.now() - ageDays * DAY),
     claimedAt: claimed ? new Date() : null,
+    splits: {},
+    splitsWritten: false,
     funnelId,
     funnelVersion: null,
     utmSource: null,
@@ -779,6 +781,45 @@ describe("funnel editor: drafts and publishing", () => {
     expect(forbidden.statusCode).toBe(403);
   });
 
+  it("counts screens only in a version, never routers, splits or unions", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const statement = (heading: string) =>
+      ({ template: "statement", content: { heading, body: "Body" } }) as const;
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 3,
+      definition: {
+        version: 2,
+        start: "test",
+        nodes: {
+          test: {
+            template: "split",
+            content: {
+              branches: [
+                { id: "a", label: "A", weight: 50 },
+                { id: "b", label: "B", weight: 50 },
+              ],
+            },
+          },
+          a: statement("A"),
+          b: statement("B"),
+        },
+        edges: [
+          { from: "test", exit: "a", to: "a" },
+          { from: "test", exit: "b", to: "b" },
+        ],
+      },
+      createdAt: new Date("2026-11-01"),
+    });
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/main/versions",
+      headers: ADMIN,
+    });
+    expect(res.json().versions[0]).toMatchObject({ version: 3, screens: 2 });
+  });
+
   it("rolls back by publishing an old version's definition as a new version", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
@@ -939,6 +980,42 @@ describe("funnel editor: drafts and publishing", () => {
       // Untouched, so other open editors don't get a false "changed somewhere else".
       expect(db.funnels[0]?.updatedAt?.toISOString()).toBe(saved.funnel.updatedAt);
     }
+  });
+
+  it("refuses to publish an A/B split until the migration that stores draws has run", async () => {
+    const withSplit: FunnelDefinitionV2 = {
+      version: 2,
+      start: "test",
+      nodes: {
+        test: {
+          template: "split",
+          content: {
+            branches: [
+              { id: "a", label: "A", weight: 50 },
+              { id: "b", label: "B", weight: 50 },
+            ],
+          },
+        },
+        exercise: { template: "recording", content: {} },
+        auth: { template: "auth_gate", content: {} },
+      },
+      edges: [
+        { from: "test", exit: "a", to: "exercise" },
+        { from: "test", exit: "b", to: "exercise" },
+        { from: "exercise", exit: "next", to: "auth" },
+      ],
+    };
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const saved = (await saveDraft(app, withSplit)).json();
+    db.missingSplitsColumn = true;
+    const refused = await publish(app, saved.funnel.updatedAt);
+    expect(refused.statusCode).toBe(503);
+    expect(refused.json().error.code).toBe("NOT_CONFIGURED");
+    expect(db.funnels[0]?.version).toBe(3);
+
+    db.missingSplitsColumn = false;
+    expect((await publish(app, saved.funnel.updatedAt)).statusCode).toBe(200);
   });
 
   it("publishes a draft that has sign-up but no paywall", async () => {

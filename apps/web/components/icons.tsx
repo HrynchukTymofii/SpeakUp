@@ -30,6 +30,7 @@ const PATHS = {
   plusSquare:
     "M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4ZM12 8.5v7M8.5 12h7",
   download: "M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14",
+  upload: "M12 20V9m-4.5 4.5L12 9l4.5 4.5M5 4.5h14",
   speaker: "M4 9.5h3.5L12 5.5v13l-4.5-4H4ZM15.5 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11",
   play: "M8 5.5v13l10.5-6.5Z",
   sparkle: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
@@ -43,6 +44,12 @@ const PATHS = {
   arrowDown: "M12 5v14m-6-6 6 6 6-6",
   close: "M6 6l12 12M18 6 6 18",
   plus: "M12 5v14M5 12h14",
+  /** A bar chart (the funnel editor's Insights). */
+  chart: "M4 20h16M7 16v-5m5 5V7m5 9v-8",
+  /** A percent sign (the funnel editor's A/B split). */
+  percent: "M6 18 18 6M7.5 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm9 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  /** A path forking two ways (the funnel editor's router). */
+  route: "M4 12h5l4-5.5h7M9 12l4 5.5h7M17.5 4l2.5 2.5L17.5 9M17.5 15l2.5 2.5-2.5 2.5",
   pencil: "M4.5 19.5v-3l11-11a2.1 2.1 0 0 1 3 3l-11 11ZM13.5 7.5l3 3",
   // Funnel screen library: search it, star a screen for the team.
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L20 20",

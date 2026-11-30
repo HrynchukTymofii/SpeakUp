@@ -1,6 +1,7 @@
 import {
   FunnelDraftDefinitionV2Schema,
   funnelQuestions,
+  isScreenNode,
   type AdminScreen,
   type FunnelScreenNodeDef,
 } from "@speakup/shared";
@@ -16,7 +17,7 @@ const keys = (node: FunnelScreenNodeDef) =>
 
 function node(id: string): FunnelScreenNodeDef {
   const found = testFunnel().nodes[id];
-  if (!found || found.template === "union") throw new Error(id);
+  if (!found || !isScreenNode(found)) throw new Error(id);
   return found;
 }
 

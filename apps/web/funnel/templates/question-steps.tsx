@@ -160,7 +160,12 @@ export function StatementStep({ step, content, ctx, onNext }: StepProps<"stateme
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-1 flex-col justify-center gap-4 py-8">
-        <ScreenArt mascot={content.mascot} image={content.image} mascotSize={112} />
+        <ScreenArt
+          mascot={content.mascot}
+          image={content.image}
+          video={content.video}
+          mascotSize={112}
+        />
         <h1 className="font-display text-[30px] leading-[1.1] font-semibold text-balance">
           {title}
         </h1>

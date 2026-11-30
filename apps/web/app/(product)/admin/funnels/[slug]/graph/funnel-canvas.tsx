@@ -5,6 +5,7 @@ import {
   BackgroundVariant,
   BaseEdge,
   Controls,
+  EdgeLabelRenderer,
   getBezierPath,
   Handle,
   MiniMap,
@@ -29,8 +30,13 @@ import {
   UNION_EXIT,
   UNION_INPUTS_MAX,
   UNION_INPUTS_MIN,
+  isRoutingNode,
+  isScreenNode,
+  isSplitNode,
   isUnionNode,
+  type FunnelNodeDef,
   type FunnelDefinitionV2,
+  type FunnelInsightsResponse,
   type FunnelScreenNodeDef,
 } from "@speakup/shared";
 import "@xyflow/react/dist/style.css";
@@ -52,6 +58,7 @@ import { AddUnionDialog } from "./add-union";
 import { LIBRARY_DRAG_TYPE } from "./library";
 import type { GraphEditorProps } from "./editor-props";
 import {
+  addNode,
   addUnionInput,
   applyPositions,
   canAddUnionInput,
@@ -77,9 +84,13 @@ import {
   type FunnelFlowEdge,
   type FunnelFlowNode,
   type GroupFlowNode,
+  type RouterFlowNode,
   type ScreenFlowNode,
+  type SplitFlowNode,
   type UnionFlowNode,
 } from "./model";
+import { branchResult, edgeStats, nodeStats, percent } from "./insights";
+import { blankRouter, blankSplit } from "./routing";
 import { ScreenThumb, THUMB_HEIGHT, THUMB_WIDTH } from "./screen-thumb";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
 import {
@@ -122,6 +133,7 @@ export function FunnelCanvas({
   slug = "preview",
   onOpen,
   onDropScreen,
+  insights = null,
 }: GraphEditorProps & {
   /** The funnel's slug, for the screens drawn on the board (their links and sample session). */
   slug?: string;
@@ -135,6 +147,8 @@ export function FunnelCanvas({
    * on the board (in its coordinates) it was let go.
    */
   onDropScreen?: (data: string, at: XYPosition) => void;
+  /** The Insights overlay's numbers, drawn on every node and wire; null: no overlay. */
+  insights?: FunnelInsightsResponse | null;
 }) {
   // Screens without positions (a converted v1 chain) are drawn where the layout puts them; the
   // first move saves the whole layout, so nothing jumps afterwards.
@@ -329,11 +343,25 @@ export function FunnelCanvas({
 
   const [addingUnion, setAddingUnion] = useState(false);
 
-  /** Screens open; a union or a group has nothing to edit. */
+  /** Screens, routers and splits open; a union or a group has nothing to edit. */
   const openScreen = (id: string | null | undefined) => {
     if (!onOpen || !id || !Object.hasOwn(definition.nodes, id)) return;
-    if (definition.nodes[id]?.template === "union") return;
+    const node = definition.nodes[id];
+    if (!node || !(isScreenNode(node) || isRoutingNode(node))) return;
     onOpen(id);
+  };
+
+  /**
+   * Adds a router or a split after the selected node (wired from its first open exit, as Add
+   * screen does), selects it and opens it to set its rules or branches.
+   */
+  const addLogicNode = (node: FunnelNodeDef) => {
+    const added = addNode(laidOut, node, selectedId === null ? {} : { after: selectedId });
+    onChange(added.def);
+    setPicked({ ids: [added.id], page: added.id });
+    onSelect(added.id);
+    setFocusNode(added.id);
+    onOpen?.(added.id);
   };
   // React Flow's own Enter (on the node) selects; this runs after it, still seeing the selection
   // from before the key, so only a screen that was already selected opens.
@@ -414,98 +442,191 @@ export function FunnelCanvas({
 
   return (
     <BoardContext value={board}>
-      <GroupActionsContext value={actions}>
-        <ReactFlow<FunnelFlowNode, FunnelFlowEdge>
-          aria-label="Funnel canvas"
-          className="funnel-canvas"
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={NODE_TYPES}
-          edgeTypes={EDGE_TYPES}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onDelete={onDelete}
-          onConnect={onConnect}
-          isValidConnection={isValidConnection}
-          onKeyDown={onKeyDown}
-          onInit={setFlowApi}
-          onDragOver={onDragOver}
-          onDrop={onDrop}
-          onNodeClick={(_, node) => {
-            if (node.id === selectedId) openScreen(node.id);
-          }}
-          onNodeDoubleClick={(_, node) => openScreen(node.id)}
-          // Shift + drag draws a selection box; Control or Command adds to the selection.
-          selectionKeyCode="Shift"
-          multiSelectionKeyCode={MULTI_SELECT_KEYS}
-          deleteKeyCode={DELETE_KEYS}
-          nodesFocusable
-          edgesFocusable
-          connectOnClick
-          autoPanOnNodeFocus
-          disableKeyboardA11y={false}
-          fitView
-          fitViewOptions={{ maxZoom: 1 }}
-          minZoom={0.2}
-          colorMode="light"
-        >
-          <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
-          <Controls showInteractive={false} />
-          <MiniMap pannable zoomable ariaLabel="Funnel overview" />
-          {/* Top right: the page floats the funnel's name and actions over the top left. */}
-          <Panel position="top-right" className="flex flex-wrap items-start justify-end gap-2">
-            {nodes.length > 0 && (
-              <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
-            )}
-            {screensPicked.length > 1 && (
-              <button
-                type="button"
-                className="btn btn-sm min-h-11 btn-primary shadow-soft-sm"
-                onClick={groupPicked}
-              >
-                Group {screensPicked.length} screens
-              </button>
-            )}
-            {nodes.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
-                onClick={() => setAddingUnion(true)}
-              >
-                Add union
-              </button>
-            )}
-          </Panel>
-          {nodes.length > 0 && (
-            <Panel position="bottom-center">
-              <WireLegend />
-            </Panel>
-          )}
-          {nodes.length === 0 && (
-            <Panel position="top-center">
-              <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
-                No screens yet.
-              </p>
-            </Panel>
-          )}
-        </ReactFlow>
-        {/* Mounted only while open, so it starts from the funnel as it is then. */}
-        {addingUnion && (
-          <AddUnionDialog
-            open
-            onClose={() => setAddingUnion(false)}
-            definition={laidOut}
-            onAdd={({ def, id }) => {
-              setAddingUnion(false);
-              onChange(def);
-              setPicked({ ids: [id], page: id });
-              onSelect(id);
-              setFocusNode(id);
+      <InsightsContext value={insights}>
+        <GroupActionsContext value={actions}>
+          <ReactFlow<FunnelFlowNode, FunnelFlowEdge>
+            aria-label="Funnel canvas"
+            className="funnel-canvas"
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onDelete={onDelete}
+            onConnect={onConnect}
+            isValidConnection={isValidConnection}
+            onKeyDown={onKeyDown}
+            onInit={setFlowApi}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            onNodeClick={(_, node) => {
+              if (node.id === selectedId) openScreen(node.id);
             }}
-          />
-        )}
-      </GroupActionsContext>
+            onNodeDoubleClick={(_, node) => openScreen(node.id)}
+            // Shift + drag draws a selection box; Control or Command adds to the selection.
+            selectionKeyCode="Shift"
+            multiSelectionKeyCode={MULTI_SELECT_KEYS}
+            deleteKeyCode={DELETE_KEYS}
+            nodesFocusable
+            edgesFocusable
+            connectOnClick
+            autoPanOnNodeFocus
+            disableKeyboardA11y={false}
+            fitView
+            fitViewOptions={{ maxZoom: 1 }}
+            minZoom={0.2}
+            colorMode="light"
+          >
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} />
+            <Controls showInteractive={false} />
+            <MiniMap pannable zoomable ariaLabel="Funnel overview" />
+            {/* Top right: the page floats the funnel's name and actions over the top left. */}
+            <Panel position="top-right" className="flex flex-wrap items-start justify-end gap-2">
+              {nodes.length > 0 && (
+                <ProblemPanel problems={problems.list} onPick={onSelect} positionOf={positionOf} />
+              )}
+              {screensPicked.length > 1 && (
+                <button
+                  type="button"
+                  className="btn btn-sm min-h-11 btn-primary shadow-soft-sm"
+                  onClick={groupPicked}
+                >
+                  Group {screensPicked.length} screens
+                </button>
+              )}
+              {nodes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
+                  onClick={() => setAddingUnion(true)}
+                >
+                  Add union
+                </button>
+              )}
+              {nodes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
+                  onClick={() => addLogicNode(blankRouter())}
+                >
+                  <Icon name="route" className="size-4" />
+                  Add router
+                </button>
+              )}
+              {nodes.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
+                  onClick={() => addLogicNode(blankSplit())}
+                >
+                  <Icon name="percent" className="size-4" />
+                  Add A/B split
+                </button>
+              )}
+            </Panel>
+            {nodes.length > 0 && (
+              <Panel position="bottom-center">
+                <WireLegend />
+              </Panel>
+            )}
+            {nodes.length === 0 && (
+              <Panel position="top-center">
+                <p className="rounded-full bg-card px-4 py-2 text-sm text-muted shadow-soft-sm">
+                  No screens yet.
+                </p>
+              </Panel>
+            )}
+          </ReactFlow>
+          {/* Mounted only while open, so it starts from the funnel as it is then. */}
+          {addingUnion && (
+            <AddUnionDialog
+              open
+              onClose={() => setAddingUnion(false)}
+              definition={laidOut}
+              onAdd={({ def, id }) => {
+                setAddingUnion(false);
+                onChange(def);
+                setPicked({ ids: [id], page: id });
+                onSelect(id);
+                setFocusNode(id);
+              }}
+            />
+          )}
+        </GroupActionsContext>
+      </InsightsContext>
     </BoardContext>
+  );
+}
+
+/** The Insights overlay's numbers (null while it's off). */
+const InsightsContext = createContext<FunnelInsightsResponse | null>(null);
+
+/** "120 visitors · 35% drop off" over a node, while Insights is on. */
+function NodeInsights({ id }: { id: string }) {
+  const insights = use(InsightsContext);
+  if (!insights) return null;
+  const { sessions, dropOff } = nodeStats(insights, id);
+  return (
+    <p className="pill w-fit bg-sky text-on-pastel">
+      {sessions} {sessions === 1 ? "visitor" : "visitors"}
+      {dropOff !== null && ` · ${dropOff} drop off`}
+    </p>
+  );
+}
+
+/**
+ * Under a split while Insights is on: each branch's visitors, sign-ups and purchases, and the
+ * share of its visitors who signed up and who bought.
+ */
+function SplitResults({
+  id,
+  branches,
+}: {
+  id: string;
+  branches: readonly { id: string; label: string }[];
+}) {
+  const insights = use(InsightsContext);
+  if (!insights) return null;
+  return (
+    <table className="w-full text-left text-xs">
+      <caption className="sr-only">Results per branch</caption>
+      <thead className="text-muted">
+        <tr>
+          <th scope="col" className="py-1 font-medium">
+            Branch
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            Visitors
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            Sign-ups
+          </th>
+          <th scope="col" className="py-1 text-right font-medium">
+            Bought
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {branches.map((branch) => {
+          const { visitors, signups, purchases } = branchResult(insights, id, branch.id);
+          return (
+            <tr key={branch.id} className="border-t border-line">
+              <th scope="row" className="max-w-20 truncate py-1 font-bold">
+                {branch.label}
+              </th>
+              <td className="py-1 text-right">{visitors}</td>
+              <td className="py-1 text-right">
+                {signups} <span className="text-muted">({percent(signups, visitors)})</span>
+              </td>
+              <td className="py-1 text-right">
+                {purchases} <span className="text-muted">({percent(purchases, visitors)})</span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -593,6 +714,9 @@ function withProblems(
   return {
     nodes: flow.nodes.map((node): FunnelFlowNode => {
       if (node.type === "screen") {
+        return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
+      }
+      if (node.type === "router" || node.type === "split") {
         return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
       }
       if (node.type === "union") {
@@ -734,12 +858,28 @@ function ProblemTip({ marks }: { marks: readonly FlowProblem[] }) {
   );
 }
 
-/** An edge as React Flow draws it by default, plus the tip for its problems. */
+/**
+ * An edge as React Flow draws it by default, plus the tip for its problems and, while Insights is
+ * on, how many visitors took it and their share of those who reached the node it leaves.
+ */
 function FunnelEdge(props: EdgeProps<FunnelFlowEdge>) {
   const [path, labelX, labelY] = getBezierPath(props);
   const marks = props.data?.problems ?? [];
+  const insights = use(InsightsContext);
+  const wire = props.data && !props.data.condition ? props.data : undefined;
+  const taken = insights && wire ? edgeStats(insights, wire.from, wire.exit) : undefined;
   return (
     <>
+      {taken && (
+        <EdgeLabelRenderer>
+          <span
+            className="pill nodrag nopan absolute bg-card text-ink shadow-soft-sm"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+          >
+            {taken.sessions} · {taken.share}
+          </span>
+        </EdgeLabelRenderer>
+      )}
       <BaseEdge
         id={props.id}
         path={path}
@@ -780,7 +920,9 @@ function withSelection(
         ? cardLabel(node)
         : node.type === "union"
           ? unionLabel(node)
-          : groupLabel(node),
+          : node.type === "router" || node.type === "split"
+            ? routerLabel(node)
+            : groupLabel(node),
   }));
 }
 
@@ -804,6 +946,14 @@ function unionLabel(node: UnionFlowNode): string {
   const { inputs, problems = [] } = node.data;
   const all = inputs.map((i) => `${i.label} (${i.screen ?? i.node})`).join(", ");
   const name = `Union: all of ${all}`;
+  return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
+}
+
+/** "Router: Pitching, Else, start" or "A/B split: Weekly · 50%, Monthly · 50%". */
+function routerLabel(node: RouterFlowNode | SplitFlowNode): string {
+  const { exits, isStart, problems = [] } = node.data;
+  const kind = node.type === "split" ? "A/B split" : "Router";
+  const name = `${kind}: ${exits.map((e) => e.label).join(", ")}${isStart ? ", start" : ""}`;
   return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
 }
 
@@ -1000,6 +1150,7 @@ const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<Sc
       <div className="flex min-h-6 flex-wrap items-center gap-1 text-xs">
         <span className="min-w-0 truncate font-bold text-muted">{info.name}</span>
         {isStart && <span className="pill bg-ink text-card">Start</span>}
+        <NodeInsights id={id} />
         {fields.map((field) => (
           <span key={field} className="pill bg-sage text-on-pastel">
             → {FIELD_NAMES[field]}
@@ -1191,6 +1342,88 @@ const UnionCard = memo(function UnionCard({ data, selected }: NodeProps<UnionFlo
   );
 });
 
+/**
+ * A router or a split: no screen, so a card listing its exits, each with its own handle. A
+ * router's are its rules in order, then Else (visitors leave through the first rule that holds);
+ * a split's are its branches with their share of visitors.
+ */
+function LogicCard({
+  id,
+  data,
+  selected,
+  icon,
+  title,
+  connectLabel,
+}: {
+  id: string;
+  data: RouterFlowNode["data"];
+  selected: boolean;
+  icon: "route" | "percent";
+  title: string;
+  connectLabel: string;
+}) {
+  const { exits, isStart, problems = [] } = data;
+  return (
+    <div
+      className={`relative flex w-56 flex-col gap-2 rounded-2xl border-2 bg-card p-3 text-ink shadow-soft-sm ${cardBorder(problems, selected)}`}
+    >
+      {problems.length > 0 && <ProblemTip marks={problems} />}
+      <Handle
+        type="target"
+        position={Position.Left}
+        role="button"
+        tabIndex={0}
+        aria-label={connectLabel}
+        onKeyDown={clickOnKey}
+      />
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-lav text-on-pastel">
+          <Icon name={icon} className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 text-xs font-extrabold tracking-wide uppercase">
+          {title}
+        </span>
+        {isStart && <span className="pill bg-ink text-card">Start</span>}
+      </div>
+      <ProblemBadge problems={problems} />
+      <NodeInsights id={id} />
+      {isSplitNode(data.node) && (
+        <SplitResults
+          id={id}
+          branches={data.node.content.branches.map((b) => ({ id: b.id, label: b.label }))}
+        />
+      )}
+      <Exits exits={exits} className="-mr-3" />
+    </div>
+  );
+}
+
+const RouterCard = memo(function RouterCard({ id, data, selected }: NodeProps<RouterFlowNode>) {
+  return (
+    <LogicCard
+      id={id}
+      data={data}
+      selected={selected}
+      icon="route"
+      title="Router · first match"
+      connectLabel="Connect to the router"
+    />
+  );
+});
+
+const SplitCard = memo(function SplitCard({ id, data, selected }: NodeProps<SplitFlowNode>) {
+  return (
+    <LogicCard
+      id={id}
+      data={data}
+      selected={selected}
+      icon="percent"
+      title="A/B split"
+      connectLabel="Connect to the A/B split"
+    />
+  );
+});
+
 /** A handle per exit, labelled; "Ends the funnel" when there are none. */
 function Exits({
   exits,
@@ -1283,5 +1516,11 @@ function GroupCard({ data, selected }: NodeProps<GroupFlowNode>) {
 }
 
 /** Module-level so React Flow sees the same object every render. */
-const NODE_TYPES = { screen: ScreenCard, branchGroup: GroupCard, union: UnionCard };
+const NODE_TYPES = {
+  screen: ScreenCard,
+  branchGroup: GroupCard,
+  union: UnionCard,
+  router: RouterCard,
+  split: SplitCard,
+};
 const EDGE_TYPES = { funnel: FunnelEdge };

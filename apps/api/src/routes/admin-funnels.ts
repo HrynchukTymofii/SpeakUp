@@ -11,10 +11,13 @@ import {
   ErrorCode,
   FunnelSlugSchema,
   FunnelWriteGuardSchema,
+  funnelAssetRefs,
   missingScreens,
   offeredPlanIds,
   PublishableFunnelDefinitionSchema,
   graphRuleIssues,
+  isScreenNode,
+  isSplitNode,
   RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
   StoredFunnelDefinitionSchema,
@@ -30,7 +33,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
 import { servableDefinition } from "../services/funnel-versions.js";
-import { plansByIds } from "../services/plans.js";
+import { isMissingColumn, isMissingTable, plansByIds } from "../services/plans.js";
 
 const STATS_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -86,7 +89,9 @@ export function readGraph(stored: unknown): FunnelDefinitionV2 | null {
   return published.success ? toV2(published.data) : null;
 }
 
-const screenCount = (graph: FunnelDefinitionV2) => Object.keys(graph.nodes).length;
+/** How many screens a graph has: nodes without UI (unions, routers, splits) aren't screens. */
+const screenCount = (graph: FunnelDefinitionV2) =>
+  Object.values(graph.nodes).filter(isScreenNode).length;
 
 type FunnelUpdate = Parameters<DbClient["funnel"]["updateMany"]>[0]["data"];
 type DbOrTx = Pick<DbClient, "funnel">;
@@ -347,6 +352,60 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
   }
 
   /**
+   * Every uploaded image and video the screens use must be there for visitors (issue #72): an
+   * asset that doesn't exist, is still uploading, or is of the wrong kind for its slot would leave
+   * a hole on the screen. Before the media table exists, no asset does.
+   */
+  async function assertAssetsReady(graph: FunnelDefinitionV2, what: string) {
+    const refs = funnelAssetRefs(graph);
+    if (refs.length === 0) return;
+    let rows: { id: string; kind: "image" | "video" }[];
+    try {
+      rows = await db.funnelAsset.findMany({
+        where: { id: { in: refs.map((ref) => ref.id) }, status: "ready" },
+        select: { id: true, kind: true },
+      });
+    } catch (err) {
+      if (!isMissingTable(err)) throw err;
+      rows = [];
+    }
+    const kinds = new Map(rows.map((row) => [row.id, row.kind]));
+    if (refs.some((ref) => !kinds.has(ref.id))) {
+      throw new AppError(
+        409,
+        ErrorCode.WRONG_STATE,
+        `${what} uses an uploaded image or video that isn't available. Pick it again.`,
+      );
+    }
+    if (refs.some((ref) => kinds.get(ref.id) !== ref.kind)) {
+      throw new AppError(
+        409,
+        ErrorCode.WRONG_STATE,
+        `${what} shows an uploaded file of the wrong kind (a video as an image, or the other way round).`,
+      );
+    }
+  }
+
+  /**
+   * A funnel with an A/B split needs `FunnelSession.splits` to store each visitor's draw: until
+   * the migration that adds it has run, a session of that funnel couldn't even be created. So the
+   * split can't go live yet (503, like other features before their migration).
+   */
+  async function assertSplitsStorable(graph: FunnelDefinitionV2) {
+    if (!Object.values(graph.nodes).some(isSplitNode)) return;
+    try {
+      await db.funnelSession.findFirst({ select: { splits: true } });
+    } catch (err) {
+      if (!isMissingColumn(err)) throw err;
+      throw new AppError(
+        503,
+        ErrorCode.NOT_CONFIGURED,
+        "A/B splits aren't set up on this server yet. Publish without the split for now.",
+      );
+    }
+  }
+
+  /**
    * A live funnel's sessions pin `Funnel.version`, so its FunnelVersion row must exist. Publish and
    * createDraft write it; this heals a funnel stored without one (e.g. copied before they did).
    */
@@ -525,6 +584,8 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(stored));
       }
       await assertPlansOnSale(toV2(draft.data), "Its paywall");
+      await assertAssetsReady(toV2(draft.data), "A screen");
+      await assertSplitsStorable(toV2(draft.data));
       // Publishes exactly the draft this admin saw (a v1 draft saved before graphs goes live as
       // the graph it plays as); two publishes at once bump the version once.
       const detail = await publishVersion(slug, request.body.expectedUpdatedAt, toV2(draft.data), {
@@ -550,7 +611,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         versions: rows.map((row) => ({
           version: row.version,
           createdAt: row.createdAt.toISOString(),
-          screens: Object.keys(servableDefinition(row.definition)?.nodes ?? {}).length,
+          screens: screenCount(servableDefinition(row.definition) ?? EMPTY_GRAPH),
           current: row.version === funnel.version,
         })),
       };
@@ -597,6 +658,8 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       }
 
       await assertPlansOnSale(graph, `Version ${version}'s paywall`);
+      await assertAssetsReady(graph, `Version ${version}`);
+      await assertSplitsStorable(graph);
 
       // Published as a graph, even when the old version was stored as a v1 list.
       const detail = await publishVersion(slug, expectedUpdatedAt, graph);

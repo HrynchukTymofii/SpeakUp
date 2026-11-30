@@ -24,6 +24,12 @@ export interface SpeakUpStackProps extends cdk.StackProps {
 
 /** Prefix under which every recording lives (apps/api/src/services/storage.ts). */
 const RECORDINGS_PREFIX = "recordings/";
+/**
+ * Images and videos admins upload for funnel screens (apps/api/src/routes/admin-assets.ts). They
+ * share the private recordings bucket: visitors get them through the API's redirect to a
+ * short-lived pre-signed URL (SPEC §14), so nothing in the bucket is ever public.
+ */
+const FUNNEL_ASSETS_PREFIX = "funnel-assets/";
 const API_PORT = 4000;
 
 /**
@@ -166,6 +172,14 @@ export class SpeakUpStack extends cdk.Stack {
           // Uploaded but never submitted → deleted after a day (the API removes the tag on submit).
           id: "expire-abandoned-uploads",
           prefix: RECORDINGS_PREFIX,
+          tagFilters: { "upload-status": "pending" },
+          expiration: cdk.Duration.days(1),
+        },
+        {
+          // Same for funnel media an admin started uploading but never completed. A completed
+          // asset loses the tag and is kept for good: published funnels point at it.
+          id: "expire-abandoned-asset-uploads",
+          prefix: FUNNEL_ASSETS_PREFIX,
           tagFilters: { "upload-status": "pending" },
           expiration: cdk.Duration.days(1),
         },
@@ -475,7 +489,7 @@ export class SpeakUpStack extends cdk.Stack {
     redisAccess.allowDefaultPortFrom(api.service, "Redis from API");
     redisAccess.allowDefaultPortFrom(worker, "Redis from worker");
 
-    // ── IAM task roles: least privilege on the recordings prefix only ──────────────────
+    // ── IAM task roles: least privilege on the recordings (and funnel media) prefixes ──
     // (The *execution* role, which pulls images and reads the secrets above, is separate
     // and gets its permissions from CDK automatically.)
     const recordingObjects = bucket.arnForObjects(`${RECORDINGS_PREFIX}*`);
@@ -500,6 +514,23 @@ export class SpeakUpStack extends cdk.Stack {
       }),
     );
     api.taskDefinition.addToTaskRolePolicy(listRecordings);
+    // API: signs funnel media uploads (Put + tagging), checks them (HeadObject = GetObject) and
+    // untags them on completion, and signs the download links visitors are redirected to. No
+    // delete: published funnel versions keep pointing at their assets.
+    api.taskDefinition.addToTaskRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:PutObject", "s3:GetObject", "s3:PutObjectTagging", "s3:DeleteObjectTagging"],
+        resources: [bucket.arnForObjects(`${FUNNEL_ASSETS_PREFIX}*`)],
+      }),
+    );
+    // A missing upload is then a 404 (not a 403), which completion reports as "not uploaded".
+    api.taskDefinition.addToTaskRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["s3:ListBucket"],
+        resources: [bucket.bucketArn],
+        conditions: { StringLike: { "s3:prefix": [`${FUNNEL_ASSETS_PREFIX}*`] } },
+      }),
+    );
     // Worker: download links for Deepgram (GetObject), funnel cleanup (DeleteObject).
     workerTask.addToTaskRolePolicy(
       new iam.PolicyStatement({

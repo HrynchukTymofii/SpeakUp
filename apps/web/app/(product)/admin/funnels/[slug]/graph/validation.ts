@@ -68,6 +68,7 @@ function fieldName(
   const names: Record<string, string> = {
     mascot: "Mascot",
     image: "Image",
+    video: "Video",
     button: "Button",
     options: "Options",
     personalizer: "Copy",

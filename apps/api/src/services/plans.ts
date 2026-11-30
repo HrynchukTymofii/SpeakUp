@@ -36,6 +36,9 @@ export type PlanRow = {
 /** Prisma's "table does not exist": the API is deployed but the catalog migration hasn't run. */
 export const isMissingTable = (err: unknown) =>
   typeof err === "object" && err !== null && "code" in err && err.code === "P2021";
+/** Prisma's "column does not exist": a migration that adds a column hasn't run yet. */
+export const isMissingColumn = (err: unknown) =>
+  typeof err === "object" && err !== null && "code" in err && err.code === "P2022";
 
 /** Catalog rows, or none before the migration has run (the env price is sold meanwhile). */
 async function rows(db: Db, where: object, orderBy?: object): Promise<PlanRow[]> {

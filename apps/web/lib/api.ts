@@ -1,4 +1,12 @@
 import {
+  AdminAssetResponseSchema,
+  AdminAssetsResponseSchema,
+  CreateAssetResponseSchema,
+  type AdminAssetResponse,
+  type AdminAssetsResponse,
+  type CreateAssetBody,
+  type CreateAssetResponse,
+  type FunnelAssetKind,
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   AdminScreensResponseSchema,
@@ -9,6 +17,7 @@ import {
   AdminFunnelVersionsResponseSchema,
   AdminFunnelsResponseSchema,
   ApiErrorSchema,
+  FunnelInsightsResponseSchema,
   AttemptDetailResponseSchema,
   AttemptResponseSchema,
   AttemptsListResponseSchema,
@@ -32,6 +41,8 @@ import {
   type UpdatePlanBody,
   type AdminFunnelResponse,
   type AdminFunnelVersionsResponse,
+  type FunnelInsightsDays,
+  type FunnelInsightsResponse,
   type EditableFunnelDefinition,
   type AdminFunnelsResponse,
   type DuplicateFunnelBody,
@@ -237,6 +248,12 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ expectedUpdatedAt }) },
       ),
+    // Insights: sessions per node and wire, and per split branch, over the last `days` days.
+    getFunnelInsights: (slug: string, days: FunnelInsightsDays): Promise<FunnelInsightsResponse> =>
+      request(
+        `/v1/admin/funnels/${encodeURIComponent(slug)}/insights?days=${days}`,
+        FunnelInsightsResponseSchema,
+      ),
     // Version history: every published version, newest first. Rollback publishes one again, as a
     // new version (refused with 409 when the funnel changed since `expectedUpdatedAt`).
     getFunnelVersions: (slug: string): Promise<AdminFunnelVersionsResponse> =>
@@ -254,6 +271,19 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ version, expectedUpdatedAt }) },
       ),
+
+    // Funnel media (admins only): upload = create (pending + pre-signed POST) → S3 → complete.
+    getAdminAssets: (kind?: FunnelAssetKind): Promise<AdminAssetsResponse> =>
+      request(`/v1/admin/assets${kind ? `?kind=${kind}` : ""}`, AdminAssetsResponseSchema),
+    createAsset: (body: CreateAssetBody): Promise<CreateAssetResponse> =>
+      request("/v1/admin/assets", CreateAssetResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    completeAsset: (id: string): Promise<AdminAssetResponse> =>
+      request(`/v1/admin/assets/${encodeURIComponent(id)}/complete`, AdminAssetResponseSchema, {
+        method: "POST",
+      }),
 
     // Plan catalog (admins only): what paywalls and /pricing sell.
     getAdminPlans: (): Promise<AdminPlansResponse> =>

@@ -1,14 +1,21 @@
 import {
   exitTaken,
+  isRouterNode,
+  isScreenNode,
+  isSplitNode,
   isUnionNode,
   matchesFunnelRule,
   pickVariant,
+  routerExit,
   skippedExit,
+  splitExit,
   toAppAnswers,
   UNION_EXIT,
   type FunnelEdge,
+  type FunnelHop,
   type FunnelRule,
   type FunnelSessionAnswers,
+  type SessionSplits,
 } from "@speakup/shared";
 import { PROGRESS_STEP_TYPES } from "./config";
 import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
@@ -17,7 +24,8 @@ import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
  * Pure navigation rules for the funnel (no React, no storage) — unit-tested in funnel.test.ts.
  * The funnel is a graph (definition v2): the next screen is the edge out of the exit the visitor
  * took, and the visitor's `path` (the screens they went through, in order) is what Back and the
- * deep-link guard work from. Union nodes are passed straight through, never shown.
+ * deep-link guard work from. Nodes without UI (unions, routers, splits) are passed straight
+ * through, never shown.
  */
 
 export interface EngineState {
@@ -29,12 +37,17 @@ export interface EngineState {
   claimed: boolean;
   /** Node ids the visitor went through, in order; the last one is where they are. */
   path: string[];
+  /**
+   * The branch the API drew for each split (`FunnelSession.splits`). Null: not known yet, so a walk
+   * that meets a split waits (`awaitsDraws`). Left out: none, every split takes its first branch.
+   */
+  splits?: SessionSplits | null;
 }
 
-/** One screen of the graph, with its id; undefined for an unknown id or a union (no screen). */
+/** One screen of the graph, with its id; undefined for an unknown id or a node without UI. */
 export function nodeOf(graph: FunnelGraph, id: string): FunnelNode | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  return node && !isUnionNode(node) ? { ...node, id } : undefined;
+  return node && isScreenNode(node) ? { ...node, id } : undefined;
 }
 
 /**
@@ -105,13 +118,23 @@ function edgeOut(graph: FunnelGraph, from: string, exit: string | undefined) {
   return graph.edges.find((edge) => edge.from === from && edge.exit === exit);
 }
 
-/** A screen the visitor reaches, and the last edge followed to it (none for the start). */
-type Arrival = { node: FunnelNode; via: FunnelEdge | undefined };
+/**
+ * A screen the visitor reaches, the last edge followed to it (none for the start), and every edge
+ * followed from where the walk began (through skipped screens and nodes without UI), in order.
+ */
+type Arrival = { node: FunnelNode; via: FunnelEdge | undefined; walked: FunnelEdge[] };
+
+/** A walk that met a split before the session's draws were known: it can't go on yet. */
+const AWAITING = "awaiting-draws";
+type Walk = Arrival | typeof AWAITING | undefined;
+const arrived = (walk: Walk): Arrival | undefined => (walk === AWAITING ? undefined : walk);
 
 /**
  * From node `id` (reached through `via`), the first screen that applies: `id` itself if its
  * `showIf` holds, else whatever the exit a skipped screen is passed through (`skippedExit`) leads
- * to, and so on; a union is passed straight through its one exit. Undefined at the end of the funnel.
+ * to, and so on; a union is passed straight through its one exit, a router through the exit its
+ * rules pick from the answers on the path so far (`ctx`), a split through the branch the session
+ * drew (`splits`; AWAITING when they aren't known yet). Undefined at the end of the funnel.
  * Bounded by the node count, so even an unvalidated definition with a loop can't hang the page.
  */
 function firstApplying(
@@ -119,41 +142,91 @@ function firstApplying(
   id: string | undefined,
   ctx: FunnelContext,
   via: FunnelEdge | undefined,
-): Arrival | undefined {
+  splits: SessionSplits | null = {},
+): Walk {
   const limit = Object.keys(graph.nodes).length;
   let at = id;
   let edge = via;
+  const walked = via ? [via] : [];
+  const follow = (next: FunnelEdge | undefined) => {
+    if (next) walked.push(next);
+    return next?.to;
+  };
   for (let hops = 0; at !== undefined && hops <= limit; hops++) {
     const node = Object.hasOwn(graph.nodes, at) ? graph.nodes[at] : undefined;
     if (!node) return undefined;
     if (isUnionNode(node)) {
       // Not a screen: on through its exit. The edge in still counts as the way the visitor came,
       // so the union's variation shows only when the union holds (pickVariant), like any union.
-      at = edgeOut(graph, at, UNION_EXIT)?.to;
+      at = follow(edgeOut(graph, at, UNION_EXIT));
       continue;
     }
-    if (matchesRule(node.showIf, ctx)) return { node: { ...node, id: at }, via: edge };
+    if (isSplitNode(node) && splits === null) return AWAITING;
+    if (isRouterNode(node) || isSplitNode(node)) {
+      // The wire out is the way the visitor came: it may point at a variation (an A/B test of copy).
+      const exit = isRouterNode(node)
+        ? routerExit(node, ctx.answers)
+        : splitExit(node, at, splits ?? {});
+      edge = edgeOut(graph, at, exit);
+      at = follow(edge);
+      continue;
+    }
+    if (matchesRule(node.showIf, ctx)) return { node: { ...node, id: at }, via: edge, walked };
     edge = edgeOut(graph, at, skippedExit(node));
-    at = edge?.to;
+    at = follow(edge);
   }
   return undefined;
 }
 
-function startArrival(graph: FunnelGraph, state: EngineState): Arrival | undefined {
-  return firstApplying(graph, graph.start, contextOf(graph, { ...state, path: [] }), undefined);
+function startArrival(graph: FunnelGraph, state: EngineState): Walk {
+  const ctx = contextOf(graph, { ...state, path: [] });
+  return firstApplying(graph, graph.start, ctx, undefined, state.splits);
 }
 
-function nextArrival(graph: FunnelGraph, id: string, state: EngineState): Arrival | undefined {
+function nextArrival(graph: FunnelGraph, id: string, state: EngineState): Walk {
   const node = nodeOf(graph, id);
   if (!node) return undefined;
   const edge = edgeOut(graph, id, exitTaken(node, state.answers));
   const path = state.path.length > 0 ? pathAt(state.path, id) : [];
-  return firstApplying(graph, edge?.to, contextOf(graph, { ...state, path }), edge);
+  return firstApplying(graph, edge?.to, contextOf(graph, { ...state, path }), edge, state.splits);
+}
+
+/**
+ * The wires walked to the next screen shown (FunnelHop, for the funnel insights): from screen
+ * `from` given the visitor's answers, or from the start (`from` undefined; its first hop has no
+ * `from`), through any skipped screens, unions, routers and splits on the way. Empty when the
+ * funnel ends there.
+ */
+export function walkFrom(
+  graph: FunnelGraph,
+  from: string | undefined,
+  state: EngineState,
+): FunnelHop[] {
+  const arrival = arrived(
+    from === undefined ? startArrival(graph, state) : nextArrival(graph, from, state),
+  );
+  if (!arrival) return [];
+  const wires = arrival.walked.map(({ from: f, exit, to }) => ({ from: f, exit, to }));
+  return from === undefined ? [{ from: null, exit: null, to: graph.start }, ...wires] : wires;
+}
+
+/**
+ * Whether the walk to the next screen (from screen `from`, or from the start) meets a split before
+ * the session's draws are known (`splits` null): the visitor waits there instead of being shown a
+ * branch the server may not have drawn.
+ */
+export function awaitsDraws(
+  graph: FunnelGraph,
+  from: string | undefined,
+  state: EngineState,
+): boolean {
+  const walk = from === undefined ? startArrival(graph, state) : nextArrival(graph, from, state);
+  return walk === AWAITING;
 }
 
 /** The first node a visitor sees (nothing is on their path before it). */
 export function startNode(graph: FunnelGraph, state: EngineState): FunnelNode | undefined {
-  return startArrival(graph, state)?.node;
+  return arrived(startArrival(graph, state))?.node;
 }
 
 /**
@@ -165,7 +238,7 @@ export function nextNode(
   id: string,
   state: EngineState,
 ): FunnelNode | undefined {
-  return nextArrival(graph, id, state)?.node;
+  return arrived(nextArrival(graph, id, state))?.node;
 }
 
 /**
@@ -184,10 +257,11 @@ export function arrivedVia(
   if (id === undefined) return undefined;
   const before = path.slice(0, -1);
   const from = before.at(-1);
-  const arrival =
+  const arrival = arrived(
     from === undefined
       ? startArrival(graph, state)
-      : nextArrival(graph, from, { ...state, path: before });
+      : nextArrival(graph, from, { ...state, path: before }),
+  );
   return arrival?.node.id === id ? arrival.via : undefined;
 }
 

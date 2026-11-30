@@ -258,37 +258,75 @@ session started on an older version. A draft or unknown slug, or an unknown vers
 `404 NOT_FOUND` with `Cache-Control: no-store`; a slug that isn't URL-safe answers `400`. A stored
 definition that fails the schema answers `500` (logged with its slug) instead of reaching visitors.
 
+When the screens use uploaded media, `funnel` also carries `assets`: `{ "<assetId>": { kind,
+width, height } }` (the size the editor measured, `null` when unknown), so screens reserve the
+space before the file loads. A funnel without uploads answers exactly as above, and the web app
+reads a response without `assets` as none.
+
+## Funnel media (public)
+
+| Method | Path             | Auth | Description                                                                                       |
+| ------ | ---------------- | ---- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/assets/:id` | —    | `302` to a pre-signed S3 GET of an uploaded image or video (valid 1 hour), `private, max-age=240` |
+
+What `<img>` and `<video>` on a funnel screen point at (issue #72). The redirect is cached for 4
+minutes, well inside the link's life; the response has `Cross-Origin-Resource-Policy:
+cross-origin` so the web app's pages can embed it. An unknown asset, or one still uploading,
+answers `404` with `no-store`; an id that isn't one, `400`.
+
 ## Funnel admin
 
 Admins only: a Clerk session whose user id is in `ADMIN_CLERK_USER_IDS`. Anyone else signed in
 gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Responses are
 `Cache-Control: no-store`.
 
-| Method | Path                                   | Auth  | Description                                                                                                                                                                                                                              |
-| ------ | -------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/admin/funnels`                    | admin | Every funnel, drafts included: `{ "funnels": [{ slug, name, status, version, updatedAt, hasDraft, sessions30d }] }`                                                                                                                      |
-| POST   | `/v1/admin/funnels`                    | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (an empty graph), version 1                                                                                                                                   |
-| PATCH  | `/v1/admin/funnels/:slug/status`       | admin | Body `{ "status": "live" \| "draft" }` → `{ "funnel": … }`                                                                                                                                                                               |
-| POST   | `/v1/admin/funnels/:slug/duplicate`    | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the published screens (none if never published)                                                                                                                           |
-| GET    | `/v1/admin/funnels/:slug`              | admin | The editor's view: `{ "funnel": …, "definition": …, "draft": … \| null, "draftInvalid" }`                                                                                                                                                |
-| PUT    | `/v1/admin/funnels/:slug/draft`        | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them                                                                                                                  |
-| DELETE | `/v1/admin/funnels/:slug/draft`        | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                                                                                                                                                |
-| POST   | `/v1/admin/funnels/:slug/publish`      | admin | Body `{ "expectedUpdatedAt" }`. The draft becomes `definition`, `version` + 1, the draft is cleared → the editor's view                                                                                                                  |
-| GET    | `/v1/admin/funnels/:slug/versions`     | admin | Version history, newest first: `{ "versions": [{ version, createdAt, screens, current }] }`                                                                                                                                              |
-| POST   | `/v1/admin/funnels/:slug/rollback`     | admin | Body `{ version, expectedUpdatedAt }`. Publishes that version's definition again as a new version → the editor's view                                                                                                                    |
-| PUT    | `/v1/admin/funnels/:slug/presence`     | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                                                                                                                                    |
-| DELETE | `/v1/admin/funnels/:slug/presence`     | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                                                                                                                                            |
-| GET    | `/v1/admin/funnel-presence`            | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor                                                                                                                      |
-| GET    | `/v1/admin/screens`                    | admin | Screen library: every screen of every funnel's current graph (draft, else published; no unions), starred first: `{ "screens": [{ funnel: { slug, name }, nodeId, node, starred }] }`. Nothing starred before the stars migration has run |
-| PUT    | `/v1/admin/screens/:slug/:nodeId/star` | admin | Stars a screen for the team → `204` (again `204` if starred). `404` for an unknown funnel or screen, `400` for a malformed id, `503 NOT_CONFIGURED` before the stars migration                                                           |
-| DELETE | `/v1/admin/screens/:slug/:nodeId/star` | admin | Unstars it → `204` (also for a screen that's gone). `404` for an unknown funnel                                                                                                                                                          |
-| GET    | `/v1/admin/plans`                      | admin | The plan catalog, archived last: `{ "plans": [{ id, name, label, priceId, discountId, billing, trial, showOnPricing, pricingOrder, archived }] }`                                                                                        |
-| POST   | `/v1/admin/plans`                      | admin | Body `{ name, label, priceId, discountId, showOnPricing, pricingOrder }` → `201 { "plan": … }`. `400` when Paddle has no active recurring price (or usable discount) with that id; `409` if a plan already sells the price               |
-| PATCH  | `/v1/admin/plans/:id`                  | admin | Any of `{ name, label, discountId, showOnPricing, pricingOrder }` (never the price) → `{ "plan": … }`; `404` unknown plan                                                                                                                |
-| POST   | `/v1/admin/plans/:id/archive`          | admin | Body `{ "archived" }` → `{ "plan": … }`. `409` while a funnel's draft or published paywall offers the plan                                                                                                                               |
+| Method | Path                                   | Auth  | Description                                                                                                                                                                                                                                                               |
+| ------ | -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/admin/funnels`                    | admin | Every funnel, drafts included: `{ "funnels": [{ slug, name, status, version, updatedAt, hasDraft, sessions30d }] }`                                                                                                                                                       |
+| POST   | `/v1/admin/funnels`                    | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a new draft with no screens (an empty graph), version 1                                                                                                                                                                    |
+| PATCH  | `/v1/admin/funnels/:slug/status`       | admin | Body `{ "status": "live" \| "draft" }` → `{ "funnel": … }`                                                                                                                                                                                                                |
+| POST   | `/v1/admin/funnels/:slug/duplicate`    | admin | Body `{ slug, name }` → `201 { "funnel": … }`: a draft copy of the published screens (none if never published)                                                                                                                                                            |
+| GET    | `/v1/admin/funnels/:slug`              | admin | The editor's view: `{ "funnel": …, "definition": …, "draft": … \| null, "draftInvalid" }`                                                                                                                                                                                 |
+| PUT    | `/v1/admin/funnels/:slug/draft`        | admin | Body `{ "definition": …, "expectedUpdatedAt" }` → the editor's view. Saves unpublished changes; visitors don't see them                                                                                                                                                   |
+| DELETE | `/v1/admin/funnels/:slug/draft`        | admin | `?expectedUpdatedAt=…`. Drops the unpublished changes → the editor's view                                                                                                                                                                                                 |
+| POST   | `/v1/admin/funnels/:slug/publish`      | admin | Body `{ "expectedUpdatedAt" }`. The draft becomes `definition`, `version` + 1, the draft is cleared → the editor's view                                                                                                                                                   |
+| GET    | `/v1/admin/funnels/:slug/versions`     | admin | Version history, newest first: `{ "versions": [{ version, createdAt, screens, current }] }`                                                                                                                                                                               |
+| POST   | `/v1/admin/funnels/:slug/rollback`     | admin | Body `{ version, expectedUpdatedAt }`. Publishes that version's definition again as a new version → the editor's view                                                                                                                                                     |
+| PUT    | `/v1/admin/funnels/:slug/presence`     | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                                                                                                                                                                     |
+| DELETE | `/v1/admin/funnels/:slug/presence`     | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                                                                                                                                                                             |
+| GET    | `/v1/admin/funnels/:slug/insights`     | admin | `?days=7\|30\|90` (30 by default). The editor's Insights overlay, counted from the wires sessions walked (see below)                                                                                                                                                      |
+| GET    | `/v1/admin/funnel-presence`            | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor                                                                                                                                                       |
+| GET    | `/v1/admin/screens`                    | admin | Screen library: every screen of every funnel's current graph (draft, else published; screens only, no unions, routers or splits), starred first: `{ "screens": [{ funnel: { slug, name }, nodeId, node, starred }] }`. Nothing starred before the stars migration has run |
+| PUT    | `/v1/admin/screens/:slug/:nodeId/star` | admin | Stars a screen for the team → `204` (again `204` if starred). `404` for an unknown funnel or screen, `400` for a malformed id, `503 NOT_CONFIGURED` before the stars migration                                                                                            |
+| DELETE | `/v1/admin/screens/:slug/:nodeId/star` | admin | Unstars it → `204` (also for a screen that's gone). `404` for an unknown funnel                                                                                                                                                                                           |
+| GET    | `/v1/admin/plans`                      | admin | The plan catalog, archived last: `{ "plans": [{ id, name, label, priceId, discountId, billing, trial, showOnPricing, pricingOrder, archived }] }`                                                                                                                         |
+| POST   | `/v1/admin/plans`                      | admin | Body `{ name, label, priceId, discountId, showOnPricing, pricingOrder }` → `201 { "plan": … }`. `400` when Paddle has no active recurring price (or usable discount) with that id; `409` if a plan already sells the price                                                |
+| PATCH  | `/v1/admin/plans/:id`                  | admin | Any of `{ name, label, discountId, showOnPricing, pricingOrder }` (never the price) → `{ "plan": … }`; `404` unknown plan                                                                                                                                                 |
+| POST   | `/v1/admin/plans/:id/archive`          | admin | Body `{ "archived" }` → `{ "plan": … }`. `409` while a funnel's draft or published paywall offers the plan                                                                                                                                                                |
+| GET    | `/v1/admin/assets`                     | admin | Uploaded media that's ready, newest first (at most 200), `?kind=image\|video` for one kind: `{ "assets": [{ id, kind, contentType, name, sizeBytes, width, height, status, createdAt }] }`                                                                                |
+| POST   | `/v1/admin/assets`                     | admin | Body `{ name, contentType, sizeBytes, width?, height? }` → `201 { "asset": … (pending), "upload": { url, fields, maxBytes, expiresAt } }`: a pre-signed POST for exactly `sizeBytes`. 30 per admin per minute                                                             |
+| POST   | `/v1/admin/assets/:id/complete`        | admin | After the browser's upload → `{ "asset": … (ready) }`. `409 UPLOAD_MISSING` while the file isn't in S3 at the declared size; called again once ready, the same answer                                                                                                     |
+
+Media types: `image/png`, `image/jpeg`, `image/webp` up to 5 MB; `video/mp4`, `video/webm` up to
+50 MB (`400` otherwise). The key is random under `funnel-assets/`, never the file name; a file
+never completed is deleted by the bucket after a day. Before the `FunnelAsset` migration has run
+the media routes answer `503 NOT_CONFIGURED`.
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
+
+The insights (`FunnelInsightsResponseSchema`) are
+`{ days, since, sessions, nodes: { [nodeId]: { sessions } }, edges: [{ from, exit, to, sessions }], splits: { [splitNodeId]: { [branchId]: { visitors, signups, purchases } } } }`,
+every count distinct sessions that walked a wire in the range (`FunnelHop`): `sessions` walked any,
+`nodes` reached that node, `edges` took that wire (the start wire has `from` and `exit` null).
+`splits` lists every split of the funnel's published graph and draft: per branch the sessions that
+went down it, how many signed up (the session was claimed) and how many bought (that account has a
+Pro subscription, whatever its status). There's no revenue: the API stores no amounts (Paddle
+has them). A purchase is counted only for a **Pro** subscription (the only paid plan), and an
+account counts once however many subscriptions it has. Hops outlive their session: the 7-day
+cleanup of unclaimed sessions sets their `sessionId` to NULL and keeps `visitId`, so every range
+counts every visitor, and a visitor whose session is gone counts as not signed up. `503 NOT_CONFIGURED` until
+the migration that adds `FunnelHop` has run; `404` for an unknown funnel.
 `409 WRONG_STATE` when:
 
 - taking `main` offline (it's the default funnel);
@@ -319,7 +357,10 @@ anything, and answers `409 WRONG_STATE` (nothing changes) when there is no draft
 screens ("Add at least one screen before publishing."), when it has no sign-up screen ("Add a
 sign-up screen before publishing."; without one nobody gets an account), when some path from the
 start never reaches one ("Some paths don't reach a sign-up screen. Add one to every path before
-publishing."), or when it no longer passes the rules ("The saved changes are invalid"). A path
+publishing."), when a screen uses uploaded media that doesn't exist or isn't ready ("A screen
+uses an uploaded image or video that isn't available. Pick it again.") or of the wrong kind for
+its slot (a video as an image), or when it no longer passes the rules ("The saved changes are
+invalid"). A path
 without a paywall publishes: it ends at `/install`, then the app on the free plan. Each publish inserts an immutable
 `FunnelVersion` row in the same transaction. So do create and duplicate when the new funnel has
 screens (version 1), and taking a funnel live writes the row for its version if it is missing.
@@ -328,7 +369,8 @@ Rollback never rewrites history: version N's definition is published again as ve
 `current + 1` (a new row), and the draft, if any, is kept. It answers `404` for an unknown
 version and `409 WRONG_STATE` when that version no longer passes today's rules ("Version N is no
 longer valid."), has no sign-up screen ("Version N has no sign-up screen.") or has a path
-without one ("Version N has paths that don't reach a sign-up screen."). A version stored as a v1
+without one ("Version N has paths that don't reach a sign-up screen."), and when its uploaded
+media isn't available (same check as publishing). A version stored as a v1
 list is published again as its graph. It carries
 `expectedUpdatedAt` like every editor write. There is no UI for history or rollback yet.
 
@@ -360,15 +402,15 @@ the leave, like every other funnel route. Until the presence migration has run, 
 
 ## Funnel (anonymous)
 
-| Method | Path                             | Auth  | Description                                                                                                        |
-| ------ | -------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
-| POST   | `/v1/funnel/sessions`            | —     | Start a session; optional body (see below) → `201 { "token": "…" }` (returned once; only its hash is stored)       |
-| PATCH  | `/v1/funnel/sessions/current`    | guest | Save answers (merged) and the current step → `204`; answers checked against the session's funnel version           |
-| GET    | `/v1/funnel/exercise`            | guest | The speaking check for the session's goal app field (`check-<goal>`, else `check-general`; max 45 s)               |
-| POST   | `/v1/funnel/attempts`            | guest | Create the baseline attempt; body `{ mimeType, turnstileToken }`                                                   |
-| POST   | `/v1/funnel/attempts/:id/submit` | guest | Same as the signed-in submit                                                                                       |
-| GET    | `/v1/funnel/attempts/:id`        | guest | Progress only: `{ "attempt": { id, status, stage } }` — never the result                                           |
-| POST   | `/v1/funnel/claim`               | user  | Body `{ "guestToken": "…" }`; attaches the session and its attempt to the account → `{ "attemptId": "…" \| null }` |
+| Method | Path                             | Auth  | Description                                                                                                                            |
+| ------ | -------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/funnel/sessions`            | —     | Start a session; optional body (see below) → `201 { "token": "…", "splits": { … } }` (token returned once; only its hash is stored)    |
+| PATCH  | `/v1/funnel/sessions/current`    | guest | Save answers (merged), the current step and the wires walked → `200 { "splits": { … } }`; checked against the session's funnel version |
+| GET    | `/v1/funnel/exercise`            | guest | The speaking check for the session's goal app field (`check-<goal>`, else `check-general`; max 45 s)                                   |
+| POST   | `/v1/funnel/attempts`            | guest | Create the baseline attempt; body `{ mimeType, turnstileToken }`                                                                       |
+| POST   | `/v1/funnel/attempts/:id/submit` | guest | Same as the signed-in submit                                                                                                           |
+| GET    | `/v1/funnel/attempts/:id`        | guest | Progress only: `{ "attempt": { id, status, stage } }` — never the result                                                               |
+| POST   | `/v1/funnel/claim`               | user  | Body `{ "guestToken": "…" }`; attaches the session and its attempt to the account → `{ "attemptId": "…" \| null }`                     |
 
 `POST /v1/funnel/sessions` takes an optional body (`CreateFunnelSessionBodySchema`):
 `{ "funnel": { slug, version }, "attribution": { utmSource, utmMedium, utmCampaign, utmContent, utmTerm, referrerHost } }`,
@@ -383,7 +425,13 @@ best-effort: control characters are stripped from UTM values, and a field that i
 retry. Unknown keys (in the body or in `attribution`) and a bad `funnel` are still `400`. UTM values
 are stored but never logged.
 
-`PATCH /v1/funnel/sessions/current` takes `{ answers: { [questionKey]: value }, currentStep? }`.
+`splits` is the branch drawn for each A/B split node of the version the session plays
+(`{ [splitNodeId]: branchId }`, `{}` for a version without splits). The API draws them when it
+creates the session (weighted by the branches' shares, with `crypto.randomInt`) and stores them in
+`FunnelSession.splits`, so a visitor keeps their branch and can't pick one. The web app follows
+them; without them (an API older than splits, which sends none) every split takes its first branch.
+
+`PATCH /v1/funnel/sessions/current` takes `{ answers: { [questionKey]: value }, currentStep?, hops? }`.
 Keys are the funnel's own question keys (`question.key` in the definition), so the body only checks
 their shape (`FunnelSessionAnswersSchema`). The API then checks each answer against the
 **session's version**: the key must be one of its questions and the value one of that question's
@@ -395,6 +443,17 @@ test runs) is checked against the bundled default funnel, i.e. the 10 app fields
 values. On claim, only answers whose question saves to an app field (`savesTo`) are copied into
 `User.onboarding`, mapped to the app's values (`toAppAnswers`); everything else stays on the
 session as funnel data. The speaking check uses the same mapping for the goal.
+
+`hops` (optional, at most 20; older web builds send none) are the wires of the funnel graph the
+visitor walked since the last save: `[{ from, exit, to }]`, the start as `from` and `exit` null,
+including wires through routers, splits and unions. The API keeps those that are wires of the
+session's version (others are dropped and counted in the log) and stores each once per session
+(`FunnelHop`); a failed insert is logged and the request still succeeds. A session not linked to a
+funnel stores none. They feed the funnel insights below.
+
+The PATCH answers `200 { "splits": { … } }`: the session's draws, with any split of its version
+that had none (a draw that couldn't be stored at the start) drawn now and stored. It used to
+answer `204` with no body; the web app reads both.
 
 `POST /v1/funnel/attempts` checks: session not yet claimed (`409`), Turnstile (`403 BOT_CHECK_FAILED`),
 one baseline per session (`409 WRONG_STATE`; a re-take before submit replaces the unsubmitted one),
