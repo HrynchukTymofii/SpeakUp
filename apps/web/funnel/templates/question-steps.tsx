@@ -1,5 +1,6 @@
 "use client";
 
+import type { FunnelTemplateOption } from "@speakup/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot";
 import { publicEnv } from "@/lib/env";
@@ -8,7 +9,7 @@ import { LessonVideo } from "../lesson-video";
 import { OPTIONS_PROVIDERS, PERSONALIZERS, renderText } from "../personalize";
 import { useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
-import { Card, ContinueButton, OptionButton, StepHeading, Tick } from "../ui";
+import { Card, ContinueButton, FunnelSheet, OptionButton, StepHeading, Tick } from "../ui";
 import { ScreenArt } from "./art";
 import type { StepProps } from "./props";
 import { Icon } from "@/components/icons";
@@ -22,13 +23,23 @@ function vibrate() {
   }
 }
 
-/** One answer; tapping it saves and moves on immediately (no Continue needed). */
+type Reaction = NonNullable<FunnelTemplateOption["reaction"]>;
+
+/**
+ * One answer; tapping it saves and moves on immediately (no Continue needed). An option with a
+ * reaction first opens its drawer, and Continue there moves on.
+ */
 export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"single_choice">) {
   const { question } = content;
   const options = Array.isArray(content.options)
     ? content.options
     : OPTIONS_PROVIDERS[content.options.provider](ctx);
   const current = ctx.questionAnswers[question.key];
+  // The pick whose drawer is open. Options from a provider never carry a reaction.
+  const [reacting, setReacting] = useState<{ value: string; reaction: Reaction } | null>(null);
+  const reactionHeading =
+    reacting?.reaction.heading && renderText(reacting.reaction.heading, ctx.answers);
+  const reactionBody = reacting && renderText(reacting.reaction.body, ctx.answers);
   return (
     <div className="flex flex-col gap-6">
       <ScreenArt mascot={content.mascot} image={content.image} />
@@ -42,15 +53,34 @@ export function SingleChoiceStep({ step, content, ctx, onNext }: StepProps<"sing
             key={option.value}
             index={i}
             label={option.label}
-            selected={current === option.value}
+            selected={current === option.value || reacting?.value === option.value}
             onClick={() => {
               vibrate();
               track("funnel_answer", { step: step.id, value: option.value });
-              onNext({ [question.key]: option.value });
+              const reaction = (option as Partial<FunnelTemplateOption>).reaction;
+              if (reaction) setReacting({ value: option.value, reaction });
+              else onNext({ [question.key]: option.value });
             }}
           />
         ))}
       </div>
+      {reacting && reactionBody && (
+        <FunnelSheet label={reactionHeading || reactionBody}>
+          {reactionHeading && (
+            <p className="mb-2 font-display text-xl leading-snug font-semibold">
+              {reactionHeading}
+            </p>
+          )}
+          <p className="mb-6 text-base leading-relaxed text-muted">{reactionBody}</p>
+          <button
+            type="button"
+            className="btn btn-primary min-h-14 w-full text-[17px]"
+            onClick={() => onNext({ [question.key]: reacting.value })}
+          >
+            Continue
+          </button>
+        </FunnelSheet>
+      )}
     </div>
   );
 }

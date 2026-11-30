@@ -99,6 +99,13 @@ export const FunnelTemplateOptionSchema = z.strictObject({
   id: z.string().min(1).max(64),
   value: FunnelOptionSchema.shape.value,
   label: PlainTextSchema,
+  /**
+   * A drawer (bottom sheet) that reacts to this pick before the funnel moves on, e.g. "You're not
+   * alone. 7 in 10 people say this." Single choice only; keep it to the few emotional questions.
+   */
+  reaction: z
+    .strictObject({ heading: TemplateTextSchema.optional(), body: TemplateTextSchema })
+    .optional(),
 });
 export type FunnelTemplateOption = z.infer<typeof FunnelTemplateOptionSchema>;
 
