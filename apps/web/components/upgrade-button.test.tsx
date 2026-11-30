@@ -23,7 +23,10 @@ const paddle = vi.hoisted(() => ({
 }));
 const track = vi.hoisted(() => vi.fn());
 
-vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ isSignedIn: true }) }));
+const clerk = vi.hoisted(() => ({ isSignedIn: true }));
+vi.mock("@clerk/nextjs", () => ({ useAuth: () => ({ isSignedIn: clerk.isSignedIn }) }));
+const goTo = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigate", () => ({ goTo }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/start/paywall" }));
 vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 vi.mock("@/lib/paddle", () => ({
@@ -50,6 +53,8 @@ function renderButton(ui: ReactNode = <UpgradeButton placement="funnel" planId="
 }
 
 beforeEach(() => {
+  clerk.isSignedIn = true;
+  goTo.mockReset();
   api.getMe.mockReset();
   api.startCheckout.mockReset();
   paddle.open.mockReset();
@@ -169,5 +174,34 @@ describe("UpgradeButton", () => {
       screen.queryByRole("heading", { name: "Get SpeakUp on your home screen" }),
     ).not.toBeInTheDocument();
     expect(track).not.toHaveBeenCalledWith("install_prompt_shown", expect.anything());
+  });
+});
+
+describe("UpgradeButton with Stripe", () => {
+  it("sends the buyer to Stripe's checkout page", async () => {
+    api.getMe.mockResolvedValue(me("free"));
+    api.startCheckout.mockResolvedValue({
+      provider: "stripe",
+      url: "https://checkout.stripe.com/c/pay/cs_1",
+    });
+    renderButton();
+    await userEvent.click(await screen.findByRole("button", { name: "Upgrade to Pro" }));
+    expect(goTo).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_1");
+    expect(paddle.open).not.toHaveBeenCalled();
+  });
+
+  it("a funnel guest buys without an account through the guest checkout", async () => {
+    clerk.isSignedIn = false;
+    const guestCheckout = vi.fn().mockResolvedValue({
+      provider: "stripe",
+      url: "https://checkout.stripe.com/c/pay/cs_2",
+    });
+    renderButton(
+      <UpgradeButton placement="funnel" planId="four-weeks" guestCheckout={guestCheckout} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Get my plan" }));
+    expect(guestCheckout).toHaveBeenCalledWith("four-weeks");
+    expect(goTo).toHaveBeenCalledWith("https://checkout.stripe.com/c/pay/cs_2");
+    expect(screen.queryByRole("link", { name: /Create an account/ })).toBeNull();
   });
 });
