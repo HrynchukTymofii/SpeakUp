@@ -5,6 +5,25 @@ How SpeakUp measures the landing page → funnel → paywall → app journey. Co
 Amplitude) and [`apps/web/app/analytics-provider.tsx`](../apps/web/app/analytics-provider.tsx)
 (starts it and keeps the user in step with Clerk).
 
+## Consent (EU, EEA, UK, Switzerland)
+
+Where the law asks for it, Amplitude starts only after the visitor accepts the cookie bar
+(`components/cookie-banner.tsx`, `lib/consent.ts`). The proxy writes `consent_region` (`ask` or
+`none`) from Vercel's `x-vercel-ip-country` header, and an unknown country is asked. The choice is
+kept in `cookie_consent` for a year. Elsewhere Amplitude starts as before. Events from visitors
+who decline are never sent, so funnel numbers from those countries cover only people who
+accepted.
+
+**Spec §6.2 names:** the Unmuted spec's events map onto the existing names so current charts
+keep working:
+
+- `screen_viewed` → `funnel_step_viewed`
+- `answer_selected` → `funnel_answer`
+- `email_submitted` → `funnel_email_submitted`
+- `voice_check_skipped` → `funnel_voice_check_skipped`
+
+`purchase_completed` from the payment webhook (server side) is not built yet (SPEC §12).
+
 ## Setup
 
 1. Create an Amplitude project (the free Starter plan is enough to start). Use **two projects**,
@@ -46,13 +65,17 @@ Autocaptured clicks and form fields could send text people type.
 
 | Event                        | Where                                                    | Properties                                                                                                            |
 | ---------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `funnel_step_viewed`         | every funnel step                                        | `step` (id from `funnel/config.ts`), `index`, `variant_id` (the variation shown, if any)                              |
+| `funnel_started`             | the first screen of a visit                              | `step`                                                                                                                |
+| `funnel_step_viewed`         | every funnel step                                        | `step` (id from `funnel/config.ts`), `index`, `variant_id` (the variation shown, if any), `section`, `screen_name`    |
 | `funnel_answer`              | every answered question (incl. loader)                   | `step`, `value`                                                                                                       |
 | `mic_permission_result`      | `mic` step                                               | `result`: `granted` · `denied` · `unsupported`                                                                        |
 | `funnel_recording_submitted` | `exercise` step                                          | `durationMs`                                                                                                          |
 | `funnel_signup_completed`    | `auth` step, after the anonymous check is claimed        | `step`                                                                                                                |
 | `funnel_results_viewed`      | `results` step                                           | `score`                                                                                                               |
 | `funnel_email_submitted`     | `email_gate` step, once the email is saved               | `step`, `domain` (never the address), `opt_in`                                                                        |
+| `funnel_voice_check_skipped` | skippable `mic_permission` step, "Skip"                  | `step`                                                                                                                |
+| `plan_selected`              | a plan picked on a paywall or /pricing                   | `plan_id`, `placement`                                                                                                |
+| `timer_expired`              | the paywall's countdown runs out while it's shown        | —                                                                                                                     |
 | `paywall_viewed`             | `paywall` step                                           | `placement`: `funnel`                                                                                                 |
 | `funnel_free_plan_chosen`    | paywall, "Continue with the free plan"                   | —                                                                                                                     |
 | `checkout_started`           | any "Upgrade to Pro" button                              | `placement`: `funnel` · `pricing` · `lesson`                                                                          |

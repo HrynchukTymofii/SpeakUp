@@ -346,6 +346,12 @@ on product pages only. It stays online-only: the worker caches nothing but an of
 
 ## 12. Not built yet
 
+- **Unmuted v1 integrations (#92, later):**
+  - Meta Pixel + Conversions API: one `event_id` for both, `Purchase` from the payment webhook, hashed email and `fbp`/`fbc`.
+  - BigQuery as the raw store of every event, answer and payment (dataset `unmuted_funnel`).
+  - Amplitude `purchase_completed` sent server-side from the webhook.
+- **Unmuted v1 later tests:** an exit-intent downsell, a spin-the-wheel discount, a separate newsletter screen, and a "detect your speaking type" upload.
+- **Paddle removal:** the contract step after Stripe. Drop the Paddle provider, its env values and `NEXT_PUBLIC_PADDLE_*`, and rename `BillingPlan.paddlePriceId` / `paddleDiscountId`.
 - **Mobile app** (Expo) using the same API, with push notifications for results.
 - **Contests**, and comparing a "legend" recording side by side with the original speech.
 - **AI-generated topic banks** for the practice modes (static lists today).
