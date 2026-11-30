@@ -15,6 +15,20 @@ const PaddleId = (prefix: "pri" | "dsc") =>
     .trim()
     .regex(new RegExp(`^${prefix}_[a-z0-9]{10,64}$`), `A Paddle id starting with ${prefix}_`);
 
+/** A plan's price: a Stripe price id (`price_…`), or a Paddle one while Paddle is still on. */
+const PriceIdSchema = z
+  .string()
+  .trim()
+  .regex(/^(price_[A-Za-z0-9]{8,64}|pri_[a-z0-9]{10,64})$/, "A Stripe price id (price_…)");
+/**
+ * A plan's paid intro: a Stripe coupon id (any id the dashboard allows, e.g. `INTRO33`), or a
+ * Paddle discount id (`dsc_…`) while Paddle is still on.
+ */
+const DiscountIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{1,64}$/, "A Stripe coupon id");
+
 /**
  * One plan of the catalog (`/v1/admin/plans`, admins only). `billing` and `trial` are what Paddle
  * said about the price when the plan was saved (shown in the admin list and the paywall picker);
@@ -46,7 +60,7 @@ export type AdminPlanResponse = z.infer<typeof AdminPlanResponseSchema>;
 const editable = {
   name: z.string().trim().min(1).max(60),
   label: z.string().trim().max(30).nullable(),
-  discountId: PaddleId("dsc").nullable(),
+  discountId: DiscountIdSchema.nullable(),
   showOnPricing: z.boolean(),
   pricingOrder: z.number().int().min(0).max(1000),
 };
@@ -55,7 +69,7 @@ const editable = {
  * POST /v1/admin/plans. The API checks the price with Paddle (it exists, is active and bills on a
  * schedule) and the discount, if any, before saving.
  */
-export const CreatePlanBodySchema = z.strictObject({ ...editable, priceId: PaddleId("pri") });
+export const CreatePlanBodySchema = z.strictObject({ ...editable, priceId: PriceIdSchema });
 export type CreatePlanBody = z.infer<typeof CreatePlanBodySchema>;
 
 /**
