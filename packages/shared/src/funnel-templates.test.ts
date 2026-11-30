@@ -43,11 +43,14 @@ describe("template content schemas", () => {
     expect([...FUNNEL_TEMPLATE_IDS].sort()).toEqual(
       [
         "auth_gate",
+        "email_gate",
         "loader_with_questions",
         "mic_permission",
         "multi_choice",
         "paywall",
+        "plan_ready",
         "plan_summary",
+        "profile",
         "reflection",
         "recording",
         "results",
@@ -560,5 +563,98 @@ describe("reflection", () => {
         ],
       }),
     ).toBe(true);
+  });
+});
+
+describe("Unmuted v1 phase 3 screens", () => {
+  it("a skippable microphone screen gets a skip exit", () => {
+    const node = {
+      template: "mic_permission",
+      content: { skipLabel: "Skip for now" },
+    } as FunnelNodeDef;
+    expect(nodeExits(node)).toEqual(["next", "skip"]);
+    expect(nodeExits({ template: "mic_permission", content: {} } as FunnelNodeDef)).toEqual([
+      "next",
+    ]);
+  });
+
+  it("loader questions may have their own options, plus reviews and a research card", () => {
+    expect(
+      ok("loader_with_questions", {
+        heading: "Building your plan…",
+        checklist: ["Checking your speaking habits"],
+        durationMs: 9000,
+        fact: "People who practise out loud improve faster.",
+        reviews: [{ quote: "I finally stopped rushing.", author: "Anna, 31" }],
+        questions: [
+          {
+            atPct: 40,
+            heading: "Do you replay talks in your head afterwards?",
+            question: question("replay"),
+            options: [
+              { value: "often", label: "Often" },
+              { value: "sometimes", label: "Sometimes" },
+              { value: "rarely", label: "Rarely" },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  const archetypes = [
+    {
+      id: "rusher",
+      name: "The Rusher",
+      tagline: "You have lots to say, but you say it fast.",
+      habits: ["A fast voice", "'Um' and 'like'"],
+      signs: [{ answer: "voice-now", values: ["fast", "nervous"] }],
+    },
+    {
+      id: "quiet-expert",
+      name: "The Quiet Expert",
+      tagline: "You know your stuff, but people don't hear it.",
+      habits: ["A quiet voice", "Giving up the floor"],
+      signs: [{ answer: "talked-over", values: ["stop"] }],
+    },
+  ];
+
+  it("a profile picks among archetypes by their signs", () => {
+    expect(
+      ok("profile", {
+        heading: "You're {{q:archetype}}.",
+        question: question("archetype"),
+        archetypes,
+      }),
+    ).toBe(true);
+    expect(
+      contentIssues("profile", {
+        question: question("archetype"),
+        archetypes: [archetypes[0], { ...archetypes[1], id: "rusher" }],
+      }),
+    ).toContain("Duplicate archetype id");
+  });
+
+  it("plan ready: now and goal answers, plan steps, a date", () => {
+    expect(
+      ok("plan_ready", {
+        heading: "{{q:main-goal|Speaking}}-ready by {{date}}",
+        now: "voice-now",
+        goal: "voice-goal",
+        calendar: { answer: "moment-date", days: { week: 7 }, fallbackDays: 28 },
+        steps: [{ title: "Slowing down and pausing", days: "Days 1–3" }],
+        proof: "4.7 rating · people with the same goal",
+      }),
+    ).toBe(true);
+  });
+
+  it("an email gate takes copy and an optional opt-in", () => {
+    expect(
+      ok("email_gate", {
+        heading: "Your plan is ready. Where should we send it?",
+        optInLabel: "Send me 1 short speaking tip a week",
+      }),
+    ).toBe(true);
+    expect(ok("email_gate", {})).toBe(true);
   });
 });

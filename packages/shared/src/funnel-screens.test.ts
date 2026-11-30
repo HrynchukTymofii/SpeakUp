@@ -221,3 +221,32 @@ describe("EditableFunnelDefinitionSchema on graphs", () => {
     );
   });
 });
+
+describe("the email gate stands in for sign-up", () => {
+  const graph = (gate: string): FunnelDefinitionV2 =>
+    ({
+      version: 2,
+      start: "q",
+      nodes: {
+        q: {
+          template: "single_choice",
+          content: {
+            heading: "Q",
+            question: { key: "q" },
+            options: [{ id: "a", value: "a", label: "A" }],
+          },
+        },
+        gate: { template: gate, content: {} },
+        paywall: { template: "paywall", content: {} },
+      },
+      edges: [
+        { from: "q", exit: "next", to: "gate" },
+        { from: "gate", exit: "next", to: "paywall" },
+      ],
+    }) as unknown as FunnelDefinitionV2;
+
+  it("an email gate before the paywall can be published", () => {
+    expect(missingScreens(graph("email_gate"))).toEqual([]);
+    expect(PublishableFunnelDefinitionSchema.safeParse(graph("email_gate")).success).toBe(true);
+  });
+});

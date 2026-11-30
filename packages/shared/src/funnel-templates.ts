@@ -301,22 +301,55 @@ const VideoContentSchema = z.strictObject({
   unlockAfterSec: z.number().int().positive().max(600),
 });
 
-const loaderSlots = { heading: TemplateTextSchema, checklist: TextListSchema };
-const LoaderContentSchema = z.strictObject({
-  ...loaderSlots,
-  /** Pacing only; a minute is already far longer than any loader should feel. */
-  durationMs: z.number().int().positive().max(60_000),
-  /** Pauses at `atPct` and asks a yes/no question: its options are always "yes" and "no". */
-  questions: z
-    .array(
-      z.strictObject({
-        atPct: z.number().int().min(1).max(99),
-        question: FunnelQuestionSchema,
-        heading: TemplateTextSchema,
-      }),
-    )
-    .max(5),
-});
+const loaderSlots = {
+  heading: TemplateTextSchema,
+  checklist: TextListSchema,
+  /** A "From the research" card under the checklist. */
+  fact: TemplateTextSchema.optional(),
+};
+const LoaderContentSchema = z
+  .strictObject({
+    ...loaderSlots,
+    /** Pacing only; a minute is already far longer than any loader should feel. */
+    durationMs: z.number().int().positive().max(60_000),
+    /**
+     * Pauses at `atPct` and asks a question in a bottom sheet: yes or no, or its own 2-4 options
+     * ("Often / Sometimes / Rarely").
+     */
+    questions: z
+      .array(
+        z.strictObject({
+          atPct: z.number().int().min(1).max(99),
+          question: FunnelQuestionSchema,
+          heading: TemplateTextSchema,
+          options: z
+            .array(
+              z.strictObject({ value: FunnelOptionSchema.shape.value, label: PlainTextSchema }),
+            )
+            .min(2)
+            .max(4)
+            .optional(),
+        }),
+      )
+      .max(5),
+    /** Short reviews that take turns while it loads. */
+    reviews: z
+      .array(z.strictObject({ quote: TemplateTextSchema, author: PlainTextSchema.max(60) }))
+      .max(5)
+      .optional(),
+  })
+  .superRefine((content, ctx) => {
+    content.questions.forEach((q, i) => {
+      const values = new Set(q.options?.map((o) => o.value));
+      if (q.options && values.size !== q.options.length) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["questions", i, "options"],
+          message: "Duplicate option value",
+        });
+      }
+    });
+  });
 
 /** Built-in animated pictures for reflections (drawn in SVG by the web app). */
 export const REFLECTION_ARTS = [
@@ -351,6 +384,13 @@ const reflectionSlots = {
 };
 /** An answer's value → a number (option values → counts or days). */
 const NumberByValueSchema = z.record(z.string().min(1).max(64), z.number().int().min(0).max(1000));
+/** Days to the moment: a date picked on `answer`, else a preset per option, else the fallback. */
+const CalendarSchema = z.strictObject({
+  /** The question; a date picked on it is read from `<answer>-date`. */
+  answer: FunnelQuestionKeySchema,
+  days: NumberByValueSchema,
+  fallbackDays: z.number().int().min(1).max(365),
+});
 /**
  * A full-colour screen that reacts to the answers: a statement in a style of its own, with
  * changing headlines, a counter (`{{count}}`: a numbered answer × `times`, counted up) or a
@@ -366,14 +406,7 @@ const ReflectionContentSchema = z
         times: z.number().int().min(1).max(1000),
       })
       .optional(),
-    calendar: z
-      .strictObject({
-        /** The question; a date picked on it is read from `<answer>-date`. */
-        answer: FunnelQuestionKeySchema,
-        days: NumberByValueSchema,
-        fallbackDays: z.number().int().min(1).max(365),
-      })
-      .optional(),
+    calendar: CalendarSchema.optional(),
   })
   .superRefine((content, ctx) => {
     const issue = issuesOf(ctx);
@@ -390,6 +423,89 @@ const ReflectionContentSchema = z
 const micSlots = {
   heading: TemplateTextSchema.optional(),
   subtitle: TemplateTextSchema.optional(),
+  buttonLabel: ButtonLabelSchema.optional(),
+  /** Makes the voice check optional: a second button, leaving by the "skip" exit. */
+  skipLabel: ButtonLabelSchema.optional(),
+};
+/** The exit of a microphone screen's skip button. */
+export const SKIP_EXIT = "skip";
+
+const ArchetypeIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+/**
+ * A speaking profile (The Rusher, The Quiet Expert...). `signs`: answers that point to it; the
+ * archetype with most signs among the visitor's answers wins (the first on a tie).
+ */
+const ArchetypeSchema = z.strictObject({
+  id: ArchetypeIdSchema,
+  name: PlainTextSchema.max(60),
+  tagline: TemplateTextSchema,
+  habits: z.array(PlainTextSchema.max(60)).min(1).max(3),
+  signs: z
+    .array(
+      z.strictObject({
+        answer: FunnelQuestionKeySchema,
+        values: z.array(z.string().min(1).max(64)).min(1).max(20),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+const profileSlots = {
+  heading: TemplateTextSchema.optional(),
+  art: z.enum(REFLECTION_ARTS).optional(),
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+/**
+ * The profile reveal: the archetype the answers point to, its tagline, "N of M signs" and the
+ * habits to change first. The archetype's id is saved under `question`, so later copy can name it
+ * (`{{q:<key>}}`) and it shows in the session's answers.
+ */
+const ProfileContentSchema = z
+  .strictObject({
+    ...profileSlots,
+    question: FunnelQuestionSchema,
+    archetypes: z.array(ArchetypeSchema).min(2).max(8),
+  })
+  .superRefine((content, ctx) => {
+    const ids = new Set<string>();
+    content.archetypes.forEach((archetype, i) => {
+      if (ids.has(archetype.id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["archetypes", i, "id"],
+          message: "Duplicate archetype id",
+        });
+      }
+      ids.add(archetype.id);
+    });
+  });
+
+const planReadySlots = {
+  heading: TemplateTextSchema,
+  /** A social-proof line under the plan ("4.7 rating, people with the same goal"). */
+  proof: TemplateTextSchema.optional(),
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+/**
+ * "Your plan is ready": a plan number, a Now -> Goal chart (the labels of the `now` and `goal`
+ * answers, the goal by `{{date}}`: the calendar's day), and the plan's steps.
+ */
+const PlanReadyContentSchema = z.strictObject({
+  ...planReadySlots,
+  now: FunnelQuestionKeySchema,
+  goal: FunnelQuestionKeySchema,
+  calendar: CalendarSchema.optional(),
+  steps: z
+    .array(z.strictObject({ title: PlainTextSchema.max(80), days: PlainTextSchema.max(30) }))
+    .min(1)
+    .max(8),
+});
+
+const emailGateSlots = {
+  heading: TemplateTextSchema.optional(),
+  subtitle: TemplateTextSchema.optional(),
+  /** Shows a newsletter checkbox with this label; none: no checkbox. */
+  optInLabel: PlainTextSchema.max(80).optional(),
   buttonLabel: ButtonLabelSchema.optional(),
 };
 const planSlots = { buttonLabel: ButtonLabelSchema.optional() };
@@ -427,11 +543,16 @@ export const FUNNEL_TEMPLATES = {
   reflection: template(reflectionSlots, ReflectionContentSchema, next),
   video: template(videoSlots, VideoContentSchema, next),
   loader_with_questions: template(loaderSlots, LoaderContentSchema, next),
-  mic_permission: template(micSlots, z.strictObject(micSlots), next),
+  mic_permission: template(micSlots, z.strictObject(micSlots), (c) =>
+    c.skipLabel ? [NEXT_EXIT, SKIP_EXIT] : [NEXT_EXIT],
+  ),
   recording: template({}, z.strictObject({}), next),
   auth_gate: template({}, z.strictObject({}), next),
   results: template({}, z.strictObject({}), next),
   plan_summary: template(planSlots, z.strictObject(planSlots), next),
+  email_gate: template(emailGateSlots, z.strictObject(emailGateSlots), next),
+  profile: template(profileSlots, ProfileContentSchema, next),
+  plan_ready: template(planReadySlots, PlanReadyContentSchema, next),
   // Nobody gets past the paywall.
   // The plans it offers aren't a slot: a variation can't change them (A/B tests use a split).
   paywall: template({}, z.strictObject({ plans: PaywallPlansSchema.optional() }), () => []),
@@ -682,6 +803,9 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("auth_gate", FUNNEL_TEMPLATES.auth_gate),
   templateNode("results", FUNNEL_TEMPLATES.results),
   templateNode("plan_summary", FUNNEL_TEMPLATES.plan_summary),
+  templateNode("email_gate", FUNNEL_TEMPLATES.email_gate),
+  templateNode("profile", FUNNEL_TEMPLATES.profile),
+  templateNode("plan_ready", FUNNEL_TEMPLATES.plan_ready),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
   FunnelUnionNodeSchema,
   FunnelRouterNodeSchema,

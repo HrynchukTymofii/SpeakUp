@@ -190,9 +190,19 @@ function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
         nodeId: id,
         question: q.question,
         kind: "single",
-        values: YES_NO_VALUES,
+        values: q.options ? q.options.map((o) => o.value) : YES_NO_VALUES,
         path: at("questions", i, "question"),
       }));
+    case "profile":
+      return [
+        {
+          nodeId: id,
+          question: node.content.question,
+          kind: "single",
+          values: node.content.archetypes.map((a) => a.id),
+          path: at("question"),
+        },
+      ];
     default:
       return [];
   }
@@ -506,7 +516,9 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
     // System templates carry the v1 step type names, so the v1 order rules apply as they are.
     const needsBefore = Object.entries(NEEDS_BEFORE).find(([type]) => type === n.template)?.[1];
     for (const { needs, why } of needsBefore ?? []) {
-      if (!seen.types.has(needs)) {
+      // An email gate stands in for sign-up: the account is made after payment (Unmuted v1).
+      const met = seen.types.has(needs) || (needs === "auth_gate" && seen.types.has("email_gate"));
+      if (!met) {
         issue(at, `Needs the ${TYPE_NAMES[needs]} before it on every path: ${why}.`);
       }
     }

@@ -62,12 +62,12 @@ const ANSWER_PLACEHOLDER = /^answer:([a-z-]+)(?:\|[^{}|]*)?$/;
 /** `{{q:<question key>}}`: the label of any question's answer (the funnel's own keys). */
 const QUESTION_PLACEHOLDER = /^q:[a-z0-9-]{1,64}(?:\|[^{}|]*)?$/;
 /** Numbers a screen works out itself: a reflection's counter and calendar. */
-export const VALUE_PLACEHOLDERS = ["count", "days"] as const;
+export const VALUE_PLACEHOLDERS = ["count", "days", "date"] as const;
 
 /**
  * User-facing copy. It may contain `{{answer:<key>}}` or `{{answer:<key>|fallback}}` (an app
  * field), `{{q:<question key>}}` or `{{q:<key>|fallback}}` (any question's answer, by its label),
- * and `{{count}}` / `{{days}}` (numbers a reflection works out); every other `{{…}}` (or a stray
+ * and `{{count}}` / `{{days}}` / `{{date}}` (what a reflection or plan screen works out); every other `{{…}}` (or a stray
  * brace pair) is rejected so a typo shows up when saving, not as raw braces on screen.
  */
 export const TemplateTextSchema = z
