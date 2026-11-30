@@ -341,6 +341,27 @@ export class FakeDb {
       return session;
     },
     /**
+     * `where: { id, splits: { equals } }`: the conditional write of a session's draws (jsonb
+     * equality, so key order doesn't matter). `beforeSplitsWrite` runs first (a racing save).
+     */
+    updateMany: async ({
+      where,
+      data,
+    }: {
+      where: { id: string; splits?: { equals: unknown } };
+      data: { splits: unknown };
+    }) => {
+      this.beforeSplitsWrite?.();
+      const session = this.funnelSessions.find((s) => s.id === where.id);
+      const same = (a: unknown, b: unknown) => sortedJson(a) === sortedJson(b);
+      if (!session || (where.splits && !same(session.splits, where.splits.equals))) {
+        return { count: 0 };
+      }
+      Object.assign(session, data);
+      session.splitsWritten = true;
+      return { count: 1 };
+    },
+    /**
      * The admin list's per-funnel counts: `by: ["funnelId"]` with `funnelId: { in }`,
      * `createdAt: { gte }` and optionally `claimedAt: { not: null }`.
      */
@@ -375,6 +396,8 @@ export class FakeDb {
     createdAt: Date;
   }[] = [];
   failHopInserts = false;
+  /** Runs just before a session's draws are written conditionally (simulates a racing save). */
+  beforeSplitsWrite: (() => void) | undefined = undefined;
   /** Insights fail as Postgres does before the FunnelHop migration has run. */
   missingHopsTable = false;
 
@@ -1236,4 +1259,13 @@ export class FakeFunnelInsights implements FunnelInsightsRepo {
       branches,
     };
   }
+}
+
+/** JSON with object keys sorted, to compare JSON values as Postgres compares jsonb. */
+function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
 }

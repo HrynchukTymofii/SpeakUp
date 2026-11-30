@@ -632,6 +632,52 @@ describe("A/B split draws", () => {
     expect(session.splits).toEqual({ test: "b" });
   });
 
+  /** SPLIT_V1 with a second split after branch "a": "x" takes everyone. */
+  const TWO_SPLITS: FunnelDefinitionV2 = {
+    ...SPLIT_V1,
+    nodes: {
+      ...SPLIT_V1.nodes,
+      again: {
+        template: "split",
+        content: {
+          branches: [
+            { id: "x", label: "X", weight: 100 },
+            { id: "y", label: "Y", weight: 0 },
+          ],
+        },
+      },
+    },
+    edges: [
+      ...SPLIT_V1.edges.filter((e) => !(e.from === "test" && e.exit === "a")),
+      { from: "test", exit: "a", to: "again" },
+      { from: "again", exit: "x", to: "exercise" },
+      { from: "again", exit: "y", to: "exercise" },
+    ],
+  };
+
+  it("doesn't write the draws again on a save that draws nothing new (whatever the key order)", async () => {
+    const { db, patch } = await splitSession(TWO_SPLITS);
+    const session = db.funnelSessions[0];
+    if (!session) throw new Error("no session");
+    session.splits = { again: "x", test: "a" };
+    session.splitsWritten = false;
+    expect((await patch()).json()).toEqual({ splits: { test: "a", again: "x" } });
+    expect(session.splitsWritten).toBe(false);
+  });
+
+  it("keeps a draw stored meanwhile by another save instead of overwriting it", async () => {
+    const { db, patch } = await splitSession();
+    const session = db.funnelSessions[0];
+    if (!session) throw new Error("no session");
+    session.splits = {};
+    // Another PATCH draws "b" between this one's read and its write.
+    db.beforeSplitsWrite = () => {
+      session.splits = { test: "b" };
+    };
+    expect((await patch()).json()).toEqual({ splits: { test: "b" } });
+    expect(session.splits).toEqual({ test: "b" });
+  });
+
   it("an unlinked session (older build, test run) has no draws", async () => {
     const { app, newSession } = await setup();
     const token = await newSession();

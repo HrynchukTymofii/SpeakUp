@@ -1,4 +1,4 @@
-import type { DbClient } from "@speakup/db";
+import type { DbClient, Prisma } from "@speakup/db";
 import {
   ClaimFunnelBodySchema,
   ClaimFunnelResponseSchema,
@@ -215,29 +215,49 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           request.log.warn({ dropped }, "funnel answers dropped: not in this version");
 
         // Only a version with splits reads or writes the column (see the session's creation).
-        let splits: SessionSplits = {};
-        let drawn = false;
-        if (hasSplits(definition)) {
-          const row = await db.funnelSession.findUnique({
-            where: { id: session.id },
-            select: { splits: true },
-          });
-          splits = drawSplits(definition, row?.splits);
-          drawn = JSON.stringify(splits) !== JSON.stringify(row?.splits);
-        }
         await db.funnelSession.update({
           where: { id: session.id },
           data: {
             answers: { ...cleanSessionAnswers(definition, session.answers), ...valid },
             ...(currentStep && { currentStep }),
-            ...(drawn && { splits }),
           },
           select: { id: true },
         });
+        // Only a version with splits reads or writes the column (see the session's creation).
+        const splits = hasSplits(definition) ? await sessionSplits(session.id, definition) : {};
         await recordHops(request, session, definition, hops, splits);
         return reply.code(200).send({ splits });
       },
     );
+
+    /**
+     * The session's draws for `definition`. A split without one is drawn and stored, but only if
+     * the stored draws are still what was read: two saves racing must not give a visitor two
+     * branches, so a draw stored meanwhile wins and is what's answered. Draws already stored are
+     * never written again (compared per split, not as JSON text, whose key order may differ).
+     */
+    async function sessionSplits(
+      sessionId: string,
+      definition: FunnelDefinitionV2,
+    ): Promise<SessionSplits> {
+      const read = async () =>
+        (await db.funnelSession.findUnique({ where: { id: sessionId }, select: { splits: true } }))
+          ?.splits ?? {};
+      const raw = await read();
+      const stored = SessionSplitsSchema.catch({}).parse(raw);
+      const splits = drawSplits(definition, stored);
+      if (Object.entries(splits).every(([id, branch]) => stored[id] === branch)) return splits;
+      const { count } = await db.funnelSession.updateMany({
+        where: { id: sessionId, splits: { equals: raw as Prisma.InputJsonValue } },
+        data: { splits },
+      });
+      if (count === 1) return splits;
+      // Another save drew first: keep its draws (any split still missing is drawn next time).
+      const current = SessionSplitsSchema.catch({}).parse(await read());
+      return Object.fromEntries(
+        Object.entries(splits).map(([id, branch]) => [id, current[id] ?? branch]),
+      );
+    }
 
     /**
      * Stores the wires the visitor walked (FunnelHop), for the funnel insights. Best effort: a
