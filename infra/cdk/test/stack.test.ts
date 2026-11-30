@@ -126,7 +126,17 @@ describe("SpeakUp stack", () => {
 
   it("passes API keys as ECS secrets, never as plain environment variables", () => {
     for (const [name, secretKeys] of [
-      ["api", ["DB_SECRET", "CLERK_SECRET_KEY", "PADDLE_API_KEY", "IP_HASH_SECRET"]],
+      [
+        "api",
+        [
+          "DB_SECRET",
+          "CLERK_SECRET_KEY",
+          "PADDLE_API_KEY",
+          "STRIPE_SECRET_KEY",
+          "STRIPE_WEBHOOK_SECRET",
+          "IP_HASH_SECRET",
+        ],
+      ],
       ["worker", ["DB_SECRET", "DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"]],
       ["migrate", ["DB_SECRET"]],
     ] as const) {
@@ -667,6 +677,8 @@ describe("load-test stack (speakup:loadTest=true)", () => {
     expect(env(prod, "worker").ANALYSIS_PROVIDERS).toBeUndefined();
     expect(env(prod, "api").LOAD_TEST_STACK).toBeUndefined();
     expect(secrets(prod, "api")).not.toContain("LOAD_TEST_AUTH_SECRET");
+    // Its generated secret has no Stripe keys, and a missing key would stop the task starting.
+    expect(secrets(lt, "api")).not.toContain("STRIPE_SECRET_KEY");
     expect(secrets(prod, "worker")).toContain("ANTHROPIC_API_KEY");
   });
 });

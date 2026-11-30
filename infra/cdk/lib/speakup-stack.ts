@@ -340,6 +340,13 @@ export class SpeakUpStack extends cdk.Stack {
           PADDLE_API_KEY: fromAppSecret("PADDLE_API_KEY"),
           PADDLE_WEBHOOK_SECRET: fromAppSecret("PADDLE_WEBHOOK_SECRET"),
           PADDLE_PRICE_ID_PRO_MONTHLY: fromAppSecret("PADDLE_PRICE_ID_PRO_MONTHLY"),
+          // With both set the API sells through Stripe instead of Paddle (SPEC §8). Production
+          // only: the load-test secret has no Stripe keys, and ECS won't start a task whose
+          // secret lacks a key it names.
+          ...(!loadTest && {
+            STRIPE_SECRET_KEY: fromAppSecret("STRIPE_SECRET_KEY"),
+            STRIPE_WEBHOOK_SECRET: fromAppSecret("STRIPE_WEBHOOK_SECRET"),
+          }),
           TURNSTILE_SECRET_KEY: fromAppSecret("TURNSTILE_SECRET_KEY"),
           IP_HASH_SECRET: fromAppSecret("IP_HASH_SECRET"),
         },
