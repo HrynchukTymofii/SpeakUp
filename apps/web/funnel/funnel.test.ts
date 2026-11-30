@@ -832,3 +832,46 @@ describe("engine through a router", () => {
     expect(startNode(graph, empty)?.id).toBe("general");
   });
 });
+
+describe("engine through an A/B split", () => {
+  /** ROUTER with its router swapped for a 50/50 split between the same two screens. */
+  const SPLIT: FunnelGraph = {
+    ...ROUTER,
+    nodes: {
+      ...ROUTER.nodes,
+      route: {
+        template: "split",
+        content: {
+          branches: [
+            { id: "a", label: "Pitch copy", weight: 50 },
+            { id: "b", label: "General copy", weight: 50 },
+          ],
+        },
+      },
+    },
+    edges: [
+      ...ROUTER.edges.filter((e) => e.from !== "route"),
+      { from: "route", exit: "a", to: "pitch", variant: "short" },
+      { from: "route", exit: "b", to: "general" },
+    ],
+  };
+
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(SPLIT).error?.issues ?? []).toEqual([]);
+  });
+
+  it("follows the branch the session drew, whatever the answers", () => {
+    const state = { ...empty, answers: { goal: "pitching" }, path: ["goal"] };
+    expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "b" } })?.id).toBe("general");
+    expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "a" } })?.id).toBe("pitch");
+    expect(shownVariant(SPLIT, { ...state, splits: { route: "a" } }, ["goal", "pitch"])).toBe(
+      "short",
+    );
+  });
+
+  it("takes the first branch when nothing was drawn (offline): it never draws by itself", () => {
+    const state = { ...empty, answers: { goal: "job-interviews" }, path: ["goal"] };
+    expect(nextNode(SPLIT, "goal", state)?.id).toBe("pitch");
+    expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "gone" } })?.id).toBe("pitch");
+  });
+});

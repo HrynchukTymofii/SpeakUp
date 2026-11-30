@@ -67,7 +67,7 @@ const image: Slot = { key: "image", kind: "image", variant: true };
 const button: Slot = { key: "buttonLabel", kind: "button", variant: true };
 const options: Slot = { key: "options", kind: "options", variant: false };
 
-/** A union or router isn't a screen: it has no slots. */
+/** A union, router or split isn't a screen: it has no slots. */
 export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
   multi_choice: [heading, subtitle, mascot, image, button, options],
@@ -123,6 +123,7 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   paywall: [],
   union: [],
   router: [],
+  split: [],
 };
 
 const MOOD_NAMES: Record<FunnelMascotMood, string> = {

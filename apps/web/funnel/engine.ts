@@ -2,16 +2,19 @@ import {
   exitTaken,
   isRouterNode,
   isScreenNode,
+  isSplitNode,
   isUnionNode,
   matchesFunnelRule,
   pickVariant,
   routerExit,
   skippedExit,
+  splitExit,
   toAppAnswers,
   UNION_EXIT,
   type FunnelEdge,
   type FunnelRule,
   type FunnelSessionAnswers,
+  type SessionSplits,
 } from "@speakup/shared";
 import { PROGRESS_STEP_TYPES } from "./config";
 import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
@@ -20,8 +23,8 @@ import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
  * Pure navigation rules for the funnel (no React, no storage) — unit-tested in funnel.test.ts.
  * The funnel is a graph (definition v2): the next screen is the edge out of the exit the visitor
  * took, and the visitor's `path` (the screens they went through, in order) is what Back and the
- * deep-link guard work from. Nodes without UI (unions, routers) are passed straight through,
- * never shown.
+ * deep-link guard work from. Nodes without UI (unions, routers, splits) are passed straight
+ * through, never shown.
  */
 
 export interface EngineState {
@@ -33,6 +36,8 @@ export interface EngineState {
   claimed: boolean;
   /** Node ids the visitor went through, in order; the last one is where they are. */
   path: string[];
+  /** The branch the API drew for each split (`FunnelSession.splits`); none yet: first branches. */
+  splits?: SessionSplits;
 }
 
 /** One screen of the graph, with its id; undefined for an unknown id or a node without UI. */
@@ -116,7 +121,8 @@ type Arrival = { node: FunnelNode; via: FunnelEdge | undefined };
  * From node `id` (reached through `via`), the first screen that applies: `id` itself if its
  * `showIf` holds, else whatever the exit a skipped screen is passed through (`skippedExit`) leads
  * to, and so on; a union is passed straight through its one exit, a router through the exit its
- * rules pick from the answers on the path so far (`ctx`). Undefined at the end of the funnel.
+ * rules pick from the answers on the path so far (`ctx`), a split through the branch the session
+ * drew (`splits`). Undefined at the end of the funnel.
  * Bounded by the node count, so even an unvalidated definition with a loop can't hang the page.
  */
 function firstApplying(
@@ -124,6 +130,7 @@ function firstApplying(
   id: string | undefined,
   ctx: FunnelContext,
   via: FunnelEdge | undefined,
+  splits: SessionSplits = {},
 ): Arrival | undefined {
   const limit = Object.keys(graph.nodes).length;
   let at = id;
@@ -137,9 +144,10 @@ function firstApplying(
       at = edgeOut(graph, at, UNION_EXIT)?.to;
       continue;
     }
-    if (isRouterNode(node)) {
-      // The wire out of a router is the way the visitor came: it may point at a variation.
-      edge = edgeOut(graph, at, routerExit(node, ctx.answers));
+    if (isRouterNode(node) || isSplitNode(node)) {
+      // The wire out is the way the visitor came: it may point at a variation (an A/B test of copy).
+      const exit = isRouterNode(node) ? routerExit(node, ctx.answers) : splitExit(node, at, splits);
+      edge = edgeOut(graph, at, exit);
       at = edge?.to;
       continue;
     }
@@ -151,7 +159,8 @@ function firstApplying(
 }
 
 function startArrival(graph: FunnelGraph, state: EngineState): Arrival | undefined {
-  return firstApplying(graph, graph.start, contextOf(graph, { ...state, path: [] }), undefined);
+  const ctx = contextOf(graph, { ...state, path: [] });
+  return firstApplying(graph, graph.start, ctx, undefined, state.splits);
 }
 
 function nextArrival(graph: FunnelGraph, id: string, state: EngineState): Arrival | undefined {
@@ -159,7 +168,7 @@ function nextArrival(graph: FunnelGraph, id: string, state: EngineState): Arriva
   if (!node) return undefined;
   const edge = edgeOut(graph, id, exitTaken(node, state.answers));
   const path = state.path.length > 0 ? pathAt(state.path, id) : [];
-  return firstApplying(graph, edge?.to, contextOf(graph, { ...state, path }), edge);
+  return firstApplying(graph, edge?.to, contextOf(graph, { ...state, path }), edge, state.splits);
 }
 
 /** The first node a visitor sees (nothing is on their path before it). */

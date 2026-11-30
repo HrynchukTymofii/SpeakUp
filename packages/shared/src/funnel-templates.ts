@@ -476,6 +476,38 @@ export const FunnelRouterNodeSchema = z.strictObject({
 });
 export type FunnelRouterNodeDef = z.infer<typeof FunnelRouterNodeSchema>;
 
+/**
+ * A split (brief §3.6b), not a screen: an A/B test. Each branch gets that share of visitors
+ * (whole percents adding up to 100; 0 pauses a branch). The API draws every split of the session's
+ * version when the session starts (`FunnelSession.splits`), so a visitor always takes the same
+ * branch and can't pick one.
+ */
+export const FunnelSplitNodeSchema = z.strictObject({
+  template: z.literal("split"),
+  content: z.strictObject({
+    branches: z
+      .array(
+        z.strictObject({
+          id: ExitNameSchema,
+          label: RouteLabelSchema.min(1),
+          weight: z.number().int().min(0).max(100),
+        }),
+      )
+      .min(SPLIT_BRANCHES_MIN)
+      .max(SPLIT_BRANCHES_MAX)
+      .superRefine((branches, ctx) => {
+        checkExitIds(branches, ctx);
+        const total = branches.reduce((sum, branch) => sum + branch.weight, 0);
+        if (total !== 100) {
+          ctx.addIssue({ code: "custom", message: `Shares add up to ${total}%, not 100%` });
+        }
+      }),
+  }),
+  ...noScreenFields,
+  ...layout,
+});
+export type FunnelSplitNodeDef = z.infer<typeof FunnelSplitNodeSchema>;
+
 export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("single_choice", FUNNEL_TEMPLATES.single_choice),
   templateNode("multi_choice", FUNNEL_TEMPLATES.multi_choice),
@@ -491,11 +523,12 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
   FunnelUnionNodeSchema,
   FunnelRouterNodeSchema,
+  FunnelSplitNodeSchema,
 ]);
-/** Any node of a graph: a screen, or a node without UI (union, router). */
+/** Any node of a graph: a screen, or a node without UI (union, router, split). */
 export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
 /** A node visitors never see: it only steers navigation or picks a variation. */
-export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef;
+export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef | FunnelSplitNodeDef;
 /** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES). */
 export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
@@ -506,10 +539,16 @@ export const isUnionNode = (node: FunnelNodeDef): node is FunnelUnionNodeDef =>
   node.template === "union";
 export const isRouterNode = (node: FunnelNodeDef): node is FunnelRouterNodeDef =>
   node.template === "router";
-/** A node navigation passes through by itself (a router): every one of its exits must lead on. */
-export const isRoutingNode = (node: FunnelNodeDef): node is FunnelRouterNodeDef =>
-  isRouterNode(node);
-/** A node visitors see (not a union or a router). */
+export const isSplitNode = (node: FunnelNodeDef): node is FunnelSplitNodeDef =>
+  node.template === "split";
+/**
+ * A node navigation passes through by itself (a router or a split): every one of its exits must
+ * lead on.
+ */
+export const isRoutingNode = (
+  node: FunnelNodeDef,
+): node is FunnelRouterNodeDef | FunnelSplitNodeDef => isRouterNode(node) || isSplitNode(node);
+/** A node visitors see (not a union, router or split). */
 export const isScreenNode = (node: FunnelNodeDef): node is FunnelScreenNodeDef =>
   !isUnionNode(node) && !isRoutingNode(node);
 
@@ -517,6 +556,7 @@ export const isScreenNode = (node: FunnelNodeDef): node is FunnelScreenNodeDef =
 export function nodeExits(node: FunnelNodeDef): string[] {
   if (isUnionNode(node)) return [UNION_EXIT];
   if (isRouterNode(node)) return [...node.content.rules.map((rule) => rule.id), ELSE_EXIT];
+  if (isSplitNode(node)) return node.content.branches.map((branch) => branch.id);
   // TypeScript can't pair `node.template` with `node.content` through the union; the registry's
   // own type guarantees each template's `exits` reads its own content.
   const exits = FUNNEL_TEMPLATES[node.template].exits as (content: unknown) => string[];
@@ -530,7 +570,7 @@ export function nodeExits(node: FunnelNodeDef): string[] {
  */
 export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
   if (isUnionNode(node)) return UNION_EXIT;
-  // Not the visitor's choice: the app's view of the answers decides (funnel-routing.ts).
+  // Not the visitor's choice: the answers or the session's split draw decide (funnel-routing.ts).
   if (isRoutingNode(node)) return undefined;
   if (node.template === "single_choice" && node.content.routeByAnswer) {
     const { options, question } = node.content;

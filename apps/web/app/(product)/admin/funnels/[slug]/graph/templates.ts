@@ -20,6 +20,7 @@ export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; ic
   paywall: { name: "Paywall", icon: "card" },
   union: { name: "Union", icon: "plus" },
   router: { name: "Router", icon: "route" },
+  split: { name: "A/B split", icon: "percent" },
 };
 
 /** Screens whose copy is built in: what they're called without a heading of their own. */

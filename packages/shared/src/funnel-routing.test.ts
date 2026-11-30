@@ -4,7 +4,13 @@ import {
   graphRuleIssues,
   type FunnelDefinitionV2,
 } from "./funnel-graph.js";
-import { routerExit } from "./funnel-routing.js";
+import {
+  assignSplits,
+  pickSplitBranch,
+  routerExit,
+  SessionSplitsSchema,
+  splitExit,
+} from "./funnel-routing.js";
 import {
   ELSE_EXIT,
   FunnelNodeSchema,
@@ -12,6 +18,7 @@ import {
   nodeExits,
   type FunnelNodeDef,
   type FunnelRouterNodeDef,
+  type FunnelSplitNodeDef,
 } from "./funnel-templates.js";
 
 const router = (
@@ -164,5 +171,99 @@ describe("router node", () => {
       { from: "back", exit: "else", to: "other" },
     );
     expect(messages(loop)).toEqual(["The screens form a loop: a funnel only goes forward"]);
+  });
+});
+
+const split = (
+  branches: FunnelSplitNodeDef["content"]["branches"] = [
+    { id: "a", label: "Weekly", weight: 50 },
+    { id: "b", label: "Monthly", weight: 50 },
+  ],
+): FunnelSplitNodeDef => ({ template: "split", content: { branches } });
+
+/** goal → test (split) → (pitch | other) → recording → auth → paywall. */
+const tested = (): FunnelDefinitionV2 => {
+  const def = routed();
+  def.nodes.test = split();
+  delete def.nodes.route;
+  def.edges = def.edges
+    .filter((e) => e.from !== "route")
+    .map((e) => (e.to === "route" ? { ...e, to: "test" } : e));
+  def.edges.push(
+    { from: "test", exit: "a", to: "pitch" },
+    { from: "test", exit: "b", to: "other" },
+  );
+  return def;
+};
+
+describe("split node", () => {
+  it("has one exit per branch and isn't a screen", () => {
+    expect(FunnelNodeSchema.parse(split())).toEqual(split());
+    expect(nodeExits(split())).toEqual(["a", "b"]);
+    expect(isScreenNode(split())).toBe(false);
+  });
+
+  it("needs 2–4 branches, unique ids, whole weights from 0 to 100 that add up to 100", () => {
+    const ok = (branches: unknown[]) =>
+      FunnelNodeSchema.safeParse({ template: "split", content: { branches } }).success;
+    const b = (id: string, weight: number) => ({ id, label: id.toUpperCase(), weight });
+    expect(ok([b("a", 100)])).toBe(false);
+    expect(ok([b("a", 25), b("b", 25), b("c", 25), b("d", 25)])).toBe(true);
+    expect(ok([b("a", 20), b("b", 20), b("c", 20), b("d", 20), b("e", 20)])).toBe(false);
+    expect(ok([b("a", 50), b("b", 40)])).toBe(false);
+    expect(ok([b("a", 100), b("b", 0)])).toBe(true);
+    expect(ok([b("a", 50.5), b("b", 49.5)])).toBe(false);
+    expect(ok([b("a", 50), b("a", 50)])).toBe(false);
+    expect(ok([{ id: "a", label: "", weight: 50 }, b("b", 50)])).toBe(false);
+  });
+
+  it("picks a branch by weight from a roll of 0–99; a branch weighted 0 never", () => {
+    const node = split([
+      { id: "a", label: "A", weight: 20 },
+      { id: "off", label: "Paused", weight: 0 },
+      { id: "b", label: "B", weight: 80 },
+    ]);
+    expect(pickSplitBranch(node, 0)).toBe("a");
+    expect(pickSplitBranch(node, 19)).toBe("a");
+    expect(pickSplitBranch(node, 20)).toBe("b");
+    expect(pickSplitBranch(node, 99)).toBe("b");
+  });
+
+  it("follows the session's assignment, else (offline, an old session) the first branch", () => {
+    expect(splitExit(split(), "test", { test: "b" })).toBe("b");
+    expect(splitExit(split(), "test", { test: "gone" })).toBe("a");
+    expect(splitExit(split(), "test", {})).toBe("a");
+  });
+
+  it("assigns every split of a graph once, keeping assignments that still fit", () => {
+    const def = tested();
+    def.nodes.second = split([
+      { id: "x", label: "X", weight: 10 },
+      { id: "y", label: "Y", weight: 90 },
+    ]);
+    const rolls = [99, 5];
+    const roll = () => rolls.shift() ?? 0;
+    expect(assignSplits(def, {}, roll)).toEqual({ test: "b", second: "x" });
+    // Kept as they are; a stale or unknown entry is dropped or replaced.
+    expect(assignSplits(def, { test: "a", second: "x" }, () => 99)).toEqual({
+      test: "a",
+      second: "x",
+    });
+    expect(assignSplits(def, { test: "zzz", gone: "a" }, () => 0)).toEqual({
+      test: "a",
+      second: "x",
+    });
+  });
+
+  it("reads stored assignments leniently: anything that isn't one is left out", () => {
+    expect(SessionSplitsSchema.parse({ test: "a" })).toEqual({ test: "a" });
+    expect(SessionSplitsSchema.safeParse({ test: 1 }).success).toBe(false);
+  });
+
+  it("is accepted in a published graph when every branch is wired", () => {
+    expect(messages(tested())).toEqual([]);
+    const def = tested();
+    def.edges = def.edges.filter((e) => !(e.from === "test" && e.exit === "b"));
+    expect(messages(def)).toContain('Exit "b" goes nowhere');
   });
 });

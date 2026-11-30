@@ -80,6 +80,7 @@ import {
   type GroupFlowNode,
   type RouterFlowNode,
   type ScreenFlowNode,
+  type SplitFlowNode,
   type UnionFlowNode,
 } from "./model";
 import { ScreenThumb, THUMB_HEIGHT, THUMB_WIDTH } from "./screen-thumb";
@@ -331,7 +332,7 @@ export function FunnelCanvas({
 
   const [addingUnion, setAddingUnion] = useState(false);
 
-  /** Screens open; a union, a router or a group has nothing to edit here. */
+  /** Screens open; a union, a router, a split or a group has nothing to edit here. */
   const openScreen = (id: string | null | undefined) => {
     if (!onOpen || !id || !Object.hasOwn(definition.nodes, id)) return;
     const node = definition.nodes[id];
@@ -598,7 +599,7 @@ function withProblems(
       if (node.type === "screen") {
         return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
       }
-      if (node.type === "router") {
+      if (node.type === "router" || node.type === "split") {
         return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
       }
       if (node.type === "union") {
@@ -786,7 +787,7 @@ function withSelection(
         ? cardLabel(node)
         : node.type === "union"
           ? unionLabel(node)
-          : node.type === "router"
+          : node.type === "router" || node.type === "split"
             ? routerLabel(node)
             : groupLabel(node),
   }));
@@ -815,10 +816,11 @@ function unionLabel(node: UnionFlowNode): string {
   return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
 }
 
-/** "Router: Pitching, Else, start". */
-function routerLabel(node: RouterFlowNode): string {
+/** "Router: Pitching, Else, start" or "A/B split: Weekly · 50%, Monthly · 50%". */
+function routerLabel(node: RouterFlowNode | SplitFlowNode): string {
   const { exits, isStart, problems = [] } = node.data;
-  const name = `Router: ${exits.map((e) => e.label).join(", ")}${isStart ? ", start" : ""}`;
+  const kind = node.type === "split" ? "A/B split" : "Router";
+  const name = `${kind}: ${exits.map((e) => e.label).join(", ")}${isStart ? ", start" : ""}`;
   return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
 }
 
@@ -1207,10 +1209,23 @@ const UnionCard = memo(function UnionCard({ data, selected }: NodeProps<UnionFlo
 });
 
 /**
- * A router: no screen, so a card with its rules in order, each an exit with its own handle, then
- * Else. Visitors leave through the first rule that holds.
+ * A router or a split: no screen, so a card listing its exits, each with its own handle. A
+ * router's are its rules in order, then Else (visitors leave through the first rule that holds);
+ * a split's are its branches with their share of visitors.
  */
-const RouterCard = memo(function RouterCard({ data, selected }: NodeProps<RouterFlowNode>) {
+function LogicCard({
+  data,
+  selected,
+  icon,
+  title,
+  connectLabel,
+}: {
+  data: RouterFlowNode["data"];
+  selected: boolean;
+  icon: "route" | "percent";
+  title: string;
+  connectLabel: string;
+}) {
   const { exits, isStart, problems = [] } = data;
   return (
     <div
@@ -1222,21 +1237,45 @@ const RouterCard = memo(function RouterCard({ data, selected }: NodeProps<Router
         position={Position.Left}
         role="button"
         tabIndex={0}
-        aria-label="Connect to the router"
+        aria-label={connectLabel}
         onKeyDown={clickOnKey}
       />
       <div className="flex items-center gap-2">
         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-lav text-on-pastel">
-          <Icon name="route" className="size-4" />
+          <Icon name={icon} className="size-4" />
         </span>
         <span className="min-w-0 flex-1 text-xs font-extrabold tracking-wide uppercase">
-          Router · first match
+          {title}
         </span>
         {isStart && <span className="pill bg-ink text-card">Start</span>}
       </div>
       <ProblemBadge problems={problems} />
       <Exits exits={exits} className="-mr-3" />
     </div>
+  );
+}
+
+const RouterCard = memo(function RouterCard({ data, selected }: NodeProps<RouterFlowNode>) {
+  return (
+    <LogicCard
+      data={data}
+      selected={selected}
+      icon="route"
+      title="Router · first match"
+      connectLabel="Connect to the router"
+    />
+  );
+});
+
+const SplitCard = memo(function SplitCard({ data, selected }: NodeProps<SplitFlowNode>) {
+  return (
+    <LogicCard
+      data={data}
+      selected={selected}
+      icon="percent"
+      title="A/B split"
+      connectLabel="Connect to the A/B split"
+    />
   );
 });
 
@@ -1337,5 +1376,6 @@ const NODE_TYPES = {
   branchGroup: GroupCard,
   union: UnionCard,
   router: RouterCard,
+  split: SplitCard,
 };
 const EDGE_TYPES = { funnel: FunnelEdge };

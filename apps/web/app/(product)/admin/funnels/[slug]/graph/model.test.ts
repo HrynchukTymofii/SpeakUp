@@ -868,3 +868,32 @@ describe("routers", () => {
     expect(canConnect(withUnion.def, "route", "time", withUnion.id)).toBe(false);
   });
 });
+
+describe("splits", () => {
+  it("draws a split as its own kind of node, each branch an exit with its share", () => {
+    const def: FunnelDefinitionV2 = {
+      version: 2,
+      start: "test",
+      nodes: {
+        test: {
+          template: "split",
+          content: {
+            branches: [
+              { id: "a", label: "Weekly", weight: 70 },
+              { id: "b", label: "Monthly", weight: 30 },
+            ],
+          },
+        },
+        b: statement("B"),
+      },
+      edges: [{ from: "test", exit: "a", to: "b" }],
+    };
+    const node = toFlow(def).nodes.find((n) => n.id === "test");
+    expect(node?.type).toBe("split");
+    expect(node?.type === "split" && node.data.exits).toEqual([
+      { id: "a", label: "Weekly · 70%" },
+      { id: "b", label: "Monthly · 30%" },
+    ]);
+    expect(canConnect(def, "test", "b", "b")).toBe(true);
+  });
+});

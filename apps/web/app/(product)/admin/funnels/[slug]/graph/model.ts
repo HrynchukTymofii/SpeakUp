@@ -5,6 +5,7 @@ import {
   isRouterNode,
   isRoutingNode,
   isScreenNode,
+  isSplitNode,
   isUnionNode,
   NEXT_EXIT,
   nodeExits,
@@ -16,6 +17,7 @@ import {
   type FunnelNodeDef,
   type FunnelRouterNodeDef,
   type FunnelScreenNodeDef,
+  type FunnelSplitNodeDef,
   type FunnelUnionInput,
   type FunnelUnionNodeDef,
   type FunnelVariantDef,
@@ -89,6 +91,10 @@ export function exitsOf(node: FunnelNodeDef): ExitInfo[] {
     if (isUnionNode(node)) return { id, label: "Then show" };
     if (isRouterNode(node) && id !== ELSE_EXIT) {
       return { id, label: routes[i]?.label ?? `Rule ${i + 1}` };
+    }
+    if (isSplitNode(node)) {
+      const branch = node.content.branches[i];
+      return { id, label: branch ? `${branch.label} · ${branch.weight}%` : id };
     }
     if (id === NEXT_EXIT) return { id, label: "Continue" };
     if (id === ELSE_EXIT) return { id, label: "Else" };
@@ -256,9 +262,9 @@ export type UnionNodeData = {
   groupId: string | undefined;
   problems?: readonly FlowProblem[];
 };
-/** A router: its rules (in order, each an exit) and Else. */
+/** A router (its rules in order, each an exit, and Else) or a split (a branch per exit). */
 export type RouterNodeData = {
-  node: FunnelRouterNodeDef;
+  node: FunnelRouterNodeDef | FunnelSplitNodeDef;
   exits: ExitInfo[];
   isStart: boolean;
   groupId: string | undefined;
@@ -281,7 +287,9 @@ export type ScreenFlowNode = Node<ScreenNodeData, "screen">;
 export type GroupFlowNode = Node<GroupNodeData, "branchGroup">;
 export type UnionFlowNode = Node<UnionNodeData, "union">;
 export type RouterFlowNode = Node<RouterNodeData, "router">;
-export type FunnelFlowNode = ScreenFlowNode | GroupFlowNode | UnionFlowNode | RouterFlowNode;
+export type SplitFlowNode = Node<RouterNodeData, "split">;
+export type FunnelFlowNode =
+  ScreenFlowNode | GroupFlowNode | UnionFlowNode | RouterFlowNode | SplitFlowNode;
 /**
  * `data` names the definition's edge, whatever the edge is drawn between, and the variation it
  * shows. A condition wire (`condition` set: draw it dashed) is input `input` of union `union`
@@ -394,7 +402,7 @@ export function toFlow(
   return { nodes, edges: flowEdges };
 }
 
-/** The canvas node for a screen, a union or a router drawn on its own. */
+/** The canvas node for a screen, a union, a router or a split drawn on its own. */
 function flowNode(def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): FunnelFlowNode {
   const position = node.position ?? ORIGIN;
   if (isUnionNode(node)) {
@@ -408,9 +416,9 @@ function flowNode(def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): Fun
     const data = { node, inputs, exits: exitsOf(node), groupId: node.group };
     return { id, type: "union", position, data };
   }
-  if (isRouterNode(node)) {
+  if (isRoutingNode(node)) {
     const data = { node, exits: exitsOf(node), isStart: id === def.start, groupId: node.group };
-    return { id, type: "router", position, data };
+    return { id, type: isSplitNode(node) ? "split" : "router", position, data };
   }
   const variants = (node.variants ?? []).map((v) => ({
     id: v.id,
