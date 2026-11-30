@@ -234,7 +234,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           },
           select: { id: true },
         });
-        await recordHops(request, session, definition, hops);
+        await recordHops(request, session, definition, hops, splits);
         return reply.code(200).send({ splits });
       },
     );
@@ -243,17 +243,27 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
      * Stores the wires the visitor walked (FunnelHop), for the funnel insights. Best effort: a
      * failed insert is logged and the PATCH still succeeds (answers matter more than numbers).
      * Only for a session linked to a funnel version (test runs and older builds aren't), and only
-     * wires of that version's graph; each is stored once per session (the unique key).
+     * wires of that version's graph, and out of a split only through the session's draw; each is
+     * stored once per session (the unique key).
      */
     async function recordHops(
       request: FastifyRequest,
       session: GuestSession,
       definition: FunnelDefinitionV2,
       hops: readonly FunnelHop[],
+      splits: SessionSplits,
     ) {
       const { funnelId, funnelVersion } = session;
       if (hops.length === 0 || funnelId === null || funnelVersion === null) return;
-      const valid = graphHops(definition, hops);
+      // A wire out of a split counts only through the branch this session drew: anything else
+      // was never shown to it (an older client that fell back to the first branch, a forged body).
+      const valid = graphHops(definition, hops).filter((hop) => {
+        const from =
+          hop.from !== null && Object.hasOwn(definition.nodes, hop.from)
+            ? definition.nodes[hop.from]
+            : undefined;
+        return !from || !isSplitNode(from) || splits[hop.from ?? ""] === hop.exit;
+      });
       if (valid.length < hops.length) {
         request.log.warn({ dropped: hops.length - valid.length }, "funnel hops dropped");
       }

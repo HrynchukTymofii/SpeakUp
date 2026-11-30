@@ -707,6 +707,16 @@ describe("hops (wires walked) with the session PATCH", () => {
     expect(db.funnelHops.map((h) => h.to)).toEqual(["exercise"]);
   });
 
+  it("drops a hop out of a split through a branch the session didn't draw", async () => {
+    const { db, patch } = await hopSession();
+    expect(db.funnelSessions[0]?.splits).toEqual({ test: "a" });
+    await patch([intoSplit, { from: "test", exit: "b", to: "exercise" }, outOfSplit]);
+    expect(db.funnelHops.map(({ from, exit }) => `${from}:${exit}`)).toEqual([
+      "pain:next",
+      "test:a",
+    ]);
+  });
+
   it("never fails the PATCH when hops can't be stored (best effort)", async () => {
     const { db, patch } = await hopSession();
     db.failHopInserts = true;
