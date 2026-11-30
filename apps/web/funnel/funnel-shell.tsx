@@ -20,6 +20,7 @@ import {
   previousNode,
   progressOf,
   resolvePath,
+  sectionProgressOf,
   shownVariant,
   awaitsDraws,
   walkFrom,
@@ -272,6 +273,7 @@ export function FunnelShell({ stepId }: { stepId: string }) {
       {showProgress && (
         <FunnelProgressBar
           value={progressOf(graph, shownPath, step, ctx)}
+          sections={sectionProgressOf(graph, shownPath, step, ctx)}
           canGoBack={canGoBack}
           onBack={goBack}
         />
@@ -305,11 +307,14 @@ export function FunnelResume() {
 /** Back button and progress bar above a step. Also drawn by the funnel editor's preview. */
 export function FunnelProgressBar({
   value,
+  sections,
   canGoBack,
   onBack,
 }: {
   /** 0..1 */
   value: number;
+  /** The funnel's sections (sectionProgressOf): one bar each, the current one named. */
+  sections?: { sections: string[]; index: number; value: number } | null;
   canGoBack: boolean;
   onBack: () => void;
 }) {
@@ -324,19 +329,44 @@ export function FunnelProgressBar({
       >
         ←
       </button>
+      {sections ? (
+        <div className="flex flex-1 flex-col gap-1.5">
+          <p className="text-center text-xs font-bold tracking-wide text-muted uppercase">
+            {sections.sections[sections.index]}
+          </p>
+          <div className="flex gap-1.5">
+            {sections.sections.map((label, i) => (
+              <Bar
+                key={label}
+                label={label}
+                value={i < sections.index ? 1 : i > sections.index ? 0 : sections.value}
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <Bar label="Progress" value={value} />
+      )}
+      {/* Balances the back button, so the bar and its label sit in the middle. */}
+      <span aria-hidden className="size-10 shrink-0" />
+    </div>
+  );
+}
+
+function Bar({ label, value }: { label: string; value: number }) {
+  return (
+    <div
+      className="h-1.5 flex-1 overflow-hidden rounded-full bg-card-2"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(value * 100)}
+    >
       <div
-        className="h-2 flex-1 overflow-hidden rounded-full bg-card-2"
-        role="progressbar"
-        aria-label="Progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(value * 100)}
-      >
-        <div
-          className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out"
-          style={{ width: `${value * 100}%` }}
-        />
-      </div>
+        className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out"
+        style={{ width: `${value * 100}%` }}
+      />
     </div>
   );
 }

@@ -352,8 +352,22 @@ export function progressOf(
   current: FunnelNode,
   ctx: FunnelContext,
 ): number {
+  return progressAmong(graph, path, current, ctx, () => true);
+}
+
+/** progressOf, counting only the screens `among` accepts. */
+function progressAmong(
+  graph: FunnelGraph,
+  path: string[],
+  current: FunnelNode,
+  ctx: FunnelContext,
+  among: (node: FunnelNode) => boolean,
+): number {
   const counts = (node: FunnelNode | undefined) =>
-    node !== undefined && PROGRESS_STEP_TYPES.has(node.template) && matchesRule(node.showIf, ctx);
+    node !== undefined &&
+    PROGRESS_STEP_TYPES.has(node.template) &&
+    among(node) &&
+    matchesRule(node.showIf, ctx);
   if (!counts(current)) return 1;
 
   const done = pathAt(path, current.id).filter((id) => counts(nodeOf(graph, id))).length;
@@ -380,4 +394,40 @@ export function progressOf(
     return most;
   };
   return done / (done + remainingFrom(current.id, 0));
+}
+
+/** A screen's progress-bar section, if it has one (routers, unions and splits have none). */
+const sectionOf = (node: FunnelNode | undefined): string | undefined =>
+  node && "section" in node ? node.section : undefined;
+
+/**
+ * The sectioned progress bar: the funnel's sections in the order a walk from the start first
+ * reaches them, the current one's index, and how full it is (progressOf, counting only its own
+ * screens). Null on a screen without a section: the plain bar is drawn instead.
+ */
+export function sectionProgressOf(
+  graph: FunnelGraph,
+  path: string[],
+  current: FunnelNode,
+  ctx: FunnelContext,
+): { sections: string[]; index: number; value: number } | null {
+  const section = sectionOf(current);
+  if (section === undefined) return null;
+  const sections: string[] = [];
+  const seen = new Set<string>([graph.start]);
+  const queue = [graph.start];
+  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+    const label = sectionOf(nodeOf(graph, id));
+    if (label !== undefined && !sections.includes(label)) sections.push(label);
+    for (const edge of graph.edges) {
+      if (edge.from !== id || seen.has(edge.to)) continue;
+      seen.add(edge.to);
+      queue.push(edge.to);
+    }
+  }
+  return {
+    sections,
+    index: sections.indexOf(section),
+    value: progressAmong(graph, path, current, ctx, (node) => sectionOf(node) === section),
+  };
 }
