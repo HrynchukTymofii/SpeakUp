@@ -115,7 +115,7 @@ model FunnelSession {
   // Which funnel (and which revision of it) the visitor saw. Null for sessions created before
   // funnels lived in the DB, by older web builds, or for an unknown/draft slug.
   funnelId      String?
-  funnel        Funnel? @relation(fields: [funnelId], references: [id], onDelete: SetNull)
+  funnel        Funnel?     @relation(fields: [funnelId], references: [id], onDelete: SetNull)
   funnelVersion Int? // the FunnelVersion it plays: Funnel.version at session start
   // First-touch attribution, captured once on the landing URL.
   utmSource     String?
@@ -124,7 +124,12 @@ model FunnelSession {
   utmContent    String?
   utmTerm       String?
   referrerHost  String? // hostname only, never the full referrer URL
-  variant       String? // reserved for A/B tests (funnel builder part 5); nothing writes it yet
+  variant       String? // reserved; A/B splits use `splits` below. Nothing writes it.
+  // The branch drawn for each A/B split node of the version played: { [splitNodeId]: branchId }
+  // (funnel builder phase 7). Drawn by the API when the session starts (or when a session from
+  // before a split first needs it), never by the client, so a visitor keeps their branch.
+  splits        Json        @default("{}")
+  hops          FunnelHop[]
 
   @@index([createdAt]) // cleanup job for unclaimed sessions
   @@index([funnelId, createdAt]) // per-funnel conversion reports
@@ -151,6 +156,7 @@ model Funnel {
   presence        FunnelPresence[]
   versions        FunnelVersion[]
   screenStars     ScreenStar[]
+  hops            FunnelHop[]
 }
 
 // Every published revision of a funnel, immutable (issue #67). Publishing (and rolling back)
@@ -196,6 +202,30 @@ model ScreenStar {
   createdAt DateTime @default(now())
 
   @@id([funnelId, nodeId])
+}
+
+// One wire of a funnel's graph a session walked (funnel builder phase 7): from node `from`, out of
+// its exit `exit`, into node `to`, including wires through nodes without UI (routers, splits,
+// unions). The funnel insights (drop-off per node and wire, results per split branch) count
+// distinct sessions over these rows. The web app reports them with the session PATCH; a hop is
+// stored once per session (going back and forth doesn't count twice). The start is `from` = "" and
+// `exit` = "" (not NULL: Postgres treats NULLs as distinct, so the unique key wouldn't hold).
+// Deleted with the session (the unclaimed-session cleanup), so they're never kept longer than it.
+// `funnelId` / `funnelVersion` are copied from the session so a report needs no join.
+model FunnelHop {
+  id            String        @id @default(cuid())
+  sessionId     String
+  session       FunnelSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  funnelId      String
+  funnel        Funnel        @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  funnelVersion Int
+  from          String // "" = the start
+  exit          String // "" for the start
+  to            String
+  createdAt     DateTime      @default(now())
+
+  @@unique([sessionId, from, exit, to])
+  @@index([funnelId, createdAt]) // insights for one funnel over a date range
 }
 
 // A sellable plan of the admin's catalog (issue #71, brief §3.6b): a name for a Paddle price.
