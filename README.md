@@ -340,7 +340,16 @@ The migrate task logs go to CloudWatch (log group `SpeakUp-MigrateLogs…`). See
 - **Funnel routing (`20261130120000_funnel_routing`):** adds `FunnelSession.splits` and the
   `FunnelHop` table. The API from the same release keeps serving funnels without A/B splits before
   it has run (hops are then not stored and the editor's Insights answer `503`), so run
-  `MigrateCommand` right after `pnpm cdk:deploy`, and before publishing a funnel with a split.
+  `MigrateCommand` right after `pnpm cdk:deploy`; publishing a funnel with a split answers `503`
+  until it has run.
+- **Funnel media (`20261130160000_funnel_assets`):** adds the `FunnelAsset` table. Until it has
+  run, the new API answers the editor's media routes (`/v1/admin/assets…`) with `503`, serves no
+  uploaded media (`404`) and refuses to publish a screen that uses some. Run `MigrateCommand` right
+  after `pnpm cdk:deploy`, with the routing migration above.
+- **Rolling back past the funnel builder's routers, A/B splits and uploaded media:** an older web
+  app or API can't read a published funnel that has a router, a split or uploaded media (it fails
+  its schema, so the funnel stops being served). Before rolling either back past this release, roll
+  those funnels back (editor → Versions) to a version without them. See `docs/runbook.md`.
 - **Funnels (`20261127202017_funnels`):** after this migration, run the seed task once (the
   `prisma db seed` override above) so the `main` funnel row exists. Without it, `/f/main` serves
   the bundled copy and new funnel sessions get `funnelId` null (no per-funnel numbers).
