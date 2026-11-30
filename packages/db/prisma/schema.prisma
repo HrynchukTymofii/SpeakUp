@@ -128,7 +128,9 @@ model FunnelSession {
   // The branch drawn for each A/B split node of the version played: { [splitNodeId]: branchId }
   // (funnel builder phase 7). Drawn by the API when the session starts (or when a session from
   // before a split first needs it), never by the client, so a visitor keeps their branch.
-  splits        Json        @default("{}")
+  // dbgenerated: Postgres fills the default, so Prisma leaves the column out of its INSERTs and
+  // this API version still creates sessions before the migration that adds it has run.
+  splits        Json        @default(dbgenerated("'{}'::jsonb"))
   hops          FunnelHop[]
 
   @@index([createdAt]) // cleanup job for unclaimed sessions

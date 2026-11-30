@@ -1,14 +1,16 @@
 -- Funnel routing and insights (issue #72, funnel builder phase 7). Expand step only: one column
 -- with a constant default (no table rewrite on Postgres 11+) and one new table. The running API
--- never reads either, and the new API doesn't touch them for funnels without A/B splits, so this
--- can run before or after the deploy.
+-- never reads either. The new API doesn't touch them for funnels without A/B splits (Postgres
+-- fills the default: Prisma leaves the column out of its INSERTs), so it keeps working in the
+-- minutes between `cdk deploy` and this migration (MigrateCommand runs the image the deploy
+-- builds). Run it before publishing a funnel that has a split.
 --
 -- `FunnelHop` rows go with their session (ON DELETE CASCADE), so the daily cleanup of unclaimed
 -- sessions removes their hops too. The start hop is stored as from = '' / exit = '' (not NULL),
 -- so the unique key really dedupes it.
 
 -- AlterTable
-ALTER TABLE "FunnelSession" ADD COLUMN     "splits" JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE "FunnelSession" ADD COLUMN     "splits" JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 -- CreateTable
 CREATE TABLE "FunnelHop" (
