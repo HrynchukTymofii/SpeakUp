@@ -576,6 +576,10 @@ describe("Unmuted v1 phase 3 screens", () => {
     expect(nodeExits({ template: "mic_permission", content: {} } as FunnelNodeDef)).toEqual([
       "next",
     ]);
+    // The choice is saved as the voice-check answer, which picks the exit.
+    expect(exitTaken(node, { "voice-check": "skipped" })).toBe("skip");
+    expect(exitTaken(node, { "voice-check": "taken" })).toBe("next");
+    expect(exitTaken(node, {})).toBeUndefined();
   });
 
   it("loader questions may have their own options, plus reviews and a research card", () => {

@@ -429,6 +429,12 @@ const micSlots = {
 };
 /** The exit of a microphone screen's skip button. */
 export const SKIP_EXIT = "skip";
+/**
+ * Where a skippable microphone screen saves the visitor's choice ("taken" or "skipped"); the
+ * answer picks its exit, and the session keeps it for the numbers.
+ */
+export const VOICE_CHECK_KEY = "voice-check";
+export const VOICE_CHECK_VALUES = ["taken", "skipped"] as const;
 
 const ArchetypeIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 /**
@@ -872,6 +878,10 @@ export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): s
       options.filter((option) => answer.includes(option.value)).map((option) => option.id),
     );
     return route.rules.find((rule) => rule.when.some((id) => picked.has(id)))?.exit ?? ELSE_EXIT;
+  }
+  if (node.template === "mic_permission" && node.content.skipLabel) {
+    const choice = answers[VOICE_CHECK_KEY];
+    return choice === "skipped" ? SKIP_EXIT : choice === "taken" ? NEXT_EXIT : undefined;
   }
   return nodeExits(node).includes(NEXT_EXIT) ? NEXT_EXIT : undefined;
 }

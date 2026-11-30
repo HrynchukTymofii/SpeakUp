@@ -34,6 +34,8 @@ import {
   isScreenNode,
   isUnionNode,
   NEXT_EXIT,
+  VOICE_CHECK_KEY,
+  VOICE_CHECK_VALUES,
   nodeExits,
   UNION_EXIT,
   VariantIdSchema,
@@ -193,6 +195,18 @@ function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
         values: q.options ? q.options.map((o) => o.value) : YES_NO_VALUES,
         path: at("questions", i, "question"),
       }));
+    case "mic_permission":
+      return node.content.skipLabel
+        ? [
+            {
+              nodeId: id,
+              question: { key: VOICE_CHECK_KEY },
+              kind: "single",
+              values: [...VOICE_CHECK_VALUES],
+              path: at("skipLabel"),
+            },
+          ]
+        : [];
     case "profile":
       return [
         {
