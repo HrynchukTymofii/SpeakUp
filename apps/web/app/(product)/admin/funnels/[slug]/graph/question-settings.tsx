@@ -13,6 +13,9 @@ import {
   type FunnelNodeOf,
   type FunnelOption,
   type FunnelQuestionDef,
+  type MultiChoiceTemplateId,
+  type SingleChoiceTemplateId,
+  type LoaderTemplateId,
 } from "@speakup/shared";
 import { useId } from "react";
 import type { GraphEditorProps } from "./editor-props";
@@ -54,9 +57,11 @@ export function QuestionSettings({ definition, onChange, selectedId }: GraphEdit
   let body;
   switch (node.template) {
     case "single_choice":
+    case "single_choice_bottom":
       body = <SingleChoice node={node} draft={draft} definition={definition} />;
       break;
     case "multi_choice":
+    case "multi_choice_bottom":
       body = <MultiChoice node={node} draft={draft} definition={definition} />;
       break;
     case "slider":
@@ -72,6 +77,7 @@ export function QuestionSettings({ definition, onChange, selectedId }: GraphEdit
       );
       break;
     case "loader_with_questions":
+    case "loader_ring":
       body = <LoaderQuestions node={node} draft={draft} definition={definition} />;
       break;
     default:
@@ -105,13 +111,13 @@ const leadTo =
   (from: string, exits: readonly string[], to: string | undefined) => (def: FunnelDefinitionV2) =>
     to === undefined ? def : exits.reduce((d, exit) => connect(d, from, exit, to), def);
 
-type ScreenProps<T extends "single_choice" | "multi_choice" | "loader_with_questions"> = {
+type ScreenProps<T extends SingleChoiceTemplateId | MultiChoiceTemplateId | LoaderTemplateId> = {
   node: FunnelNodeOf<T>;
   draft: NodeDraft;
   definition: FunnelDefinitionV2;
 };
 
-function SingleChoice({ node, draft, definition }: ScreenProps<"single_choice">) {
+function SingleChoice({ node, draft, definition }: ScreenProps<SingleChoiceTemplateId>) {
   const id = useId();
   const { content } = node;
   const fromProvider = !Array.isArray(content.options);
@@ -169,7 +175,7 @@ function SingleChoice({ node, draft, definition }: ScreenProps<"single_choice">)
   );
 }
 
-function MultiChoice({ node, draft, definition }: ScreenProps<"multi_choice">) {
+function MultiChoice({ node, draft, definition }: ScreenProps<MultiChoiceTemplateId>) {
   const name = useId();
   const { content } = node;
   const rules = content.route?.rules ?? [];
@@ -324,7 +330,7 @@ function MultiChoice({ node, draft, definition }: ScreenProps<"multi_choice">) {
 /** Most questions one loader asks (LoaderContentSchema). */
 const LOADER_QUESTIONS_MAX = 5;
 
-function LoaderQuestions({ node, draft, definition }: ScreenProps<"loader_with_questions">) {
+function LoaderQuestions({ node, draft, definition }: ScreenProps<LoaderTemplateId>) {
   const { questions } = node.content;
   const setQuestions = (next: typeof questions) =>
     draft.update(withContent(node, { questions: next }));

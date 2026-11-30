@@ -178,16 +178,13 @@ describe("ScreenPreview", () => {
   });
 
   it.each(["phone", "web"] as const)(
-    "keeps the visitor header sticky at the top of the %s viewport",
+    "draws no site header in the %s viewport, as the live funnel hides it",
     (device) => {
       const { container } = render(
         <ScreenPreview slug="spring" steps={steps} step={goal} device={device} fitHeight />,
       );
-      const header = viewport(container).firstElementChild as HTMLElement;
-      expect(header.className).toMatch(/\bsticky\b/);
-      expect(header.className).toMatch(/\btop-0\b/);
-      expect(header).toHaveAttribute("inert");
-      expect(within(header).getByText("Sign up")).toBeInTheDocument();
+      expect(viewport(container).querySelector("header")).toBeNull();
+      expect(within(viewport(container)).queryByText("Sign up")).toBeNull();
     },
   );
 

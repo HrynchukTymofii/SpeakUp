@@ -6,6 +6,8 @@ import {
   type FunnelMascotMood,
   type FunnelNodeDef,
   type FunnelTemplateOption,
+  isMultiChoice,
+  isSingleChoice,
 } from "@speakup/shared";
 import { useId } from "react";
 import type { GraphEditorProps } from "./editor-props";
@@ -70,10 +72,27 @@ const video: Slot = { key: "video", kind: "video", variant: true };
 const button: Slot = { key: "buttonLabel", kind: "button", variant: true };
 const options: Slot = { key: "options", kind: "options", variant: false };
 
+/** Both plan loaders edit the same things. */
+const LOADER_SLOTS: readonly Slot[] = [
+  heading,
+  { key: "checklist", kind: "lines", label: "Checklist", item: "Checklist line", variant: true },
+  {
+    key: "durationMs",
+    kind: "number",
+    label: "Loading time (seconds)",
+    min: 1,
+    max: 60,
+    scale: 1000,
+    variant: false,
+  },
+];
+
 /** A union, router or split isn't a screen: it has no slots. */
 export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
   multi_choice: [heading, subtitle, mascot, image, button, options],
+  single_choice_bottom: [heading, subtitle, mascot, image, options],
+  multi_choice_bottom: [heading, subtitle, mascot, image, button, options],
   slider: [
     heading,
     text("lowLabel", "Label at 1"),
@@ -115,19 +134,8 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
       variant: false,
     },
   ],
-  loader_with_questions: [
-    heading,
-    { key: "checklist", kind: "lines", label: "Checklist", item: "Checklist line", variant: true },
-    {
-      key: "durationMs",
-      kind: "number",
-      label: "Loading time (seconds)",
-      min: 1,
-      max: 60,
-      scale: 1000,
-      variant: false,
-    },
-  ],
+  loader_with_questions: LOADER_SLOTS,
+  loader_ring: LOADER_SLOTS,
   mic_permission: [
     text("heading", "Heading", true),
     subtitle,
@@ -547,14 +555,14 @@ function OptionsField({
  * mapping of its value. Otherwise removing an option would leave the screen invalid.
  */
 export function removeOption(node: FunnelNodeDef, optionId: string): FunnelNodeDef {
-  if (node.template !== "single_choice" && node.template !== "multi_choice") return node;
+  if (!isSingleChoice(node) && !isMultiChoice(node)) return node;
   const { content } = node;
   if (!Array.isArray(content.options)) return node;
   const removed = content.options.find((o) => o.id === optionId);
   const patch: Record<string, unknown> = {
     options: content.options.filter((o) => o.id !== optionId),
   };
-  if (node.template === "multi_choice" && node.content.route) {
+  if (isMultiChoice(node) && node.content.route) {
     const rules = node.content.route.rules
       .map((rule) => ({ ...rule, when: rule.when.filter((id) => id !== optionId) }))
       .filter((rule) => rule.when.length > 0);

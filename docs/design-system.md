@@ -139,7 +139,11 @@ window fills its parent and the phone stays 390 × 844 plus its bezel (`FRAME_SI
 to scale; the editor's preview (`ScreenPreview`) uses it, and scales the phone, or a browser window
 1280 px wide and as tall as fits, to its panel. `DeviceSwitch` (`device-switch.tsx`) is the Phone /
 Desktop toggle both of them show, and `useFunnelPreviewDevice` (`preview-device.ts`) keeps the
-choice in this browser, shared between them.
+choice in this browser, shared between them. The frame's screen is the `funnel` width container
+(`@container/funnel`), as the window is in the live funnel (`start/layout.tsx`): a funnel screen that
+changes with width uses container variants (`@5xl/funnel:`, 1024 px), never `lg:` or `vw`, so the
+phone preview on a laptop still shows the phone layout. The previews draw no site header, as the
+live funnel has none.
 
 `InstallCard` (`components/pwa/install-card.tsx`) is the "Get SpeakUp on your home screen" card:
 the happy mascot, then what this browser can do: one `btn btn-primary` "Install the app" (Chrome,

@@ -600,11 +600,21 @@ export const FUNNEL_TEMPLATES = {
   multi_choice: template(multiChoiceSlots, MultiChoiceContentSchema, (c) =>
     c.route ? [...c.route.rules.map((rule) => rule.exit), ELSE_EXIT] : [NEXT_EXIT],
   ),
+  // The same questions with the options at the bottom of the screen, in thumb reach (Unmuted
+  // spec §1 rule 1). Same content, so a screen can switch between the two and keep everything.
+  single_choice_bottom: template(singleChoiceSlots, SingleChoiceContentSchema, (c) =>
+    c.routeByAnswer && Array.isArray(c.options) ? c.options.map((o) => o.id) : [NEXT_EXIT],
+  ),
+  multi_choice_bottom: template(multiChoiceSlots, MultiChoiceContentSchema, (c) =>
+    c.route ? [...c.route.rules.map((rule) => rule.exit), ELSE_EXIT] : [NEXT_EXIT],
+  ),
   slider: template(sliderSlots, SliderContentSchema, next),
   statement: template(statementSlots, StatementContentSchema, next),
   reflection: template(reflectionSlots, ReflectionContentSchema, next),
   video: template(videoSlots, VideoContentSchema, next),
   loader_with_questions: template(loaderSlots, LoaderContentSchema, next),
+  // The same loader drawn with a progress ring and a bar per checklist line (Unmuted spec #25).
+  loader_ring: template(loaderSlots, LoaderContentSchema, next),
   mic_permission: template(micSlots, z.strictObject(micSlots), (c) =>
     c.skipLabel ? [NEXT_EXIT, SKIP_EXIT] : [NEXT_EXIT],
   ),
@@ -862,11 +872,14 @@ export type FunnelSplitNodeDef = z.infer<typeof FunnelSplitNodeSchema>;
 export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("single_choice", FUNNEL_TEMPLATES.single_choice),
   templateNode("multi_choice", FUNNEL_TEMPLATES.multi_choice),
+  templateNode("single_choice_bottom", FUNNEL_TEMPLATES.single_choice_bottom),
+  templateNode("multi_choice_bottom", FUNNEL_TEMPLATES.multi_choice_bottom),
   templateNode("slider", FUNNEL_TEMPLATES.slider),
   templateNode("statement", FUNNEL_TEMPLATES.statement),
   templateNode("reflection", FUNNEL_TEMPLATES.reflection),
   templateNode("video", FUNNEL_TEMPLATES.video),
   templateNode("loader_with_questions", FUNNEL_TEMPLATES.loader_with_questions),
+  templateNode("loader_ring", FUNNEL_TEMPLATES.loader_ring),
   templateNode("mic_permission", FUNNEL_TEMPLATES.mic_permission),
   templateNode("recording", FUNNEL_TEMPLATES.recording),
   templateNode("auth_gate", FUNNEL_TEMPLATES.auth_gate),
@@ -890,6 +903,36 @@ export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
 /** One variation of a screen, whatever its template. */
 export type FunnelVariantDef = NonNullable<FunnelScreenNodeDef["variants"]>[number];
+
+/** The single-choice templates: options at the top (single_choice) or at the bottom. */
+export const SINGLE_CHOICE_TEMPLATES = ["single_choice", "single_choice_bottom"] as const;
+/** The multiple-choice templates: options at the top (multi_choice) or at the bottom. */
+export const MULTI_CHOICE_TEMPLATES = ["multi_choice", "multi_choice_bottom"] as const;
+export type SingleChoiceTemplateId = (typeof SINGLE_CHOICE_TEMPLATES)[number];
+export type MultiChoiceTemplateId = (typeof MULTI_CHOICE_TEMPLATES)[number];
+
+/**
+ * A single-choice screen, whichever layout. Every rule about single choices (routing by answer,
+ * questions, unions) goes through this, so the two layouts can never behave differently.
+ */
+export const isSingleChoice = <N extends { template: string }>(
+  node: N | undefined,
+): node is Extract<N, { template: SingleChoiceTemplateId }> =>
+  node !== undefined && (SINGLE_CHOICE_TEMPLATES as readonly string[]).includes(node.template);
+/** A multiple-choice screen, whichever layout (see isSingleChoice). */
+export const isMultiChoice = <N extends { template: string }>(
+  node: N | undefined,
+): node is Extract<N, { template: MultiChoiceTemplateId }> =>
+  node !== undefined && (MULTI_CHOICE_TEMPLATES as readonly string[]).includes(node.template);
+
+/** The plan loaders: the classic look (loader_with_questions) or the ring (loader_ring). */
+export const LOADER_TEMPLATES = ["loader_with_questions", "loader_ring"] as const;
+export type LoaderTemplateId = (typeof LOADER_TEMPLATES)[number];
+/** A plan loader, whichever look (see isSingleChoice). */
+export const isLoader = <N extends { template: string }>(
+  node: N | undefined,
+): node is Extract<N, { template: LoaderTemplateId }> =>
+  node !== undefined && (LOADER_TEMPLATES as readonly string[]).includes(node.template);
 
 export const isUnionNode = (node: FunnelNodeDef): node is FunnelUnionNodeDef =>
   node.template === "union";
@@ -928,13 +971,13 @@ export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): s
   if (isUnionNode(node)) return UNION_EXIT;
   // Not the visitor's choice: the answers or the session's split draw decide (funnel-routing.ts).
   if (isRoutingNode(node)) return undefined;
-  if (node.template === "single_choice" && node.content.routeByAnswer) {
+  if (isSingleChoice(node) && node.content.routeByAnswer) {
     const { options, question } = node.content;
     const answer = answers[question.key];
     if (!Array.isArray(options)) return undefined;
     return options.find((option) => option.value === answer)?.id;
   }
-  if (node.template === "multi_choice" && node.content.route) {
+  if (isMultiChoice(node) && node.content.route) {
     const { options, question, route } = node.content;
     const answer = answers[question.key];
     if (!Array.isArray(answer) || answer.length === 0) return undefined;
@@ -955,7 +998,7 @@ export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): s
  * choice that routes (nothing was picked, so no rule matches), else its first exit.
  */
 export function skippedExit(node: FunnelNodeDef): string | undefined {
-  if (node.template === "multi_choice" && node.content.route) return ELSE_EXIT;
+  if (isMultiChoice(node) && node.content.route) return ELSE_EXIT;
   return nodeExits(node)[0];
 }
 

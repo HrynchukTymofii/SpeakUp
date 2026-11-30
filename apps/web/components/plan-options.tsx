@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { UpgradeButton } from "@/components/upgrade-button";
 import { track } from "@/funnel/analytics";
-import { useIsFunnelPreview } from "@/funnel/preview";
+import { useAsVisitor } from "@/funnel/preview";
 import { getPaddle } from "@/lib/paddle";
 import {
   planTerms,
@@ -226,8 +226,7 @@ export function PlanCheckout({
 }) {
   const plans = useSellablePlans(ids);
   const me = useMe();
-  const preview = useIsFunnelPreview();
-  const alreadyPro = !preview && me.data?.entitlements.plan === "pro";
+  const alreadyPro = !useAsVisitor() && me.data?.entitlements.plan === "pro";
   const list = (plans.data ?? []).map((plan) =>
     withoutIntro
       ? {

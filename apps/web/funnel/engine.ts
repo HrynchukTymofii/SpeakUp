@@ -16,6 +16,7 @@ import {
   type FunnelRule,
   type FunnelSessionAnswers,
   type SessionSplits,
+  isLoader,
 } from "@speakup/shared";
 import { PROGRESS_STEP_TYPES } from "./config";
 import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
@@ -117,6 +118,7 @@ function isAnswered(value: unknown): boolean {
 export function isStepDone(step: FunnelNode, state: EngineState): boolean {
   switch (step.template) {
     case "single_choice":
+    case "single_choice_bottom":
       return (
         state.answers[step.content.question.key] !== undefined &&
         exitTaken(step, state.answers) !== undefined
@@ -124,6 +126,7 @@ export function isStepDone(step: FunnelNode, state: EngineState): boolean {
     case "slider":
       return state.answers[step.content.question.key] !== undefined;
     case "multi_choice":
+    case "multi_choice_bottom":
       return (
         isAnswered(state.answers[step.content.question.key]) &&
         exitTaken(step, state.answers) !== undefined
@@ -362,7 +365,7 @@ export function previousNode(graph: FunnelGraph, path: string[], id: string) {
   const at = path.indexOf(id);
   for (let i = (at === -1 ? path.length : at) - 1; i >= 0; i--) {
     const node = nodeOf(graph, path[i] ?? "");
-    if (node && node.template !== "loader_with_questions") return node;
+    if (node && !isLoader(node)) return node;
   }
   return undefined;
 }

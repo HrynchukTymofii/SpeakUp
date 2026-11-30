@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { ErrorCode } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FunnelTestRunContext } from "@/funnel/preview";
 import { ApiClientError } from "@/lib/api";
 import { UpgradeButton } from "./upgrade-button";
 
@@ -104,6 +105,20 @@ describe("UpgradeButton", () => {
       "/app",
     );
     expect(screen.queryByRole("button", { name: "Upgrade to Pro" })).not.toBeInTheDocument();
+  });
+
+  it("offers the upgrade to a Pro admin in a test run: it shows the visitor's paywall", async () => {
+    api.getMe.mockResolvedValue(me("pro"));
+    renderButton(
+      <FunnelTestRunContext.Provider value>
+        <UpgradeButton placement="funnel" planId="weekly" />
+      </FunnelTestRunContext.Provider>,
+    );
+    // The account (Pro) has loaded: without the test run it would now say "already on Pro".
+    await waitFor(() => expect(api.getMe).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(screen.getByRole("button", { name: "Upgrade to Pro" })).toBeEnabled();
+    expect(screen.queryByText(/already on SpeakUp Pro/)).not.toBeInTheDocument();
   });
 
   it("switches to the Pro state, not an error, when checkout says the user is already Pro", async () => {

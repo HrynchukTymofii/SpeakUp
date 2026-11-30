@@ -21,6 +21,8 @@ export const FUNNEL_STEPS: FunnelStep[] = FUNNEL_DEFINITION.steps.map((step) => 
 export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "single_choice",
   "multi_choice",
+  "single_choice_bottom",
+  "multi_choice_bottom",
   "slider",
   "statement",
   "reflection",
@@ -30,6 +32,7 @@ export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "auth_gate",
   "results",
   "loader_with_questions",
+  "loader_ring",
   "plan_summary",
   "email_gate",
   "profile",
@@ -39,6 +42,7 @@ export const PROGRESS_STEP_TYPES = new Set<StepType>([
 /** No back button here (SPEC §15.2): loaders, and states that can't be "undone". */
 export const NO_BACK_STEP_TYPES = new Set<StepType>([
   "loader_with_questions",
+  "loader_ring",
   "auth_gate",
   "results",
 ]);
