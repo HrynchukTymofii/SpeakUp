@@ -370,11 +370,20 @@ export class FakeDb {
       where,
       data,
     }: {
-      where: { id: string; splits?: { equals: unknown } };
-      data: { splits: unknown };
+      where: { id: string; splits?: { equals: unknown }; offerExpiresAt?: null };
+      data: { splits: unknown } | { offerExpiresAt: Date };
     }) => {
-      this.beforeSplitsWrite?.();
       const session = this.funnelSessions.find((s) => s.id === where.id);
+      // The paywall's deadline: set only on a session that has none yet.
+      if ("offerExpiresAt" in data) {
+        const current = session as { offerExpiresAt?: Date | null } | undefined;
+        if (!current || (where.offerExpiresAt === null && current.offerExpiresAt)) {
+          return { count: 0 };
+        }
+        Object.assign(current, data);
+        return { count: 1 };
+      }
+      this.beforeSplitsWrite?.();
       const same = (a: unknown, b: unknown) => sortedJson(a) === sortedJson(b);
       if (!session || (where.splits && !same(session.splits, where.splits.equals))) {
         return { count: 0 };
