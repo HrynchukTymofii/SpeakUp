@@ -48,6 +48,7 @@ describe("template content schemas", () => {
         "multi_choice",
         "paywall",
         "plan_summary",
+        "reflection",
         "recording",
         "results",
         "single_choice",
@@ -503,5 +504,61 @@ describe("Unmuted v1 question looks", () => {
         ],
       }),
     ).toContain("Only one option opens the date picker");
+  });
+});
+
+describe("reflection", () => {
+  it("takes a tone, built-in art and the copy", () => {
+    expect(
+      ok("reflection", {
+        tone: "blue",
+        art: "people",
+        heading: "412,000 people aged {{q:age|your age}} already train their voice.",
+        body: "Most see a difference in 2 weeks.",
+      }),
+    ).toBe(true);
+  });
+
+  it("changing lines stand in for the heading", () => {
+    expect(
+      ok("reflection", { lines: ["Louder wins the moment.", "Calm and clear wins the room."] }),
+    ).toBe(true);
+    expect(contentIssues("reflection", { body: "No heading" })).toContain(
+      "A reflection needs a heading or changing lines",
+    );
+  });
+
+  it("a count-up multiplies a numbered answer, shown as {{count}}", () => {
+    expect(
+      ok("reflection", {
+        tone: "navy",
+        heading: "{{count}} times a year your best ideas stay in your head.",
+        counter: { answer: "quiet", values: { "1-3": 2, "4-10": 7 }, times: 12 },
+      }),
+    ).toBe(true);
+    expect(contentIssues("reflection", { heading: "{{count}} times" })).toContain(
+      "{{count}} needs a counter",
+    );
+  });
+
+  it("a calendar counts the days to the moment, shown as {{days}}", () => {
+    expect(
+      ok("reflection", {
+        heading: "{{days}} days. That's enough time.",
+        calendar: { answer: "moment-date", days: { week: 7, "two-weeks": 14 }, fallbackDays: 28 },
+      }),
+    ).toBe(true);
+  });
+
+  it("compares two cards", () => {
+    expect(
+      ok("reflection", {
+        heading: "You've never really heard your own voice.",
+        compare: [
+          { title: "What you hear", body: "Deeper, fuller" },
+          { title: "What they hear", body: "The real you" },
+        ],
+      }),
+    ).toBe(true);
   });
 });

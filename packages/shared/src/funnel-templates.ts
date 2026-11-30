@@ -318,6 +318,75 @@ const LoaderContentSchema = z.strictObject({
     .max(5),
 });
 
+/** Built-in animated pictures for reflections (drawn in SVG by the web app). */
+export const REFLECTION_ARTS = [
+  "people",
+  "person",
+  "speaker",
+  "read-vs-heard",
+  "soundwave",
+] as const;
+
+const reflectionSlots = {
+  /** The screen's colour: the whole page turns blue or navy, so it never looks like a question. */
+  tone: z.enum(["blue", "navy"]).optional(),
+  art: z.enum(REFLECTION_ARTS).optional(),
+  image: FunnelImageSchema.optional(),
+  /** An uploaded looping video, shown instead of the art and the image. */
+  video: FunnelVideoSchema.optional(),
+  heading: TemplateTextSchema.optional(),
+  /** Headlines that take turns (about 1.5 s each); Continue shows after the last one. */
+  lines: z.array(TemplateTextSchema).min(2).max(6).optional(),
+  body: TemplateTextSchema.optional(),
+  /** A short source line under the copy ("Schroeder & Epley, Psychological Science, 2015"). */
+  source: TemplateTextSchema.optional(),
+  /** Two cards side by side ("What you hear" / "What they hear"). */
+  compare: z
+    .tuple([
+      z.strictObject({ title: TemplateTextSchema, body: TemplateTextSchema.optional() }),
+      z.strictObject({ title: TemplateTextSchema, body: TemplateTextSchema.optional() }),
+    ])
+    .optional(),
+  buttonLabel: ButtonLabelSchema.optional(),
+};
+/** An answer's value → a number (option values → counts or days). */
+const NumberByValueSchema = z.record(z.string().min(1).max(64), z.number().int().min(0).max(1000));
+/**
+ * A full-colour screen that reacts to the answers: a statement in a style of its own, with
+ * changing headlines, a counter (`{{count}}`: a numbered answer × `times`, counted up) or a
+ * calendar (`{{days}}`: days to a picked date, or a preset per option, else `fallbackDays`).
+ */
+const ReflectionContentSchema = z
+  .strictObject({
+    ...reflectionSlots,
+    counter: z
+      .strictObject({
+        answer: FunnelQuestionKeySchema,
+        values: NumberByValueSchema,
+        times: z.number().int().min(1).max(1000),
+      })
+      .optional(),
+    calendar: z
+      .strictObject({
+        /** The question; a date picked on it is read from `<answer>-date`. */
+        answer: FunnelQuestionKeySchema,
+        days: NumberByValueSchema,
+        fallbackDays: z.number().int().min(1).max(365),
+      })
+      .optional(),
+  })
+  .superRefine((content, ctx) => {
+    const issue = issuesOf(ctx);
+    if (content.heading === undefined && content.lines === undefined) {
+      issue(["heading"], "A reflection needs a heading or changing lines");
+    }
+    const copy = [content.heading, content.body, ...(content.lines ?? [])].join(" ");
+    if (copy.includes("{{count}}") && !content.counter)
+      issue(["counter"], "{{count}} needs a counter");
+    if (copy.includes("{{days}}") && !content.calendar)
+      issue(["calendar"], "{{days}} needs a calendar");
+  });
+
 const micSlots = {
   heading: TemplateTextSchema.optional(),
   subtitle: TemplateTextSchema.optional(),
@@ -355,6 +424,7 @@ export const FUNNEL_TEMPLATES = {
   ),
   slider: template(sliderSlots, SliderContentSchema, next),
   statement: template(statementSlots, StatementContentSchema, next),
+  reflection: template(reflectionSlots, ReflectionContentSchema, next),
   video: template(videoSlots, VideoContentSchema, next),
   loader_with_questions: template(loaderSlots, LoaderContentSchema, next),
   mic_permission: template(micSlots, z.strictObject(micSlots), next),
@@ -604,6 +674,7 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("multi_choice", FUNNEL_TEMPLATES.multi_choice),
   templateNode("slider", FUNNEL_TEMPLATES.slider),
   templateNode("statement", FUNNEL_TEMPLATES.statement),
+  templateNode("reflection", FUNNEL_TEMPLATES.reflection),
   templateNode("video", FUNNEL_TEMPLATES.video),
   templateNode("loader_with_questions", FUNNEL_TEMPLATES.loader_with_questions),
   templateNode("mic_permission", FUNNEL_TEMPLATES.mic_permission),
