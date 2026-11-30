@@ -919,14 +919,22 @@ export class FakeAuth implements AuthProvider {
 /** In-memory "bucket": tests put objects in `objects` to simulate a finished browser upload. */
 export class FakeStorage implements Storage {
   objects = new Map<string, number>(); // key → size in bytes
-  uploads: { key: string; contentType: string }[] = [];
+  uploads: {
+    key: string;
+    contentType: string;
+    size?: { minBytes: number; maxBytes: number };
+  }[] = [];
 
-  async createUpload(key: string, contentType: string): Promise<PresignedUpload> {
-    this.uploads.push({ key, contentType });
+  async createUpload(
+    key: string,
+    contentType: string,
+    size?: { minBytes: number; maxBytes: number },
+  ): Promise<PresignedUpload> {
+    this.uploads.push({ key, contentType, ...(size && { size }) });
     return {
       url: "https://s3.example.com/test-bucket",
       fields: { key, "Content-Type": contentType, Policy: "signed-policy" },
-      maxBytes: 10 * 1024 * 1024,
+      maxBytes: size?.maxBytes ?? 10 * 1024 * 1024,
       expiresAt: new Date(Date.now() + 300_000).toISOString(),
     };
   }
@@ -939,6 +947,11 @@ export class FakeStorage implements Storage {
 
   async markSubmitted(key: string) {
     this.submitted.push(key);
+  }
+
+  /** A stand-in for a pre-signed GET: the key and expiry, readable by tests. */
+  async createDownloadUrl(key: string, expiresInSec: number) {
+    return `https://s3.example.com/test-bucket/${key}?expires=${expiresInSec}`;
   }
 }
 
