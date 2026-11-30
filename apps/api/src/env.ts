@@ -73,6 +73,22 @@ export const EnvSchema = z
       emptyAsUndefined,
       z.string().startsWith("pri_").optional(),
     ),
+    // Stripe (replaces Paddle, #92): the secret API key and the webhook endpoint's signing
+    // secret. When both are set, Stripe sells (and Paddle's values are ignored).
+    STRIPE_SECRET_KEY: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .regex(/^(sk|rk)_(test|live)_/, "must be a Stripe secret key (sk_…)")
+        .optional(),
+    ),
+    STRIPE_WEBHOOK_SECRET: z.preprocess(
+      emptyAsUndefined,
+      z.string().startsWith("whsec_").optional(),
+    ),
+    // The web app's origin, for links back from Stripe (checkout, customer portal). Unset = the
+    // first CORS origin.
+    WEB_APP_URL: z.preprocess(emptyAsUndefined, z.url().optional()),
     IP_HASH_SECRET: z.preprocess(emptyAsUndefined, z.string().min(16).default(DEV_IP_HASH_SECRET)),
 
     // Funnel admin: Clerk user ids allowed to use /v1/admin/*, comma-separated. Unset = nobody.
@@ -111,13 +127,15 @@ export const EnvSchema = z
         message: "set the real secret in production",
       });
     }
-    for (const key of [
-      "PADDLE_API_KEY",
-      "PADDLE_WEBHOOK_SECRET",
-      "PADDLE_PRICE_ID_PRO_MONTHLY",
-    ] as const) {
-      if (!env[key])
-        ctx.addIssue({ code: "custom", path: [key], message: "required in production" });
+    // Billing: Stripe (both values), or Paddle (all three) while it's still on.
+    const stripe = env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET;
+    const paddle =
+      env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && env.PADDLE_PRICE_ID_PRO_MONTHLY;
+    if (!stripe && !paddle) {
+      for (const key of ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"] as const) {
+        if (!env[key])
+          ctx.addIssue({ code: "custom", path: [key], message: "required in production" });
+      }
     }
     if (env.IP_HASH_SECRET === DEV_IP_HASH_SECRET) {
       ctx.addIssue({
@@ -126,9 +144,13 @@ export const EnvSchema = z
         message: "set a random secret in production",
       });
     }
-  });
+  })
+  .transform((env) => ({
+    ...env,
+    WEB_APP_URL: (env.WEB_APP_URL ?? env.CORS_ORIGINS[0] ?? "").replace(/\/$/, ""),
+  }));
 
-export type Env = z.infer<typeof EnvSchema>;
+export type Env = z.output<typeof EnvSchema>;
 
 /** Pure parse function — easy to unit-test without touching process.env. */
 export function parseEnv(raw: Record<string, string | undefined>): Env {

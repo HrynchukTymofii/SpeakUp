@@ -13,7 +13,7 @@ import { currentUser } from "../plugins/auth.js";
 import { AppError } from "../plugins/error-handler.js";
 import { getEntitlements, latestSubscription } from "../services/entitlements.js";
 import type { PaymentProvider } from "../services/payments/types.js";
-import { checkoutPlan, plansByIds, pricingPlans } from "../services/plans.js";
+import { checkoutPlan, plansByIds, pricingPlans, withPricing } from "../services/plans.js";
 
 /** Billing keys missing (local dev without Paddle): a clear 503 instead of a crash. */
 function requireProvider(payments: PaymentProvider | null): PaymentProvider {
@@ -41,9 +41,10 @@ export const billingPublicRoutes: FastifyPluginAsyncZod<{
       },
     },
     async (request) => {
-      requireProvider(payments);
+      const provider = requireProvider(payments);
       const { ids } = request.query;
-      return { plans: ids ? await plansByIds(db, ids) : await pricingPlans(db, legacyPriceId) };
+      const plans = ids ? await plansByIds(db, ids) : await pricingPlans(db, legacyPriceId);
+      return { plans: await withPricing(provider, plans) };
     },
   );
 };
@@ -54,7 +55,9 @@ export const billingRoutes: FastifyPluginAsyncZod<{
   payments: PaymentProvider | null;
   limits: { free: number; pro: number };
   legacyPriceId: string;
-}> = async (app, { db, payments, limits, legacyPriceId }) => {
+  /** The web app's origin: where Stripe sends the buyer back. */
+  webAppUrl: string;
+}> = async (app, { db, payments, limits, legacyPriceId, webAppUrl }) => {
   /**
    * Data for Paddle.js to open the checkout. We don't grant anything here: the user becomes Pro
    * only when Paddle's webhook says the subscription is active (never trust the client's
@@ -85,10 +88,11 @@ export const billingRoutes: FastifyPluginAsyncZod<{
         throw new AppError(404, ErrorCode.NOT_FOUND, "This plan isn't on sale");
       }
       request.log.info({ userId: user.id, planId: sale.id }, "checkout started");
-      return provider.createCheckout(user, {
-        priceId: sale.priceId,
-        discountId: sale.discountId,
-      });
+      return provider.createCheckout(
+        { userId: user.id, email: user.email, funnelSessionId: null },
+        { priceId: sale.priceId, discountId: sale.discountId },
+        { success: `${webAppUrl}/app?checkout=success`, cancel: `${webAppUrl}/pricing` },
+      );
     },
   );
 
@@ -103,10 +107,13 @@ export const billingRoutes: FastifyPluginAsyncZod<{
         throw new AppError(404, ErrorCode.NOT_FOUND, "No subscription to manage");
       }
       return {
-        url: await provider.getPortalUrl({
-          providerCustomerId: sub.providerCustomerId,
-          providerSubscriptionId: sub.providerSubscriptionId,
-        }),
+        url: await provider.getPortalUrl(
+          {
+            providerCustomerId: sub.providerCustomerId,
+            providerSubscriptionId: sub.providerSubscriptionId,
+          },
+          `${webAppUrl}/app/billing`,
+        ),
       };
     },
   );

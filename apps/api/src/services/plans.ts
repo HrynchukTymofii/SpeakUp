@@ -8,6 +8,7 @@ import {
   type SellablePlan,
 } from "@speakup/shared";
 import { sessionDefinition } from "./funnel-versions.js";
+import type { PaymentProvider } from "./payments/types.js";
 
 /*
  * The plan catalog (issue #71, brief §3.6b): which Paddle prices are sold where. Prices, cycles
@@ -59,12 +60,30 @@ export function toSellable(row: PlanRow): SellablePlan {
     label: row.label,
     priceId: row.paddlePriceId,
     discountId: row.paddleDiscountId,
+    pricing: null,
   };
 }
 
+/**
+ * The plans with what they cost, where the provider says it here (Stripe: the browser can't ask
+ * Stripe). A price Stripe can't quote is left without one rather than failing the page.
+ */
+export async function withPricing(
+  payments: PaymentProvider,
+  plans: SellablePlan[],
+): Promise<SellablePlan[]> {
+  return Promise.all(
+    plans.map(async (plan) => ({
+      ...plan,
+      pricing: await payments.quote(plan.priceId, plan.discountId).catch(() => null),
+    })),
+  );
+}
+
 export function toAdminPlan(row: PlanRow): AdminPlan {
+  const { pricing: _pricing, ...sellable } = toSellable(row);
   return {
-    ...toSellable(row),
+    ...sellable,
     billing: period(row.billingInterval, row.billingFrequency),
     trial:
       row.trialInterval && row.trialFrequency
@@ -83,6 +102,7 @@ export const legacyPlan = (priceId: string): SellablePlan => ({
   label: null,
   priceId,
   discountId: null,
+  pricing: null,
 });
 
 /** What /pricing (and a paywall without its own plans) sells, in order. */
@@ -150,4 +170,23 @@ export async function checkoutPlan(
   if (!offered) return null;
   const [plan] = await plansByIds(db, [planId]);
   return plan ?? null;
+}
+
+/**
+ * The plan a funnel guest may buy (Stripe guest checkout): one the paywall of the funnel version
+ * their session plays offers (a paywall without its own plans offers the /pricing ones).
+ */
+export async function guestCheckoutPlan(
+  db: Db,
+  session: { funnelId: string | null; funnelVersion: number | null },
+  planId: PlanId,
+  legacyPriceId: string,
+): Promise<SellablePlan | null> {
+  const offered = offeredPlanIds(await sessionDefinition(db, session));
+  if (offered.ids.includes(planId)) {
+    const [plan] = await plansByIds(db, [planId]);
+    return plan ?? null;
+  }
+  if (!offered.pricing) return null;
+  return (await pricingPlans(db, legacyPriceId)).find((plan) => plan.id === planId) ?? null;
 }

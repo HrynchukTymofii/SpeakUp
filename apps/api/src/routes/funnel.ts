@@ -13,6 +13,8 @@ import {
   graphHops,
   FUNNEL_MAX_RECORDING_SEC,
   FunnelAttemptStatusResponseSchema,
+  FunnelCheckoutBodySchema,
+  FunnelCheckoutResponseSchema,
   GENERAL_SPEAKING_CHECK,
   speakingCheckSlug,
   OnboardingAnswersSchema,
@@ -28,6 +30,8 @@ import {
   type SessionSplits,
 } from "@speakup/shared";
 import type { FastifyRequest } from "fastify";
+import type { PaymentProvider } from "../services/payments/types.js";
+import { guestCheckoutPlan, isMissingColumn } from "../services/plans.js";
 import { randomInt } from "node:crypto";
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from "fastify-type-provider-zod";
 import { currentUser } from "../plugins/auth.js";
@@ -58,6 +62,11 @@ interface FunnelRoutesOptions {
   rateLimiter: RateLimiter;
   ipDailyLimit: number;
   ipHashSecret: string;
+  /** Null when billing isn't configured: guest checkout answers 503. */
+  payments: PaymentProvider | null;
+  legacyPriceId: string;
+  /** The web app's origin: where Stripe sends the buyer back. */
+  webAppUrl: string;
 }
 
 /**
@@ -247,6 +256,54 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           select: { id: true },
         });
         return reply.code(204).send();
+      },
+    );
+
+    /**
+     * Guest checkout (Stripe, Unmuted v1): buy a plan of the funnel's paywall before any account
+     * exists. The purchase is tied to this guest session; the buyer creates their account after
+     * paying, and the claim moves the subscription to it.
+     */
+    guest.post(
+      "/funnel/checkout",
+      {
+        schema: {
+          body: FunnelCheckoutBodySchema,
+          response: { 200: FunnelCheckoutResponseSchema },
+        },
+      },
+      async (request) => {
+        const { payments, legacyPriceId, webAppUrl } = opts;
+        if (!payments) {
+          throw new AppError(
+            503,
+            ErrorCode.NOT_CONFIGURED,
+            "Billing is not configured on this server",
+          );
+        }
+        if (payments.source !== "stripe") {
+          throw new AppError(409, ErrorCode.WRONG_STATE, "Buying before sign-up needs Stripe");
+        }
+        const session = currentGuest(request);
+        const { planId, returnPath } = request.body;
+        const sale = await guestCheckoutPlan(db, session, planId, legacyPriceId);
+        if (!sale) throw new AppError(404, ErrorCode.NOT_FOUND, "This plan isn't on sale here");
+        const stored = await db.funnelSession.findUnique({
+          where: { id: session.id },
+          select: { email: true },
+        });
+        const back = `${webAppUrl}${returnPath}`;
+        const checkout = await payments.createCheckout(
+          { userId: null, email: stored?.email ?? null, funnelSessionId: session.id },
+          { priceId: sale.priceId, discountId: sale.discountId },
+          { success: `${back}?checkout=success`, cancel: `${back}?checkout=cancel` },
+        );
+        if (!("provider" in checkout)) throw new Error("Expected a Stripe checkout");
+        request.log.info(
+          { funnelSessionId: session.id, planId: sale.id },
+          "guest checkout started",
+        );
+        return checkout;
       },
     );
 
@@ -535,6 +592,17 @@ export const funnelClaimRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         }),
         db.user.update({ where: { id: user.id }, data: { onboarding } }),
       ]);
+
+      // A purchase made in this session before sign-up (Stripe guest checkout) is now theirs.
+      // Apart from the transaction: before the migration that adds the column, claiming still works.
+      try {
+        await db.subscription.updateMany({
+          where: { funnelSessionId: session.id, userId: null },
+          data: { userId: user.id },
+        });
+      } catch (err) {
+        if (!isMissingColumn(err)) throw err;
+      }
 
       const attempt = await db.attempt.findFirst({
         where: { funnelSessionId: session.id },

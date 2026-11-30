@@ -53,7 +53,29 @@ describe("parseEnv", () => {
         TURNSTILE_SECRET_KEY: "0x4AAA-real",
         IP_HASH_SECRET: "a-long-random-production-secret",
       }),
-    ).toThrow(/PADDLE_API_KEY/);
+    ).toThrow(/STRIPE_SECRET_KEY/);
+  });
+
+  it("Stripe alone is enough billing for production; return links go to the web app", () => {
+    const prod = {
+      ...valid,
+      NODE_ENV: "production",
+      TURNSTILE_SECRET_KEY: "0x4AAA-real",
+      IP_HASH_SECRET: "a-long-random-production-secret",
+    };
+    const env = parseEnv({
+      ...prod,
+      STRIPE_SECRET_KEY: "sk_live_x",
+      STRIPE_WEBHOOK_SECRET: "whsec_x",
+      WEB_APP_URL: "https://app.example.com",
+    });
+    expect(env.STRIPE_SECRET_KEY).toBe("sk_live_x");
+    expect(env.WEB_APP_URL).toBe("https://app.example.com");
+    // Without it, the first CORS origin (the web app) is used.
+    expect(parseEnv(valid).WEB_APP_URL).toBe("http://localhost:3000");
+    expect(() => parseEnv({ ...valid, STRIPE_SECRET_KEY: "pk_live_x" })).toThrow(
+      /STRIPE_SECRET_KEY/,
+    );
   });
 
   it("treats an empty S3_ENDPOINT (`S3_ENDPOINT=` in .env) as unset = real AWS", () => {

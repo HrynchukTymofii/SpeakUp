@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTestServer, FakeDb } from "../testing/fakes.js";
+import { buildTestServer, FakeDb, FakePayments } from "../testing/fakes.js";
 
 const auth = { authorization: "Bearer valid:clerk_1" };
 
@@ -167,6 +167,7 @@ describe("billing routes", () => {
           label: null,
           priceId: "pri_test_monthly",
           discountId: null,
+          pricing: null,
         },
       ],
     });
@@ -281,6 +282,7 @@ describe("plan catalog: what's sold", () => {
       label: "Best value",
       priceId: "pri_yearly",
       discountId: null,
+      pricing: null,
     });
   });
 
@@ -374,5 +376,150 @@ describe("plan catalog: what's sold", () => {
       }),
     );
     expect(await plan(app)).toBe("pro");
+  });
+});
+
+describe("Stripe: a funnel guest buys before having an account", () => {
+  /** A funnel whose paywall sells `four-weeks`, played by a fresh guest session. */
+  async function setupStripe() {
+    const db = new FakeDb();
+    const payments = new FakePayments("stripe");
+    const app = await buildTestServer({
+      db,
+      payments,
+      env: { WEB_APP_URL: "https://app.example.com" },
+    });
+    db.billingPlans.push(FakeDb.plan({ id: "four-weeks", paddlePriceId: "price_4w" }));
+    const definition = {
+      version: 2,
+      start: "email",
+      nodes: {
+        email: { template: "email_gate", content: {} },
+        pay: { template: "paywall", content: { plans: { ids: ["four-weeks"] } } },
+      },
+      edges: [{ from: "email", exit: "next", to: "pay" }],
+    };
+    db.funnels.push({ id: "fn_u", slug: "unmuted", status: "live", version: 1, definition });
+    db.funnelVersions.push({ funnelId: "fn_u", version: 1, createdAt: new Date(), definition });
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "unmuted", version: 1 } },
+    });
+    const token: string = created.json().token;
+    const session = db.funnelSessions[0];
+    if (!session) throw new Error("no session");
+    return { app, db, payments, token, sessionId: session.id };
+  }
+
+  const guestCheckout = (
+    app: Awaited<ReturnType<typeof setupStripe>>["app"],
+    token: string,
+    planId: string,
+  ) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/funnel/checkout",
+      headers: { authorization: `Guest ${token}` },
+      payload: { planId, returnPath: "/f/unmuted/pay" },
+    });
+
+  const stripeWebhook = (app: Awaited<ReturnType<typeof setupStripe>>["app"], event: object) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/webhooks/stripe",
+      headers: { "content-type": "application/json", "stripe-signature": "valid" },
+      payload: JSON.stringify(event),
+    });
+
+  const paid = (funnelSessionId: string, eventId = "evt_s1") => ({
+    kind: "subscription",
+    eventId,
+    eventType: "checkout.session.completed",
+    occurredAt: "2026-12-01T10:00:00Z",
+    subscription: {
+      providerSubscriptionId: "sub_s1",
+      providerCustomerId: "cus_1",
+      userId: null,
+      funnelSessionId,
+      priceIds: ["price_4w"],
+      status: "active",
+      currentPeriodEnd: "2099-01-01T00:00:00Z",
+    },
+  });
+
+  it("opens Stripe Checkout for a plan the funnel's paywall sells, with the guest's email", async () => {
+    const { app, db, payments, token, sessionId } = await setupStripe();
+    const session = db.funnelSessions[0];
+    if (session) Object.assign(session, { email: "anna@gmail.com" });
+    const res = await guestCheckout(app, token, "four-weeks");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      provider: "stripe",
+      url: "https://checkout.stripe.com/c/pay/cs_test",
+    });
+    expect(payments.checkouts[0]).toEqual({
+      buyer: { userId: null, email: "anna@gmail.com", funnelSessionId: sessionId },
+      sale: { priceId: "price_4w", discountId: null },
+      urls: {
+        success: "https://app.example.com/f/unmuted/pay?checkout=success",
+        cancel: "https://app.example.com/f/unmuted/pay?checkout=cancel",
+      },
+    });
+  });
+
+  it("won't sell a plan the funnel doesn't offer", async () => {
+    const { app, db, token } = await setupStripe();
+    db.billingPlans.push(FakeDb.plan({ id: "secret" }));
+    expect((await guestCheckout(app, token, "secret")).statusCode).toBe(404);
+  });
+
+  it("the purchase waits on the guest session, and the claim makes the new account Pro", async () => {
+    const { app, db, token, sessionId } = await setupStripe();
+    expect((await stripeWebhook(app, paid(sessionId))).statusCode).toBe(200);
+    expect(db.subscriptions[0]).toMatchObject({
+      userId: null,
+      funnelSessionId: sessionId,
+      source: "stripe",
+    });
+
+    await app.inject({ method: "GET", url: "/v1/me", headers: auth }); // signs up user_1
+    const claim = await app.inject({
+      method: "POST",
+      url: "/v1/funnel/claim",
+      headers: auth,
+      payload: { guestToken: token },
+    });
+    expect(claim.statusCode).toBe(200);
+    expect(db.subscriptions[0]?.userId).toBe(db.users[0]?.id);
+    expect(await plan(app)).toBe("pro");
+  });
+
+  it("a webhook after the claim goes straight to the account", async () => {
+    const { app, db, token, sessionId } = await setupStripe();
+    await app.inject({ method: "GET", url: "/v1/me", headers: auth });
+    await app.inject({
+      method: "POST",
+      url: "/v1/funnel/claim",
+      headers: auth,
+      payload: { guestToken: token },
+    });
+    await stripeWebhook(app, paid(sessionId));
+    expect(db.subscriptions[0]?.userId).toBe(db.users[0]?.id);
+    expect(await plan(app)).toBe("pro");
+  });
+
+  it("plans carry Stripe's prices", async () => {
+    const { app, payments } = await setupStripe();
+    const pricing = {
+      currency: "usd",
+      amount: 2999,
+      introAmount: 1999,
+      billing: { interval: "week" as const, frequency: 4 },
+      trial: null,
+    };
+    payments.quotes.set("price_4w", pricing);
+    const res = await app.inject({ method: "GET", url: "/v1/billing/plans?ids=four-weeks" });
+    expect(res.json().plans[0].pricing).toEqual(pricing);
   });
 });
