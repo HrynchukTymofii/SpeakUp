@@ -16,6 +16,7 @@ import {
   resolvePath,
   shownVariant,
   startNode,
+  awaitsDraws,
   walkFrom,
   type EngineState,
 } from "./engine";
@@ -868,6 +869,23 @@ describe("engine through an A/B split", () => {
     expect(shownVariant(SPLIT, { ...state, splits: { route: "a" } }, ["goal", "pitch"])).toBe(
       "short",
     );
+  });
+
+  it("goes nowhere through a split while the session's draws aren't known yet", () => {
+    const state = { ...empty, answers: { goal: "pitching" }, path: ["goal"], splits: null };
+    expect(nextNode(SPLIT, "goal", state)).toBeUndefined();
+    expect(awaitsDraws(SPLIT, "goal", state)).toBe(true);
+    expect(walkFrom(SPLIT, "goal", state)).toEqual([]);
+    const atStart: FunnelGraph = {
+      ...SPLIT,
+      start: "route",
+      edges: SPLIT.edges.filter((e) => e.from !== "goal"),
+    };
+    expect(startNode(atStart, { ...empty, splits: null })).toBeUndefined();
+    expect(awaitsDraws(atStart, undefined, { ...empty, splits: null })).toBe(true);
+    // Known draws, or a walk that meets no split, never wait.
+    expect(awaitsDraws(SPLIT, "goal", { ...state, splits: { route: "b" } })).toBe(false);
+    expect(awaitsDraws(SPLIT, "pitch", { ...state, path: ["goal", "pitch"] })).toBe(false);
   });
 
   it("takes the first branch when nothing was drawn (offline): it never draws by itself", () => {

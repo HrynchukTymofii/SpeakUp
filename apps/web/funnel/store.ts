@@ -31,8 +31,12 @@ export interface FunnelState {
   baselineScore: number | null;
   /** Node ids the visitor went through, in order (Back pops it, the guard reads it). */
   path: string[];
-  /** The branch the API drew for each A/B split of the version played (`FunnelSession.splits`). */
-  splits: SessionSplits;
+  /**
+   * The branch the API drew for each A/B split of the version played (`FunnelSession.splits`).
+   * Null until the API said (the session's creation, or an answers PATCH): navigation waits at a
+   * split until then, so a visitor never sees another branch first.
+   */
+  splits: SessionSplits | null;
   /** Wires walked that the API hasn't stored yet (sent with the next answers PATCH). */
   hops: FunnelHop[];
   /** Every wire queued for this session (`hopKey`), so walking it again doesn't send it again. */
@@ -104,7 +108,7 @@ const initial: FunnelData = {
   topIssues: [],
   baselineScore: null,
   path: [],
-  splits: {},
+  splits: null,
   hops: [],
   hopKeys: [],
   funnelSlug: null,

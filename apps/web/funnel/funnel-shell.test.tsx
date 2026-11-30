@@ -338,6 +338,83 @@ describe("A/B splits and the wires walked", () => {
     await waitFor(() => expect(useFunnelStore.getState().hops).toEqual([]));
   });
 
+  /** createSession answers only when the test says so. */
+  function deferSession() {
+    let answer: (value: { token: string; splits?: Record<string, string> }) => void = () => {};
+    vi.mocked(funnelApi.createSession).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    return (splits: Record<string, string>) => answer({ token: "guest-token", splits });
+  }
+
+  it("waits for the session's draws when the visitor answers first, then takes their branch", async () => {
+    const draws = deferSession();
+    renderGoal();
+    await pickFirstGoal();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { name: "Test goal question" }).closest("[aria-busy]"),
+    ).not.toBeNull();
+
+    draws({ test: "b" });
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/f/test/copy-b"));
+    expect(router.push).not.toHaveBeenCalledWith("/f/test/copy-a");
+    await waitFor(() =>
+      expect(funnelApi.updateSession).toHaveBeenCalledWith(
+        "guest-token",
+        expect.objectContaining({
+          hops: expect.arrayContaining([{ from: "test", exit: "b", to: "copy-b" }]),
+        }),
+      ),
+    );
+    const sent = vi
+      .mocked(funnelApi.updateSession)
+      .mock.calls.flatMap(([, body]) => body.hops ?? []);
+    expect(sent).not.toContainEqual({ from: "test", exit: "a", to: "copy-a" });
+  });
+
+  it("with a split at the start, shows nothing until the draws are known", async () => {
+    const draws = deferSession();
+    const atStart: FunnelDefinitionV2 = {
+      ...graph,
+      start: "test",
+      edges: graph.edges.filter((e) => e.from !== "pick-goal"),
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <FunnelProvider slug="test" version={4} definition={atStart} basePath="/f/test">
+          <FunnelShell stepId="copy-a" />
+        </FunnelProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(funnelApi.createSession).toHaveBeenCalled());
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    draws({ test: "b" });
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/f/test/copy-b"));
+  });
+
+  it("in a test run, doesn't wait: a split takes its first branch", async () => {
+    const draws = deferSession();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <FunnelProvider
+          slug="test"
+          version={4}
+          definition={graph}
+          basePath="/admin/funnels/test/try"
+          testRun
+        >
+          <FunnelShell stepId="pick-goal" />
+        </FunnelProvider>
+      </QueryClientProvider>,
+    );
+    await pickFirstGoal();
+    expect(router.push).toHaveBeenCalledWith("/admin/funnels/test/try/copy-a");
+    draws({});
+    await waitFor(() => expect(useFunnelStore.getState().guestToken).toBe("guest-token"));
+  });
+
   it("takes the draws a PATCH answers with", async () => {
     vi.mocked(funnelApi.updateSession).mockResolvedValue({ splits: { test: "a" } });
     renderGoal();

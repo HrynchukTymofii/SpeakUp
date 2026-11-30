@@ -126,12 +126,12 @@ describe("wires queued for the funnel insights", () => {
     expect(useFunnelStore.getState().hops).toEqual([next]);
   });
 
-  it("a different funnel starts with no draws and no wires", () => {
+  it("a different funnel starts with no wires and its draws not known yet", () => {
     const store = useFunnelStore.getState();
     store.enterFunnel("one", 1);
     store.setSplits({ test: "b" });
     store.queueHops([{ from: null, exit: null, to: "goal" }]);
     useFunnelStore.getState().enterFunnel("two", 1);
-    expect(useFunnelStore.getState()).toMatchObject({ splits: {}, hops: [], hopKeys: [] });
+    expect(useFunnelStore.getState()).toMatchObject({ splits: null, hops: [], hopKeys: [] });
   });
 });
