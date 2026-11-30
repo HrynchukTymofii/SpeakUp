@@ -9,6 +9,7 @@ import { useMe } from "@/lib/use-me";
 import { funnelApi } from "../api";
 import { useFunnel } from "../funnel-context";
 import { PaidAccount } from "./paid-account";
+import { hasPaywallSections, PaywallV2 } from "./paywall-v2";
 import { track } from "../analytics";
 import { PRO_FEATURES } from "../plans";
 import { buildPlan } from "../personalize";
@@ -108,6 +109,32 @@ export function PaywallStep({ step, content, ctx }: StepProps<"paywall">) {
 
   if (paid && !preview) {
     return <PaidAccount stepId={step.id} returnUrl={`${returnPath}?checkout=success`} />;
+  }
+
+  if (hasPaywallSections(content)) {
+    return (
+      <PaywallV2
+        content={content}
+        ctx={ctx}
+        guestCheckout={guestCheckout}
+        onActivated={() => router.push(installHref("purchase"))}
+        freeExit={
+          !alreadyPro &&
+          content.freeExit !== false && (
+            <button
+              type="button"
+              onClick={() => {
+                track("funnel_free_plan_chosen");
+                router.push(installHref("funnel"));
+              }}
+              className="py-2 text-sm font-bold text-muted underline-offset-4 hover:text-ink hover:underline"
+            >
+              Continue with the free plan
+            </button>
+          )
+        }
+      />
+    );
   }
 
   return (

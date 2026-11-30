@@ -5,6 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "../analytics";
+import { useFunnelStore } from "../store";
 import { PaywallStep } from "./plan-paywall-steps";
 
 // `lib/env` validates the public env at import; the step only needs a valid API URL to load.
@@ -30,6 +31,8 @@ vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 vi.mock("@/lib/paddle", () => ({ getPaddle: () => Promise.resolve(null) }));
 vi.mock("../analytics", () => ({ track: vi.fn() }));
 vi.mock("../funnel-context", () => ({ useFunnel: () => ({ basePath: "/start" }) }));
+const offer = vi.hoisted(() => vi.fn());
+vi.mock("../api", () => ({ funnelApi: { offer, checkout: vi.fn() } }));
 vi.mock("@/lib/use-me", () => ({
   useMe: () => ({ data: { entitlements: { plan: me.plan } } }),
 }));
@@ -132,5 +135,50 @@ describe("PaywallStep plans", () => {
     renderPaywall({ plans: { ids: ["weekly", "yearly"] } });
     await screen.findByRole("button", { name: "Simulate Pro activation" });
     expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+});
+
+describe("paywall v2 (Unmuted)", () => {
+  const sections: FunnelTemplateContent<"paywall"> = {
+    heading: "Your plan is ready",
+    recap: [{ label: "Moment", value: "{{q:moment|Everyday talks}}" }],
+    rating: "4.7 rating",
+    reviews: [{ quote: "I stopped rushing.", author: "Anna, 31" }],
+    guarantee: "30-day money-back guarantee",
+    faq: [{ question: "How do I cancel?", answer: "From Billing, any time." }],
+    freeExit: false,
+  };
+
+  it("shows its sections and the places to buy (two on a phone plus the wide-screen one: jsdom has no layout), without the free exit", async () => {
+    api.getBillingPlans.mockResolvedValue({ plans: [plan("four-weeks")] });
+    renderPaywall(sections);
+    expect(screen.getByRole("heading", { name: "Your plan is ready" })).toBeVisible();
+    expect(screen.getByText("Everyday talks")).toBeVisible();
+    expect(screen.getByText("4.7 rating")).toBeVisible();
+    expect(screen.getByText(/I stopped rushing/)).toBeVisible();
+    expect(screen.getByText("30-day money-back guarantee")).toBeVisible();
+    expect(screen.getByText("How do I cancel?")).toBeVisible();
+    expect(await screen.findAllByRole("button", { name: "Simulate Pro activation" })).toHaveLength(
+      3,
+    );
+    expect(screen.queryByRole("button", { name: /free plan/ })).toBeNull();
+  });
+
+  it("counts down the offer the API keeps, and says when it's over", async () => {
+    useFunnelStore.setState({ guestToken: "tok" });
+    api.getBillingPlans.mockResolvedValue({ plans: [plan("four-weeks")] });
+    offer.mockResolvedValue({
+      expiresAt: new Date(Date.now() + 9 * 60_000 + 30_000).toISOString(),
+    });
+    renderPaywall({ ...sections, timer: { minutes: 10 } });
+    expect(await screen.findByText(/reserved for 09:(29|30)/)).toBeVisible();
+  });
+
+  it("an ended offer says so", async () => {
+    useFunnelStore.setState({ guestToken: "tok" });
+    api.getBillingPlans.mockResolvedValue({ plans: [plan("four-weeks")] });
+    offer.mockResolvedValue({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+    renderPaywall({ ...sections, timer: { minutes: 10 } });
+    expect(await screen.findByText(/discount has ended/)).toBeVisible();
   });
 });

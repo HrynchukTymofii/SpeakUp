@@ -390,6 +390,17 @@
   --muted: #c3cbe6;
   --brand: #7aa2ff;
 }
+/*
+ * The Unmuted paywall on a wide screen (funnel/templates/paywall-v2.tsx): wider than the funnel's
+ * phone column (max-w-md), centred on it, for its two columns. Margins, not a transform, so the
+ * sticky picker keeps working.
+ */
+@media (min-width: 1024px) {
+  .paywall-wide {
+    width: min(1040px, calc(100vw - 4rem));
+    margin-left: calc(50% - min(520px, 50vw - 2rem));
+  }
+}
 @keyframes funnel-line-in {
   from {
     opacity: 0;
