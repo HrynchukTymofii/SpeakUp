@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CheckoutTerms } from "@/components/checkout-terms";
 import { Icon } from "@/components/icons";
 import { PlanCheckout } from "@/components/plan-options";
+import { track } from "../analytics";
 import { funnelApi } from "../api";
 import { fillText, reflectionNumbers } from "../personalize";
 import { useIsFunnelPreview } from "../preview";
@@ -43,6 +44,11 @@ function useOffer(enabled: boolean) {
   const [now, setNow] = useState(() => Date.now());
   const end = offer.data?.expiresAt ? Date.parse(offer.data.expiresAt) : null;
   const over = end !== null && now >= end;
+  // Counted when it runs out in front of the visitor, not when an old offer is loaded.
+  const ranOut = end !== null && over && now - end < 5_000;
+  useEffect(() => {
+    if (ranOut) track("timer_expired");
+  }, [ranOut]);
   useEffect(() => {
     if (end === null || over) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);

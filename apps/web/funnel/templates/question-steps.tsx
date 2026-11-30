@@ -434,6 +434,7 @@ export function MicPermissionStep({ step, content, ctx, onNext }: StepProps<"mic
           type="button"
           onClick={() => {
             done.current = true;
+            track("funnel_voice_check_skipped", { step: step.id });
             markCompleted(step.id);
             onNext({ [VOICE_CHECK_KEY]: "skipped" });
           }}

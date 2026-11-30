@@ -204,14 +204,20 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   // Which variation the visitor sees (the wire they came through, a union, a rule or the
   // default), drawn and reported on the view, so conversion can be split by it.
   const variantId = step ? shownVariant(graph, engine, shownPath) : undefined;
+  const section = step && "section" in step ? step.section : undefined;
+  const screenName = step && "name" in step ? step.name : undefined;
   useEffect(() => {
     if (!shown) return;
+    // The first screen of a visit starts the funnel (spec §6.2 "funnel_started").
+    if (index === 0) track("funnel_started", { step: stepId });
     track("funnel_step_viewed", {
       step: stepId,
       index,
       ...(variantId === undefined ? {} : { variant_id: variantId }),
+      ...(section === undefined ? {} : { section }),
+      ...(screenName === undefined ? {} : { screen_name: screenName }),
     });
-  }, [stepId, index, shown, variantId]);
+  }, [stepId, index, shown, variantId, section, screenName]);
 
   const goNext = useCallback(
     (patch?: FunnelSessionAnswers) => {

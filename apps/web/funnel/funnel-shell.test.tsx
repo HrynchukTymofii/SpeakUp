@@ -238,6 +238,25 @@ describe("content variants", () => {
     });
   });
 
+  it("reports the screen's section and name, and the start of the funnel on its first screen", async () => {
+    renderTip("meetings", {
+      ...withVariant,
+      nodes: {
+        ...withVariant.nodes,
+        tip: { ...withVariant.nodes.tip, section: "You", name: "Practice tip" },
+      },
+    } as FunnelDefinitionV2);
+    expect(await screen.findByRole("heading", { name: "Practice helps" })).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith("funnel_step_viewed", {
+      step: "tip",
+      index: 1,
+      section: "You",
+      screen_name: "Practice tip",
+    });
+    // Not the first screen: the funnel started earlier.
+    expect(track).not.toHaveBeenCalledWith("funnel_started", expect.anything());
+  });
+
   it("shows the base content, with no variant_id, when no variant matches", async () => {
     renderTip("meetings");
     expect(await screen.findByRole("heading", { name: "Practice helps" })).toBeInTheDocument();
