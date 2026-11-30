@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import type { FunnelTemplateContent } from "@speakup/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "../analytics";
@@ -13,17 +15,28 @@ vi.hoisted(() => {
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 const me = vi.hoisted(() => ({ plan: "free" as "free" | "pro" }));
 
+const api = vi.hoisted(() => ({ getBillingPlans: vi.fn() }));
+const plan = (id: string, label: string | null = null) => ({
+  id,
+  name: id[0]?.toUpperCase() + id.slice(1),
+  label,
+  priceId: `pri_${id}`,
+  discountId: null,
+});
+
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
+// No Paddle here: prices show "…" (lib/plan-terms.test.ts covers the wording).
+vi.mock("@/lib/paddle", () => ({ getPaddle: () => Promise.resolve(null) }));
 vi.mock("../analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/use-me", () => ({
   useMe: () => ({ data: { entitlements: { plan: me.plan } } }),
 }));
-vi.mock("@/components/pro-price", () => ({ ProPrice: () => "$9.99" }));
 // The real button talks to Paddle and polls the API (covered in its own test); here it only has
 // to hand the paywall its "Pro is active" moment.
 vi.mock("@/components/upgrade-button", () => ({
-  UpgradeButton: ({ onActivated }: { onActivated?: () => void }) => (
-    <button type="button" onClick={onActivated}>
+  UpgradeButton: ({ onActivated, planId }: { onActivated?: () => void; planId: string | null }) => (
+    <button type="button" data-plan={planId} onClick={onActivated}>
       Simulate Pro activation
     </button>
   ),
@@ -31,20 +44,27 @@ vi.mock("@/components/upgrade-button", () => ({
 
 const INSTALL_THEN_APP = "/install?from=funnel&next=%2Fapp";
 
-function renderPaywall() {
+function renderPaywall(content: FunnelTemplateContent<"paywall"> = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <PaywallStep
-      step={{ id: "paywall", template: "paywall", content: {} }}
-      content={{}}
-      ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
-      onNext={vi.fn()}
-    />,
+    <QueryClientProvider client={client}>
+      <PaywallStep
+        step={{ id: "paywall", template: "paywall", content }}
+        content={content}
+        ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
+        onNext={vi.fn()}
+      />
+    </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   me.plan = "free";
+  // The /pricing plans; a paywall's own are asked for by id.
+  api.getBillingPlans.mockImplementation(async (ids?: string[]) => ({
+    plans: ids ? ids.filter((id) => id !== "gone").map((id) => plan(id)) : [plan("monthly")],
+  }));
 });
 
 describe("PaywallStep", () => {
@@ -75,5 +95,41 @@ describe("PaywallStep", () => {
     expect(
       screen.queryByRole("button", { name: "Continue with the free plan" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("PaywallStep plans", () => {
+  it("sells the /pricing plans when it has none of its own", async () => {
+    renderPaywall();
+    expect(await screen.findByText("Monthly")).toBeInTheDocument();
+    // One plan: nothing to choose.
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.getByRole("button", { name: "Simulate Pro activation" })).toHaveAttribute(
+      "data-plan",
+      "monthly",
+    );
+  });
+
+  it("offers its own plans, the preselected one chosen, and buys the one picked", async () => {
+    renderPaywall({ plans: { ids: ["weekly", "yearly"], preselected: "yearly" } });
+    const group = await screen.findByRole("radiogroup", { name: "Choose a plan" });
+    expect(api.getBillingPlans).toHaveBeenCalledWith(["weekly", "yearly"]);
+    expect(within(group).getByRole("radio", { name: /Yearly/ })).toBeChecked();
+    const buy = screen.getByRole("button", { name: "Simulate Pro activation" });
+    expect(buy).toHaveAttribute("data-plan", "yearly");
+    await userEvent.click(within(group).getByRole("radio", { name: /Weekly/ }));
+    expect(buy).toHaveAttribute("data-plan", "weekly");
+  });
+
+  it("falls back to the /pricing plans when none of its own is on sale any more", async () => {
+    renderPaywall({ plans: { ids: ["gone"] } });
+    expect(await screen.findByText("Monthly")).toBeInTheDocument();
+  });
+
+  it("shows no plans to someone who already has Pro", async () => {
+    me.plan = "pro";
+    renderPaywall({ plans: { ids: ["weekly", "yearly"] } });
+    await screen.findByRole("button", { name: "Simulate Pro activation" });
+    expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 });

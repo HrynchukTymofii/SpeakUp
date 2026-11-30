@@ -16,12 +16,16 @@ const isUniqueViolation = (err: unknown) =>
  *    rolled back too, so the provider's retry will process it again.
  * 3. **Ordering:** providers don't guarantee delivery order. An event older than the newest one
  *    already applied (`lastEventAt`) is recorded but doesn't change the subscription ("stale").
+ *
+ * The subscription is Pro when it bills one of `proPriceIds` (every plan of the catalog, archived
+ * ones too, and the env price: services/plans.ts); anything else sold in the account isn't.
  */
 export async function processWebhookEvent(
   db: DbClient,
   source: PaymentSource,
   event: NormalizedEvent,
   log: FastifyBaseLogger,
+  proPriceIds: ReadonlySet<string>,
 ): Promise<WebhookOutcome> {
   try {
     return await db.$transaction(async (tx) => {
@@ -50,7 +54,7 @@ export async function processWebhookEvent(
 
       const fields = {
         providerCustomerId: sub.providerCustomerId,
-        plan: sub.plan,
+        plan: sub.priceIds.some((id) => proPriceIds.has(id)) ? ("pro" as const) : ("free" as const),
         status: sub.status,
         currentPeriodEnd: sub.currentPeriodEnd,
         lastEventAt: event.occurredAt,

@@ -29,6 +29,7 @@ const subscriptionEvent = (over: {
   occurredAt?: string;
   status?: string;
   userId?: string | null;
+  priceIds?: string[];
 }) => ({
   kind: "subscription",
   eventId: over.eventId ?? "evt_1",
@@ -38,7 +39,7 @@ const subscriptionEvent = (over: {
     providerSubscriptionId: "sub_1",
     providerCustomerId: "ctm_1",
     userId: over.userId === undefined ? "user_1" : over.userId,
-    plan: "pro",
+    priceIds: over.priceIds ?? ["pri_test_monthly"],
     status: over.status ?? "active",
     currentPeriodEnd: "2099-12-18T10:00:00Z",
   },
@@ -155,10 +156,20 @@ describe("POST /v1/webhooks/paddle", () => {
 });
 
 describe("billing routes", () => {
-  it("GET /v1/billing/plans is public", async () => {
+  it("GET /v1/billing/plans is public: with no plan on /pricing, the env price", async () => {
     const { app } = await setup();
     const res = await app.inject({ method: "GET", url: "/v1/billing/plans" });
-    expect(res.json()).toEqual({ plans: [{ id: "pro_monthly", priceId: "pri_test_monthly" }] });
+    expect(res.json()).toEqual({
+      plans: [
+        {
+          id: "pro_monthly",
+          name: "SpeakUp Pro",
+          label: null,
+          priceId: "pri_test_monthly",
+          discountId: null,
+        },
+      ],
+    });
   });
 
   it("checkout returns Paddle.js data tied to the user (identity from the token only)", async () => {
@@ -172,6 +183,7 @@ describe("billing routes", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       priceId: "pri_test_monthly",
+      discountId: null,
       customData: { userId: "user_1" },
       customerEmail: "clerk_1@example.com",
     });
@@ -200,5 +212,167 @@ describe("billing routes", () => {
     const res = await app.inject({ method: "GET", url: "/v1/billing/plans" });
     expect(res.statusCode).toBe(503);
     expect(res.json().error.code).toBe("NOT_CONFIGURED");
+  });
+});
+
+describe("plan catalog: what's sold", () => {
+  const plans = () => [
+    FakeDb.plan({ id: "weekly", showOnPricing: true, pricingOrder: 1 }),
+    FakeDb.plan({ id: "yearly", showOnPricing: true, pricingOrder: 0, label: "Best value" }),
+    FakeDb.plan({ id: "intro", paddleDiscountId: "dsc_first_week" }),
+    FakeDb.plan({ id: "secret" }),
+    FakeDb.plan({ id: "old", showOnPricing: true, archivedAt: new Date("2026-11-20") }),
+  ];
+
+  /** user_1 came through a funnel whose version 1 has a paywall offering `offered`. */
+  async function setupWithFunnel(offered: string[]) {
+    const { app, db } = await setup();
+    db.billingPlans.push(...plans());
+    db.funnelVersions.push({
+      funnelId: "fn_ad",
+      version: 1,
+      createdAt: new Date(),
+      definition: {
+        version: 2,
+        start: "mic",
+        nodes: {
+          mic: { template: "mic_permission", content: {} },
+          rec: { template: "recording", content: {} },
+          signup: { template: "auth_gate", content: {} },
+          pay: {
+            template: "paywall",
+            content: offered.length > 0 ? { plans: { ids: offered } } : {},
+          },
+        },
+        edges: [
+          { from: "mic", exit: "next", to: "rec" },
+          { from: "rec", exit: "next", to: "signup" },
+          { from: "signup", exit: "next", to: "pay" },
+        ],
+      },
+    });
+    db.funnelSessions.push({
+      id: "fs_ad",
+      tokenHash: "h",
+      answers: {},
+      currentStep: null,
+      userId: "user_1",
+      ipHash: null,
+      createdAt: new Date(),
+      claimedAt: new Date(),
+      funnelId: "fn_ad",
+      funnelVersion: 1,
+    } as (typeof db.funnelSessions)[number]);
+    return { app, db };
+  }
+
+  const list = async (app: Awaited<ReturnType<typeof setup>>["app"], query = "") =>
+    (await app.inject({ method: "GET", url: `/v1/billing/plans${query}` })).json().plans;
+  const checkout = (app: Awaited<ReturnType<typeof setup>>["app"], planId: string) =>
+    app.inject({ method: "POST", url: "/v1/billing/checkout", headers: auth, payload: { planId } });
+
+  it("/pricing sells the plans shown on it, in order, never archived ones", async () => {
+    const { app } = await setupWithFunnel([]);
+    const shown = await list(app);
+    expect(shown.map((p: { id: string }) => p.id)).toEqual(["yearly", "weekly"]);
+    expect(shown[0]).toEqual({
+      id: "yearly",
+      name: "yearly",
+      label: "Best value",
+      priceId: "pri_yearly",
+      discountId: null,
+    });
+  });
+
+  it("a paywall gets its own plans, in its order, leaving out archived and unknown ones", async () => {
+    const { app } = await setupWithFunnel([]);
+    const shown = await list(app, "?ids=intro,old,nope,weekly");
+    expect(shown.map((p: { id: string }) => p.id)).toEqual(["intro", "weekly"]);
+    expect(shown[0].discountId).toBe("dsc_first_week");
+  });
+
+  it("checkout sells a /pricing plan, or one the buyer's funnel paywall offered, with its intro", async () => {
+    const { app } = await setupWithFunnel(["intro"]);
+    expect((await checkout(app, "weekly")).json()).toMatchObject({
+      priceId: "pri_weekly",
+      discountId: null,
+    });
+    expect((await checkout(app, "intro")).json()).toMatchObject({
+      priceId: "pri_intro",
+      discountId: "dsc_first_week",
+    });
+  });
+
+  it("checkout refuses a plan no page offered this buyer, an archived one and an unknown one", async () => {
+    const { app } = await setupWithFunnel(["intro"]);
+    for (const id of ["secret", "old", "nope"]) {
+      const res = await checkout(app, id);
+      expect(res.statusCode, id).toBe(404);
+      expect(res.json().error.message).toBe("This plan isn't on sale");
+    }
+  });
+
+  it("checkout sells a plan offered by any funnel the buyer came through, not just the latest", async () => {
+    const { app, db } = await setupWithFunnel(["intro"]);
+    // A later session, in another funnel whose paywall sells the /pricing plans.
+    db.funnelSessions.push({
+      ...db.funnelSessions[0],
+      id: "fs_later",
+      funnelId: "fn_other",
+      claimedAt: new Date(Date.now() + 60_000),
+    } as (typeof db.funnelSessions)[number]);
+    expect((await checkout(app, "intro")).json().priceId).toBe("pri_intro");
+  });
+
+  it("a page loaded before the catalog asks for pro_monthly: it buys the first /pricing plan", async () => {
+    const { app } = await setupWithFunnel([]);
+    expect((await checkout(app, "pro_monthly")).json().priceId).toBe("pri_yearly");
+  });
+
+  it("the legacy body buys the first /pricing plan", async () => {
+    const { app } = await setupWithFunnel([]);
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/billing/checkout",
+      headers: auth,
+      payload: { plan: "pro_monthly" },
+    });
+    expect(res.json().priceId).toBe("pri_yearly");
+  });
+
+  it("sells the env price, as before, until the catalog's migration has run", async () => {
+    const { app, db } = await setup();
+    db.billingPlanTableMissing = true;
+    expect((await list(app)).map((p: { id: string }) => p.id)).toEqual(["pro_monthly"]);
+    expect((await checkout(app, "pro_monthly")).json().priceId).toBe("pri_test_monthly");
+  });
+
+  it("webhooks still make the env price Pro, and nothing else, before the migration has run", async () => {
+    const { app, db } = await setup();
+    db.billingPlanTableMissing = true;
+    await webhook(app, subscriptionEvent({ priceIds: ["pri_foreign"] }));
+    expect(await plan(app)).toBe("free");
+    const res = await webhook(
+      app,
+      subscriptionEvent({ eventId: "evt_2", occurredAt: "2026-11-18T11:00:00Z" }),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(await plan(app)).toBe("pro");
+  });
+
+  it("webhooks: any catalog price is Pro, archived ones too; a foreign price isn't", async () => {
+    const { app, db } = await setupWithFunnel([]);
+    await webhook(app, subscriptionEvent({ priceIds: ["pri_foreign"] }));
+    expect(await plan(app)).toBe("free");
+    db.billingPlans.push(FakeDb.plan({ id: "gone", archivedAt: new Date() }));
+    await webhook(
+      app,
+      subscriptionEvent({
+        eventId: "evt_2",
+        occurredAt: "2026-11-18T11:00:00Z",
+        priceIds: ["pri_gone"],
+      }),
+    );
+    expect(await plan(app)).toBe("pro");
   });
 });

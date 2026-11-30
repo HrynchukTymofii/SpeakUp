@@ -282,6 +282,10 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | GET    | `/v1/admin/screens`                    | admin | Screen library: every screen of every funnel's current graph (draft, else published; no unions), starred first: `{ "screens": [{ funnel: { slug, name }, nodeId, node, starred }] }`. Nothing starred before the stars migration has run |
 | PUT    | `/v1/admin/screens/:slug/:nodeId/star` | admin | Stars a screen for the team → `204` (again `204` if starred). `404` for an unknown funnel or screen, `400` for a malformed id, `503 NOT_CONFIGURED` before the stars migration                                                           |
 | DELETE | `/v1/admin/screens/:slug/:nodeId/star` | admin | Unstars it → `204` (also for a screen that's gone). `404` for an unknown funnel                                                                                                                                                          |
+| GET    | `/v1/admin/plans`                      | admin | The plan catalog, archived last: `{ "plans": [{ id, name, label, priceId, discountId, billing, trial, showOnPricing, pricingOrder, archived }] }`                                                                                        |
+| POST   | `/v1/admin/plans`                      | admin | Body `{ name, label, priceId, discountId, showOnPricing, pricingOrder }` → `201 { "plan": … }`. `400` when Paddle has no active recurring price (or usable discount) with that id; `409` if a plan already sells the price               |
+| PATCH  | `/v1/admin/plans/:id`                  | admin | Any of `{ name, label, discountId, showOnPricing, pricingOrder }` (never the price) → `{ "plan": … }`; `404` unknown plan                                                                                                                |
+| POST   | `/v1/admin/plans/:id/archive`          | admin | Body `{ "archived" }` → `{ "plan": … }`. `409` while a funnel's draft or published paywall offers the plan                                                                                                                               |
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
@@ -399,14 +403,16 @@ per-IP daily limit (`429 RATE_LIMITED`). The claim is idempotent for the same us
 
 ## Billing
 
-| Method | Path                   | Auth             | Description                                                                                                                                                                                                                                        |
-| ------ | ---------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/billing/plans`    | —                | Plans on sale: `{ "plans": [{ "id": "pro_monthly", "priceId": "pri_…" }] }`                                                                                                                                                                        |
-| POST   | `/v1/billing/checkout` | user             | Body `{ "plan": "pro_monthly" }` → `{ priceId, customData: { userId }, customerEmail }` for Paddle.js. `409` if already Pro                                                                                                                        |
-| POST   | `/v1/billing/portal`   | user             | `{ "url": "…" }` — one-time link to Paddle's customer portal. `404` without a subscription                                                                                                                                                         |
-| POST   | `/v1/webhooks/paddle`  | Paddle signature | Subscription events (`subscription.created/activated/updated/canceled/past_due/paused`); other events are recorded and ignored. `200 { "received": true }` once handled, including duplicates; a processing error answers `500`, so Paddle retries |
+| Method | Path                   | Auth             | Description                                                                                                                                                                                                                                                                                              |
+| ------ | ---------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/billing/plans`    | —                | The /pricing plans, in order: `{ "plans": [{ id, name, label, priceId, discountId }] }` (the env price as `pro_monthly` while no plan is on /pricing). `?ids=a,b` (1–4): a paywall's plans instead, in that order, without unknown or archived ones                                                      |
+| POST   | `/v1/billing/checkout` | user             | Body `{ "planId" }` (or the legacy `{ "plan": "pro_monthly" }`, which buys the first /pricing plan) → `{ priceId, discountId, customData: { userId }, customerEmail }` for Paddle.js. `404` for a plan not on /pricing nor offered by a paywall of a funnel the buyer came through; `409` if already Pro |
+| POST   | `/v1/billing/portal`   | user             | `{ "url": "…" }` — one-time link to Paddle's customer portal. `404` without a subscription                                                                                                                                                                                                               |
+| POST   | `/v1/webhooks/paddle`  | Paddle signature | Subscription events (`subscription.created/activated/updated/canceled/past_due/paused`); other events are recorded and ignored. `200 { "received": true }` once handled, including duplicates; a processing error answers `500`, so Paddle retries                                                       |
 
-All billing endpoints answer `503 NOT_CONFIGURED` when the server has no Paddle keys.
+All billing endpoints answer `503 NOT_CONFIGURED` when the server has no Paddle keys; the admin
+plan routes also do before the plan catalog's migration has run. Publishing a funnel (or rolling
+back to a version) whose paywall offers a plan that isn't on sale answers `409 WRONG_STATE`.
 
 ## Conventions
 

@@ -27,6 +27,7 @@ import { funnelPublicRoutes } from "./routes/funnels.js";
 import { adminFunnelRoutes } from "./routes/admin-funnels.js";
 import { adminFunnelPresenceRoutes } from "./routes/admin-funnel-presence.js";
 import { adminScreenRoutes } from "./routes/admin-screens.js";
+import { adminPlanRoutes } from "./routes/admin-plans.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import type { AnalysisQueue } from "./services/analysis-queue.js";
 import type { AuthProvider } from "./services/auth-provider.js";
@@ -130,8 +131,21 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   await app.register(healthRoutes, { checks: deps.healthChecks });
 
   // Provider webhooks (signature-verified, raw body) and public billing info.
-  await app.register(webhookRoutes, { prefix: "/v1", db: deps.db, payments: deps.payments });
-  await app.register(billingPublicRoutes, { prefix: "/v1", payments: deps.payments });
+  // The price sold before the plan catalog, still sold while no plan is on /pricing. Only empty
+  // when billing isn't configured, and then billing routes answer 503 before using it.
+  const legacyPriceId = env.PADDLE_PRICE_ID_PRO_MONTHLY ?? "";
+  await app.register(webhookRoutes, {
+    prefix: "/v1",
+    db: deps.db,
+    payments: deps.payments,
+    legacyPriceId,
+  });
+  await app.register(billingPublicRoutes, {
+    prefix: "/v1",
+    db: deps.db,
+    payments: deps.payments,
+    legacyPriceId,
+  });
   // Published funnel definitions: anonymous visitors load them before any session exists.
   await app.register(funnelPublicRoutes, { prefix: "/v1", db: deps.db });
 
@@ -166,7 +180,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         events: deps.attemptEvents,
       });
       await authed.register(funnelClaimRoutes, { db: deps.db });
-      await authed.register(billingRoutes, { db: deps.db, payments: deps.payments, limits });
+      await authed.register(billingRoutes, {
+        db: deps.db,
+        payments: deps.payments,
+        limits,
+        legacyPriceId,
+      });
 
       // Admin-only routes: a nested scope, so the admin check runs after the auth hook above.
       await authed.register(async (admin) => {
@@ -174,6 +193,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         await admin.register(adminFunnelRoutes, { db: deps.db });
         await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
         await admin.register(adminScreenRoutes, { db: deps.db });
+        await admin.register(adminPlanRoutes, { db: deps.db, payments: deps.payments });
       });
     },
     { prefix: "/v1" },

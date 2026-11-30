@@ -26,6 +26,7 @@ import {
   withContent,
   type NodeDraft,
 } from "./node-form";
+import { PaywallPlansField } from "./paywall-plans";
 import { TEMPLATE_INFO, nodeTitle } from "./templates";
 
 /**
@@ -177,9 +178,13 @@ export function ScreenInspector({
         error={draft.errorAt("name")}
       />
       {slots.length === 0 ? (
-        <p className="text-sm text-muted">
-          This screen&apos;s copy is built in: there&apos;s nothing to edit here.
-        </p>
+        <>
+          <p className="text-sm text-muted">
+            This screen&apos;s copy is built in: there&apos;s nothing to edit here
+            {node.template === "paywall" ? " but the plans it offers." : "."}
+          </p>
+          {node.template === "paywall" && <PaywallPlansField key={draft.id} draft={draft} />}
+        </>
       ) : (
         // Keyed by screen, so fields holding half-typed values start fresh on another screen.
         <div key={draft.id} className="flex flex-col gap-5">

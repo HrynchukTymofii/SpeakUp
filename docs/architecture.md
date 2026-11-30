@@ -342,6 +342,10 @@ erDiagram
   and node id (the primary key). Screens aren't stored twice: a screen is a node of its funnel's
   current graph. Every editor write drops the stars of screens that graph no longer has; rows go
   with their funnel (`ON DELETE CASCADE`).
+- `BillingPlan` is the plan catalog (issue #71): a name, badge and order for a Paddle price
+  (unique) and an optional Paddle discount, with the billing period and free trial Paddle reported
+  when it was saved. Rows are archived (`archivedAt`), never deleted, so a renewal at an old price
+  is still recognised as Pro.
 - `WebhookEvent` exists only for webhook idempotency.
 - Full schema: [`packages/db/prisma/schema.prisma`](../packages/db/prisma/schema.prisma).
 

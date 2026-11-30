@@ -1,4 +1,4 @@
-import type { BillingPlanId, CheckoutResponse } from "@speakup/shared";
+import type { BillingPeriod, CheckoutResponse } from "@speakup/shared";
 
 /** Our own subscription vocabulary (matches the `SubStatus` / `Plan` DB enums). */
 export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled";
@@ -19,7 +19,11 @@ export type NormalizedEvent =
         providerCustomerId: string | null;
         /** From the checkout's customData — how the payment is tied to our user. */
         userId: string | null;
-        plan: "free" | "pro";
+        /**
+         * The prices the subscription bills. Whether they grant Pro is the plan catalog's call
+         * (webhook-processor.ts), not the provider's.
+         */
+        priceIds: string[];
         status: SubscriptionStatus;
         currentPeriodEnd: Date | null;
       };
@@ -38,10 +42,20 @@ export class WebhookSignatureError extends Error {
 /** SPEC §8 `PaymentProvider`. */
 export interface PaymentProvider {
   readonly source: PaymentSource;
-  /** Plans on sale and their provider price ids (public — shown on the pricing page). */
-  plans(): { id: BillingPlanId; priceId: string }[];
   /** Data for the client-side checkout overlay. No API call: the overlay creates the transaction. */
-  createCheckout(user: { id: string; email: string | null }, plan: BillingPlanId): CheckoutResponse;
+  createCheckout(
+    user: { id: string; email: string | null },
+    sale: { priceId: string; discountId: string | null },
+  ): CheckoutResponse;
+  /**
+   * A price as the provider has it, for the plan catalog: null when it doesn't exist, isn't
+   * active or doesn't bill on a schedule (only subscriptions are sold).
+   */
+  describePrice(
+    priceId: string,
+  ): Promise<{ billing: BillingPeriod; trial: BillingPeriod | null } | null>;
+  /** Whether a discount exists, is active and can be used at checkout. */
+  discountUsable(discountId: string): Promise<boolean>;
   /** A short-lived link to the provider's customer portal (manage, cancel, update card). */
   getPortalUrl(sub: {
     providerCustomerId: string;

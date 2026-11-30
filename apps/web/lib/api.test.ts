@@ -87,3 +87,55 @@ describe("funnel presence calls", () => {
     });
   });
 });
+
+describe("billing calls against the API from before the plan catalog", () => {
+  // Web deploys first: until the new API is live, the old one answers these.
+  it("reads the old plans list and checkout answer, and buys the legacy plan the old way", async () => {
+    const fetchMock = stubFetch(
+      Response.json({ plans: [{ id: "pro_monthly", priceId: "pri_monthly" }] }),
+      Response.json({
+        priceId: "pri_monthly",
+        customData: { userId: "user_1" },
+        customerEmail: null,
+      }),
+    );
+    const api = createApiClient(async () => "token-1");
+    await expect(api.getBillingPlans()).resolves.toEqual({
+      plans: [
+        {
+          id: "pro_monthly",
+          name: "SpeakUp Pro",
+          label: null,
+          priceId: "pri_monthly",
+          discountId: null,
+        },
+      ],
+    });
+    await expect(api.startCheckout("pro_monthly")).resolves.toMatchObject({
+      priceId: "pri_monthly",
+      discountId: null,
+    });
+    // The body both the old and the new API accept.
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${API}/v1/billing/checkout`,
+      expect.objectContaining({ body: JSON.stringify({ plan: "pro_monthly" }) }),
+    );
+  });
+
+  it("buys a catalog plan by its id", async () => {
+    const fetchMock = stubFetch(
+      Response.json({
+        priceId: "pri_weekly",
+        discountId: "dsc_intro",
+        customData: { userId: "user_1" },
+        customerEmail: null,
+      }),
+    );
+    await createApiClient(async () => "t").startCheckout("weekly");
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API}/v1/billing/checkout`,
+      expect.objectContaining({ body: JSON.stringify({ planId: "weekly" }) }),
+    );
+  });
+});
