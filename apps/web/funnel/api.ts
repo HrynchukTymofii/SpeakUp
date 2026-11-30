@@ -10,6 +10,7 @@ import {
   type CreateFunnelSessionBody,
   type CreateFunnelAttemptBody,
   type FunnelAttemptStatusResponse,
+  type SetFunnelEmailBody,
   type UpdateFunnelSessionBody,
 } from "@speakup/shared";
 import type { z } from "zod";
@@ -63,6 +64,14 @@ export const funnelApi = {
   updateSession: (token: string, body: UpdateFunnelSessionBody) =>
     guestRequest("/v1/funnel/sessions/current", UpdateFunnelSessionResponseSchema.nullable(), {
       method: "PATCH",
+      token,
+      body: JSON.stringify(body),
+    }),
+
+  /** The email gate: 204, nothing to read back. */
+  setEmail: (token: string, body: SetFunnelEmailBody) =>
+    guestRequest("/v1/funnel/sessions/current/email", null, {
+      method: "PUT",
       token,
       body: JSON.stringify(body),
     }),
