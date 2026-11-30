@@ -14,6 +14,7 @@ import { useApi } from "@/lib/use-api";
 import { FunnelProviderClient } from "../../../../start/funnel-client";
 import { DeviceFrame, FRAME_SIZE } from "../device-frame";
 import { fitScale } from "../fit-scale";
+import { useFunnelMediaSizes } from "../graph/media";
 import { useFunnelPreviewDevice } from "../preview-device";
 import { VisitorHeader } from "../visitor-header";
 import { TryDock } from "./try-dock";
@@ -37,6 +38,8 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   const router = useRouter();
   const pathname = usePathname();
   const [device, setDevice] = useFunnelPreviewDevice();
+  // The draft's uploaded media, sized as visitors will get it (issue #72).
+  const assetSizes = useFunnelMediaSizes();
   const detail = useQuery({
     queryKey: ["admin-funnel", slug],
     queryFn: () => api.getAdminFunnel(slug),
@@ -140,6 +143,7 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
                 slug={slug}
                 version={funnel.version}
                 definition={runs}
+                assets={assetSizes}
                 basePath={basePath}
                 testRun
               >

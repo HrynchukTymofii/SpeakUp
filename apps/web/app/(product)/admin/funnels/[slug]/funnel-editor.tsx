@@ -37,6 +37,7 @@ import { DeviceSwitch } from "./device-switch";
 import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
 import { JsonDialog } from "./graph/json-dialog";
+import { EditorAssetSizes } from "./graph/media";
 import { LibraryPanel, droppedScreen } from "./graph/library-panel";
 import { addNode, arrangeIfOverlapping, autoLayout, screenShownFrom } from "./graph/model";
 import { RoutingDialog } from "./graph/routing-dialog";
@@ -118,17 +119,20 @@ export function FunnelEditor({ slug }: { slug: string }) {
         ) : detail.isError ? (
           <LoadError error={detail.error} retry={() => void detail.refetch()} />
         ) : (
-          <Editor
-            // Re-mounts with the server's state after every save, publish or discard.
-            key={`${detail.data.funnel.version}-${detail.data.funnel.updatedAt}`}
-            slug={slug}
-            detail={detail.data}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            announce={setAnnouncement}
-            initialFocus={focusAfterRemount}
-            focusAfterRemount={setFocusAfterRemount}
-          />
+          // Previews reserve uploaded media's space like the funnel does (issue #72).
+          <EditorAssetSizes>
+            <Editor
+              // Re-mounts with the server's state after every save, publish or discard.
+              key={`${detail.data.funnel.version}-${detail.data.funnel.updatedAt}`}
+              slug={slug}
+              detail={detail.data}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              announce={setAnnouncement}
+              initialFocus={focusAfterRemount}
+              focusAfterRemount={setFocusAfterRemount}
+            />
+          </EditorAssetSizes>
         )}
       </div>
       <p aria-live="polite" className="sr-only">

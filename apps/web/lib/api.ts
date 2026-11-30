@@ -1,4 +1,12 @@
 import {
+  AdminAssetResponseSchema,
+  AdminAssetsResponseSchema,
+  CreateAssetResponseSchema,
+  type AdminAssetResponse,
+  type AdminAssetsResponse,
+  type CreateAssetBody,
+  type CreateAssetResponse,
+  type FunnelAssetKind,
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
   AdminScreensResponseSchema,
@@ -263,6 +271,19 @@ export function createApiClient(getToken: GetToken) {
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ version, expectedUpdatedAt }) },
       ),
+
+    // Funnel media (admins only): upload = create (pending + pre-signed POST) → S3 → complete.
+    getAdminAssets: (kind?: FunnelAssetKind): Promise<AdminAssetsResponse> =>
+      request(`/v1/admin/assets${kind ? `?kind=${kind}` : ""}`, AdminAssetsResponseSchema),
+    createAsset: (body: CreateAssetBody): Promise<CreateAssetResponse> =>
+      request("/v1/admin/assets", CreateAssetResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    completeAsset: (id: string): Promise<AdminAssetResponse> =>
+      request(`/v1/admin/assets/${encodeURIComponent(id)}/complete`, AdminAssetResponseSchema, {
+        method: "POST",
+      }),
 
     // Plan catalog (admins only): what paywalls and /pricing sell.
     getAdminPlans: (): Promise<AdminPlansResponse> =>
