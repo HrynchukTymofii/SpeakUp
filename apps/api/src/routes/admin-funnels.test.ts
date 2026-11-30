@@ -982,6 +982,42 @@ describe("funnel editor: drafts and publishing", () => {
     }
   });
 
+  it("refuses to publish an A/B split until the migration that stores draws has run", async () => {
+    const withSplit: FunnelDefinitionV2 = {
+      version: 2,
+      start: "test",
+      nodes: {
+        test: {
+          template: "split",
+          content: {
+            branches: [
+              { id: "a", label: "A", weight: 50 },
+              { id: "b", label: "B", weight: 50 },
+            ],
+          },
+        },
+        exercise: { template: "recording", content: {} },
+        auth: { template: "auth_gate", content: {} },
+      },
+      edges: [
+        { from: "test", exit: "a", to: "exercise" },
+        { from: "test", exit: "b", to: "exercise" },
+        { from: "exercise", exit: "next", to: "auth" },
+      ],
+    };
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const saved = (await saveDraft(app, withSplit)).json();
+    db.missingSplitsColumn = true;
+    const refused = await publish(app, saved.funnel.updatedAt);
+    expect(refused.statusCode).toBe(503);
+    expect(refused.json().error.code).toBe("NOT_CONFIGURED");
+    expect(db.funnels[0]?.version).toBe(3);
+
+    db.missingSplitsColumn = false;
+    expect((await publish(app, saved.funnel.updatedAt)).statusCode).toBe(200);
+  });
+
   it("publishes a draft that has sign-up but no paywall", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });

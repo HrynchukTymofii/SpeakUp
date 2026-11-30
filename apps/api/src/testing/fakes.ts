@@ -340,6 +340,14 @@ export class FakeDb {
       if ("splits" in data) session.splitsWritten = true;
       return session;
     },
+    /** Any session's draws: what publishing asks to see the column exists. */
+    findFirst: async (_args: { select: { splits: true } }) => {
+      if (this.missingSplitsColumn) {
+        throw Object.assign(new Error("The column `splits` does not exist"), { code: "P2022" });
+      }
+      const [session] = this.funnelSessions;
+      return session ? { splits: session.splits } : null;
+    },
     /**
      * `where: { id, splits: { equals } }`: the conditional write of a session's draws (jsonb
      * equality, so key order doesn't matter). `beforeSplitsWrite` runs first (a racing save).
@@ -397,6 +405,8 @@ export class FakeDb {
     createdAt: Date;
   }[] = [];
   failHopInserts = false;
+  /** `FunnelSession.splits` reads fail as before the migration that adds the column. */
+  missingSplitsColumn = false;
   /** Runs just before a session's draws are written conditionally (simulates a racing save). */
   beforeSplitsWrite: (() => void) | undefined = undefined;
   /** Insights fail as Postgres does before the FunnelHop migration has run. */
