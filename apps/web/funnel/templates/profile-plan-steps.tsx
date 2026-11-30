@@ -140,39 +140,7 @@ export function PlanReadyStep({ step, content, ctx, onNext }: StepProps<"plan_re
           {text(content.heading)}
         </h1>
       </div>
-      <figure
-        aria-label={`Now: ${now}. Goal: ${goal} by ${date}.`}
-        className="flex flex-col gap-3 rounded-3xl bg-card p-5 shadow-soft-sm"
-      >
-        <div className="flex justify-between gap-4 text-sm">
-          <span>
-            <span className="block font-bold text-muted uppercase">Now</span>
-            <span className="font-bold text-ink">{now}</span>
-          </span>
-          <span className="text-right">
-            <span className="block font-bold text-muted uppercase">Goal · {date}</span>
-            <span className="font-bold text-ink">{goal}</span>
-          </span>
-        </div>
-        <svg viewBox="0 0 300 110" className="w-full" aria-hidden>
-          <path
-            d="M14 92 C 90 92, 150 70, 286 16"
-            fill="none"
-            stroke="var(--line-2)"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <path
-            d="M14 92 C 90 92, 150 70, 286 16"
-            fill="none"
-            stroke="var(--brand)"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-          <circle cx="14" cy="92" r="8" fill="var(--ink)" />
-          <circle cx="286" cy="16" r="10" fill="var(--brand)" />
-        </svg>
-      </figure>
+      <NowGoalChart now={now} goal={goal} date={date} />
       <ol className="flex flex-col gap-3 rounded-3xl bg-card p-5 shadow-soft-sm">
         {content.steps.map((planStep, i) => (
           <li key={planStep.title} className="flex items-center gap-3">
@@ -197,4 +165,50 @@ export function PlanReadyStep({ step, content, ctx, onNext }: StepProps<"plan_re
       </ContinueButton>
     </div>
   );
+}
+
+/** The Now → Goal chart: two answers' labels, the goal by `date` (plan-ready and the paywall). */
+export function NowGoalChart({ now, goal, date }: { now: string; goal: string; date: string }) {
+  return (
+    <figure
+      aria-label={`Now: ${now}. Goal: ${goal} by ${date}.`}
+      className="flex flex-col gap-3 rounded-3xl bg-card p-5 shadow-soft-sm"
+    >
+      <div className="flex justify-between gap-4 text-sm">
+        <span>
+          <span className="block font-bold text-muted uppercase">Now</span>
+          <span className="font-bold text-ink">{now}</span>
+        </span>
+        <span className="text-right">
+          <span className="block font-bold text-muted uppercase">Goal · {date}</span>
+          <span className="font-bold text-ink">{goal}</span>
+        </span>
+      </div>
+      <svg viewBox="0 0 300 110" className="w-full" aria-hidden>
+        <path
+          d="M14 92 C 90 92, 150 70, 286 16"
+          fill="none"
+          stroke="var(--line-2)"
+          strokeWidth="10"
+          strokeLinecap="round"
+        />
+        <path
+          d="M14 92 C 90 92, 150 70, 286 16"
+          fill="none"
+          stroke="var(--brand)"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <circle cx="14" cy="92" r="8" fill="var(--ink)" />
+        <circle cx="286" cy="16" r="10" fill="var(--brand)" />
+      </svg>
+    </figure>
+  );
+}
+
+/** The labels of a question's answers ("Fast, Quiet"), or "" when unanswered. */
+export function answerLabels(ctx: FunnelContext, key: string): string {
+  return picked(ctx, key)
+    .map((value) => ctx.labels?.[key]?.[value] ?? value)
+    .join(", ");
 }

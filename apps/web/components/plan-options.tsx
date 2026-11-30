@@ -206,8 +206,16 @@ export function PlanCheckout({
   tone = "light",
   onActivated,
   guestCheckout,
+  chosen: shared,
+  onChoose,
+  withoutIntro = false,
 }: {
   guestCheckout?: ((planId: string) => Promise<{ url: string }>) | undefined;
+  /** A choice shared with another picker on the page (the paywall's two places to buy). */
+  chosen?: string | null | undefined;
+  onChoose?: ((planId: string) => void) | undefined;
+  /** The paywall's offer has ended: show the full prices (the API sells them, too). */
+  withoutIntro?: boolean;
   ids?: readonly string[] | undefined;
   preselected?: string | undefined;
   highlighted?: string | undefined;
@@ -219,8 +227,18 @@ export function PlanCheckout({
   const me = useMe();
   const preview = useIsFunnelPreview();
   const alreadyPro = !preview && me.data?.entitlements.plan === "pro";
-  const list = plans.data ?? [];
-  const [chosen, setChosen] = useState<string | null>(null);
+  const list = (plans.data ?? []).map((plan) =>
+    withoutIntro
+      ? {
+          ...plan,
+          discountId: null,
+          pricing: plan.pricing && { ...plan.pricing, introAmount: null },
+        }
+      : plan,
+  );
+  const [own, setOwn] = useState<string | null>(null);
+  const chosen = shared === undefined ? own : shared;
+  const setChosen = onChoose ?? setOwn;
   const has = (id: string | null | undefined): id is string =>
     !!id && list.some((plan) => plan.id === id);
   const selected = has(chosen) ? chosen : has(preselected) ? preselected : (list[0]?.id ?? null);
