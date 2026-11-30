@@ -507,6 +507,61 @@ const PlanReadyContentSchema = z.strictObject({
     .max(8),
 });
 
+/**
+ * The paywall's copy and sections (Unmuted v1, spec §31), all optional: without them it's the
+ * paywall it was. A variation may change any of them; the plans it sells stay out (an A/B test of
+ * plans uses a split).
+ */
+const paywallSlots = {
+  heading: TemplateTextSchema.optional(),
+  /** A sticky countdown; when it ends the intro prices really end (the API keeps the deadline). */
+  timer: z.strictObject({ minutes: z.number().int().min(1).max(60) }).optional(),
+  /** The plan recap: a few labelled lines, usually `{{q:…}}` answers. */
+  recap: z
+    .array(z.strictObject({ label: PlainTextSchema.max(30), value: TemplateTextSchema }))
+    .max(6)
+    .optional(),
+  /** The Now → Goal chart, as on the plan-ready screen. */
+  chart: z
+    .strictObject({
+      now: FunnelQuestionKeySchema,
+      goal: FunnelQuestionKeySchema,
+      calendar: CalendarSchema.optional(),
+    })
+    .optional(),
+  /** Social proof: a rating line and short reviews. */
+  rating: TemplateTextSchema.optional(),
+  reviews: z
+    .array(z.strictObject({ quote: TemplateTextSchema, author: PlainTextSchema.max(60) }))
+    .max(5)
+    .optional(),
+  /** "What's inside": a looping video of a session, and/or lines. */
+  video: FunnelVideoSchema.optional(),
+  inside: TextListSchema.optional(),
+  science: TemplateTextSchema.optional(),
+  guarantee: TemplateTextSchema.optional(),
+  faq: z
+    .array(z.strictObject({ question: PlainTextSchema.max(120), answer: TemplateTextSchema }))
+    .max(8)
+    .optional(),
+  /** "Continue with the free plan" (shown unless false). */
+  freeExit: z.boolean().optional(),
+};
+
+/**
+ * How long a funnel's paywall offer lasts: the longest timer of its paywalls, in minutes, or null
+ * when none has one. The API starts the deadline from this, never from what a client says.
+ */
+export function paywallTimerMinutes(nodes: Record<string, { template: string; content: unknown }>) {
+  let longest: number | null = null;
+  for (const node of Object.values(nodes)) {
+    if (node.template !== "paywall") continue;
+    const minutes = (node.content as { timer?: { minutes: number } }).timer?.minutes;
+    if (minutes !== undefined && (longest === null || minutes > longest)) longest = minutes;
+  }
+  return longest;
+}
+
 const emailGateSlots = {
   heading: TemplateTextSchema.optional(),
   subtitle: TemplateTextSchema.optional(),
@@ -561,7 +616,11 @@ export const FUNNEL_TEMPLATES = {
   plan_ready: template(planReadySlots, PlanReadyContentSchema, next),
   // Nobody gets past the paywall.
   // The plans it offers aren't a slot: a variation can't change them (A/B tests use a split).
-  paywall: template({}, z.strictObject({ plans: PaywallPlansSchema.optional() }), () => []),
+  paywall: template(
+    paywallSlots,
+    z.strictObject({ ...paywallSlots, plans: PaywallPlansSchema.optional() }),
+    () => [],
+  ),
 };
 
 export type FunnelTemplateId = keyof typeof FUNNEL_TEMPLATES;

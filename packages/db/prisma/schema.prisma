@@ -137,6 +137,9 @@ model FunnelSession {
   email          String?
   marketingOptIn Boolean?
   emailAt        DateTime?
+  // When the paywall's offer (its countdown, Unmuted v1) ends: set once, the first time the
+  // paywall is shown. After it, guest checkout sells without the intro coupon.
+  offerExpiresAt DateTime?
 
   @@index([createdAt]) // cleanup job for unclaimed sessions
   @@index([funnelId, createdAt]) // per-funnel conversion reports

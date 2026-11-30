@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildTestServer, FakeDb, FakePayments } from "../testing/fakes.js";
 
 const auth = { authorization: "Bearer valid:clerk_1" };
@@ -381,7 +381,7 @@ describe("plan catalog: what's sold", () => {
 
 describe("Stripe: a funnel guest buys before having an account", () => {
   /** A funnel whose paywall sells `four-weeks`, played by a fresh guest session. */
-  async function setupStripe() {
+  async function setupStripe(paywall: object = {}) {
     const db = new FakeDb();
     const payments = new FakePayments("stripe");
     const app = await buildTestServer({
@@ -395,7 +395,7 @@ describe("Stripe: a funnel guest buys before having an account", () => {
       start: "email",
       nodes: {
         email: { template: "email_gate", content: {} },
-        pay: { template: "paywall", content: { plans: { ids: ["four-weeks"] } } },
+        pay: { template: "paywall", content: { plans: { ids: ["four-weeks"] }, ...paywall } },
       },
       edges: [{ from: "email", exit: "next", to: "pay" }],
     };
@@ -521,5 +521,79 @@ describe("Stripe: a funnel guest buys before having an account", () => {
     payments.quotes.set("price_4w", pricing);
     const res = await app.inject({ method: "GET", url: "/v1/billing/plans?ids=four-weeks" });
     expect(res.json().plans[0].pricing).toEqual(pricing);
+  });
+});
+
+describe("the paywall's timer", () => {
+  const offer = (app: Awaited<ReturnType<typeof buildTestServer>>, token: string) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions/current/offer",
+      headers: { authorization: `Guest ${token}` },
+    });
+
+  async function setupTimed() {
+    const db = new FakeDb();
+    const payments = new FakePayments("stripe");
+    const app = await buildTestServer({ db, payments });
+    db.billingPlans.push(
+      FakeDb.plan({ id: "four-weeks", paddlePriceId: "price_4w", paddleDiscountId: "INTRO" }),
+    );
+    const definition = {
+      version: 2,
+      start: "email",
+      nodes: {
+        email: { template: "email_gate", content: {} },
+        pay: {
+          template: "paywall",
+          content: { plans: { ids: ["four-weeks"] }, timer: { minutes: 10 } },
+        },
+      },
+      edges: [{ from: "email", exit: "next", to: "pay" }],
+    };
+    db.funnels.push({ id: "fn_t", slug: "timed", status: "live", version: 1, definition });
+    db.funnelVersions.push({ funnelId: "fn_t", version: 1, createdAt: new Date(), definition });
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "timed", version: 1 } },
+    });
+    return { app, db, payments, token: created.json().token as string };
+  }
+
+  it("starts once, for the paywall's own minutes, whatever the client says", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z"), toFake: ["Date"] });
+    try {
+      const { app, token } = await setupTimed();
+      const first = await offer(app, token);
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toEqual({ expiresAt: "2026-12-01T10:10:00.000Z" });
+      vi.setSystemTime(new Date("2026-12-01T10:05:00Z"));
+      expect((await offer(app, token)).json()).toEqual({ expiresAt: "2026-12-01T10:10:00.000Z" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("after it ends, the intro is gone: checkout sells the full price", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z"), toFake: ["Date"] });
+    try {
+      const { app, payments, token } = await setupTimed();
+      await offer(app, token);
+      const buy = () =>
+        app.inject({
+          method: "POST",
+          url: "/v1/funnel/checkout",
+          headers: { authorization: `Guest ${token}` },
+          payload: { planId: "four-weeks", returnPath: "/f/timed/pay" },
+        });
+      await buy();
+      expect(payments.checkouts[0]?.sale.discountId).toBe("INTRO");
+      vi.setSystemTime(new Date("2026-12-01T10:11:00Z"));
+      await buy();
+      expect(payments.checkouts[1]?.sale.discountId).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

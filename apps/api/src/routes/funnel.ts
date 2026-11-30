@@ -15,6 +15,8 @@ import {
   FunnelAttemptStatusResponseSchema,
   FunnelCheckoutBodySchema,
   FunnelCheckoutResponseSchema,
+  FunnelOfferResponseSchema,
+  paywallTimerMinutes,
   GENERAL_SPEAKING_CHECK,
   speakingCheckSlug,
   OnboardingAnswersSchema,
@@ -260,6 +262,30 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
     );
 
     /**
+     * The paywall's countdown: started the first time it's asked for (only then, so a reload or
+     * a second tab can't restart it), for as long as the funnel's paywall says.
+     */
+    guest.post(
+      "/funnel/sessions/current/offer",
+      { schema: { response: { 200: FunnelOfferResponseSchema } } },
+      async (request) => {
+        const session = currentGuest(request);
+        const minutes = paywallTimerMinutes((await sessionDefinition(db, session)).nodes);
+        if (minutes === null) return { expiresAt: null };
+        // Only a session without a deadline gets one: two requests racing set it once.
+        await db.funnelSession.updateMany({
+          where: { id: session.id, offerExpiresAt: null },
+          data: { offerExpiresAt: new Date(Date.now() + minutes * 60_000) },
+        });
+        const stored = await db.funnelSession.findUnique({
+          where: { id: session.id },
+          select: { offerExpiresAt: true },
+        });
+        return { expiresAt: stored?.offerExpiresAt?.toISOString() ?? null };
+      },
+    );
+
+    /**
      * Guest checkout (Stripe, Unmuted v1): buy a plan of the funnel's paywall before any account
      * exists. The purchase is tied to this guest session; the buyer creates their account after
      * paying, and the claim moves the subscription to it.
@@ -290,12 +316,18 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
         if (!sale) throw new AppError(404, ErrorCode.NOT_FOUND, "This plan isn't on sale here");
         const stored = await db.funnelSession.findUnique({
           where: { id: session.id },
-          select: { email: true },
+          select: { email: true, offerExpiresAt: true },
         });
+        // The paywall's countdown is over: the intro is gone for real, the full price is sold.
+        const definition = await sessionDefinition(db, session);
+        const offerOver =
+          paywallTimerMinutes(definition.nodes) !== null &&
+          stored?.offerExpiresAt != null &&
+          stored.offerExpiresAt.getTime() < Date.now();
         const back = `${webAppUrl}${returnPath}`;
         const checkout = await payments.createCheckout(
           { userId: null, email: stored?.email ?? null, funnelSessionId: session.id },
-          { priceId: sale.priceId, discountId: sale.discountId },
+          { priceId: sale.priceId, discountId: offerOver ? null : sale.discountId },
           { success: `${back}?checkout=success`, cancel: `${back}?checkout=cancel` },
         );
         if (!("provider" in checkout)) throw new Error("Expected a Stripe checkout");

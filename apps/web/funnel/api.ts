@@ -5,6 +5,7 @@ import {
   ExerciseResponseSchema,
   FunnelAttemptStatusResponseSchema,
   FunnelCheckoutResponseSchema,
+  FunnelOfferResponseSchema,
   FunnelResponseReadSchema,
   UpdateFunnelSessionResponseSchema,
   type CreateAttemptResponse,
@@ -71,6 +72,13 @@ export const funnelApi = {
     }),
 
   /** The email gate: 204, nothing to read back. */
+  /** Starts (once) the paywall's countdown and says when it ends; null without a timer. */
+  offer: (token: string) =>
+    guestRequest("/v1/funnel/sessions/current/offer", FunnelOfferResponseSchema, {
+      method: "POST",
+      token,
+    }),
+
   /** Stripe guest checkout: the Checkout page for a plan of this funnel's paywall. */
   checkout: (token: string, body: FunnelCheckoutBody) =>
     guestRequest("/v1/funnel/checkout", FunnelCheckoutResponseSchema, {

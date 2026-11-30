@@ -264,6 +264,14 @@ export const SetFunnelEmailBodySchema = z.strictObject({
 });
 export type SetFunnelEmailBody = z.input<typeof SetFunnelEmailBodySchema>;
 
+/**
+ * POST /v1/funnel/sessions/current/offer — starts the paywall's countdown, once per session (the
+ * API decides how long, from the funnel's paywall), and answers when it ends; null when the
+ * paywall has no timer. After it, the intro prices are gone for real (spec §31).
+ */
+export const FunnelOfferResponseSchema = z.object({ expiresAt: z.iso.datetime().nullable() });
+export type FunnelOfferResponse = z.infer<typeof FunnelOfferResponseSchema>;
+
 /** POST /v1/funnel/attempts — the anonymous baseline. Turnstile proves a human is recording. */
 export const CreateFunnelAttemptBodySchema = z.strictObject({
   mimeType: AudioMimeTypeSchema,
