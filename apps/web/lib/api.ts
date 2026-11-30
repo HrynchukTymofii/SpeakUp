@@ -9,6 +9,7 @@ import {
   AdminFunnelVersionsResponseSchema,
   AdminFunnelsResponseSchema,
   ApiErrorSchema,
+  FunnelInsightsResponseSchema,
   AttemptDetailResponseSchema,
   AttemptResponseSchema,
   AttemptsListResponseSchema,
@@ -32,6 +33,8 @@ import {
   type UpdatePlanBody,
   type AdminFunnelResponse,
   type AdminFunnelVersionsResponse,
+  type FunnelInsightsDays,
+  type FunnelInsightsResponse,
   type EditableFunnelDefinition,
   type AdminFunnelsResponse,
   type DuplicateFunnelBody,
@@ -236,6 +239,12 @@ export function createApiClient(getToken: GetToken) {
         `/v1/admin/funnels/${encodeURIComponent(slug)}/publish`,
         AdminFunnelDetailResponseSchema,
         { method: "POST", body: JSON.stringify({ expectedUpdatedAt }) },
+      ),
+    // Insights: sessions per node and wire, and per split branch, over the last `days` days.
+    getFunnelInsights: (slug: string, days: FunnelInsightsDays): Promise<FunnelInsightsResponse> =>
+      request(
+        `/v1/admin/funnels/${encodeURIComponent(slug)}/insights?days=${days}`,
+        FunnelInsightsResponseSchema,
       ),
     // Version history: every published version, newest first. Rollback publishes one again, as a
     // new version (refused with 409 when the funnel changed since `expectedUpdatedAt`).

@@ -33,6 +33,7 @@ const api = vi.hoisted(() => ({
   leaveFunnelPresence: vi.fn(),
   getFunnelPresence: vi.fn(),
   getFunnelVersions: vi.fn(),
+  getFunnelInsights: vi.fn(),
   rollbackFunnel: vi.fn(),
   getAdminScreens: vi.fn(),
   // The paywall's preview sells the /pricing plans.
@@ -1108,5 +1109,44 @@ describe("FunnelEditor preview panel, as its row resizes", () => {
     expect(splitter).toHaveAttribute("aria-valuenow", "776");
     resizeRow(943);
     expect(Number(splitter.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(343);
+  });
+});
+
+describe("FunnelEditor insights", () => {
+  it("draws visitors on the board for the range picked, and hides them again", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    api.getFunnelInsights.mockImplementation(async (_slug: string, days: number) => ({
+      days,
+      since: "2026-11-01T00:00:00.000Z",
+      sessions: days === 7 ? 4 : 12,
+      nodes: { goal: { sessions: days === 7 ? 4 : 12 }, time: { sessions: 9 } },
+      edges: [
+        { from: null, exit: null, to: "goal", sessions: 12 },
+        { from: "goal", exit: "next", to: "time", sessions: 9 },
+      ],
+      splits: {},
+    }));
+    renderEditor();
+    const toggle = await screen.findByRole("button", { name: "Insights" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(api.getFunnelInsights).not.toHaveBeenCalled();
+
+    await userEvent.click(toggle);
+    expect(api.getFunnelInsights).toHaveBeenCalledWith("spring", 30);
+    const goal = await card(NAME.goal);
+    expect(await within(goal).findByText("12 visitors · 25% drop off")).toBeInTheDocument();
+    expect(screen.getByText("9 · 75%")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "" })).toHaveTextContent(/12 visitors since/);
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Insights for" }),
+      "the last 7 days",
+    );
+    expect(api.getFunnelInsights).toHaveBeenLastCalledWith("spring", 7);
+    expect(await within(goal).findByText("4 visitors · 0% drop off")).toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(within(goal).queryByText(/visitors/)).not.toBeInTheDocument();
+    expect(screen.queryByText("9 · 75%")).not.toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@
 
 import {
   FUNNEL_MAX_NODES,
+  FUNNEL_INSIGHTS_DAYS,
   FunnelDraftDefinitionV2Schema,
   isRoutingNode,
   missingScreens,
@@ -11,6 +12,7 @@ import {
   type AdminFunnelDetailResponse,
   type AdminScreensResponse,
   type FunnelDefinitionV2,
+  type FunnelInsightsDays,
 } from "@speakup/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -228,6 +230,16 @@ function Editor({
   const [modal, setModal] = useState<Modal | null>(null);
   // The screen library, on the left of the board (closed until "Add screen").
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // The Insights overlay: off, or on over the last 7, 30 or 90 days.
+  const [insightsOn, setInsightsOn] = useState(false);
+  const [insightsDays, setInsightsDays] = useState<FunnelInsightsDays>(30);
+  const insights = useQuery({
+    queryKey: ["funnel-insights", slug, insightsDays],
+    queryFn: () => api.getFunnelInsights(slug, insightsDays),
+    enabled: insightsOn,
+    // Counts move slowly; a minute old is fresh enough while the admin looks at the board.
+    staleTime: 60_000,
+  });
   // The row of canvas, splitter and preview: the preview's width limits come from its
   // width. Held in state, not a ref: the panel measures it in a layout effect, which runs before
   // this parent's refs are attached.
@@ -378,6 +390,7 @@ function Editor({
           {...graphProps}
           slug={funnel.slug}
           onOpen={setEditing}
+          insights={insightsOn ? (insights.data ?? null) : null}
           onDropScreen={(data, at) => {
             if (Object.keys(definition.nodes).length >= FUNNEL_MAX_NODES) return;
             const screens = queryClient.getQueryData<AdminScreensResponse>(screensKey)?.screens;
@@ -444,6 +457,15 @@ function Editor({
                 onClick={() => setModal("versions")}
               >
                 Versions
+              </button>
+              <button
+                type="button"
+                aria-pressed={insightsOn}
+                className={`${HUD_BUTTON} ${insightsOn ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setInsightsOn((on) => !on)}
+              >
+                <Icon name="chart" className="size-3.5" />
+                Insights
               </button>
               <button
                 type="button"
@@ -564,6 +586,19 @@ function Editor({
               {errorText(failed)}
             </p>
           )}
+          {insightsOn && (
+            <InsightsBar
+              days={insightsDays}
+              onDays={setInsightsDays}
+              state={
+                insights.isPending
+                  ? "loading"
+                  : insights.isError
+                    ? errorText(insights.error)
+                    : `${insights.data.sessions} ${insights.data.sessions === 1 ? "visitor" : "visitors"} since ${new Date(insights.data.since).toLocaleDateString()}`
+              }
+            />
+          )}
           <div className="pointer-events-auto">
             <MissingScreens definition={definition} />
           </div>
@@ -635,6 +670,57 @@ function Editor({
           </Dialog>,
           document.body,
         )}
+    </div>
+  );
+}
+
+/**
+ * While Insights is on: the range, how many visitors it covers (or that it's loading, or why it
+ * failed), and the one thing to know when reading longer ranges.
+ */
+function InsightsBar({
+  days,
+  onDays,
+  state,
+}: {
+  days: FunnelInsightsDays;
+  onDays: (days: FunnelInsightsDays) => void;
+  state: string;
+}) {
+  const id = useId();
+  return (
+    <div
+      role="group"
+      aria-label="Insights"
+      className="pointer-events-auto flex max-w-xl flex-col gap-1 rounded-2xl bg-card px-3 py-2 text-xs shadow-soft-sm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor={id} className="font-bold">
+          Insights for
+        </label>
+        <select
+          id={id}
+          value={days}
+          onChange={(e) => {
+            const picked = FUNNEL_INSIGHTS_DAYS.find((d) => String(d) === e.target.value);
+            if (picked) onDays(picked);
+          }}
+          className="min-h-9 rounded-lg border border-line-2 bg-card px-2 text-xs text-ink"
+        >
+          {FUNNEL_INSIGHTS_DAYS.map((d) => (
+            <option key={d} value={d}>
+              the last {d} days
+            </option>
+          ))}
+        </select>
+        <span role="status" className="text-muted">
+          {state === "loading" ? "Loading…" : state}
+        </span>
+      </div>
+      <p className="text-muted">
+        Counts are visitors, on every screen and wire. Visitors who don’t sign up are deleted after
+        7 days, so longer ranges show less drop-off than there was.
+      </p>
     </div>
   );
 }

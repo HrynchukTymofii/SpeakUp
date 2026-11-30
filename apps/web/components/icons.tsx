@@ -43,6 +43,8 @@ const PATHS = {
   arrowDown: "M12 5v14m-6-6 6 6 6-6",
   close: "M6 6l12 12M18 6 6 18",
   plus: "M12 5v14M5 12h14",
+  /** A bar chart (the funnel editor's Insights). */
+  chart: "M4 20h16M7 16v-5m5 5V7m5 9v-8",
   /** A percent sign (the funnel editor's A/B split). */
   percent: "M6 18 18 6M7.5 9.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm9 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   /** A path forking two ways (the funnel editor's router). */

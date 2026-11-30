@@ -751,3 +751,44 @@ describe("FunnelCanvas A/B splits", () => {
     ).toBeVisible();
   });
 });
+
+describe("FunnelCanvas insights overlay", () => {
+  it("shows each split branch's visitors, sign-ups and purchases", async () => {
+    const def = funnel();
+    def.nodes.test = {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "Weekly", weight: 50 },
+          { id: "b", label: "Monthly", weight: 50 },
+        ],
+      },
+    };
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={def}
+          onChange={() => {}}
+          selectedId={null}
+          onSelect={() => {}}
+          insights={{
+            days: 30,
+            since: "2026-11-01T00:00:00.000Z",
+            sessions: 10,
+            nodes: { test: { sessions: 10 } },
+            edges: [],
+            splits: { test: { a: { visitors: 8, signups: 4, purchases: 2 } } },
+          }}
+        />
+      </div>,
+    );
+    const split = await screen.findByRole("group", { name: (n) => n.startsWith("A/B split") });
+    const table = within(split).getByRole("table", { name: "Results per branch" });
+    const weekly = within(table).getByRole("row", { name: /Weekly/ });
+    expect(weekly).toHaveTextContent("Weekly84 (50%)2 (25%)");
+    expect(within(table).getByRole("row", { name: /Monthly/ })).toHaveTextContent(
+      "Monthly00 (—)0 (—)",
+    );
+    expect(within(split).getByText("10 visitors")).toBeInTheDocument();
+  });
+});
