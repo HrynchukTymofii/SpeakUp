@@ -33,6 +33,7 @@ import {
 import { adminFunnelPresenceRoutes } from "./routes/admin-funnel-presence.js";
 import { adminScreenRoutes } from "./routes/admin-screens.js";
 import { adminPlanRoutes } from "./routes/admin-plans.js";
+import { adminAssetRoutes } from "./routes/admin-assets.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import type { AnalysisQueue } from "./services/analysis-queue.js";
 import type { AuthProvider } from "./services/auth-provider.js";
@@ -205,6 +206,11 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
         await admin.register(adminScreenRoutes, { db: deps.db });
         await admin.register(adminPlanRoutes, { db: deps.db, payments: deps.payments });
+        await admin.register(adminAssetRoutes, {
+          db: deps.db,
+          storage: deps.storage,
+          rateLimiter: deps.rateLimiter,
+        });
       });
     },
     { prefix: "/v1" },

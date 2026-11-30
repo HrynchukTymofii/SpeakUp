@@ -756,6 +756,106 @@ export class FakeDb {
     },
   };
 
+  /** Uploaded funnel media (FunnelAsset rows). */
+  funnelAssets: {
+    id: string;
+    kind: "image" | "video";
+    contentType: string;
+    sizeBytes: number;
+    key: string;
+    status: "pending" | "ready";
+    name: string;
+    width: number | null;
+    height: number | null;
+    createdBy: string;
+    createdAt: Date;
+  }[] = [];
+  /** Every funnelAsset call throws Prisma's P2021, as before the migration has run. */
+  assetTableMissing = false;
+
+  private assetGuard() {
+    if (this.assetTableMissing) {
+      throw Object.assign(new Error("The table `public.FunnelAsset` does not exist"), {
+        code: "P2021",
+      });
+    }
+  }
+
+  /** A ready asset with defaults and a cuid-like id, for tests to push into `funnelAssets`. */
+  static asset(over: Partial<FakeDb["funnelAssets"][number]> & { id: string }) {
+    return {
+      kind: "image" as const,
+      contentType: "image/png",
+      sizeBytes: 1000,
+      key: `funnel-assets/${over.id}.png`,
+      status: "ready" as const,
+      name: `${over.id}.png`,
+      width: 800,
+      height: 600,
+      createdBy: "user_admin",
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+      ...over,
+    };
+  }
+
+  funnelAsset = {
+    create: async ({
+      data,
+    }: {
+      data: Omit<FakeDb["funnelAssets"][number], "id" | "status" | "createdAt">;
+    }) => {
+      this.assetGuard();
+      if (this.funnelAssets.some((a) => a.key === data.key)) {
+        throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+      }
+      // Ids sort by creation, like cuids, and differ in more than the last character.
+      const row = FakeDb.asset({
+        ...data,
+        id: `casset${String(this.nextId++).padStart(19, "0")}`,
+        status: "pending",
+        createdAt: new Date(),
+      });
+      this.funnelAssets.push(row);
+      return row;
+    },
+    findUnique: async ({ where }: { where: { id: string } }) => {
+      this.assetGuard();
+      return this.funnelAssets.find((a) => a.id === where.id) ?? null;
+    },
+    update: async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Partial<FakeDb["funnelAssets"][number]>;
+    }) => {
+      this.assetGuard();
+      const row = this.funnelAssets.find((a) => a.id === where.id);
+      if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
+      Object.assign(row, data);
+      return row;
+    },
+    /** `status`, optional `kind` and `id: { in }`; newest first (`orderBy: { createdAt: "desc" }`). */
+    findMany: async ({
+      where,
+      take,
+    }: {
+      where: { status?: "pending" | "ready"; kind?: "image" | "video"; id?: { in: string[] } };
+      take?: number;
+    }) => {
+      this.assetGuard();
+      return this.funnelAssets
+        .filter(
+          (a) =>
+            (where.status === undefined || a.status === where.status) &&
+            (where.kind === undefined || a.kind === where.kind) &&
+            (where.id === undefined || where.id.in.includes(a.id)),
+        )
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, take);
+    },
+  };
+
   /**
    * Both Prisma transaction forms: an array of (already running) fake ops, or an interactive
    * callback that gets the client. The fake can't roll back — tests don't rely on rollback.
