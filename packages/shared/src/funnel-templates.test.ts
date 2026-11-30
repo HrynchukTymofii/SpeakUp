@@ -458,3 +458,50 @@ describe("uploaded media slots (issue #72)", () => {
     expect(parsed.success).toBe(true);
   });
 });
+
+describe("Unmuted v1 question looks", () => {
+  const photo = { src: "/funnel/man.png", alt: "A man" };
+
+  it("single choice: photo cards in a grid, hints, a quote card and a date option", () => {
+    expect(
+      ok("single_choice", {
+        heading: "Is this you?",
+        quote: "I sound smarter when I write than when I talk.",
+        layout: "grid",
+        question: question("gender"),
+        options: [
+          { ...option("man", "Man"), image: photo },
+          { ...option("5", "5 min"), hint: "Easy" },
+          { ...option("date", "Pick a date"), pickDate: true },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it("multi choice: chips with a limit no bigger than the options", () => {
+    const chips = {
+      heading: "How would a friend describe your voice?",
+      layout: "chips",
+      max: 2,
+      question: question("voice-now"),
+      options: [option("quiet"), option("fast"), option("flat")],
+    };
+    expect(ok("multi_choice", chips)).toBe(true);
+    expect(contentIssues("multi_choice", { ...chips, max: 4 })).toContain(
+      "Can't be more than the 3 options",
+    );
+  });
+
+  it("only one option opens the date picker", () => {
+    expect(
+      contentIssues("single_choice", {
+        heading: "When is it?",
+        question: question("moment-date"),
+        options: [
+          { ...option("a"), pickDate: true },
+          { ...option("b"), pickDate: true },
+        ],
+      }),
+    ).toContain("Only one option opens the date picker");
+  });
+});

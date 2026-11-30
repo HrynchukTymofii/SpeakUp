@@ -68,3 +68,27 @@ describe("funnelAssetRefs", () => {
     expect(funnelAssetRefs(graph)).toEqual([]);
   });
 });
+
+describe("funnelAssetRefs and photo cards", () => {
+  it("lists the images on a choice's options", () => {
+    const graph = {
+      version: 2,
+      start: "a",
+      nodes: {
+        a: {
+          template: "single_choice",
+          content: {
+            heading: "How old are you?",
+            question: { key: "age" },
+            options: [
+              { id: "x", value: "x", label: "18–24", image: { asset: IMG2, alt: "" } },
+              { id: "y", value: "y", label: "25–34", image: { src: "/funnel/y.png", alt: "" } },
+            ],
+          },
+        },
+      },
+      edges: [],
+    } as unknown as FunnelDefinitionV2;
+    expect(funnelAssetRefs(graph)).toEqual([{ id: IMG2, kind: "image" }]);
+  });
+});

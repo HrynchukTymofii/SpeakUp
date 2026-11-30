@@ -106,6 +106,15 @@ export const FunnelTemplateOptionSchema = z.strictObject({
   reaction: z
     .strictObject({ heading: TemplateTextSchema.optional(), body: TemplateTextSchema })
     .optional(),
+  /** A photo on the option's card (a grid of photo cards: gender, age, leaders). */
+  image: FunnelImageSchema.optional(),
+  /** A short second line under the label ("Easy" under "5 min"). */
+  hint: PlainTextSchema.max(40).optional(),
+  /**
+   * Picking it opens a date picker (single choice only, one option per screen). The option's value
+   * is saved under the question's key, and the date (YYYY-MM-DD) under `<key>-date`.
+   */
+  pickDate: z.literal(true).optional(),
 });
 export type FunnelTemplateOption = z.infer<typeof FunnelTemplateOptionSchema>;
 
@@ -145,15 +154,23 @@ const issuesOf =
   (path, message) =>
     ctx.addIssue({ code: "custom", path, message });
 
-/** Option ids and values are each unique, so an exit and an answer always mean one option. */
+/**
+ * Option ids and values are each unique, so an exit and an answer always mean one option; at most
+ * one option opens the date picker, whose date has one key to go to.
+ */
 function checkOptions(options: readonly FunnelTemplateOption[], issue: Issue): void {
   const ids = new Set<string>();
   const values = new Set<string>();
+  let datePicker = false;
   options.forEach((option, i) => {
     if (ids.has(option.id)) issue(["options", i, "id"], "Duplicate option id");
     if (values.has(option.value)) issue(["options", i, "value"], "Duplicate option value");
+    if (option.pickDate && datePicker) {
+      issue(["options", i, "pickDate"], "Only one option opens the date picker");
+    }
     ids.add(option.id);
     values.add(option.value);
+    datePicker ||= option.pickDate === true;
   });
 }
 
@@ -164,9 +181,14 @@ const looks = {
 const StaticOptionsSchema = z.array(FunnelTemplateOptionSchema).min(1).max(20);
 const TextListSchema = z.array(TemplateTextSchema).max(10);
 
+/** How a choice lays out its options: a column of buttons, or a two-column grid of cards. */
+const ChoiceLayoutSchema = z.enum(["list", "grid"]);
+
 const singleChoiceSlots = {
   heading: TemplateTextSchema,
   subtitle: TemplateTextSchema.optional(),
+  /** An "Is this you?" statement, shown as a quote card above the options. */
+  quote: TemplateTextSchema.optional(),
   ...looks,
 };
 const SingleChoiceContentSchema = z
@@ -179,6 +201,7 @@ const SingleChoiceContentSchema = z
     ]),
     /** One exit per option (its id) instead of a single "next". */
     routeByAnswer: z.boolean().optional(),
+    layout: ChoiceLayoutSchema.optional(),
   })
   .superRefine((content, ctx) => {
     if (Array.isArray(content.options)) return checkOptions(content.options, issuesOf(ctx));
@@ -210,10 +233,17 @@ const MultiChoiceContentSchema = z
     options: StaticOptionsSchema,
     /** Without it: "pick, then Continue" (one "next" exit). */
     route: z.strictObject({ rules: z.array(MultiRouteRuleSchema).min(1).max(20) }).optional(),
+    /** `chips`: small pills that wrap, for short words ("Quiet", "Fast"). */
+    layout: z.enum(["list", "grid", "chips"]).optional(),
+    /** The most options a visitor may pick ("Pick up to 2"). */
+    max: z.number().int().min(1).max(20).optional(),
   })
   .superRefine((content, ctx) => {
     const issue = issuesOf(ctx);
     checkOptions(content.options, issue);
+    if (content.max !== undefined && content.max > content.options.length) {
+      issue(["max"], `Can't be more than the ${content.options.length} options`);
+    }
     const ids = new Set(content.options.map((option) => option.id));
     const exits = new Set<string>();
     content.route?.rules.forEach((rule, i) => {

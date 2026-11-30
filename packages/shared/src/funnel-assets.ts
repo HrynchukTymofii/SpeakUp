@@ -75,6 +75,13 @@ export function funnelAssetRefs(graph: FunnelDefinitionV2): FunnelAssetRef[] {
       add(video?.asset, "video");
       add(video?.poster, "image");
     }
+    // Photo cards: a choice's options may each carry an image.
+    const { options } = node.content as { options?: unknown };
+    if (Array.isArray(options)) {
+      for (const option of options as { image?: { asset?: FunnelAssetId } }[]) {
+        add(option.image?.asset, "image");
+      }
+    }
   }
   return [...refs.values()];
 }
