@@ -15,6 +15,7 @@ import { createInMemoryKeyedLock } from "../services/user-lock.js";
 import type { AuthProvider } from "../services/auth-provider.js";
 import { createAttemptEventHub, type AttemptEventHub } from "../services/attempt-events.js";
 import type { BotCheck } from "../services/bot-check.js";
+import type { FunnelInsightsCounts, FunnelInsightsRepo } from "../services/funnel-insights.js";
 import {
   WebhookSignatureError,
   type NormalizedEvent,
@@ -374,6 +375,8 @@ export class FakeDb {
     createdAt: Date;
   }[] = [];
   failHopInserts = false;
+  /** Insights fail as Postgres does before the FunnelHop migration has run. */
+  missingHopsTable = false;
 
   funnelHop = {
     /** Mirrors the (sessionId, from, exit, to) unique key with `skipDuplicates`. */
@@ -1056,5 +1059,68 @@ export function buildTestServer(
     attemptEvents: opts.events ?? createAttemptEventHub(),
     payments: opts.payments === undefined ? new FakePayments() : opts.payments,
     healthChecks: { db: up, redis: up },
+    funnelInsights: new FakeFunnelInsights(db),
   });
+}
+
+/** The insights' counts over the fake DB's arrays, with the same meaning as the SQL. */
+export class FakeFunnelInsights implements FunnelInsightsRepo {
+  constructor(private readonly db: FakeDb) {}
+
+  async counts(
+    funnelId: string,
+    since: Date,
+    splitIds: readonly string[],
+  ): Promise<FunnelInsightsCounts> {
+    if (this.db.missingHopsTable) {
+      throw Object.assign(new Error("The table `FunnelHop` does not exist"), { code: "P2021" });
+    }
+    const hops = this.db.funnelHops.filter((h) => h.funnelId === funnelId && h.createdAt >= since);
+    const distinct = (rows: typeof hops) => new Set(rows.map((h) => h.sessionId)).size;
+    const groups = <K extends string>(key: (h: (typeof hops)[number]) => K) => {
+      const out = new Map<K, typeof hops>();
+      for (const hop of hops) out.set(key(hop), [...(out.get(key(hop)) ?? []), hop]);
+      return out;
+    };
+    const session = (id: string) => this.db.funnelSessions.find((s) => s.id === id);
+    const paid = (userId: string | null | undefined) =>
+      userId != null && this.db.subscriptions.some((s) => s.userId === userId && s.plan === "pro");
+
+    const edges = [...groups((h) => `${h.from}\u0000${h.exit}\u0000${h.to}`).values()].map(
+      (rows) => {
+        const [first] = rows;
+        return {
+          from: first?.from ?? "",
+          exit: first?.exit ?? "",
+          to: first?.to ?? "",
+          sessions: rows.length,
+        };
+      },
+    );
+    const branches = [...groups((h) => `${h.from}\u0000${h.exit}`).entries()].flatMap(
+      ([key, rows]) => {
+        const [node = "", branch = ""] = key.split("\u0000");
+        if (!splitIds.includes(node)) return [];
+        const ids = [...new Set(rows.map((h) => h.sessionId))];
+        return [
+          {
+            node,
+            branch,
+            visitors: ids.length,
+            signups: ids.filter((id) => session(id)?.userId != null).length,
+            purchases: ids.filter((id) => paid(session(id)?.userId)).length,
+          },
+        ];
+      },
+    );
+    return {
+      sessions: distinct(hops),
+      nodes: [...groups((h) => h.to).entries()].map(([to, rows]) => ({
+        to,
+        sessions: distinct(rows),
+      })),
+      edges,
+      branches,
+    };
+  }
 }

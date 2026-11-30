@@ -13,6 +13,7 @@ export * from "./api/admin-plans.js";
 export * from "./billing-plans.js";
 export * from "./api/funnels.js";
 export * from "./api/admin-funnels.js";
+export * from "./api/admin-funnel-insights.js";
 export * from "./funnel.js";
 export * from "./funnel-definition.js";
 export * from "./funnel-default.js";

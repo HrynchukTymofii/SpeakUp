@@ -25,6 +25,11 @@ import { billingPublicRoutes, billingRoutes } from "./routes/billing.js";
 import { funnelClaimRoutes, funnelGuestRoutes } from "./routes/funnel.js";
 import { funnelPublicRoutes } from "./routes/funnels.js";
 import { adminFunnelRoutes } from "./routes/admin-funnels.js";
+import { adminFunnelInsightsRoutes } from "./routes/admin-funnel-insights.js";
+import {
+  createPrismaFunnelInsightsRepo,
+  type FunnelInsightsRepo,
+} from "./services/funnel-insights.js";
 import { adminFunnelPresenceRoutes } from "./routes/admin-funnel-presence.js";
 import { adminScreenRoutes } from "./routes/admin-screens.js";
 import { adminPlanRoutes } from "./routes/admin-plans.js";
@@ -58,6 +63,8 @@ export interface ServerDeps {
   errorReporter?: ErrorReporter;
   /** Tests only: capture log output to check redaction. */
   logStream?: Writable;
+  /** The funnel insights' counts. Omitted → the SQL over `db` (tests count over the fake DB). */
+  funnelInsights?: FunnelInsightsRepo;
 }
 
 /** JSON bodies we accept are small; anything bigger is a mistake or an attack (→ 413). */
@@ -191,6 +198,10 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       await authed.register(async (admin) => {
         requireAdmin(admin, env.ADMIN_CLERK_USER_IDS);
         await admin.register(adminFunnelRoutes, { db: deps.db });
+        await admin.register(adminFunnelInsightsRoutes, {
+          db: deps.db,
+          insights: deps.funnelInsights ?? createPrismaFunnelInsightsRepo(deps.db),
+        });
         await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
         await admin.register(adminScreenRoutes, { db: deps.db });
         await admin.register(adminPlanRoutes, { db: deps.db, payments: deps.payments });
