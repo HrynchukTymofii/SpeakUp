@@ -4,13 +4,8 @@ import {
   graphRuleIssues,
   type FunnelDefinitionV2,
 } from "./funnel-graph.js";
-import {
-  assignSplits,
-  pickSplitBranch,
-  routerExit,
-  SessionSplitsSchema,
-  splitExit,
-} from "./funnel-routing.js";
+import { assignSplits, pickSplitBranch, routerExit, splitExit } from "./funnel-routing.js";
+import { SessionSplitsSchema } from "./funnel.js";
 import {
   ELSE_EXIT,
   FunnelNodeSchema,

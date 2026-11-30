@@ -1,6 +1,4 @@
-import { z } from "zod";
-import type { FunnelAnswers } from "./funnel.js";
-import { FunnelStepIdSchema } from "./funnel-definition.js";
+import type { FunnelAnswers, SessionSplits } from "./funnel.js";
 import { matchesFunnelRule, type FunnelDefinitionV2 } from "./funnel-graph.js";
 import {
   ELSE_EXIT,
@@ -23,16 +21,6 @@ import {
 export function routerExit(node: FunnelRouterNodeDef, answers: FunnelAnswers): string {
   return node.content.rules.find((rule) => matchesFunnelRule(rule.when, answers))?.id ?? ELSE_EXIT;
 }
-
-/**
- * A session's split draws (`FunnelSession.splits`): split node id → the branch id it drew. Branch
- * ids are exit names, so the same pattern.
- */
-export const SessionSplitsSchema = z.record(
-  FunnelStepIdSchema,
-  z.string().regex(/^[a-z0-9-]{1,64}$/),
-);
-export type SessionSplits = z.infer<typeof SessionSplitsSchema>;
 
 /**
  * The branch a roll of 0–99 lands on: each branch takes `weight` consecutive numbers, in order,

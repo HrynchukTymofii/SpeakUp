@@ -193,8 +193,25 @@ export const CreateFunnelSessionBodySchema = z.strictObject({
 });
 export type CreateFunnelSessionBody = z.infer<typeof CreateFunnelSessionBodySchema>;
 
-/** POST /v1/funnel/sessions → the guest token, shown ONCE (the server keeps only its hash). */
-export const CreateFunnelSessionResponseSchema = z.object({ token: z.string() });
+/**
+ * A session's A/B split draws (`FunnelSession.splits`): split node id → the branch id drawn. Both
+ * are ids of the funnel graph (lowercase letters, digits and -).
+ */
+export const SessionSplitsSchema = z.record(
+  z.string().regex(/^[a-z0-9-]{1,64}$/),
+  z.string().regex(/^[a-z0-9-]{1,64}$/),
+);
+export type SessionSplits = z.infer<typeof SessionSplitsSchema>;
+
+/**
+ * POST /v1/funnel/sessions → the guest token, shown ONCE (the server keeps only its hash), and
+ * the branch drawn for each A/B split of the version the session plays. `splits` is missing from
+ * an API older than splits.
+ */
+export const CreateFunnelSessionResponseSchema = z.object({
+  token: z.string(),
+  splits: SessionSplitsSchema.optional(),
+});
 export type CreateFunnelSessionResponse = z.infer<typeof CreateFunnelSessionResponseSchema>;
 
 /**
@@ -209,6 +226,13 @@ export const UpdateFunnelSessionBodySchema = z.strictObject({
     .optional(),
 });
 export type UpdateFunnelSessionBody = z.infer<typeof UpdateFunnelSessionBodySchema>;
+
+/**
+ * PATCH /v1/funnel/sessions/current → the session's split draws (a session that had none for a
+ * split of its version gets it now). An API older than splits answers 204 with no body.
+ */
+export const UpdateFunnelSessionResponseSchema = z.object({ splits: SessionSplitsSchema });
+export type UpdateFunnelSessionResponse = z.infer<typeof UpdateFunnelSessionResponseSchema>;
 
 /** POST /v1/funnel/attempts — the anonymous baseline. Turnstile proves a human is recording. */
 export const CreateFunnelAttemptBodySchema = z.strictObject({

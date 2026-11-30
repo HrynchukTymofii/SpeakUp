@@ -108,6 +108,8 @@ function addSession(db: FakeDb, funnelId: string | null, ageDays: number, claime
     ipHash: null,
     createdAt: new Date(Date.now() - ageDays * DAY),
     claimedAt: claimed ? new Date() : null,
+    splits: {},
+    splitsWritten: false,
     funnelId,
     funnelVersion: null,
     utmSource: null,

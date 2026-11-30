@@ -288,6 +288,9 @@ export class FakeDb {
     ipHash: string | null;
     createdAt: Date;
     claimedAt: Date | null;
+    splits: unknown;
+    /** Whether a write named `splits` (a funnel without splits must never touch the column). */
+    splitsWritten: boolean;
   } & FunnelSessionOrigin)[] = [];
 
   funnelSession = {
@@ -301,11 +304,13 @@ export class FakeDb {
     create: async ({
       data,
     }: {
-      data: { tokenHash: string; ipHash: string } & Partial<FunnelSessionOrigin>;
+      data: { tokenHash: string; ipHash: string; splits?: unknown } & Partial<FunnelSessionOrigin>;
     }) => {
       const session = {
         id: `fs_${this.nextId++}`,
         answers: {},
+        splits: {},
+        splitsWritten: "splits" in data,
         currentStep: null,
         userId: null,
         createdAt: new Date(),
@@ -323,12 +328,15 @@ export class FakeDb {
       this.funnelSessions.push(session);
       return { id: session.id };
     },
-    findUnique: async ({ where }: { where: { tokenHash: string } }) =>
-      this.funnelSessions.find((s) => s.tokenHash === where.tokenHash) ?? null,
+    findUnique: async ({ where }: { where: { tokenHash?: string; id?: string } }) =>
+      this.funnelSessions.find((s) =>
+        where.id !== undefined ? s.id === where.id : s.tokenHash === where.tokenHash,
+      ) ?? null,
     update: async ({ where, data }: { where: { id: string }; data: object }) => {
       const session = this.funnelSessions.find((s) => s.id === where.id);
       if (!session) throw new Error("not found");
       Object.assign(session, data);
+      if ("splits" in data) session.splitsWritten = true;
       return session;
     },
     /**

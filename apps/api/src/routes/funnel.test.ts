@@ -180,7 +180,7 @@ describe("PATCH /v1/funnel/sessions/current", () => {
 
     expect(
       (await patch({ answers: { goal: "presentations" }, currentStep: "goal" })).statusCode,
-    ).toBe(204);
+    ).toBe(200);
     await patch({ answers: { situations: ["meetings"] }, currentStep: "situations" });
     expect(db.funnelSessions[0]).toMatchObject({
       answers: { goal: "presentations", situations: ["meetings"] },
@@ -197,7 +197,7 @@ describe("PATCH /v1/funnel/sessions/current", () => {
       headers: guest(token),
       payload: { answers: { goal: "hacking" } },
     });
-    expect(res.statusCode).toBe(204);
+    expect(res.statusCode).toBe(200);
     expect(db.funnelSessions[0]?.answers).toEqual({});
   });
 
@@ -493,11 +493,11 @@ describe("answers per funnel version", () => {
 
   it("stores the version's own questions and options, and never anything else", async () => {
     const { db, patch } = await springSession();
-    expect((await patch({ pain: "interviews" })).statusCode).toBe(204);
+    expect((await patch({ pain: "interviews" })).statusCode).toBe(200);
     expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
     // An app key this funnel doesn't ask, and an option it doesn't offer: dropped, not stored.
-    expect((await patch({ goal: "pitching" })).statusCode).toBe(204);
-    expect((await patch({ pain: "golf" })).statusCode).toBe(204);
+    expect((await patch({ goal: "pitching" })).statusCode).toBe(200);
+    expect((await patch({ pain: "golf" })).statusCode).toBe(200);
     expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
   });
 
@@ -505,7 +505,7 @@ describe("answers per funnel version", () => {
     // A client playing another version sends its whole answers object every time; the answers
     // this version knows must still be saved.
     const { db, patch } = await springSession();
-    expect((await patch({ pain: "interviews", struggle: "calls" })).statusCode).toBe(204);
+    expect((await patch({ pain: "interviews", struggle: "calls" })).statusCode).toBe(200);
     expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
   });
 
@@ -519,7 +519,7 @@ describe("answers per funnel version", () => {
       definition: SPRING_V3,
       createdAt: new Date(),
     });
-    expect((await patch({ pain: "small-talk" })).statusCode).toBe(204);
+    expect((await patch({ pain: "small-talk" })).statusCode).toBe(200);
     await patch({ struggle: "calls" });
     expect(db.funnelSessions[0]?.answers).toEqual({ pain: "small-talk" });
   });
@@ -547,5 +547,100 @@ describe("answers per funnel version", () => {
       headers: guest(token),
     });
     expect(res.json().exercise.slug).toBe("check-job-interviews");
+  });
+});
+
+/** SPRING_V2 with an A/B split after the question: branch "a" takes everyone, "b" is paused. */
+const SPLIT_V1: FunnelDefinitionV2 = {
+  ...SPRING_V2,
+  nodes: {
+    ...SPRING_V2.nodes,
+    test: {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "Copy A", weight: 100 },
+          { id: "b", label: "Copy B", weight: 0 },
+        ],
+      },
+    },
+  },
+  edges: [
+    { from: "pain", exit: "next", to: "test" },
+    { from: "test", exit: "a", to: "exercise" },
+    { from: "test", exit: "b", to: "exercise" },
+    { from: "exercise", exit: "next", to: "auth" },
+  ],
+};
+
+describe("A/B split draws", () => {
+  async function splitSession(definition: FunnelDefinitionV2 = SPLIT_V1) {
+    const ctx = await setup();
+    ctx.db.funnels.push({ id: "fn_ab", slug: "ab", status: "live", version: 1, definition });
+    ctx.db.funnelVersions.push({
+      funnelId: "fn_ab",
+      version: 1,
+      definition,
+      createdAt: new Date(),
+    });
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "ab", version: 1 } },
+    });
+    const token = res.json().token as string;
+    const patch = () =>
+      ctx.app.inject({
+        method: "PATCH",
+        url: "/v1/funnel/sessions/current",
+        headers: guest(token),
+        payload: { answers: {} },
+      });
+    return { ...ctx, res, token, patch };
+  }
+
+  it("draws every split when the session starts, stores it and returns it with the token", async () => {
+    const { db, res } = await splitSession();
+    expect(res.statusCode).toBe(201);
+    expect(res.json().splits).toEqual({ test: "a" });
+    expect(db.funnelSessions[0]?.splits).toEqual({ test: "a" });
+  });
+
+  it("draws nothing for a funnel without splits (and leaves the column alone)", async () => {
+    const { db, res } = await splitSession(SPRING_V2);
+    expect(res.json().splits).toEqual({});
+    expect(db.funnelSessions[0]?.splitsWritten).toBe(false);
+  });
+
+  it("answers each PATCH with the draws; a session without one gets it then, once", async () => {
+    const { db, patch } = await splitSession();
+    const session = db.funnelSessions[0];
+    if (!session) throw new Error("no session");
+    session.splits = {}; // e.g. created before the draw could be stored
+    const res = await patch();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ splits: { test: "a" } });
+    expect(session.splits).toEqual({ test: "a" });
+  });
+
+  it("keeps a draw for good, even after its branch is paused", async () => {
+    const { db, patch } = await splitSession();
+    const session = db.funnelSessions[0];
+    if (!session) throw new Error("no session");
+    session.splits = { test: "b" };
+    expect((await patch()).json()).toEqual({ splits: { test: "b" } });
+    expect(session.splits).toEqual({ test: "b" });
+  });
+
+  it("an unlinked session (older build, test run) has no draws", async () => {
+    const { app, newSession } = await setup();
+    const token = await newSession();
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/v1/funnel/sessions/current",
+      headers: guest(token),
+      payload: { answers: {} },
+    });
+    expect(res.json()).toEqual({ splits: {} });
   });
 });

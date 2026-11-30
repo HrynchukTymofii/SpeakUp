@@ -8,6 +8,7 @@ import {
   CreateFunnelSessionResponseSchema,
   ErrorCode,
   ExerciseResponseSchema,
+  assignSplits,
   cleanSessionAnswers,
   FUNNEL_MAX_RECORDING_SEC,
   FunnelAttemptStatusResponseSchema,
@@ -15,10 +16,15 @@ import {
   speakingCheckSlug,
   OnboardingAnswersSchema,
   SubmitAttemptBodySchema,
+  isSplitNode,
+  SessionSplitsSchema,
   toAppAnswers,
   UpdateFunnelSessionBodySchema,
+  UpdateFunnelSessionResponseSchema,
   type FunnelDefinitionV2,
+  type SessionSplits,
 } from "@speakup/shared";
+import { randomInt } from "node:crypto";
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from "fastify-type-provider-zod";
 import { currentUser } from "../plugins/auth.js";
 import { AppError } from "../plugins/error-handler.js";
@@ -79,6 +85,17 @@ async function findSpeakingCheck(
 
 const notFound = () => new AppError(404, ErrorCode.NOT_FOUND, "Attempt not found");
 
+const hasSplits = (definition: FunnelDefinitionV2) =>
+  Object.values(definition.nodes).some(isSplitNode);
+
+/**
+ * The session's A/B split draws for `definition` (the version it plays): the stored ones that
+ * still name a branch, plus a fresh weighted draw for every split without one. `crypto.randomInt`
+ * so the share each branch gets is the share the admin set.
+ */
+const drawSplits = (definition: FunnelDefinitionV2, stored: unknown): SessionSplits =>
+  assignSplits(definition, SessionSplitsSchema.catch({}).parse(stored), () => randomInt(100));
+
 /**
  * Anonymous funnel routes (SPEC §7, §15): no Clerk account yet. The visitor proves who they are
  * with the guest token from `POST /funnel/sessions`. Results are never returned here — only
@@ -124,6 +141,15 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
             : funnel.version
           : null;
 
+      // Every A/B split of that version is drawn now, so the visitor keeps their branch. `splits`
+      // is only written for a version that has splits: until the migration that adds the column
+      // has run, funnels without them still get sessions.
+      const definition =
+        live && pinned !== null
+          ? await sessionDefinition(db, { funnelId: funnel.id, funnelVersion: pinned })
+          : null;
+      const splits = definition && hasSplits(definition) ? drawSplits(definition, {}) : {};
+
       const { token, tokenHash } = createGuestToken();
       const session = await db.funnelSession.create({
         data: {
@@ -131,6 +157,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           ipHash: hashIp(request.ip, opts.ipHashSecret),
           funnelId: live ? funnel.id : null,
           funnelVersion: pinned,
+          ...(Object.keys(splits).length > 0 && { splits }),
           utmSource: attribution?.utmSource ?? null,
           utmMedium: attribution?.utmMedium ?? null,
           utmCampaign: attribution?.utmCampaign ?? null,
@@ -145,7 +172,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
         { funnelSessionId: session.id, funnelSlug: shown?.slug },
         "funnel session created",
       );
-      return reply.code(201).send({ token });
+      return reply.code(201).send({ token, splits });
     },
   );
 
@@ -162,10 +189,18 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
      * the rest is dropped, not refused. The web app sends its whole answers object every time, so
      * one answer this version doesn't know (a client that fell back to another version) must not
      * make every later save fail.
+     *
+     * Answers with the session's A/B split draws. A split of its version that has no draw yet (a
+     * session whose draw couldn't be stored when it started) is drawn here, once, and stored.
      */
     guest.patch(
       "/funnel/sessions/current",
-      { schema: { body: UpdateFunnelSessionBodySchema } },
+      {
+        schema: {
+          body: UpdateFunnelSessionBodySchema,
+          response: { 200: UpdateFunnelSessionResponseSchema },
+        },
+      },
       async (request, reply) => {
         const session = currentGuest(request);
         const { answers, currentStep } = request.body;
@@ -175,14 +210,28 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
         // The count only: answer values are the visitor's data and never logged.
         if (dropped > 0)
           request.log.warn({ dropped }, "funnel answers dropped: not in this version");
+
+        // Only a version with splits reads or writes the column (see the session's creation).
+        let splits: SessionSplits = {};
+        let drawn = false;
+        if (hasSplits(definition)) {
+          const row = await db.funnelSession.findUnique({
+            where: { id: session.id },
+            select: { splits: true },
+          });
+          splits = drawSplits(definition, row?.splits);
+          drawn = JSON.stringify(splits) !== JSON.stringify(row?.splits);
+        }
         await db.funnelSession.update({
           where: { id: session.id },
           data: {
             answers: { ...cleanSessionAnswers(definition, session.answers), ...valid },
             ...(currentStep && { currentStep }),
+            ...(drawn && { splits }),
           },
+          select: { id: true },
         });
-        return reply.code(204).send();
+        return reply.code(200).send({ splits });
       },
     );
 
@@ -386,6 +435,8 @@ export const funnelClaimRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         db.funnelSession.update({
           where: { id: session.id },
           data: { userId: user.id, claimedAt: session.claimedAt ?? new Date() },
+          // Never RETURNING every column: this runs before and after new columns exist.
+          select: { id: true },
         }),
         db.attempt.updateMany({
           where: { funnelSessionId: session.id, userId: null },
