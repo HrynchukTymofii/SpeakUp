@@ -226,3 +226,76 @@ export const OPTIONS_PROVIDERS: Record<
 > = {
   focusFromTopIssues: (ctx) => focusOptions(ctx.topIssues),
 };
+
+/** `{{q:<key>}}` or `{{q:<key>|fallback}}` in template text. */
+const QUESTION_TEXT = /\{\{q:([a-z0-9-]{1,64})(?:\|([^{}|]*))?\}\}/g;
+
+/**
+ * Template text with every placeholder filled: any question's answer by its option label
+ * (`{{q:…}}`, several joined by commas), the numbers a reflection works out (`{{count}}`,
+ * `{{days}}`), then the app fields (`renderText`).
+ */
+export function fillText(
+  text: string,
+  ctx: FunnelContext,
+  values: { count?: number; days?: number } = {},
+): string {
+  if (!text.includes("{{")) return text;
+  const filled = text
+    .replace(QUESTION_TEXT, (_match, key: string, fallback?: string) => {
+      const answer = ctx.questionAnswers[key];
+      const picked = Array.isArray(answer) ? answer : answer === undefined ? [] : [String(answer)];
+      if (picked.length === 0) return fallback ?? "";
+      return picked.map((value) => ctx.labels?.[key]?.[value] ?? value).join(", ");
+    })
+    .replace(/\{\{(count|days)\}\}/g, (match, name: "count" | "days") =>
+      values[name] === undefined ? match : String(values[name]),
+    );
+  return renderText(filled, ctx.answers);
+}
+
+const DAY_MS = 86_400_000;
+
+/** Whole days from `today` to a YYYY-MM-DD date, at least 1; null for anything else. */
+export function daysUntil(date: string, today: Date): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const target = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(target.getTime())) return null;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.max(1, Math.round((target.getTime() - start.getTime()) / DAY_MS));
+}
+
+/**
+ * A reflection's numbers. count: the counter's answer as a number × `times` (0 unanswered).
+ * days: to the date picked on the calendar's question, else that option's preset, else the
+ * fallback.
+ */
+export function reflectionNumbers(
+  content: {
+    counter?: { answer: string; values: Record<string, number>; times: number } | undefined;
+    calendar?: { answer: string; days: Record<string, number>; fallbackDays: number } | undefined;
+  },
+  ctx: FunnelContext,
+  today: Date,
+): { count?: number; days?: number } {
+  const single = (key: string) => {
+    const value = ctx.questionAnswers[key];
+    return typeof value === "string" ? value : undefined;
+  };
+  const numbers: { count?: number; days?: number } = {};
+  const { counter, calendar } = content;
+  if (counter) {
+    const answer = single(counter.answer);
+    numbers.count = (answer === undefined ? 0 : (counter.values[answer] ?? 0)) * counter.times;
+  }
+  if (calendar) {
+    const date = single(`${calendar.answer}-date`);
+    const answer = single(calendar.answer);
+    numbers.days =
+      (date === undefined ? null : daysUntil(date, today)) ??
+      (answer === undefined ? undefined : calendar.days[answer]) ??
+      calendar.fallbackDays;
+  }
+  return numbers;
+}

@@ -65,7 +65,25 @@ export function contextOf(
     answers: toAppAnswers(graph, state.answers, path),
     questionAnswers: state.answers,
     topIssues: state.topIssues,
+    labels: optionLabels(graph),
   };
+}
+
+/** Every choice's option labels, by question key then value (for `{{q:<key>}}`). */
+function optionLabels(graph: FunnelGraph): Record<string, Record<string, string>> {
+  const labels: Record<string, Record<string, string>> = {};
+  for (const node of Object.values(graph.nodes)) {
+    const content = node.content as {
+      question?: { key: string };
+      options?: unknown;
+    };
+    if (!content.question || !Array.isArray(content.options)) continue;
+    const byValue = (labels[content.question.key] ??= {});
+    for (const option of content.options as { value: string; label: string }[]) {
+      byValue[option.value] ??= option.label;
+    }
+  }
+  return labels;
 }
 
 /**

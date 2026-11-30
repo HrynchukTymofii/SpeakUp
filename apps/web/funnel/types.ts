@@ -31,6 +31,8 @@ export interface FunnelContext {
   questionAnswers: FunnelSessionAnswers;
   /** Top issue categories from the baseline result (set by the results step). */
   topIssues: string[];
+  /** Option labels by question key, then option value: what `{{q:<key>}}` shows. */
+  labels?: Record<string, Record<string, string>>;
 }
 
 /** One node of the graph with its id (the record key, also the URL segment). */
