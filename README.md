@@ -268,6 +268,10 @@ workers under load cost ~$0.02 per task-hour; with `dbInstanceSize=micro` RDS is
   the DNS records Clerk asks for.
 - **Paddle:** live account (or keep sandbox at first: `speakup:paddleEnv` stays `sandbox`).
   The webhook destination is `https://api.speakup.app/v1/webhooks/paddle`.
+- **Stripe:** the secret key (`sk_test_…` at first, `sk_live_…` later) and the signing secret of
+  a webhook endpoint `https://api.speakup.app/v1/webhooks/stripe` (events in
+  [Payments (Stripe)](#payments-stripe)). The stack hands both to the API, and the API won't
+  start while either is missing from the secret. With both set, it sells through Stripe.
 - **Turnstile:** a widget for `speakup.app`.
 - **Deepgram** and **Anthropic:** production API keys with spend limits.
 
