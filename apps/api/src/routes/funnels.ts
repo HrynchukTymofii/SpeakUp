@@ -1,14 +1,18 @@
 import type { DbClient } from "@speakup/db";
 import {
   ErrorCode,
+  funnelAssetRefs,
   FunnelResponseSchema,
   FunnelSlugSchema,
   FunnelVersionQuerySchema,
+  type FunnelAssetsMeta,
+  type FunnelDefinitionV2,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AppError } from "../plugins/error-handler.js";
 import { servableDefinition } from "../services/funnel-versions.js";
+import { isMissingTable } from "../services/plans.js";
 
 /**
  * Short shared cache: ad traffic lands on the same few funnels, and a published change should
@@ -17,6 +21,31 @@ import { servableDefinition } from "../services/funnel-versions.js";
 const LIVE_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
 /** A published version never changes, so it can be cached for good. */
 const VERSION_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+/**
+ * The kind and measured size of the uploaded media a graph uses (issue #72), so screens reserve
+ * their space; undefined when it uses none. Only ready assets are listed (publish checks they all
+ * are). Before the media table exists the funnel is still served, without sizes.
+ */
+async function assetSizes(
+  db: DbClient,
+  graph: FunnelDefinitionV2,
+): Promise<FunnelAssetsMeta | undefined> {
+  const ids = [...new Set(funnelAssetRefs(graph).map((ref) => ref.id))];
+  if (ids.length === 0) return undefined;
+  try {
+    const rows = await db.funnelAsset.findMany({
+      where: { id: { in: ids }, status: "ready" },
+      select: { id: true, kind: true, width: true, height: true },
+    });
+    return Object.fromEntries(
+      rows.map(({ id, kind, width, height }) => [id, { kind, width, height }]),
+    );
+  } catch (err) {
+    if (isMissingTable(err)) return {};
+    throw err;
+  }
+}
 
 /** Public funnel definitions (SPEC §7): anonymous visitors load them before any session exists. */
 export const funnelPublicRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async (app, { db }) => {
@@ -68,8 +97,14 @@ export const funnelPublicRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async
         "cache-control",
         wanted === undefined ? LIVE_CACHE_CONTROL : VERSION_CACHE_CONTROL,
       );
+      const assets = await assetSizes(db, definition);
       return {
-        funnel: { slug: funnel.slug, version: wanted ?? funnel.version, definition },
+        funnel: {
+          slug: funnel.slug,
+          version: wanted ?? funnel.version,
+          definition,
+          ...(assets && { assets }),
+        },
       };
     },
   );

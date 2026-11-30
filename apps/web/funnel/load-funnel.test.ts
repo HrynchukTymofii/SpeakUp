@@ -47,7 +47,8 @@ describe("loadFunnel", () => {
 
     expect(result).toEqual({
       kind: "ok",
-      funnel: { slug: "ads-tiktok", version: 3, definition: ADS_DEFINITION },
+      // No uploaded media: none listed (as from an API that predates media).
+      funnel: { slug: "ads-tiktok", version: 3, definition: ADS_DEFINITION, assets: {} },
     });
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe("http://api.test/v1/funnels/ads-tiktok");

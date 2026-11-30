@@ -79,7 +79,7 @@ describe("a visitor whose session started on an older version", () => {
     const older = toV2({ version: 1, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(2, 4) });
     const getVersion = vi
       .spyOn(funnelApi, "getFunnelVersion")
-      .mockResolvedValue({ funnel: { slug: "spring", version: 2, definition: older } });
+      .mockResolvedValue({ funnel: { slug: "spring", version: 2, definition: older, assets: {} } });
     useFunnelStore.setState({ funnelSlug: "spring", funnelVersion: 2, guestToken: "t" });
     render(
       <FunnelProvider
