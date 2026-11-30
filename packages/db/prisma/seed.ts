@@ -5,7 +5,13 @@
  * updates content instead of creating duplicates or failing. Safe to re-run after editing copy.
  * The exception is the default funnel: it is only created, never updated (see below).
  */
-import { FunnelDefinitionSchema } from "@speakup/shared";
+import {
+  FunnelDefinitionSchema,
+  PublishableFunnelDefinitionSchema,
+  UNMUTED_DEFINITION,
+  UNMUTED_NAME,
+  UNMUTED_SLUG,
+} from "@speakup/shared";
 import { createDbClient } from "../src/client.js";
 import {
   baselineExercise,
@@ -46,6 +52,7 @@ const SEED_TRANSACTION_OPTIONS = { maxWait: 30_000, timeout: 120_000 } as const;
 async function main(): Promise<void> {
   // Fail before touching the database: the API serves this JSON to the web funnel as stored.
   const funnelDefinition = FunnelDefinitionSchema.parse(defaultFunnel.definition);
+  const unmutedDraft = PublishableFunnelDefinitionSchema.parse(UNMUTED_DEFINITION);
 
   // One transaction: the content is either fully seeded or not at all.
   await db.$transaction(async (tx) => {
@@ -107,6 +114,21 @@ async function main(): Promise<void> {
       where: { funnelId_version: { funnelId: funnel.id, version: funnel.version } },
       create: { funnelId: funnel.id, version: funnel.version, definition: funnel.definition ?? {} },
       update: {},
+    });
+
+    // Unmuted v1 (#92): create-only, as an unpublished draft. The owner adds its creatives and
+    // plans in the editor and publishes it from there; a re-seed never touches it again.
+    await tx.funnel.upsert({
+      where: { slug: UNMUTED_SLUG },
+      create: {
+        slug: UNMUTED_SLUG,
+        name: UNMUTED_NAME,
+        status: "draft",
+        definition: { version: 2, start: "", nodes: {}, edges: [] },
+        draftDefinition: unmutedDraft,
+      },
+      update: {},
+      select: { id: true },
     });
   }, SEED_TRANSACTION_OPTIONS);
 
