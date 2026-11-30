@@ -26,6 +26,24 @@ describe("GET /v1/funnels/:slug", () => {
     expect(res.json().funnel).not.toHaveProperty("status");
   });
 
+  it("leaves out screen names: an editor label, and unknown to web bundles from before them", async () => {
+    const graph = toV2(DEFAULT_FUNNEL_DEFINITION);
+    const named = {
+      ...graph,
+      nodes: Object.fromEntries(
+        Object.entries(graph.nodes).map(([id, node]) => [id, { ...node, name: `Name of ${id}` }]),
+      ),
+    };
+    const app = await buildTestServer({
+      db: setup([{ slug: "named", status: "live", version: 1, definition: named }]),
+    });
+    const res = await app.inject({ method: "GET", url: "/v1/funnels/named" });
+    expect(res.statusCode).toBe(200);
+    const nodes = Object.values(res.json().funnel.definition.nodes as Record<string, object>);
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) expect(node).not.toHaveProperty("name");
+  });
+
   it("?version=N serves that immutable published version, cached for good", async () => {
     const db = setup();
     const older = { version: 1 as const, steps: DEFAULT_FUNNEL_DEFINITION.steps.slice(0, 3) };
