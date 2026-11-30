@@ -7,6 +7,7 @@ import { createClerkAuthProvider } from "./services/auth-provider.js";
 import { createTurnstileBotCheck } from "./services/bot-check.js";
 import { withLoadTestAuth } from "./services/load-test-auth.js";
 import { createPaddleProvider } from "./services/payments/paddle.js";
+import { createStripeProvider } from "./services/payments/stripe.js";
 import { createRedisRateLimiter } from "./services/rate-limiter.js";
 import { createRedisAttemptEvents } from "./services/attempt-events.js";
 import { createErrorReporter } from "./services/error-reporter.js";
@@ -56,15 +57,21 @@ async function main(): Promise<void> {
     ? withLoadTestAuth(clerkAuth, env.LOAD_TEST_AUTH_SECRET)
     : clerkAuth;
 
-  // Billing is optional in dev: without all three Paddle values the billing routes answer 503.
+  // Billing is optional in dev: without Stripe (or Paddle) values the billing routes answer 503.
+  // Stripe replaces Paddle (#92): with both Stripe values set, Stripe sells.
   const payments =
-    env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && env.PADDLE_PRICE_ID_PRO_MONTHLY
-      ? createPaddleProvider({
-          apiKey: env.PADDLE_API_KEY,
-          webhookSecret: env.PADDLE_WEBHOOK_SECRET,
-          environment: env.PADDLE_ENV,
+    env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
+      ? createStripeProvider({
+          secretKey: env.STRIPE_SECRET_KEY,
+          webhookSecret: env.STRIPE_WEBHOOK_SECRET,
         })
-      : null;
+      : env.PADDLE_API_KEY && env.PADDLE_WEBHOOK_SECRET && env.PADDLE_PRICE_ID_PRO_MONTHLY
+        ? createPaddleProvider({
+            apiKey: env.PADDLE_API_KEY,
+            webhookSecret: env.PADDLE_WEBHOOK_SECRET,
+            environment: env.PADDLE_ENV,
+          })
+        : null;
 
   const app = await buildServer({
     env,

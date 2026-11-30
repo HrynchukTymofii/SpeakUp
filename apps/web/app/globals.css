@@ -365,11 +365,133 @@
 .funnel-sheet {
   animation: funnel-sheet-up 0.3s ease-out backwards;
 }
+/*
+ * Reflection tones (funnel reflections, templates/reflection-step.tsx): the whole page, or the
+ * editor's preview frame, switches palette so a reflection never looks like a question. Text
+ * on blue: white 6.6:1, muted 5.2:1; on navy: white 17:1, muted 9.6:1.
+ */
+[data-funnel-tone="blue"] {
+  --page: #1d4ed8;
+  --card: #2b5ce0;
+  --card-2: #3a68e6;
+  --line: #4a76ea;
+  --line-2: #6f93f0;
+  --ink: #ffffff;
+  --muted: #dbe5ff;
+  --brand: #ffd166;
+}
+[data-funnel-tone="navy"] {
+  --page: #0b1533;
+  --card: #16224a;
+  --card-2: #1f2d5c;
+  --line: #2a3a70;
+  --line-2: #3d4f8c;
+  --ink: #ffffff;
+  --muted: #c3cbe6;
+  --brand: #7aa2ff;
+}
+@keyframes funnel-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.funnel-line {
+  animation: funnel-line-in 0.45s ease backwards;
+}
+/* Reflection art (templates/reflection-art.tsx): figures wave, nod and bob; sound bars pulse. */
+.ra-wave,
+.ra-nod,
+.ra-bob,
+.ra-bar,
+.ra-pulse {
+  transform-box: fill-box;
+}
+@keyframes ra-wave {
+  0%,
+  100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+.ra-wave {
+  animation: ra-wave 0.9s ease-in-out infinite;
+}
+@keyframes ra-nod {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+.ra-nod {
+  animation: ra-nod 2.4s ease-in-out infinite;
+}
+@keyframes ra-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.ra-bob {
+  animation: ra-bob 2.8s ease-in-out infinite;
+}
+@keyframes ra-bar {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.ra-bar {
+  animation: ra-bar 1.1s ease-in-out infinite;
+}
+@keyframes ra-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.ra-pulse {
+  animation: ra-pulse 1.6s ease-in-out infinite;
+}
+@keyframes ra-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+.ra-dot {
+  animation: ra-dot-in 0.3s ease-out backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .funnel-forward,
   .funnel-back,
   .funnel-option,
-  .funnel-sheet {
+  .funnel-sheet,
+  .funnel-line,
+  .ra-wave,
+  .ra-nod,
+  .ra-bob,
+  .ra-bar,
+  .ra-pulse,
+  .ra-dot {
     animation: none;
   }
 }

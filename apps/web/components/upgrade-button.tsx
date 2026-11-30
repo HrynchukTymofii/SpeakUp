@@ -11,6 +11,8 @@ import { track } from "@/funnel/analytics";
 import { useIsFunnelPreview } from "@/funnel/preview";
 import { ApiClientError } from "@/lib/api";
 import { getPaddle, onPaddleEvent, paddleConfigured } from "@/lib/paddle";
+import { goTo } from "@/lib/navigate";
+import { stripeBilling } from "@/lib/billing-provider";
 import { useApi } from "@/lib/use-api";
 import { useMe } from "@/lib/use-me";
 
@@ -35,12 +37,18 @@ export function UpgradeButton({
   planId,
   className = "",
   onActivated,
+  guestCheckout,
 }: {
   placement: "pricing" | "funnel" | "lesson";
   /** The plan to buy (components/plan-options.tsx); null while the plans load. */
   planId: string | null;
   className?: string;
   onActivated?: () => void;
+  /**
+   * A funnel visitor without an account buys through their guest session (Stripe): the account
+   * is created after payment. Without it, a signed-out visitor is asked to sign up first.
+   */
+  guestCheckout?: (planId: string) => Promise<{ url: string }>;
 }) {
   const { isSignedIn } = useAuth();
   const api = useApi();
@@ -111,7 +119,16 @@ export function UpgradeButton({
     setMessage(null);
     track("checkout_started", { placement });
     try {
-      const [paddle, checkout] = await Promise.all([getPaddle(), api.startCheckout(planId)]);
+      // A guest (no account yet) buys through the funnel session; Stripe answers with its page.
+      const checkout =
+        !isSignedIn && guestCheckout
+          ? { provider: "stripe" as const, ...(await guestCheckout(planId)) }
+          : await api.startCheckout(planId);
+      if ("provider" in checkout) {
+        goTo(checkout.url);
+        return;
+      }
+      const paddle = await getPaddle();
       if (!paddle) throw new Error("Paddle.js unavailable");
       paddle.Checkout.open({
         items: [{ priceId: checkout.priceId, quantity: 1 }],
@@ -136,6 +153,26 @@ export function UpgradeButton({
 
   const base = `btn min-h-14 w-full px-5 text-base ${className}`;
 
+  if (!isSignedIn && guestCheckout) {
+    return (
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => void start()}
+          disabled={!planId || phase === "opening"}
+          className={`${base} bg-peach text-on-pastel shadow-peach hover:bg-peach-2`}
+        >
+          {phase === "opening" ? "Opening checkout…" : "Get my plan"}
+        </button>
+        {message && (
+          <p role="alert" className="text-sm font-medium text-danger">
+            {message}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   if (!isSignedIn) {
     return (
       <Link
@@ -147,7 +184,8 @@ export function UpgradeButton({
     );
   }
 
-  if (!paddleConfigured()) {
+  // Paddle's overlay needs its client token; Stripe's checkout is a page of its own.
+  if (!paddleConfigured() && !stripeBilling()) {
     return (
       <p className="rounded-[20px] bg-lav p-4 text-sm font-medium text-on-pastel">
         Checkout isn’t configured (set NEXT_PUBLIC_PADDLE_CLIENT_TOKEN).

@@ -20,6 +20,7 @@ export type AnalyticsEvent =
   | "funnel_signup_completed"
   | "funnel_results_viewed"
   | "funnel_free_plan_chosen"
+  | "funnel_email_submitted"
   // Paywall and checkout (funnel, /pricing, locked lessons)
   | "paywall_viewed"
   | "checkout_started"

@@ -43,11 +43,15 @@ describe("template content schemas", () => {
     expect([...FUNNEL_TEMPLATE_IDS].sort()).toEqual(
       [
         "auth_gate",
+        "email_gate",
         "loader_with_questions",
         "mic_permission",
         "multi_choice",
         "paywall",
+        "plan_ready",
         "plan_summary",
+        "profile",
+        "reflection",
         "recording",
         "results",
         "single_choice",
@@ -456,5 +460,205 @@ describe("uploaded media slots (issue #72)", () => {
       ],
     });
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe("Unmuted v1 question looks", () => {
+  const photo = { src: "/funnel/man.png", alt: "A man" };
+
+  it("single choice: photo cards in a grid, hints, a quote card and a date option", () => {
+    expect(
+      ok("single_choice", {
+        heading: "Is this you?",
+        quote: "I sound smarter when I write than when I talk.",
+        layout: "grid",
+        question: question("gender"),
+        options: [
+          { ...option("man", "Man"), image: photo },
+          { ...option("5", "5 min"), hint: "Easy" },
+          { ...option("date", "Pick a date"), pickDate: true },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it("multi choice: chips with a limit no bigger than the options", () => {
+    const chips = {
+      heading: "How would a friend describe your voice?",
+      layout: "chips",
+      max: 2,
+      question: question("voice-now"),
+      options: [option("quiet"), option("fast"), option("flat")],
+    };
+    expect(ok("multi_choice", chips)).toBe(true);
+    expect(contentIssues("multi_choice", { ...chips, max: 4 })).toContain(
+      "Can't be more than the 3 options",
+    );
+  });
+
+  it("only one option opens the date picker", () => {
+    expect(
+      contentIssues("single_choice", {
+        heading: "When is it?",
+        question: question("moment-date"),
+        options: [
+          { ...option("a"), pickDate: true },
+          { ...option("b"), pickDate: true },
+        ],
+      }),
+    ).toContain("Only one option opens the date picker");
+  });
+});
+
+describe("reflection", () => {
+  it("takes a tone, built-in art and the copy", () => {
+    expect(
+      ok("reflection", {
+        tone: "blue",
+        art: "people",
+        heading: "412,000 people aged {{q:age|your age}} already train their voice.",
+        body: "Most see a difference in 2 weeks.",
+      }),
+    ).toBe(true);
+  });
+
+  it("changing lines stand in for the heading", () => {
+    expect(
+      ok("reflection", { lines: ["Louder wins the moment.", "Calm and clear wins the room."] }),
+    ).toBe(true);
+    expect(contentIssues("reflection", { body: "No heading" })).toContain(
+      "A reflection needs a heading or changing lines",
+    );
+  });
+
+  it("a count-up multiplies a numbered answer, shown as {{count}}", () => {
+    expect(
+      ok("reflection", {
+        tone: "navy",
+        heading: "{{count}} times a year your best ideas stay in your head.",
+        counter: { answer: "quiet", values: { "1-3": 2, "4-10": 7 }, times: 12 },
+      }),
+    ).toBe(true);
+    expect(contentIssues("reflection", { heading: "{{count}} times" })).toContain(
+      "{{count}} needs a counter",
+    );
+  });
+
+  it("a calendar counts the days to the moment, shown as {{days}}", () => {
+    expect(
+      ok("reflection", {
+        heading: "{{days}} days. That's enough time.",
+        calendar: { answer: "moment-date", days: { week: 7, "two-weeks": 14 }, fallbackDays: 28 },
+      }),
+    ).toBe(true);
+  });
+
+  it("compares two cards", () => {
+    expect(
+      ok("reflection", {
+        heading: "You've never really heard your own voice.",
+        compare: [
+          { title: "What you hear", body: "Deeper, fuller" },
+          { title: "What they hear", body: "The real you" },
+        ],
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("Unmuted v1 phase 3 screens", () => {
+  it("a skippable microphone screen gets a skip exit", () => {
+    const node = {
+      template: "mic_permission",
+      content: { skipLabel: "Skip for now" },
+    } as FunnelNodeDef;
+    expect(nodeExits(node)).toEqual(["next", "skip"]);
+    expect(nodeExits({ template: "mic_permission", content: {} } as FunnelNodeDef)).toEqual([
+      "next",
+    ]);
+    // The choice is saved as the voice-check answer, which picks the exit.
+    expect(exitTaken(node, { "voice-check": "skipped" })).toBe("skip");
+    expect(exitTaken(node, { "voice-check": "taken" })).toBe("next");
+    expect(exitTaken(node, {})).toBeUndefined();
+  });
+
+  it("loader questions may have their own options, plus reviews and a research card", () => {
+    expect(
+      ok("loader_with_questions", {
+        heading: "Building your plan…",
+        checklist: ["Checking your speaking habits"],
+        durationMs: 9000,
+        fact: "People who practise out loud improve faster.",
+        reviews: [{ quote: "I finally stopped rushing.", author: "Anna, 31" }],
+        questions: [
+          {
+            atPct: 40,
+            heading: "Do you replay talks in your head afterwards?",
+            question: question("replay"),
+            options: [
+              { value: "often", label: "Often" },
+              { value: "sometimes", label: "Sometimes" },
+              { value: "rarely", label: "Rarely" },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  const archetypes = [
+    {
+      id: "rusher",
+      name: "The Rusher",
+      tagline: "You have lots to say, but you say it fast.",
+      habits: ["A fast voice", "'Um' and 'like'"],
+      signs: [{ answer: "voice-now", values: ["fast", "nervous"] }],
+    },
+    {
+      id: "quiet-expert",
+      name: "The Quiet Expert",
+      tagline: "You know your stuff, but people don't hear it.",
+      habits: ["A quiet voice", "Giving up the floor"],
+      signs: [{ answer: "talked-over", values: ["stop"] }],
+    },
+  ];
+
+  it("a profile picks among archetypes by their signs", () => {
+    expect(
+      ok("profile", {
+        heading: "You're {{q:archetype}}.",
+        question: question("archetype"),
+        archetypes,
+      }),
+    ).toBe(true);
+    expect(
+      contentIssues("profile", {
+        question: question("archetype"),
+        archetypes: [archetypes[0], { ...archetypes[1], id: "rusher" }],
+      }),
+    ).toContain("Duplicate archetype id");
+  });
+
+  it("plan ready: now and goal answers, plan steps, a date", () => {
+    expect(
+      ok("plan_ready", {
+        heading: "{{q:main-goal|Speaking}}-ready by {{date}}",
+        now: "voice-now",
+        goal: "voice-goal",
+        calendar: { answer: "moment-date", days: { week: 7 }, fallbackDays: 28 },
+        steps: [{ title: "Slowing down and pausing", days: "Days 1–3" }],
+        proof: "4.7 rating · people with the same goal",
+      }),
+    ).toBe(true);
+  });
+
+  it("an email gate takes copy and an optional opt-in", () => {
+    expect(
+      ok("email_gate", {
+        heading: "Your plan is ready. Where should we send it?",
+        optInLabel: "Send me 1 short speaking tip a week",
+      }),
+    ).toBe(true);
+    expect(ok("email_gate", {})).toBe(true);
   });
 });

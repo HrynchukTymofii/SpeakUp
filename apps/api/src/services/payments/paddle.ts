@@ -77,12 +77,19 @@ export function createPaddleProvider(opts: {
   return {
     source: "paddle",
 
-    createCheckout: (user, sale) => ({
-      priceId: sale.priceId,
-      discountId: sale.discountId,
-      customData: { userId: user.id },
-      customerEmail: user.email,
-    }),
+    // Paddle's overlay ties the payment to an account: it can't sell to a funnel guest.
+    async createCheckout(buyer, sale) {
+      if (!buyer.userId) throw new Error("Paddle checkout needs an account");
+      return {
+        priceId: sale.priceId,
+        discountId: sale.discountId,
+        customData: { userId: buyer.userId },
+        customerEmail: buyer.email,
+      };
+    },
+
+    // Paddle.js shows the price in the browser (PricePreview).
+    quote: async () => null,
 
     async describePrice(priceId) {
       let price;
@@ -141,6 +148,7 @@ export function createPaddleProvider(opts: {
           providerSubscriptionId: data.id,
           providerCustomerId: data.customerId,
           userId: custom.success ? custom.data.userId : null,
+          funnelSessionId: null,
           priceIds,
           status: STATUS[data.status],
           currentPeriodEnd: data.currentBillingPeriod

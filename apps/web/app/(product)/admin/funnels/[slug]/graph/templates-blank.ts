@@ -12,9 +12,15 @@ import { addNode, connect, uniqueId, withLayout } from "./model";
 export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly FunnelTemplateId[] }[] =
   [
     { title: "Questions", templates: ["single_choice", "multi_choice", "slider"] },
-    { title: "Copy and lesson", templates: ["statement", "video", "loader_with_questions"] },
+    {
+      title: "Copy and lesson",
+      templates: ["statement", "reflection", "video", "loader_with_questions"],
+    },
     { title: "Speaking check", templates: ["mic_permission", "recording", "results"] },
-    { title: "Sign-up and paywall", templates: ["auth_gate", "plan_summary", "paywall"] },
+    {
+      title: "Result, sign-up and paywall",
+      templates: ["profile", "plan_ready", "email_gate", "auth_gate", "plan_summary", "paywall"],
+    },
   ];
 
 /** What each template is for, in a line. A Record, so a new template can't be left out. */
@@ -23,6 +29,7 @@ export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   multi_choice: "Pick several; can route by the pick.",
   slider: "A 1 to 5 rating.",
   statement: "A calm screen of copy.",
+  reflection: "A full-colour screen that reacts to the answers.",
   video: "A short lesson video with takeaways.",
   loader_with_questions: "Builds the plan, asking yes or no on the way.",
   mic_permission: "Asks for the microphone.",
@@ -31,6 +38,9 @@ export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   auth_gate: "Creates the account; needed to publish.",
   plan_summary: "The visitor's 4-week plan.",
   paywall: "Choose a plan. Ends the funnel.",
+  email_gate: "Asks for the email only; the account comes after payment.",
+  profile: "Reveals the speaking profile the answers point to.",
+  plan_ready: "Now → Goal chart and the plan's steps.",
 };
 
 /**
@@ -56,12 +66,55 @@ export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): 
       };
     case "statement":
       return { template, content: { heading: "New screen", body: "Write the copy here." } };
+    case "reflection":
+      return {
+        template,
+        content: {
+          tone: "blue",
+          art: "people",
+          heading: "New reflection",
+          body: "Write the copy here.",
+        },
+      };
     case "video":
       return { template, content: { heading: "New lesson", takeaways: [], unlockAfterSec: 20 } };
     case "loader_with_questions":
       return {
         template,
         content: { heading: "Building your plan", checklist: [], durationMs: 6000, questions: [] },
+      };
+    case "profile":
+      return {
+        template,
+        content: {
+          question,
+          archetypes: [
+            {
+              id: "rusher",
+              name: "The Rusher",
+              tagline: "You have lots to say, but you say it fast.",
+              habits: ["A fast voice"],
+              signs: [{ answer: "voice-now", values: ["fast"] }],
+            },
+            {
+              id: "quiet-expert",
+              name: "The Quiet Expert",
+              tagline: "You know your stuff, but people don't hear it.",
+              habits: ["A quiet voice"],
+              signs: [{ answer: "voice-now", values: ["quiet"] }],
+            },
+          ],
+        },
+      };
+    case "plan_ready":
+      return {
+        template,
+        content: {
+          heading: "Your plan is ready",
+          now: "voice-now",
+          goal: "voice-goal",
+          steps: [{ title: "Slowing down and pausing", days: "Days 1–3" }],
+        },
       };
     default:
       return { template, content: {} } as FunnelNodeDef;

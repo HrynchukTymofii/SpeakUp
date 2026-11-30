@@ -48,12 +48,12 @@ function sized(meta: { width: number | null; height: number | null } | undefined
   return meta?.width && meta.height ? { width: meta.width, height: meta.height } : {};
 }
 
-function ScreenImage({ image }: { image: FunnelImage }) {
+export function ScreenImage({ image, className }: { image: FunnelImage; className?: string }) {
   const meta = useFunnelAssetMeta(image.asset);
   if (image.asset === undefined) {
     // A plain <img>: the paths are files in public/, already sized for the funnel column.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={image.src} alt={image.alt} className="w-full rounded-3xl" />;
+    return <img src={image.src} alt={image.alt} className={className ?? "w-full rounded-3xl"} />;
   }
   return (
     // An uploaded file served by the API (a redirect to S3), not something next/image can
@@ -64,7 +64,7 @@ function ScreenImage({ image }: { image: FunnelImage }) {
       alt={image.alt}
       {...sized(meta)}
       decoding="async"
-      className={MEDIA}
+      className={className ?? MEDIA}
     />
   );
 }

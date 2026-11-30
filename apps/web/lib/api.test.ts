@@ -108,6 +108,7 @@ describe("billing calls against the API from before the plan catalog", () => {
           label: null,
           priceId: "pri_monthly",
           discountId: null,
+          pricing: null,
         },
       ],
     });

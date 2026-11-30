@@ -4,12 +4,15 @@ import {
   CreateFunnelSessionResponseSchema,
   ExerciseResponseSchema,
   FunnelAttemptStatusResponseSchema,
+  FunnelCheckoutResponseSchema,
   FunnelResponseReadSchema,
   UpdateFunnelSessionResponseSchema,
   type CreateAttemptResponse,
   type CreateFunnelSessionBody,
   type CreateFunnelAttemptBody,
   type FunnelAttemptStatusResponse,
+  type FunnelCheckoutBody,
+  type SetFunnelEmailBody,
   type UpdateFunnelSessionBody,
 } from "@speakup/shared";
 import type { z } from "zod";
@@ -63,6 +66,22 @@ export const funnelApi = {
   updateSession: (token: string, body: UpdateFunnelSessionBody) =>
     guestRequest("/v1/funnel/sessions/current", UpdateFunnelSessionResponseSchema.nullable(), {
       method: "PATCH",
+      token,
+      body: JSON.stringify(body),
+    }),
+
+  /** The email gate: 204, nothing to read back. */
+  /** Stripe guest checkout: the Checkout page for a plan of this funnel's paywall. */
+  checkout: (token: string, body: FunnelCheckoutBody) =>
+    guestRequest("/v1/funnel/checkout", FunnelCheckoutResponseSchema, {
+      method: "POST",
+      token,
+      body: JSON.stringify(body),
+    }),
+
+  setEmail: (token: string, body: SetFunnelEmailBody) =>
+    guestRequest("/v1/funnel/sessions/current/email", null, {
+      method: "PUT",
       token,
       body: JSON.stringify(body),
     }),

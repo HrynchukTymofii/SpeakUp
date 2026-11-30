@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CreatePlanBodySchema, UpdatePlanBodySchema } from "./admin-plans.js";
-import { BillingPlansQuerySchema, CheckoutBodySchema } from "./billing.js";
+import {
+  BillingPlansQuerySchema,
+  CheckoutBodySchema,
+  CheckoutResponseSchema,
+  FunnelCheckoutBodySchema,
+} from "./billing.js";
 
 describe("CheckoutBodySchema", () => {
   it("takes a plan id, or the legacy monthly plan older web builds send", () => {
@@ -44,5 +49,44 @@ describe("plan catalog bodies", () => {
     expect(UpdatePlanBodySchema.safeParse({ priceId: "pri_01hv8x5pzc3xyz" }).success).toBe(false);
     expect(UpdatePlanBodySchema.safeParse({}).success).toBe(false);
     expect(UpdatePlanBodySchema.safeParse({ label: "Best value" }).success).toBe(true);
+  });
+});
+
+describe("Stripe contracts", () => {
+  it("a checkout answer is a Stripe page or Paddle's overlay data", () => {
+    expect(
+      CheckoutResponseSchema.parse({ provider: "stripe", url: "https://checkout.stripe.com/c/x" }),
+    ).toEqual({ provider: "stripe", url: "https://checkout.stripe.com/c/x" });
+    expect(
+      CheckoutResponseSchema.safeParse({
+        priceId: "pri_1",
+        customData: { userId: "u" },
+        customerEmail: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("funnel checkout comes back only to a funnel page", () => {
+    const body = (returnPath: string) =>
+      FunnelCheckoutBodySchema.safeParse({ planId: "four-weeks", returnPath }).success;
+    expect(body("/f/main/paywall")).toBe(true);
+    expect(body("/start/paywall")).toBe(true);
+    expect(body("https://evil.example/f/main/paywall")).toBe(false);
+    expect(body("//evil.example/x")).toBe(false);
+    expect(body("/app")).toBe(false);
+  });
+
+  it("plans take Stripe price and coupon ids", () => {
+    const plan = { name: "4 weeks", label: null, showOnPricing: false, pricingOrder: 0 };
+    expect(
+      CreatePlanBodySchema.safeParse({
+        ...plan,
+        priceId: "price_1Qabc123XYZ",
+        discountId: "INTRO33",
+      }).success,
+    ).toBe(true);
+    expect(
+      CreatePlanBodySchema.safeParse({ ...plan, priceId: "abc", discountId: null }).success,
+    ).toBe(false);
   });
 });

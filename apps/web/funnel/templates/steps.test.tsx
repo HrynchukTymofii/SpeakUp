@@ -420,3 +420,88 @@ describe("answer drawers", () => {
     expect(onNext).toHaveBeenCalledWith({ "write-vs-talk": "not" });
   });
 });
+
+describe("Unmuted v1 question looks", () => {
+  it("photo cards in a grid, with hints, move on at a tap", async () => {
+    const { onNext } = renderDef({
+      id: "gender",
+      template: "single_choice",
+      content: {
+        heading: "You're smarter than you sound.",
+        layout: "grid",
+        question: { key: "gender" },
+        options: [
+          {
+            id: "man",
+            value: "man",
+            label: "Man",
+            image: { src: "/funnel/man.png", alt: "A man" },
+          },
+          { id: "woman", value: "woman", label: "Woman", hint: "Photo soon" },
+        ],
+      },
+    });
+    expect(screen.getByRole("img", { name: "A man" })).toBeInTheDocument();
+    expect(screen.getByText("Photo soon")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /Man/ }));
+    expect(onNext).toHaveBeenCalledWith({ gender: "man" });
+  });
+
+  it("shows the quote card", () => {
+    renderDef({
+      id: "repeat",
+      template: "single_choice",
+      content: {
+        heading: "Is this you?",
+        quote: "People ask me to repeat myself.",
+        question: { key: "repeat" },
+        options: [{ id: "yes", value: "yes", label: "Yes" }],
+      },
+    });
+    expect(screen.getByRole("blockquote")).toHaveTextContent("People ask me to repeat myself.");
+  });
+
+  it("chips stop at the limit", async () => {
+    const { onNext } = renderDef({
+      id: "voice-now",
+      template: "multi_choice",
+      content: {
+        heading: "How would a friend describe your voice?",
+        layout: "chips",
+        max: 2,
+        question: { key: "voice-now" },
+        options: ["quiet", "fast", "flat"].map((v) => ({ id: v, value: v, label: v })),
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "quiet" }));
+    await userEvent.click(screen.getByRole("button", { name: "fast" }));
+    expect(screen.getByRole("button", { name: "flat" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onNext).toHaveBeenCalledWith({ "voice-now": ["quiet", "fast"] });
+  });
+
+  it("the date option asks for a date and saves it beside the pick", async () => {
+    const { onNext } = renderDef({
+      id: "moment-date",
+      template: "single_choice",
+      content: {
+        heading: "When is it?",
+        question: { key: "moment-date" },
+        options: [
+          { id: "week", value: "week", label: "This week" },
+          { id: "date", value: "date", label: "Pick a date", pickDate: true },
+        ],
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Pick a date" }));
+    const sheet = screen.getByRole("dialog", { name: "Pick a date" });
+    const save = within(sheet).getByRole("button", { name: "Continue" });
+    expect(save).toBeDisabled();
+    fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-12-24" } });
+    await userEvent.click(save);
+    expect(onNext).toHaveBeenCalledWith({
+      "moment-date": "date",
+      "moment-date-date": "2026-12-24",
+    });
+  });
+});

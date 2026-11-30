@@ -1,4 +1,4 @@
-import type { BillingPeriod, CheckoutResponse } from "@speakup/shared";
+import type { BillingPeriod, CheckoutResponse, PlanPricing } from "@speakup/shared";
 
 /** Our own subscription vocabulary (matches the `SubStatus` / `Plan` DB enums). */
 export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled";
@@ -19,6 +19,11 @@ export type NormalizedEvent =
         providerCustomerId: string | null;
         /** From the checkout's customData — how the payment is tied to our user. */
         userId: string | null;
+        /**
+         * A purchase made in a funnel before any account (Stripe guest checkout): the guest
+         * session it's tied to until the buyer signs up and the session is claimed.
+         */
+        funnelSessionId: string | null;
         /**
          * The prices the subscription bills. Whether they grant Pro is the plan catalog's call
          * (webhook-processor.ts), not the provider's.
@@ -42,11 +47,21 @@ export class WebhookSignatureError extends Error {
 /** SPEC §8 `PaymentProvider`. */
 export interface PaymentProvider {
   readonly source: PaymentSource;
-  /** Data for the client-side checkout overlay. No API call: the overlay creates the transaction. */
+  /**
+   * Starts a checkout. Paddle: the data for its client-side overlay (no API call; needs an
+   * account). Stripe: a Checkout Session's page, for an account or a funnel's guest session.
+   * `urls`: where Stripe sends the buyer back after paying or cancelling.
+   */
   createCheckout(
-    user: { id: string; email: string | null },
+    buyer: { userId: string | null; email: string | null; funnelSessionId: string | null },
     sale: { priceId: string; discountId: string | null },
-  ): CheckoutResponse;
+    urls: { success: string; cancel: string },
+  ): Promise<CheckoutResponse>;
+  /**
+   * What a plan costs, for pages to show (Stripe: the browser can't ask it). Null when the
+   * provider leaves that to its own client library (Paddle.js), or the price is gone.
+   */
+  quote(priceId: string, discountId: string | null): Promise<PlanPricing | null>;
   /**
    * A price as the provider has it, for the plan catalog: null when it doesn't exist, isn't
    * active or doesn't bill on a schedule (only subscriptions are sold).
@@ -57,10 +72,10 @@ export interface PaymentProvider {
   /** Whether a discount exists, is active and can be used at checkout. */
   discountUsable(discountId: string): Promise<boolean>;
   /** A short-lived link to the provider's customer portal (manage, cancel, update card). */
-  getPortalUrl(sub: {
-    providerCustomerId: string;
-    providerSubscriptionId: string;
-  }): Promise<string>;
+  getPortalUrl(
+    sub: { providerCustomerId: string; providerSubscriptionId: string },
+    returnUrl: string,
+  ): Promise<string>;
   /** Verifies the signature and normalizes the event. Throws WebhookSignatureError if invalid. */
   verifyAndParseWebhook(
     rawBody: string,

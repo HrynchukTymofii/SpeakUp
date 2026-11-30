@@ -23,6 +23,7 @@ export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "multi_choice",
   "slider",
   "statement",
+  "reflection",
   "video",
   "mic_permission",
   "recording",
@@ -30,6 +31,9 @@ export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "results",
   "loader_with_questions",
   "plan_summary",
+  "email_gate",
+  "profile",
+  "plan_ready",
 ]);
 
 /** No back button here (SPEC §15.2): loaders, and states that can't be "undone". */

@@ -81,6 +81,7 @@ describe("Paddle provider: webhook verification + normalization", () => {
         providerSubscriptionId: "sub_01test",
         providerCustomerId: "ctm_01test",
         userId: "user_1",
+        funnelSessionId: null,
         priceIds: ["pri_pro"],
         status: "active",
         currentPeriodEnd: new Date("2026-12-18T10:00:00.000Z"),
@@ -155,14 +156,24 @@ describe("Paddle provider: webhook verification + normalization", () => {
     });
   });
 
-  it("checkout data carries our user id as customData", () => {
+  it("checkout data carries our user id as customData", async () => {
     const sale = { priceId: "pri_pro", discountId: "dsc_intro" };
-    expect(provider.createCheckout({ id: "user_1", email: "a@b.c" }, sale)).toEqual({
+    const urls = { success: "https://a", cancel: "https://c" };
+    const buyer = { userId: "user_1", email: "a@b.c", funnelSessionId: null };
+    expect(await provider.createCheckout(buyer, sale, urls)).toEqual({
       priceId: "pri_pro",
       discountId: "dsc_intro",
       customData: { userId: "user_1" },
       customerEmail: "a@b.c",
     });
+  });
+
+  it("can't sell to a funnel guest without an account", async () => {
+    const guest = { userId: null, email: null, funnelSessionId: "fs_1" };
+    const sale = { priceId: "pri_pro", discountId: null };
+    await expect(
+      provider.createCheckout(guest, sale, { success: "https://a", cancel: "https://c" }),
+    ).rejects.toThrow(/account/);
   });
 });
 

@@ -1,10 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { PlanCheckout } from "@/components/plan-options";
 import { installHref } from "@/lib/pwa/install-href";
+import { stripeBilling } from "@/lib/billing-provider";
 import { useMe } from "@/lib/use-me";
+import { funnelApi } from "../api";
+import { useFunnel } from "../funnel-context";
+import { PaidAccount } from "./paid-account";
 import { track } from "../analytics";
 import { PRO_FEATURES } from "../plans";
 import { buildPlan } from "../personalize";
@@ -75,8 +79,18 @@ export function PlanStep({ step, content, ctx, onNext }: StepProps<"plan_summary
  * to the app: the end of the funnel is when someone is most likely to keep SpeakUp on their home
  * screen. `/install` skips itself when the app is already installed.
  */
-export function PaywallStep({ content, ctx }: StepProps<"paywall">) {
+/** The URL doesn't change while the paywall shows: nothing to subscribe to. */
+const noSubscription = () => () => {};
+const paidInUrl = () => new URLSearchParams(window.location.search).get("checkout") === "success";
+
+export function PaywallStep({ step, content, ctx }: StepProps<"paywall">) {
   const router = useRouter();
+  const { basePath } = useFunnel();
+  const guestToken = useFunnelStore((s) => s.guestToken);
+  const returnPath = `${basePath}/${step.id}`;
+  // Back from Stripe's checkout (`?checkout=success`): the buyer creates their account next.
+  // The server never knows it (no URL query while rendering there).
+  const paid = useSyncExternalStore(noSubscription, paidInUrl, () => false);
   const plan = buildPlan(ctx.answers);
   const me = useMe();
   const preview = useIsFunnelPreview();
@@ -86,6 +100,15 @@ export function PaywallStep({ content, ctx }: StepProps<"paywall">) {
   useEffect(() => {
     if (!preview) track("paywall_viewed", { placement: "funnel" });
   }, [preview]);
+  // With Stripe, a visitor without an account (the email gate's way) buys as a guest.
+  const guestCheckout =
+    stripeBilling() && !preview && guestToken
+      ? (planId: string) => funnelApi.checkout(guestToken, { planId, returnPath })
+      : undefined;
+
+  if (paid && !preview) {
+    return <PaidAccount stepId={step.id} returnUrl={`${returnPath}?checkout=success`} />;
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-5 pb-6">
@@ -109,6 +132,7 @@ export function PaywallStep({ content, ctx }: StepProps<"paywall">) {
         ids={content.plans?.ids}
         preselected={content.plans?.preselected}
         highlighted={content.plans?.highlighted}
+        guestCheckout={guestCheckout}
         onActivated={() => router.push(installHref("purchase"))}
       />
       <div className="-mt-3 flex flex-col gap-1">

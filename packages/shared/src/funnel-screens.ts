@@ -94,10 +94,14 @@ const EXPECTED_SCREENS: readonly (Pick<MissingScreen, "type" | "required"> & {
 const PATH_SEARCH_BUDGET = 10_000;
 
 /**
- * Up to `limit` paths from the start that never pass a screen of `template`. A path ends at a
+ * Up to `limit` paths from the start that never pass a screen of any of `templates`. A path ends at a
  * screen with no exits or with an exit not connected yet. Works on any draft, loops included.
  */
-function pathsWithout(def: FunnelDefinitionV2, template: string, limit: number): string[][] {
+function pathsWithout(
+  def: FunnelDefinitionV2,
+  templates: readonly string[],
+  limit: number,
+): string[][] {
   const { nodes, edges, start } = def;
   const node = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
   if (!node(start)) return [];
@@ -121,7 +125,7 @@ function pathsWithout(def: FunnelDefinitionV2, template: string, limit: number):
   const escapes = (id: string): boolean => {
     const known = memo.get(id);
     if (known !== undefined) return known;
-    if (node(id)?.template === template || onStack.has(id)) return false;
+    if (templates.includes(node(id)?.template ?? "") || onStack.has(id)) return false;
     onStack.add(id);
     const next = targets(id);
     const result = next.length === 0 || next.some((to) => to === undefined || escapes(to));
@@ -153,10 +157,14 @@ function pathsWithout(def: FunnelDefinitionV2, template: string, limit: number):
  */
 export function missingScreens(def: FunnelDraftDefinition | FunnelDefinitionV2): MissingScreen[] {
   const graph = toV2(def);
-  const templates = new Set(Object.values(graph.nodes).map((node) => node.template));
+  const templates = new Set<string>(Object.values(graph.nodes).map((node) => node.template));
   return EXPECTED_SCREENS.flatMap(({ type, required, absent, onSomePaths }) => {
-    if (!templates.has(type)) return [{ type, required, message: absent, paths: [] }];
-    const paths = pathsWithout(graph, type, MISSING_PATHS_SHOWN);
+    // An email gate stands in for sign-up: the account is made after payment (Unmuted v1).
+    const counted: string[] = type === "auth_gate" ? [type, "email_gate"] : [type];
+    if (!counted.some((t) => templates.has(t))) {
+      return [{ type, required, message: absent, paths: [] }];
+    }
+    const paths = pathsWithout(graph, counted, MISSING_PATHS_SHOWN);
     return paths.length === 0 ? [] : [{ type, required, message: onSomePaths, paths }];
   });
 }

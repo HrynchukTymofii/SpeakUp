@@ -38,6 +38,12 @@ export const PublicEnvSchema = z
       z.union([z.url(), z.string().regex(/^\/[^/]/)]).optional(),
     ),
     // (M6) Paddle.js client-side token (public by design) + environment. Empty token = checkout hidden.
+    // Who sells: "stripe" (replaces Paddle, #92: a hosted checkout page, no client token) or
+    // "paddle" (its overlay, with the client token below). Must match the API's keys.
+    NEXT_PUBLIC_BILLING_PROVIDER: z.preprocess(
+      emptyAsUndefined,
+      z.enum(["stripe", "paddle"]).default("paddle"),
+    ),
     NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: z.preprocess(emptyAsUndefined, z.string().optional()),
     NEXT_PUBLIC_PADDLE_ENV: z.preprocess(
       emptyAsUndefined,
@@ -63,6 +69,7 @@ export const publicEnv = PublicEnvSchema.parse({
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
   NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL: process.env.NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL,
+  NEXT_PUBLIC_BILLING_PROVIDER: process.env.NEXT_PUBLIC_BILLING_PROVIDER,
   NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN,
   NEXT_PUBLIC_PADDLE_ENV: process.env.NEXT_PUBLIC_PADDLE_ENV,
   NEXT_PUBLIC_AMPLITUDE_API_KEY: process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY,

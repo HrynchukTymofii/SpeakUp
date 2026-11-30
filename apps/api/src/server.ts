@@ -170,6 +170,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     rateLimiter: deps.rateLimiter,
     ipDailyLimit: env.FUNNEL_IP_DAILY_LIMIT,
     ipHashSecret: env.IP_HASH_SECRET,
+    payments: deps.payments,
+    legacyPriceId,
+    webAppUrl: env.WEB_APP_URL,
   });
 
   // /v1 routes that require a signed-in user. Fastify scopes ("encapsulation") mean the
@@ -196,6 +199,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         payments: deps.payments,
         limits,
         legacyPriceId,
+        webAppUrl: env.WEB_APP_URL,
       });
 
       // Admin-only routes: a nested scope, so the admin check runs after the auth hook above.

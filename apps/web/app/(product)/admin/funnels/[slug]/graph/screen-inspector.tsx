@@ -92,6 +92,15 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
     video,
     button,
   ],
+  // Tone, art, changing lines, compare cards, counter and calendar are edited as JSON.
+  reflection: [
+    { key: "heading", kind: "text", label: "Heading", optional: true, variant: true },
+    { key: "body", kind: "longText", label: "Body", optional: true, variant: true },
+    { key: "source", kind: "text", label: "Source line", optional: true, variant: true },
+    image,
+    video,
+    button,
+  ],
   video: [
     heading,
     { key: "takeaways", kind: "lines", label: "Takeaways", item: "Takeaway", variant: true },
@@ -119,11 +128,25 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
       variant: false,
     },
   ],
-  mic_permission: [text("heading", "Heading", true), subtitle, button],
+  mic_permission: [
+    text("heading", "Heading", true),
+    subtitle,
+    button,
+    text("skipLabel", "Skip button (makes the voice check optional)", true),
+  ],
   recording: [],
   auth_gate: [],
   results: [],
   plan_summary: [button],
+  // Their archetypes, answers, steps and calendar are edited as JSON for now.
+  email_gate: [
+    text("heading", "Heading", true),
+    subtitle,
+    text("optInLabel", "Newsletter checkbox", true),
+    button,
+  ],
+  profile: [text("heading", "Heading", true), button],
+  plan_ready: [heading, text("proof", "Social proof line", true), button],
   paywall: [],
   union: [],
   router: [],

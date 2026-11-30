@@ -118,7 +118,34 @@ check → sign-up → results → plan → paywall (SPEC §15). How it works is 
   also keeps the first-touch UTM parameters and referrer host. To restart the funnel in a browser:
   DevTools → Application → Local Storage → delete `speakup-funnel`.
 
-### Payments (Paddle sandbox)
+### Payments (Stripe)
+
+Stripe replaces Paddle (#92). The buyer pays on Stripe's hosted checkout page (cards, Apple Pay,
+Google Pay); **Stripe's webhook**, not the browser, makes an account Pro. A funnel visitor can
+pay before having an account: the purchase waits on their funnel session, and they create the
+account right after paying (the claim moves it over).
+
+1. In the Stripe dashboard, test mode: **Product catalog** → create the product and its recurring
+   prices (e.g. $29.99 every 4 weeks, $59.99 every 12 weeks).
+   - **Paid trial** (e.g. $6.99 for 7 days): create a one-off price for the fee. On the
+     recurring price, add the metadata `trial_days=7` and `trial_fee_price=price_…` (the fee).
+   - **Intro discount** (e.g. $19.99 for the first 4 weeks): a coupon, duration "once"
+     ($10 off).
+2. **Developers → API keys**: the secret key → `STRIPE_SECRET_KEY`.
+3. Webhooks need a public URL. Run a tunnel to the API, e.g.
+   `cloudflared tunnel --url http://localhost:4000`, or use `stripe listen --forward-to
+localhost:4000/v1/webhooks/stripe` (it prints the signing secret).
+4. **Developers → Webhooks → Add endpoint**: `https://<your-tunnel>/v1/webhooks/stripe`, events
+   `checkout.session.completed` and `customer.subscription.created`, `.updated`, `.deleted` → its
+   signing secret → `STRIPE_WEBHOOK_SECRET`.
+5. Set `NEXT_PUBLIC_BILLING_PROVIDER=stripe` for the web app and `WEB_APP_URL` (or rely on the first
+   CORS origin) for the API.
+6. On `/admin/plans`, add a plan per Stripe price (the price id `price_…`, and a coupon id for an
+   intro); pick them in the paywall's settings in the funnel editor.
+7. Restart, open a funnel or `/pricing`, and pay with a test card (`4242 4242 4242 4242`, any
+   future date, any CVC).
+
+### Payments (Paddle sandbox, until it's removed)
 
 Paddle is the merchant of record (it handles sales tax/VAT). The browser opens Paddle's overlay
 checkout; **Paddle's webhook** — not the browser — makes an account Pro.

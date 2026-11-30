@@ -59,11 +59,16 @@ export function isAllowedAnswerValue(key: FunnelAnswerKey, value: unknown): bool
 
 const PLACEHOLDER = /\{\{(.*?)\}\}/g;
 const ANSWER_PLACEHOLDER = /^answer:([a-z-]+)(?:\|[^{}|]*)?$/;
+/** `{{q:<question key>}}`: the label of any question's answer (the funnel's own keys). */
+const QUESTION_PLACEHOLDER = /^q:[a-z0-9-]{1,64}(?:\|[^{}|]*)?$/;
+/** Numbers a screen works out itself: a reflection's counter and calendar. */
+export const VALUE_PLACEHOLDERS = ["count", "days", "date"] as const;
 
 /**
- * User-facing copy. It may contain `{{answer:<key>}}` or `{{answer:<key>|fallback}}`, filled in
- * from the user's answers; every other `{{…}}` (or a stray brace pair) is rejected so a typo
- * shows up when saving, not as raw braces on screen.
+ * User-facing copy. It may contain `{{answer:<key>}}` or `{{answer:<key>|fallback}}` (an app
+ * field), `{{q:<question key>}}` or `{{q:<key>|fallback}}` (any question's answer, by its label),
+ * and `{{count}}` / `{{days}}` / `{{date}}` (what a reflection or plan screen works out); every other `{{…}}` (or a stray
+ * brace pair) is rejected so a typo shows up when saving, not as raw braces on screen.
  */
 export const TemplateTextSchema = z
   .string()
@@ -71,6 +76,8 @@ export const TemplateTextSchema = z
   .max(1000)
   .superRefine((text, ctx) => {
     for (const [, inner = ""] of text.matchAll(PLACEHOLDER)) {
+      if (QUESTION_PLACEHOLDER.test(inner)) continue;
+      if ((VALUE_PLACEHOLDERS as readonly string[]).includes(inner)) continue;
       const key = ANSWER_PLACEHOLDER.exec(inner)?.[1];
       if (!key || !FunnelAnswerKeySchema.safeParse(key).success) {
         ctx.addIssue({ code: "custom", message: `Unknown placeholder {{${inner}}}` });

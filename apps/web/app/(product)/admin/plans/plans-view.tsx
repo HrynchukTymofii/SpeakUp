@@ -68,11 +68,12 @@ export function PlansView() {
           Plans
         </h1>
         <p className="mt-2 text-muted">
-          The subscriptions you sell. Prices, billing periods and free trials are set in Paddle; a
-          plan points at a Paddle price, and a Paddle discount gives it a paid intro. Plans shown on
-          /pricing are sold there and in the app, in their order; a funnel’s paywall can offer any
-          plans (pick them in the paywall’s settings in the editor). Until a plan is shown on
-          /pricing, /pricing sells the original monthly price.
+          The subscriptions you sell. Prices and billing periods are set in Stripe; a plan points at
+          a Stripe price, a Stripe coupon gives it a paid intro, and a paid trial is set on the
+          price&apos;s metadata (trial_days, trial_fee_price). Plans shown on /pricing are sold
+          there and in the app, in their order; a funnel’s paywall can offer any plans (pick them in
+          the paywall’s settings in the editor). Until a plan is shown on /pricing, /pricing sells
+          the original monthly price.
         </p>
       </div>
       <NewPlan />
@@ -167,11 +168,16 @@ function PlanFields({
     <div className="flex flex-col gap-4">
       {field("name", "Name", "What visitors read, e.g. “Weekly” or “Yearly”.", true)}
       {withPrice &&
-        field("priceId", "Paddle price id", "pri_… of a recurring price in Paddle.", true)}
+        field(
+          "priceId",
+          "Price id",
+          "price_… of a recurring price in Stripe (a paid trial: trial_days and trial_fee_price in its metadata).",
+          true,
+        )}
       {field(
         "discountId",
-        "Paddle discount id (optional)",
-        "dsc_… for a paid intro, e.g. $1 for the first week.",
+        "Coupon id (optional)",
+        "A Stripe coupon for a paid intro, e.g. $10 off the first 4 weeks.",
       )}
       {field("label", "Badge (optional)", "e.g. “Best value”.")}
       <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
@@ -240,7 +246,7 @@ function NewPlan() {
       )}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${SMALL_BUTTON} btn-primary`} disabled={create.isPending}>
-          {create.isPending ? "Checking with Paddle…" : "Add plan"}
+          {create.isPending ? "Checking the price…" : "Add plan"}
         </button>
         <button
           type="button"
@@ -300,7 +306,7 @@ function PlanCard({ plan, live }: { plan: AdminPlan; live: string | null }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted">Schedule</dt>
         <dd>{scheduleText(plan.billing, plan.trial)}</dd>
-        <dt className="text-muted">Paddle now</dt>
+        <dt className="text-muted">Price now</dt>
         <dd>{live ?? "…"}</dd>
         <dt className="text-muted">Price</dt>
         <dd className="break-all">{plan.priceId}</dd>

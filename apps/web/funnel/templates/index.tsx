@@ -15,7 +15,10 @@ import {
   StatementStep,
   VideoStep,
 } from "./question-steps";
+import { EmailGateStep } from "./email-gate-step";
+import { PlanReadyStep, ProfileStep } from "./profile-plan-steps";
 import { RecordingStep } from "./recording-step";
+import { ReflectionStep } from "./reflection-step";
 import { ResultsStep } from "./results-step";
 
 /**
@@ -28,6 +31,10 @@ export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> 
   multi_choice: MultiChoiceStep,
   slider: SliderStep,
   statement: StatementStep,
+  reflection: ReflectionStep,
+  email_gate: EmailGateStep,
+  profile: ProfileStep,
+  plan_ready: PlanReadyStep,
   video: VideoStep,
   mic_permission: MicPermissionStep,
   recording: RecordingStep,
