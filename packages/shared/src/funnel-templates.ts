@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PaywallPlansSchema } from "./billing-plans.js";
+import { FunnelAssetIdSchema } from "./funnel-assets.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
 import {
   FunnelAnswerKeySchema,
@@ -16,7 +17,8 @@ import {
  * Screen templates (funnel builder phase 3, SPEC §15.3). A screen of a v2 funnel is
  * `{ template, content, variants?, showIf?, position?, group? }`: the template is code (its
  * renderer in apps/web/funnel/templates), the content is data that fills the template's slots.
- * Slots are only approved pieces — copy, a mascot mood, a site image, options, a button label —
+ * Slots are only approved pieces — copy, a mascot mood, a site image or an uploaded image or video
+ * (an asset id), options, a button label —
  * so a stored definition can never carry CSS or markup: the renderers apply the design system.
  *
  * Content templates (questions, statement, video, loader) are filled entirely by their content.
@@ -33,22 +35,59 @@ export type FunnelMascotMood = z.infer<typeof FunnelMascotMoodSchema>;
 /** Plain text on screen (labels, alt text): `{{` / `}}` would show as typed, so they're refused. */
 const PlainTextSchema = FunnelOptionSchema.shape.label;
 
+/** Alt text: plain text, empty for decorative media. */
+const AltTextSchema = z
+  .string()
+  .max(200)
+  .refine((alt) => !alt.includes("{{") && !alt.includes("}}"), {
+    message: "Alt text is plain text: {{ and }} aren't allowed",
+  });
+
 /**
  * An image the web app ships (a path under its `public/`): only our own origin, only image
- * files, no `..`. Uploaded assets (an asset id) come with the upload feature (SPEC §12).
+ * files, no `..`.
  */
 const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
-export const FunnelImageSchema = z.strictObject({
-  src: z.string().max(300).regex(IMAGE_PATH, "Use an image path on this site, like /funnel/x.png"),
-  /** Empty for a decorative image. */
-  alt: z
-    .string()
-    .max(200)
-    .refine((alt) => !alt.includes("{{") && !alt.includes("}}"), {
-      message: "Alt text is plain text: {{ and }} aren't allowed",
-    }),
-});
+/**
+ * A screen's image: a site path (`src`, as before uploads) or an uploaded image (`asset`, its
+ * id), exactly one of them. One object rather than a union, so a bad path is reported on `src`.
+ * That the asset exists, is ready and is an image is checked by the API when publishing.
+ */
+export const FunnelImageSchema = z
+  .strictObject({
+    src: z
+      .string()
+      .max(300)
+      .regex(IMAGE_PATH, "Use an image path on this site, like /funnel/x.png")
+      .optional(),
+    asset: FunnelAssetIdSchema.optional(),
+    alt: AltTextSchema,
+  })
+  .superRefine((image, ctx) => {
+    if ((image.src === undefined) === (image.asset === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: image.src === undefined ? ["asset"] : ["src"],
+        message:
+          image.src === undefined
+            ? "Pick an image"
+            : "Use a path on this site or an uploaded image, not both",
+      });
+    }
+  });
 export type FunnelImage = z.infer<typeof FunnelImageSchema>;
+
+/**
+ * An uploaded video (asset id), shown muted, looping and inline, with an optional uploaded image
+ * as its poster (shown before it plays, and instead of it when motion is reduced). `alt` describes
+ * it for screen readers; empty when it's only decoration.
+ */
+export const FunnelVideoSchema = z.strictObject({
+  asset: FunnelAssetIdSchema,
+  poster: FunnelAssetIdSchema.optional(),
+  alt: AltTextSchema,
+});
+export type FunnelVideo = z.infer<typeof FunnelVideoSchema>;
 
 const ButtonLabelSchema = PlainTextSchema.max(40);
 
@@ -197,6 +236,11 @@ const statementSlots = {
   heading: TemplateTextSchema.optional(),
   body: TemplateTextSchema.optional(),
   ...looks,
+  /**
+   * Only the statement has a video slot: question screens keep their options above the fold on a
+   * phone. Shown instead of the image when both are set (a variation may set either).
+   */
+  video: FunnelVideoSchema.optional(),
   buttonLabel: ButtonLabelSchema.optional(),
 };
 /** A calm screen of copy. A personalizer writes the copy from the answers unless it's given. */

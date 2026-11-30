@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FunnelDefinitionV2 } from "./funnel-graph.js";
 
 /**
  * Images and videos admins upload for funnel screens (issue #72, brief §3.8). A definition stores
@@ -44,3 +45,36 @@ export const FUNNEL_ASSET_MAX_BYTES: Record<FunnelAssetKind, number> = {
 
 /** Where visitors load an asset, relative to the API's origin. */
 export const funnelAssetPath = (id: FunnelAssetId) => `/v1/assets/${id}`;
+
+/** An uploaded asset a funnel uses, and the kind the slot that uses it needs. */
+export interface FunnelAssetRef {
+  id: FunnelAssetId;
+  kind: FunnelAssetKind;
+}
+
+/**
+ * Every uploaded asset a graph's screens use (their content and their variations'), once each, in
+ * the order first met: an image slot's `asset`, a video slot's `asset` (a video) and `poster` (an
+ * image). The API checks they all exist and are ready before a publish (an asset the slot can't
+ * show would leave a hole on the screen).
+ */
+export function funnelAssetRefs(graph: FunnelDefinitionV2): FunnelAssetRef[] {
+  const refs = new Map<string, FunnelAssetRef>();
+  const add = (id: FunnelAssetId | undefined, kind: FunnelAssetKind) => {
+    if (id !== undefined && !refs.has(id)) refs.set(id, { id, kind });
+  };
+  for (const node of Object.values(graph.nodes)) {
+    const contents: object[] = [node.content, ...(node.variants ?? []).map((v) => v.content)];
+    for (const content of contents) {
+      // Only some templates have these slots; the schemas say what they hold where they do.
+      const { image, video } = content as {
+        image?: { asset?: FunnelAssetId };
+        video?: { asset: FunnelAssetId; poster?: FunnelAssetId };
+      };
+      add(image?.asset, "image");
+      add(video?.asset, "video");
+      add(video?.poster, "image");
+    }
+  }
+  return [...refs.values()];
+}
