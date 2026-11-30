@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
+import { measureMedia } from "./measure-media";
 import { ScreenInspector } from "./screen-inspector";
 
 vi.hoisted(() => {
@@ -144,6 +145,18 @@ describe("uploading media for a screen", () => {
     await user.upload(input, big);
     expect(within(imageSlot()).getByRole("alert")).toHaveTextContent(
       "An image can be at most 5 MB",
+    );
+    expect(api.createAsset).not.toHaveBeenCalled();
+  });
+
+  it("refuses an image too big in pixels for the API before uploading anything", async () => {
+    vi.mocked(measureMedia).mockResolvedValueOnce({ width: 30_000, height: 1000 });
+    const user = userEvent.setup();
+    const { imageSlot } = setup();
+    const png = new File([new Uint8Array(10)], "wide.png", { type: "image/png" });
+    await user.upload(within(imageSlot()).getByLabelText("Upload image"), png);
+    expect(await within(imageSlot()).findByRole("alert")).toHaveTextContent(
+      "can be at most 20000 px wide or tall",
     );
     expect(api.createAsset).not.toHaveBeenCalled();
   });

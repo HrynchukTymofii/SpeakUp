@@ -8,8 +8,18 @@ import {
 } from "../funnel-assets.js";
 import { PresignedUploadSchema } from "./attempts.js";
 
-/** Pixels an editor measured; big enough for any real image or video, small enough to be sane. */
-const PixelsSchema = z.number().int().min(1).max(20_000);
+/** Most pixels across or down an upload: big enough for any real image or video, sane. */
+export const FUNNEL_ASSET_MAX_PIXELS = 20_000;
+
+/** Pixels an editor measured. */
+const PixelsSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(
+    FUNNEL_ASSET_MAX_PIXELS,
+    `Images and videos can be at most ${FUNNEL_ASSET_MAX_PIXELS} px wide or tall`,
+  );
 
 /**
  * POST /v1/admin/assets — start an upload. The API answers with a pre-signed POST that allows

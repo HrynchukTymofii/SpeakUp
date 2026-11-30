@@ -67,13 +67,18 @@ const TYPE_HINT: Record<FunnelAssetKind, string> = {
   video: `MP4 or WebM, up to ${FUNNEL_ASSET_MAX_BYTES.video / (1024 * 1024)} MB`,
 };
 
-/** Why this file can't be uploaded into a slot of `kind`, or null when it can. */
-function fileProblem(file: File, kind: FunnelAssetKind): string | null {
+/** Why this file (once measured: `size`) can't be uploaded into a slot of `kind`, or null if it can. */
+function fileProblem(
+  file: File,
+  kind: FunnelAssetKind,
+  size: { width?: number; height?: number } = {},
+): string | null {
   if (!ACCEPT[kind].split(",").includes(file.type)) return `Pick a ${TYPE_HINT[kind]} file.`;
   const parsed = CreateAssetBodySchema.safeParse({
     name: file.name,
     contentType: file.type,
     sizeBytes: file.size,
+    ...size,
   });
   return parsed.success ? null : (parsed.error.issues[0]?.message ?? "This file can't be used.");
 }
@@ -95,6 +100,9 @@ function useUpload(kind: FunnelAssetKind, onUploaded: (asset: AdminAsset) => voi
     setState({ phase: "uploading", fraction: 0 });
     try {
       const size = await measureMedia(file);
+      // Measured: refused here, with the reason, rather than by the API (too many pixels).
+      const measured = fileProblem(file, kind, size);
+      if (measured) return setState({ phase: "error", message: measured });
       const { asset, upload } = await api.createAsset({
         name: file.name,
         contentType: file.type as AdminAsset["contentType"],
