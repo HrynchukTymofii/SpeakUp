@@ -709,7 +709,8 @@ describe("options at the bottom (single_choice_bottom, multi_choice_bottom)", ()
     const b = node({ template: bottom, content });
     expect(nodeExits(b)).toEqual(nodeExits(a));
     expect(skippedExit(b)).toEqual(skippedExit(a));
-    const answers = top === "single_choice" ? { pain: "interviews" } : { kinds: ["calls"] };
+    const answers: Record<string, string | string[]> =
+      top === "single_choice" ? { pain: "interviews" } : { kinds: ["calls"] };
     expect(exitTaken(b, answers)).toEqual(exitTaken(a, answers));
     expect(exitTaken(b, answers)).not.toBe(undefined);
   });

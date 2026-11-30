@@ -31,4 +31,9 @@ export const FunnelTestRunContext = createContext(false);
  * True where an admin sees the funnel as a visitor would (the preview or a test run): their own
  * account, e.g. being on Pro already, must not change what the screens show.
  */
-export const useAsVisitor = () => useIsFunnelPreview() || useContext(FunnelTestRunContext);
+export function useAsVisitor() {
+  // Both hooks run on every render (no short-circuit), as React requires.
+  const preview = useIsFunnelPreview();
+  const testRun = useContext(FunnelTestRunContext);
+  return preview || testRun;
+}
