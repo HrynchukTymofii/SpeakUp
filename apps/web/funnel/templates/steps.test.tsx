@@ -291,6 +291,36 @@ describe("loader questions", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("fills {{q:…}} placeholders in its copy: the answer's label, else the fallback, never the raw text", () => {
+    renderDef(
+      {
+        id: "loader",
+        template: "loader_with_questions",
+        content: {
+          heading: "Building your plan for {{q:main-goal|you}}",
+          checklist: [
+            "Picking practice for {{q:main-goal|your goal}}",
+            "Planning {{q:moment|ahead}}",
+          ],
+          durationMs: 9000,
+          fact: "Built around {{q:main-goal|your goal}}.",
+          questions: [],
+        },
+      },
+      {
+        questionAnswers: { "main-goal": "interviews" },
+        labels: { "main-goal": { interviews: "Job interviews" } },
+      },
+    );
+    expect(screen.getByText("Picking practice for Job interviews")).toBeInTheDocument();
+    expect(screen.getByText("Planning ahead")).toBeInTheDocument();
+    expect(screen.getByText("Built around Job interviews.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Building your plan for Job interviews" }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("{{");
+  });
+
   it("a question's title sees the answer given to an earlier question in the same loader", async () => {
     renderDef({
       id: "loader",
@@ -422,6 +452,36 @@ describe("answer drawers", () => {
 });
 
 describe("Unmuted v1 question looks", () => {
+  it("fills {{q:…}} placeholders in a question's heading, subtitle and drawer", async () => {
+    renderDef(
+      {
+        id: "talked-over",
+        template: "single_choice",
+        content: {
+          heading: "For {{q:main-goal|your goal}}",
+          subtitle: "About {{q:main-goal|it}}",
+          question: { key: "talked-over" },
+          options: [
+            {
+              id: "stop",
+              value: "stop",
+              label: "I stop talking",
+              reaction: { body: "It's in your {{q:main-goal|goal}} plan." },
+            },
+          ],
+        },
+      },
+      {
+        questionAnswers: { "main-goal": "interviews" },
+        labels: { "main-goal": { interviews: "Job interviews" } },
+      },
+    );
+    expect(screen.getByRole("heading", { name: "For Job interviews" })).toBeInTheDocument();
+    expect(screen.getByText("About Job interviews")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "I stop talking" }));
+    expect(screen.getByText("It's in your Job interviews plan.")).toBeInTheDocument();
+  });
+
   it("photo cards in a grid, with hints, move on at a tap", async () => {
     const { onNext } = renderDef({
       id: "gender",

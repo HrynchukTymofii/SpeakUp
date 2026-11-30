@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { track } from "../analytics";
-import { renderText } from "../personalize";
+import { fillText } from "../personalize";
 import { useIsFunnelPreview, useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
 import type { StepProps } from "./props";
@@ -118,7 +118,13 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
     { version: 2, start: step.id, nodes: { [step.id]: step }, edges: [] },
     answers,
   );
-  const questionTitle = pending && renderText(pending.heading, { ...ctx.answers, ...ownAnswers });
+  const questionTitle =
+    pending &&
+    fillText(pending.heading, {
+      ...ctx,
+      answers: { ...ctx.answers, ...ownAnswers },
+      questionAnswers: { ...ctx.questionAnswers, ...answers },
+    });
   // A question's own options, else yes / no.
   const sheetOptions = pending?.options ?? YES_NO;
   const review = useRotating(content.reviews ?? [], still);
@@ -127,7 +133,7 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
     <div className="flex flex-1 flex-col items-center justify-center gap-7 py-8">
       <Mascot mood={pct >= 100 ? "happy" : "thinking"} size={120} />
       <h1 className="text-center font-display text-[28px] leading-tight font-semibold text-balance">
-        {renderText(content.heading, ctx.answers)}
+        {fillText(content.heading, ctx)}
       </h1>
       <div className="w-full">
         <p className="mb-3 text-center font-display text-5xl font-semibold text-brand tabular-nums">
@@ -149,7 +155,7 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
               {i < ticked && <Icon name="check" className="size-3.5" strokeWidth={2.5} />}
             </span>
             <span className={i < ticked ? "font-semibold text-ink" : "text-muted"}>
-              {renderText(item, ctx.answers)}
+              {fillText(item, ctx)}
             </span>
           </li>
         ))}
@@ -157,7 +163,7 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
       {content.fact && (
         <div className="flex w-full flex-col gap-1 rounded-3xl bg-card p-5 shadow-soft-sm">
           <p className="text-xs font-bold tracking-wide text-muted uppercase">From the research</p>
-          <p className="text-ink">{renderText(content.fact, ctx.answers)}</p>
+          <p className="text-ink">{fillText(content.fact, ctx)}</p>
         </div>
       )}
       {review && (
@@ -165,7 +171,7 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
           key={review.author + review.quote}
           className="funnel-line flex w-full flex-col gap-1 rounded-3xl bg-card p-5 shadow-soft-sm"
         >
-          <blockquote className="text-ink">“{renderText(review.quote, ctx.answers)}”</blockquote>
+          <blockquote className="text-ink">“{fillText(review.quote, ctx)}”</blockquote>
           <figcaption className="text-sm font-semibold text-muted">{review.author}</figcaption>
         </figure>
       )}

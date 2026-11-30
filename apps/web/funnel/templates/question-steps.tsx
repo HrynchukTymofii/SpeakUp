@@ -11,7 +11,7 @@ import { Mascot } from "@/components/mascot";
 import { publicEnv } from "@/lib/env";
 import { track } from "../analytics";
 import { LessonVideo } from "../lesson-video";
-import { OPTIONS_PROVIDERS, PERSONALIZERS, renderText } from "../personalize";
+import { fillText, OPTIONS_PROVIDERS, PERSONALIZERS } from "../personalize";
 import { useIsFunnelStill } from "../preview";
 import { useFunnelStore } from "../store";
 import {
@@ -79,8 +79,8 @@ export function SingleChoiceStep<T extends SingleChoiceTemplateId>({
     return typeof own === "string" ? own : "";
   });
   const reaction: Reaction | undefined = open?.reaction;
-  const reactionHeading = reaction?.heading && renderText(reaction.heading, ctx.answers);
-  const reactionBody = reaction && renderText(reaction.body, ctx.answers);
+  const reactionHeading = reaction?.heading && fillText(reaction.heading, ctx);
+  const reactionBody = reaction && fillText(reaction.body, ctx);
   const look = content.layout ?? "list";
   const bottom = node.template === "single_choice_bottom";
   return (
@@ -94,10 +94,10 @@ export function SingleChoiceStep<T extends SingleChoiceTemplateId>({
     >
       <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading
-        title={renderText(content.heading, ctx.answers)}
-        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
+        title={fillText(content.heading, ctx)}
+        subtitle={content.subtitle && fillText(content.subtitle, ctx)}
       />
-      {content.quote && <QuoteCard>{renderText(content.quote, ctx.answers)}</QuoteCard>}
+      {content.quote && <QuoteCard>{fillText(content.quote, ctx)}</QuoteCard>}
       <div className={`${bottom ? "mt-auto " : ""}${OPTION_LIST_CLASS[look]}`}>
         {options.map((option, i) => (
           <OptionButton
@@ -188,8 +188,8 @@ export function MultiChoiceStep<T extends MultiChoiceTemplateId>({
     <div className="flex flex-1 flex-col gap-6">
       <ScreenArt mascot={content.mascot} image={content.image} />
       <StepHeading
-        title={renderText(content.heading, ctx.answers)}
-        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
+        title={fillText(content.heading, ctx)}
+        subtitle={content.subtitle && fillText(content.subtitle, ctx)}
       />
       <AtBottom on={bottom}>
         <div className={OPTION_LIST_CLASS[look]}>
@@ -240,7 +240,7 @@ export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) 
     const own = ctx.questionAnswers[question.key];
     return typeof own === "number" ? own : 3;
   });
-  const title = renderText(content.heading, ctx.answers);
+  const title = fillText(content.heading, ctx);
   return (
     <div className="flex flex-1 flex-col gap-8">
       <ScreenArt mascot={content.mascot} image={content.image} />
@@ -266,8 +266,8 @@ export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) 
           style={{ "--range-fill": `${((value - 1) / 4) * 100}%` } as CSSProperties}
         />
         <div className="flex justify-between text-sm font-semibold text-muted">
-          <span>{renderText(content.lowLabel, ctx.answers)}</span>
-          <span>{renderText(content.highLabel, ctx.answers)}</span>
+          <span>{fillText(content.lowLabel, ctx)}</span>
+          <span>{fillText(content.highLabel, ctx)}</span>
         </div>
       </Card>
       <ContinueButton
@@ -289,8 +289,8 @@ export function SliderStep({ step, content, ctx, onNext }: StepProps<"slider">) 
 export function StatementStep({ step, content, ctx, onNext }: StepProps<"statement">) {
   const markCompleted = useFunnelStore((s) => s.markCompleted);
   const personalized = content.personalizer ? PERSONALIZERS[content.personalizer](ctx) : undefined;
-  const title = content.heading ? renderText(content.heading, ctx.answers) : personalized?.title;
-  const body = content.body ? renderText(content.body, ctx.answers) : personalized?.body;
+  const title = content.heading ? fillText(content.heading, ctx) : personalized?.title;
+  const body = content.body ? fillText(content.body, ctx) : personalized?.body;
   return (
     <div className="flex flex-1 flex-col gap-6">
       <div className="flex flex-1 flex-col justify-center gap-4 py-8">
@@ -344,7 +344,7 @@ export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <StepHeading title={renderText(content.heading, ctx.answers)} />
+      <StepHeading title={fillText(content.heading, ctx)} />
       {still ? (
         <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-3xl bg-ink text-sm font-semibold text-card">
           <Icon name="play" className="size-10" />
@@ -362,7 +362,7 @@ export function VideoStep({ step, content, ctx, onNext }: StepProps<"video">) {
         {content.takeaways.map((t) => (
           <li key={t} className="flex gap-3 text-ink/90">
             <Tick />
-            {renderText(t, ctx.answers)}
+            {fillText(t, ctx)}
           </li>
         ))}
       </ul>
@@ -428,13 +428,11 @@ export function MicPermissionStep({ step, content, ctx, onNext }: StepProps<"mic
       <Mascot mood="listening" size={104} className="-ml-2" />
       <StepHeading
         title={
-          content.heading
-            ? renderText(content.heading, ctx.answers)
-            : "Next: a 45-second speaking check"
+          content.heading ? fillText(content.heading, ctx) : "Next: a 45-second speaking check"
         }
         subtitle={
           content.subtitle
-            ? renderText(content.subtitle, ctx.answers)
+            ? fillText(content.subtitle, ctx)
             : "You’ll read a short paragraph out loud. We need your microphone to record it."
         }
       />

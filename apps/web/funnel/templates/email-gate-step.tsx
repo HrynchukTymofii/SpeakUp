@@ -4,7 +4,7 @@ import { SetFunnelEmailBodySchema } from "@speakup/shared";
 import { useState } from "react";
 import { track } from "../analytics";
 import { funnelApi } from "../api";
-import { renderText } from "../personalize";
+import { fillText } from "../personalize";
 import { useIsFunnelPreview } from "../preview";
 import { useFunnelStore } from "../store";
 import { ContinueButton, StepHeading } from "../ui";
@@ -84,10 +84,10 @@ export function EmailGateStep({ step, content, ctx, onNext }: StepProps<"email_g
       <StepHeading
         title={
           content.heading
-            ? renderText(content.heading, ctx.answers)
+            ? fillText(content.heading, ctx)
             : "Your plan is ready. Where should we send it?"
         }
-        subtitle={content.subtitle && renderText(content.subtitle, ctx.answers)}
+        subtitle={content.subtitle && fillText(content.subtitle, ctx)}
       />
       <div className="flex flex-col gap-3">
         <label className="flex flex-col gap-2 text-sm font-semibold text-muted">
