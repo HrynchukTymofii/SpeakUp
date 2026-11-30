@@ -144,10 +144,13 @@ describe("template content schemas", () => {
     expect(ok("mic_permission", {})).toBe(true);
     expect(ok("mic_permission", { heading: "Mic", buttonLabel: "Allow" })).toBe(true);
     expect(ok("plan_summary", { buttonLabel: "Start" })).toBe(true);
-    for (const id of ["recording", "auth_gate", "results", "paywall"] as const) {
+    for (const id of ["recording", "auth_gate", "results"] as const) {
       expect(ok(id, {})).toBe(true);
       expect(ok(id, { heading: "Changed" })).toBe(false);
     }
+    // The paywall has copy of its own now (Unmuted v1), but nothing outside its slots.
+    expect(ok("paywall", { heading: "Changed" })).toBe(true);
+    expect(ok("paywall", { price: "$1" })).toBe(false);
   });
 });
 
@@ -660,5 +663,30 @@ describe("Unmuted v1 phase 3 screens", () => {
       }),
     ).toBe(true);
     expect(ok("email_gate", {})).toBe(true);
+  });
+});
+
+describe("paywall v2", () => {
+  it("takes the Unmuted sections, all optional", () => {
+    expect(ok("paywall", {})).toBe(true);
+    expect(
+      ok("paywall", {
+        heading: "Your plan is ready",
+        timer: { minutes: 10 },
+        recap: [
+          { label: "Moment", value: "{{q:big-moment|Everyday talks}}" },
+          { label: "Profile", value: "{{q:archetype}}" },
+        ],
+        chart: { now: "voice-now", goal: "voice-goal" },
+        rating: "4.7 rating · 12,000 people",
+        reviews: [{ quote: "I stopped rushing.", author: "Anna, 31" }],
+        inside: ["Day 5 · 3 drills · 5 min"],
+        science: "Harvard study: …",
+        guarantee: "30-day money-back guarantee",
+        faq: [{ question: "How do I cancel?", answer: "From Billing, any time." }],
+        freeExit: false,
+      }),
+    ).toBe(true);
+    expect(ok("paywall", { timer: { minutes: 0 } })).toBe(false);
   });
 });
