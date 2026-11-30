@@ -1,3 +1,4 @@
+import type { PlanPricing } from "@speakup/shared";
 /*
  * What a plan costs, in words, from Paddle's price preview (components/plan-options.tsx): the
  * visitor reads exactly what Paddle will charge. Free trials are the price's own trial period; a
@@ -58,4 +59,34 @@ export function scheduleText(billing: Period, trial: Period | null): string {
   const every = `Every ${periodText(billing)}`;
   if (!trial) return every;
   return `${every} · ${periodText(trial).replace(/^(day|week|month|year)$/, "1 $1")} free`;
+}
+
+/** Money in minor units as the visitor reads it: 699 USD → "$6.99". */
+const money = (amount: number, currency: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(
+    amount / 100,
+  );
+
+/**
+ * A Stripe plan's terms, from the price the API worked out (`SellablePlan.pricing`). A paid
+ * trial says what it costs ("7 days for $6.99"), a free one "3 days free"; a coupon is an intro
+ * for the first period.
+ */
+export function stripePlanTerms(pricing: PlanPricing): PlanTerms {
+  const price = money(pricing.amount, pricing.currency);
+  const per = periodText(pricing.billing);
+  const steps: string[] = [];
+  if (pricing.trial) {
+    const days = `${pricing.trial.days} day${pricing.trial.days === 1 ? "" : "s"}`;
+    steps.push(
+      pricing.trial.fee > 0
+        ? `${days} for ${money(pricing.trial.fee, pricing.currency)}`
+        : `${days} free`,
+    );
+  }
+  if (pricing.introAmount !== null) {
+    steps.push(`${money(pricing.introAmount, pricing.currency)} for the first ${per}`);
+  }
+  if (steps.length === 0) return { price, per, note: null };
+  return { price, per, note: `${steps.join(", then ")}, then ${price} per ${per}` };
 }

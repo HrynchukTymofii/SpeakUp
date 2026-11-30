@@ -6,7 +6,13 @@ import { useId, useState } from "react";
 import { UpgradeButton } from "@/components/upgrade-button";
 import { useIsFunnelPreview } from "@/funnel/preview";
 import { getPaddle } from "@/lib/paddle";
-import { planTerms, type Intro, type Period, type PlanTerms } from "@/lib/plan-terms";
+import {
+  planTerms,
+  stripePlanTerms,
+  type Intro,
+  type Period,
+  type PlanTerms,
+} from "@/lib/plan-terms";
 import { useApi } from "@/lib/use-api";
 import { useMe } from "@/lib/use-me";
 
@@ -34,14 +40,23 @@ export function useSellablePlans(ids?: readonly string[]) {
  * their IP): one preview of every price, and one per paid intro with its discount. Null terms
  * while Paddle loads, or where it isn't configured.
  */
-export function usePlanTerms(plans: readonly SellablePlan[]) {
-  const key = plans.map((p) => `${p.priceId}:${p.discountId ?? ""}`).join(",");
+/** A plan to price: on sale (with Stripe's pricing), or a catalog row (admin pages, none). */
+type PricedPlan = Omit<SellablePlan, "pricing"> & { pricing?: SellablePlan["pricing"] };
+
+export function usePlanTerms(plans: readonly PricedPlan[]) {
+  const key = plans
+    .map((p) => `${p.priceId}:${p.discountId ?? ""}:${p.pricing ? JSON.stringify(p.pricing) : ""}`)
+    .join(",");
   return useQuery({
     queryKey: ["plan-terms", key],
     enabled: plans.length > 0,
     staleTime: 60 * 60 * 1000,
     retry: false,
     queryFn: async (): Promise<Record<string, PlanTerms>> => {
+      // Stripe: the API already worked out each plan's price.
+      const quoted: Record<string, PlanTerms> = {};
+      for (const plan of plans) if (plan.pricing) quoted[plan.id] = stripePlanTerms(plan.pricing);
+      if (Object.keys(quoted).length === plans.length) return quoted;
       const paddle = await getPaddle();
       if (!paddle) return {};
       const items = [...new Set(plans.map((p) => p.priceId))].map((priceId) => ({
@@ -190,7 +205,9 @@ export function PlanCheckout({
   placement,
   tone = "light",
   onActivated,
+  guestCheckout,
 }: {
+  guestCheckout?: ((planId: string) => Promise<{ url: string }>) | undefined;
   ids?: readonly string[] | undefined;
   preselected?: string | undefined;
   highlighted?: string | undefined;
@@ -227,6 +244,7 @@ export function PlanCheckout({
         placement={placement}
         planId={selected}
         {...(onActivated && { onActivated })}
+        {...(guestCheckout && { guestCheckout })}
       />
     </div>
   );
