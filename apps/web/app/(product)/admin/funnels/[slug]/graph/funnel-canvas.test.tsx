@@ -665,3 +665,45 @@ describe("FunnelCanvas unions", () => {
     expect(onSelect).toHaveBeenLastCalledWith("union");
   });
 });
+
+describe("FunnelCanvas routers", () => {
+  it("adds a router after the selected screen, wired from its open exit, and opens it", async () => {
+    const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
+    const onOpen = vi.fn<(id: string) => void>();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={funnel()}
+          onChange={onChange}
+          selectedId="interview"
+          onSelect={() => {}}
+          onOpen={onOpen}
+        />
+      </div>,
+    );
+    await card("Interviews");
+    await userEvent.click(screen.getByRole("button", { name: "Add router" }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next?.nodes.router).toMatchObject({ template: "router" });
+    expect(next?.edges).toContainEqual({ from: "interview", exit: "next", to: "router" });
+    expect(onOpen).toHaveBeenCalledWith("router");
+  });
+
+  it("draws a router as a card with a handle per rule and Else", async () => {
+    const def = funnel();
+    def.nodes.route = {
+      template: "router",
+      content: {
+        rules: [{ id: "has-goal", when: { answer: "goal", op: "answered" }, label: "Has a goal" }],
+      },
+    };
+    def.edges.push({ from: "interview", exit: "next", to: "route" });
+    setup(null, def);
+    const router = await screen.findByRole("group", {
+      name: (name) => name.startsWith("Router: Has a goal, Else"),
+    });
+    expect(within(router).getByText("Router · first match")).toBeInTheDocument();
+    expect(within(router).getByRole("button", { name: "Connect exit “Has a goal”" })).toBeVisible();
+    expect(within(router).getByRole("button", { name: "Connect exit “Else”" })).toBeVisible();
+  });
+});

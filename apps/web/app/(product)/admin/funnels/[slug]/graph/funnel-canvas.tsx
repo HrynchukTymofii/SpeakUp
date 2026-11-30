@@ -29,8 +29,10 @@ import {
   UNION_EXIT,
   UNION_INPUTS_MAX,
   UNION_INPUTS_MIN,
+  isRoutingNode,
   isScreenNode,
   isUnionNode,
+  type FunnelNodeDef,
   type FunnelDefinitionV2,
   type FunnelScreenNodeDef,
 } from "@speakup/shared";
@@ -53,6 +55,7 @@ import { AddUnionDialog } from "./add-union";
 import { LIBRARY_DRAG_TYPE } from "./library";
 import type { GraphEditorProps } from "./editor-props";
 import {
+  addNode,
   addUnionInput,
   applyPositions,
   canAddUnionInput,
@@ -83,6 +86,7 @@ import {
   type SplitFlowNode,
   type UnionFlowNode,
 } from "./model";
+import { blankRouter } from "./routing";
 import { ScreenThumb, THUMB_HEIGHT, THUMB_WIDTH } from "./screen-thumb";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
 import {
@@ -332,12 +336,25 @@ export function FunnelCanvas({
 
   const [addingUnion, setAddingUnion] = useState(false);
 
-  /** Screens open; a union, a router, a split or a group has nothing to edit here. */
+  /** Screens, routers and splits open; a union or a group has nothing to edit. */
   const openScreen = (id: string | null | undefined) => {
     if (!onOpen || !id || !Object.hasOwn(definition.nodes, id)) return;
     const node = definition.nodes[id];
-    if (!node || !isScreenNode(node)) return;
+    if (!node || !(isScreenNode(node) || isRoutingNode(node))) return;
     onOpen(id);
+  };
+
+  /**
+   * Adds a router or a split after the selected node (wired from its first open exit, as Add
+   * screen does), selects it and opens it to set its rules or branches.
+   */
+  const addLogicNode = (node: FunnelNodeDef) => {
+    const added = addNode(laidOut, node, selectedId === null ? {} : { after: selectedId });
+    onChange(added.def);
+    setPicked({ ids: [added.id], page: added.id });
+    onSelect(added.id);
+    setFocusNode(added.id);
+    onOpen?.(added.id);
   };
   // React Flow's own Enter (on the node) selects; this runs after it, still seeing the selection
   // from before the key, so only a screen that was already selected opens.
@@ -477,6 +494,16 @@ export function FunnelCanvas({
                 onClick={() => setAddingUnion(true)}
               >
                 Add union
+              </button>
+            )}
+            {nodes.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
+                onClick={() => addLogicNode(blankRouter())}
+              >
+                <Icon name="route" className="size-4" />
+                Add router
               </button>
             )}
           </Panel>

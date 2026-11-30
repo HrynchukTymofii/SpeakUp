@@ -1,4 +1,9 @@
-import type { FunnelAnswerKey, FunnelNodeDef } from "@speakup/shared";
+import {
+  FUNNEL_OPTIONS,
+  type FunnelAnswerKey,
+  type FunnelNodeDef,
+  type FunnelOption,
+} from "@speakup/shared";
 import type { IconName } from "@/components/icons";
 
 /**
@@ -63,6 +68,20 @@ export const FIELD_NAMES: Record<FunnelAnswerKey, string> = {
   focus: "Focus",
   "practice-now": "Practice now",
   reminders: "Reminders",
+};
+
+/** The values each app field holds (FunnelAnswers), with their labels; the slider's is a number. */
+export const FIELD_VALUES: Record<FunnelAnswerKey, readonly FunnelOption[]> = {
+  goal: FUNNEL_OPTIONS.goal,
+  situations: FUNNEL_OPTIONS.situations,
+  language: FUNNEL_OPTIONS.language,
+  symptoms: FUNNEL_OPTIONS.symptoms,
+  "self-rating": [],
+  time: FUNNEL_OPTIONS.time,
+  deadline: FUNNEL_OPTIONS.deadline,
+  focus: FUNNEL_OPTIONS.focus,
+  "practice-now": FUNNEL_OPTIONS.yesNo,
+  reminders: FUNNEL_OPTIONS.yesNo,
 };
 
 /** The app fields a screen's questions fill (`savesTo`), in order. */

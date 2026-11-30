@@ -35,6 +35,7 @@ import {
   removeNode,
   removeUnionInput,
   removeVariant,
+  screenShownFrom,
   setDefaultVariant,
   splitGroupHandle,
   toFlow,
@@ -840,9 +841,16 @@ describe("routers", () => {
     if (!route) throw new Error("fixture");
     expect(exitsOf(route)).toEqual([
       { id: "pitch", label: "Has a goal" },
-      { id: "time", label: "Rule 2" },
+      { id: "time", label: "Daily time is answered" },
       { id: "else", label: "Else" },
     ]);
+  });
+
+  it("previews the screen a router's first wired exit leads to", () => {
+    expect(screenShownFrom(routed(), "route")).toBe("b");
+    expect(screenShownFrom(routed(), "a")).toBe("a");
+    const unwired = { ...routed(), edges: [] };
+    expect(screenShownFrom(unwired, "route")).toBeUndefined();
   });
 
   it("draws a router as its own kind of node with its exits", () => {

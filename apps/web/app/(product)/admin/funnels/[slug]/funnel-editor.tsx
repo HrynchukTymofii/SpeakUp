@@ -3,6 +3,7 @@
 import {
   FUNNEL_MAX_NODES,
   FunnelDraftDefinitionV2Schema,
+  isRoutingNode,
   missingScreens,
   nodeExits,
   toV2,
@@ -35,7 +36,8 @@ import type { GraphEditorProps } from "./graph/editor-props";
 import { FunnelCanvas } from "./graph/funnel-canvas";
 import { JsonDialog } from "./graph/json-dialog";
 import { LibraryPanel, droppedScreen } from "./graph/library-panel";
-import { addNode, arrangeIfOverlapping, autoLayout } from "./graph/model";
+import { addNode, arrangeIfOverlapping, autoLayout, screenShownFrom } from "./graph/model";
+import { RoutingDialog } from "./graph/routing-dialog";
 import { ScreenDialog } from "./graph/screen-dialog";
 import { blankNode, insertAfter } from "./graph/templates-blank";
 import { screensKey } from "../screen-library";
@@ -235,8 +237,12 @@ function Editor({
   const has = (id: string | null): id is string =>
     id !== null && Object.hasOwn(definition.nodes, id);
   const selected = has(selectedId) ? selectedId : null;
-  // The preview shows the selected screen, else the first one.
-  const shown = selected ?? (has(definition.start) ? definition.start : null);
+  // The preview shows the selected screen, else the first one; for a router or a split (no
+  // UI), the screen it leads to first.
+  const picked = selected ?? (has(definition.start) ? definition.start : null);
+  const shown = picked === null ? null : (screenShownFrom(definition, picked) ?? null);
+  // The node open in a pop-up: a router or split has its own.
+  const editingNode = editing !== null && has(editing) ? definition.nodes[editing] : undefined;
 
   // Every action that hides its own button would drop keyboard focus to <body>: put it on the
   // control that comes next. A plain Map held in state (never replaced), so ref callbacks can fill
@@ -572,7 +578,20 @@ function Editor({
        */}
       {dialog && createPortal(dialog, document.body)}
       {editing !== null &&
-        has(editing) &&
+        editingNode &&
+        isRoutingNode(editingNode) &&
+        createPortal(
+          <RoutingDialog
+            definition={definition}
+            onChange={setDefinition}
+            nodeId={editing}
+            onClose={() => setEditing(null)}
+          />,
+          document.body,
+        )}
+      {editing !== null &&
+        editingNode &&
+        !isRoutingNode(editingNode) &&
         createPortal(
           <ScreenDialog
             slug={funnel.slug}

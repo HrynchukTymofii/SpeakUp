@@ -23,6 +23,7 @@ import {
   type FunnelVariantDef,
 } from "@speakup/shared";
 import type { Edge, Node, XYPosition } from "@xyflow/react";
+import { describeRule } from "./routing";
 import { THUMB_HEIGHT, THUMB_WIDTH } from "./thumb-size";
 
 /**
@@ -90,7 +91,8 @@ export function exitsOf(node: FunnelNodeDef): ExitInfo[] {
   return nodeExits(node).map((id, i) => {
     if (isUnionNode(node)) return { id, label: "Then show" };
     if (isRouterNode(node) && id !== ELSE_EXIT) {
-      return { id, label: routes[i]?.label ?? `Rule ${i + 1}` };
+      const rule = routes[i];
+      return { id, label: rule ? (rule.label ?? describeRule(rule.when)) : id };
     }
     if (isSplitNode(node)) {
       const branch = node.content.branches[i];
@@ -743,6 +745,26 @@ export function addNode(
       edges,
     },
   };
+}
+
+/**
+ * The screen a node shows, for the preview: the node itself when it's a screen; for a router or
+ * a split (no UI), the screen its first wired exit leads to, and so on. Undefined when there's
+ * none (an exit not wired yet, a union).
+ */
+export function screenShownFrom(def: FunnelDefinitionV2, id: string): string | undefined {
+  const seen = new Set<string>();
+  for (let at: string | undefined = id; at !== undefined && !seen.has(at);) {
+    seen.add(at);
+    const node = nodeAt(def, at);
+    if (!node || isUnionNode(node)) return undefined;
+    if (isScreenNode(node)) return at;
+    const from: string = at;
+    at = nodeExits(node)
+      .map((exit) => def.edges.find((e) => e.from === from && e.exit === exit)?.to)
+      .find((to) => to !== undefined);
+  }
+  return undefined;
 }
 
 /** Makes `id` the screen the funnel starts on. */

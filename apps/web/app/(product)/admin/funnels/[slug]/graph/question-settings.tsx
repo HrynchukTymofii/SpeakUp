@@ -31,7 +31,7 @@ import {
   withContent,
   type NodeDraft,
 } from "./node-form";
-import { FIELD_NAMES } from "./templates";
+import { FIELD_NAMES, FIELD_VALUES } from "./templates";
 
 /** What a question's answer is: one value, several, or the slider's number. */
 type Kind = "single" | "multi" | "number";
@@ -39,20 +39,6 @@ type Kind = "single" | "multi" | "number";
 const MULTI_FIELDS: readonly FunnelAnswerKey[] = MultiAnswerKeySchema.options;
 export const kindOfField = (field: FunnelAnswerKey): Kind =>
   MULTI_FIELDS.includes(field) ? "multi" : field === "self-rating" ? "number" : "single";
-
-/** The values each app field holds (FunnelAnswers), with their labels; the slider's is a number. */
-export const FIELD_VALUES: Record<FunnelAnswerKey, readonly FunnelOption[]> = {
-  goal: FUNNEL_OPTIONS.goal,
-  situations: FUNNEL_OPTIONS.situations,
-  language: FUNNEL_OPTIONS.language,
-  symptoms: FUNNEL_OPTIONS.symptoms,
-  "self-rating": [],
-  time: FUNNEL_OPTIONS.time,
-  deadline: FUNNEL_OPTIONS.deadline,
-  focus: FUNNEL_OPTIONS.focus,
-  "practice-now": FUNNEL_OPTIONS.yesNo,
-  reminders: FUNNEL_OPTIONS.yesNo,
-};
 
 /**
  * The selected screen's questions: each one's key and the app field its answer fills (with the
