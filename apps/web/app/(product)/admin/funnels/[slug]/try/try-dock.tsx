@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useId, useState } from "react";
 import { Icon } from "@/components/icons";
 import type { Device } from "../device-frame";
 import { DeviceSwitch } from "../device-switch";
@@ -25,6 +26,8 @@ export function TryDock({
   device,
   onDeviceChange,
   onStartOver,
+  splits = [],
+  onPickBranch = () => {},
 }: {
   slug: string;
   name: string;
@@ -33,6 +36,9 @@ export function TryDock({
   device: Device;
   onDeviceChange: (device: Device) => void;
   onStartOver: () => void;
+  /** The funnel's A/B splits and the branch each takes in this run (none: no picker). */
+  splits?: SplitPick[];
+  onPickBranch?: (splitId: string, branchId: string) => void;
 }) {
   const note = [
     `Test run of ${name}${hasDraft ? " with the unpublished changes" : ""}.`,
@@ -55,6 +61,7 @@ export function TryDock({
         onChange={onDeviceChange}
         className="hidden flex-col gap-1 sm:flex"
       />
+      {splits.length > 0 && <SplitPicker splits={splits} onPick={onPickBranch} />}
       <button
         type="button"
         aria-label="Start over"
@@ -79,5 +86,65 @@ export function TryDock({
       />
       <span className="sr-only">{note}</span>
     </aside>
+  );
+}
+
+/** One A/B split of the funnel being tried: its branches, and the one this run takes. */
+export type SplitPick = {
+  id: string;
+  branches: { id: string; label: string }[];
+  picked: string;
+};
+
+/**
+ * A test run's session draws nothing (it counts nowhere), so each split takes its first branch
+ * unless the admin picks another here: a button that opens a small panel, a select per split.
+ */
+function SplitPicker({
+  splits,
+  onPick,
+}: {
+  splits: SplitPick[];
+  onPick: (splitId: string, branchId: string) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label="A/B split branches"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((was) => !was)}
+        className={`btn btn-sm size-11 min-h-11 px-0 ${open ? "btn-primary" : "btn-secondary"}`}
+      >
+        <Icon name="percent" className="size-5" />
+      </button>
+      {open && (
+        <div
+          id={id}
+          className="absolute right-full bottom-0 mr-2 flex w-60 flex-col gap-3 rounded-2xl border border-line bg-card p-3 text-sm shadow-soft-sm"
+        >
+          <p className="text-xs text-muted">Which branch this test run takes at each split.</p>
+          {splits.map((split) => (
+            <label key={split.id} className="flex flex-col gap-1 font-bold">
+              Split “{split.id}”
+              <select
+                value={split.picked}
+                onChange={(e) => onPick(split.id, e.target.value)}
+                className="min-h-11 rounded-xl border border-line-2 bg-card px-3 text-sm font-normal text-ink"
+              >
+                {split.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

@@ -82,8 +82,9 @@ function useGuestSession() {
           .then(({ token: t, splits }) => {
             const store = useFunnelStore.getState();
             store.setGuestToken(t);
-            // An API older than splits sends none: every split then takes its first branch.
-            store.setSplits(splits ?? {});
+            // An API older than splits sends none: every split then takes its first branch. A test
+            // run's session is unlinked (no draws): it keeps the branches the admin picks.
+            if (!testRun) store.setSplits(splits ?? {});
           })
           .catch(() => setFailures((f) => f + 1))
           .finally(() => {
@@ -122,6 +123,7 @@ function useAnswerSync(stepId: string) {
         const store = useFunnelStore.getState();
         store.hopsSent(batch);
         // An API older than splits answers without draws: none will come.
+        if (testRun) return;
         if (res?.splits) store.setSplits(res.splits);
         else if (store.splits === null) store.setSplits({});
       };
@@ -144,7 +146,7 @@ function useAnswerSync(stepId: string) {
         });
     }, 500);
     return () => clearTimeout(timer);
-  }, [token, answers, stepId, claimed, hops]);
+  }, [token, answers, stepId, claimed, hops, testRun]);
 }
 
 const NO_HOPS: never[] = [];

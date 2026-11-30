@@ -1,6 +1,6 @@
 "use client";
 
-import { FunnelDefinitionV2Schema, toV2 } from "@speakup/shared";
+import { FunnelDefinitionV2Schema, isSplitNode, toV2 } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -40,6 +40,8 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
   const [device, setDevice] = useFunnelPreviewDevice();
   // The draft's uploaded media, sized as visitors will get it (issue #72).
   const assetSizes = useFunnelMediaSizes();
+  // The branch each A/B split takes in this run, as the admin picked it (the store's draws).
+  const picks = useFunnelStore((s) => s.splits) ?? {};
   const detail = useQuery({
     queryKey: ["admin-funnel", slug],
     queryFn: () => api.getAdminFunnel(slug),
@@ -161,6 +163,20 @@ export function TryFunnel({ slug, children }: { slug: string; children: ReactNod
         device={device}
         onDeviceChange={setDevice}
         onStartOver={startOver}
+        splits={Object.entries(runs.nodes).flatMap(([id, node]) =>
+          isSplitNode(node)
+            ? [
+                {
+                  id,
+                  branches: node.content.branches,
+                  picked: picks[id] ?? node.content.branches[0]?.id ?? "",
+                },
+              ]
+            : [],
+        )}
+        onPickBranch={(splitId, branchId) =>
+          useFunnelStore.getState().setSplits({ ...picks, [splitId]: branchId })
+        }
       />
     </main>
   );

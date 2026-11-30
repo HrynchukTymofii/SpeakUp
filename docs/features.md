@@ -633,7 +633,10 @@ the paywall's "Continue with the free plan", at `/install` and then the app.
 There's no banner over the funnel: it's drawn in a phone frame (390 px screen) or a desktop
 browser frame (up to 1280 px, with `/f/<slug>` in the address bar), under the header a signed-out
 visitor sees. A small dock in the bottom-right corner holds the **Phone / Desktop** switch,
-**Start over** (forget this run's answers, recording and sign-up), **Back to the editor** and a
+**A/B split branches** (only for a funnel with splits: a test run's session draws nothing, so each
+split takes its first branch unless a branch is picked here; Start over goes back to the first
+branches), **Start over** (forget this run's answers, recording and sign-up), **Back to the
+editor** and a
 dot that marks the test run: its tooltip (and screen-reader text) names the funnel, says when the
 unpublished changes run, and says checkout is real. The dot turns red when the saved changes no
 longer pass the checks, so the run uses what visitors see. Switching the frame doesn't restart

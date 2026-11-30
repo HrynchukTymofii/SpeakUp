@@ -235,6 +235,46 @@ describe("TryFunnel (test run)", () => {
     expect(router.replace).toHaveBeenCalledWith("/admin/funnels/spring/try");
   });
 
+  it("picks the branch each A/B split takes in the test run", async () => {
+    const withSplit: FunnelDefinitionV2 = {
+      version: 2,
+      start: "test",
+      nodes: {
+        test: {
+          template: "split",
+          content: {
+            branches: [
+              { id: "a", label: "Weekly", weight: 50 },
+              { id: "b", label: "Monthly", weight: 50 },
+            ],
+          },
+        },
+        exercise: { template: "recording", content: {} },
+        auth: { template: "auth_gate", content: {} },
+      },
+      edges: [
+        { from: "test", exit: "a", to: "exercise" },
+        { from: "test", exit: "b", to: "exercise" },
+        { from: "exercise", exit: "next", to: "auth" },
+      ],
+    };
+    api.getAdminFunnel.mockResolvedValue(detail(withSplit));
+    renderTry();
+    const dock = await screen.findByRole("complementary", { name: "Test run" });
+    await userEvent.click(within(dock).getByRole("button", { name: "A/B split branches" }));
+    const branch = within(dock).getByRole("combobox", { name: "Split “test”" });
+    expect(branch).toHaveValue("a");
+    await userEvent.selectOptions(branch, "Monthly");
+    expect(useFunnelStore.getState().splits).toEqual({ test: "b" });
+  });
+
+  it("has no split picker for a funnel without splits", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(null));
+    renderTry();
+    const dock = await screen.findByRole("complementary", { name: "Test run" });
+    expect(within(dock).queryByRole("button", { name: "A/B split branches" })).toBeNull();
+  });
+
   it("switches between the phone and the desktop frame without restarting the funnel", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(null));
     const { container } = renderTry(<Counter />);

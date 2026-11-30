@@ -411,8 +411,11 @@ describe("A/B splits and the wires walked", () => {
     );
     await pickFirstGoal();
     expect(router.push).toHaveBeenCalledWith("/admin/funnels/test/try/copy-a");
+    // The test run keeps the branches the admin picks: the API's answer doesn't replace them.
+    useFunnelStore.getState().setSplits({ test: "b" });
     draws({});
     await waitFor(() => expect(useFunnelStore.getState().guestToken).toBe("guest-token"));
+    expect(useFunnelStore.getState().splits).toEqual({ test: "b" });
   });
 
   it("takes the draws a PATCH answers with", async () => {
