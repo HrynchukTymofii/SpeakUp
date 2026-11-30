@@ -32,20 +32,20 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
       {/* "/" on the app host leads to the dashboard (or sign-in); without the split, to the landing. */}
       <HideOnFunnel>
         <SiteHeader homeHref="/">
-        {/* <Show> reads the request, so it must sit inside <Suspense>. */}
-        <Suspense>
-          <Show when="signed-out">
-            <SignInButton>
-              <button className="btn btn-sm px-3 text-ink hover:bg-card">Sign in</button>
-            </SignInButton>
-            <SignUpButton>
-              <button className="btn btn-primary btn-sm">Sign up</button>
-            </SignUpButton>
-          </Show>
-          <Show when="signed-in">
-            <UserButton />
-          </Show>
-        </Suspense>
+          {/* <Show> reads the request, so it must sit inside <Suspense>. */}
+          <Suspense>
+            <Show when="signed-out">
+              <SignInButton>
+                <button className="btn btn-sm px-3 text-ink hover:bg-card">Sign in</button>
+              </SignInButton>
+              <SignUpButton>
+                <button className="btn btn-primary btn-sm">Sign up</button>
+              </SignUpButton>
+            </Show>
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
+          </Suspense>
         </SiteHeader>
       </HideOnFunnel>
       {children}
