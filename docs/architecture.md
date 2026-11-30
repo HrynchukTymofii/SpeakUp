@@ -209,7 +209,10 @@ its slug, the version played (`Funnel.version`), the graph (definition v2; a v1 
 in the store for Back and the deep-link guard. A node is a screen template filled with content
 (`packages/shared/src/funnel-templates.ts`): `FunnelScreen` (`apps/web/funnel/templates/`) merges
 the visitor's variation into it (`pickVariant`: the wire they came through, a union of options they
-picked, a rule, else the default) and draws it with the template's renderer. The
+picked, a rule, else the default) and draws it with the template's renderer. Nodes without UI are
+passed through: a union to the screen it points at, a router through its first rule that holds, an
+A/B split through the branch the API drew for the session when it was created. Each step forward
+reports the wires walked with the answers PATCH (`FunnelHop`), which the editor's Insights count. The
 runtime, the editor's preview and the test run all draw screens this way. `/start` passes the bundled
 default funnel `main` (`packages/shared/src/funnel-default.ts`) and never calls the API for it.
 `/f/<slug>` loads the live definition once per visit in the server layout
@@ -329,8 +332,16 @@ erDiagram
   migration backfilled each published funnel's live revision; older revisions were overwritten in
   place before the table existed. A `FunnelSession` optionally records the funnel
   and revision it was started on (the version it keeps playing), first-touch UTM values and the referrer **host** only; its
-  `variant` column is reserved for A/B tests and nothing writes it yet. All of these columns are
-  nullable, so sessions from before funnels lived in the DB stay valid.
+  `variant` column is reserved and nothing writes it (A/B splits use `splits`). All of these
+  columns are nullable, so sessions from before funnels lived in the DB stay valid. `splits` (JSON,
+  default `{}`) holds the branch the API drew for each A/B split of the version the session plays,
+  drawn when the session starts.
+- `FunnelHop` records the wires of a funnel's graph each session walked (`from`, `exit`, `to`; the
+  start is `""` / `""`, not NULL, so the unique key `(sessionId, from, exit, to)` stores each wire
+  once per session), with the funnel and version copied from the session and indexed by
+  `(funnelId, createdAt)` for the editor's insights. Rows are deleted with their session
+  (`ON DELETE CASCADE`), so the daily cleanup of unclaimed sessions removes them too, and with their
+  funnel.
 - `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and
   Clerk user id (the primary key), with the display name looked up from Clerk and `lastSeenAt`,
   which the editor's heartbeat touches. Rows older than the 75 s TTL (`FUNNEL_PRESENCE_TTL_MS` in

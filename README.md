@@ -332,6 +332,10 @@ The migrate task logs go to CloudWatch (log group `SpeakUp-MigrateLogs…`). See
 - **Schema changes:** run `MigrateCommand` **before** deploying code that needs the change, and
   keep migrations backwards-compatible (add a column first, drop the old one in a later release).
   During a rollout, old and new tasks run side by side.
+- **Funnel routing (`20261130120000_funnel_routing`):** adds `FunnelSession.splits` and the
+  `FunnelHop` table. The API from the same release keeps serving funnels without A/B splits before
+  it has run (hops are then not stored and the editor's Insights answer `503`), so run
+  `MigrateCommand` right after `pnpm cdk:deploy`, and before publishing a funnel with a split.
 - **Funnels (`20261127202017_funnels`):** after this migration, run the seed task once (the
   `prisma db seed` override above) so the `main` funnel row exists. Without it, `/f/main` serves
   the bundled copy and new funnel sessions get `funnelId` null (no per-funnel numbers).

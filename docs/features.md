@@ -73,6 +73,9 @@ visitor sees the variation the option they picked is wired to, else the one a **
 they all picked earlier points at (the union with the most options wins), else one whose rule their
 answers match, else the screen's default. A multiple-choice screen either just continues, or **routes
 by the pick** (the first rule naming any picked option decides the next screen, otherwise "else").
+Two kinds of node have no screen: a **router** sends visitors on by their earlier answers (the first
+of its rules that holds, otherwise "else"), and an **A/B split** sends a set share of visitors down
+each branch (drawn once per visitor by the server, so they keep it).
 `/start` always renders that bundled definition. `/f/<slug>` renders the live `Funnel` row with
 that slug from the database (seeded: `main`); `/f/main` falls back to the bundled copy when the API
 is unavailable. Both share the visitor's saved progress for `main`.
@@ -357,10 +360,10 @@ a graph.
   bar. Floating over the board's top-left corner, in small text: **All funnels**, the funnel's
   name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
   **Save** (while there are unsaved changes; "Save draft" to screen readers) or **Publish**
-  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **JSON**,
-  **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line, the discard
-  question, errors and a folded **Missing screens** note sit under them. The problems list and
-  **Add union** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
+  ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **Insights**,
+  **JSON**, **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line,
+  the discard question, errors, the Insights bar and a folded **Missing screens** note sit under
+  them. The problems list, **Add union**, **Add router** and **Add A/B split** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
   the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
   the funnel open is shown on the funnel list (the editor sends the heartbeat, below).
 - **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
@@ -382,6 +385,24 @@ a graph.
   There is no rule builder: wires and unions on the board decide which variation a visitor sees
   (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
   **Done** (or Escape) closes it and focus goes back to the board.
+- **Routers and A/B splits.** **Add router** and **Add A/B split** add one after the selected node
+  (wired from its first open exit, like a new screen) and open it. Each is a card on the board with
+  a handle per exit. A router's pop-up (`RoutingDialog`) lists its rules in order (up to 8): a
+  name for the board (optional; without one the board shows the rule in words, "Goal is
+  Pitching") and conditions on the app fields, all or any of which must hold (the answer, a test:
+  is, is not, is one of, includes, answered, not answered, and the value or values); rules nested
+  deeper are kept and edited as JSON. Everyone else leaves through **Else**. A split's pop-up lists
+  its 2–4 branches, each a name and a share of visitors; a change applies only once the shares add
+  up to 100% (the total turns red until then), **Add branch** starts a new one at 0% and **Split
+  evenly** shares out 100. Every exit of a router or split must be wired before publishing. The
+  preview of a router or split shows the screen its first wired exit leads to.
+- **Insights.** The **Insights** toggle draws the funnel's numbers on the board for the last 7, 30
+  or 90 days (`GET /v1/admin/funnels/:slug/insights`, fetched only while it's on): each screen,
+  router and split shows its visitors and drop-off (the share that went no further; none at an
+  end), each wire its visitors and their share of the node it leaves, and each split a table of
+  its branches' visitors, sign-ups and purchases with their rates. A bar under the actions holds
+  the range, the visitor count and a note that unclaimed visitors are deleted after 7 days, so
+  longer ranges show less drop-off than there was. There's no revenue yet.
 - **Add screen** opens the **screen library** on the left of the board (`LibraryPanel`, brief
   §3.6a; the button shows it's open, and closing the panel puts focus back on it). It has a search
   bar and two tabs: **Templates**, a blank screen of each template, grouped (questions; copy and

@@ -278,6 +278,7 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | POST   | `/v1/admin/funnels/:slug/rollback`  | admin | Body `{ version, expectedUpdatedAt }`. Publishes that version's definition again as a new version → the editor's view                                                                                                      |
 | PUT    | `/v1/admin/funnels/:slug/presence`  | admin | Heartbeat: "I have this funnel open in the editor". Body `{}` → `204`                                                                                                                                                      |
 | DELETE | `/v1/admin/funnels/:slug/presence`  | admin | Leave: removes only the caller's entry → `204` (again `204` if there is none)                                                                                                                                              |
+| GET    | `/v1/admin/funnels/:slug/insights`  | admin | `?days=7\|30\|90` (30 by default). The editor's Insights overlay, counted from the wires sessions walked (see below)                                                                                                       |
 | GET    | `/v1/admin/funnel-presence`         | admin | Who is editing what: `{ "funnels": [{ slug, editors: [{ name, isYou }] }] }`, only funnels with at least one editor                                                                                                        |
 | GET    | `/v1/admin/plans`                   | admin | The plan catalog, archived last: `{ "plans": [{ id, name, label, priceId, discountId, billing, trial, showOnPricing, pricingOrder, archived }] }`                                                                          |
 | POST   | `/v1/admin/plans`                   | admin | Body `{ name, label, priceId, discountId, showOnPricing, pricingOrder }` → `201 { "plan": … }`. `400` when Paddle has no active recurring price (or usable discount) with that id; `409` if a plan already sells the price |
@@ -286,6 +287,17 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
+
+The insights (`FunnelInsightsResponseSchema`) are
+`{ days, since, sessions, nodes: { [nodeId]: { sessions } }, edges: [{ from, exit, to, sessions }], splits: { [splitNodeId]: { [branchId]: { visitors, signups, purchases } } } }`,
+every count distinct sessions that walked a wire in the range (`FunnelHop`): `sessions` walked any,
+`nodes` reached that node, `edges` took that wire (the start wire has `from` and `exit` null).
+`splits` lists every split of the funnel's published graph and draft: per branch the sessions that
+went down it, how many signed up (the session was claimed) and how many bought (that account has a
+Pro subscription, whatever its status). There's no revenue: the API stores no amounts (Paddle
+has them). Unclaimed sessions and their hops are deleted after 7 days, so a longer range counts
+everyone of the last 7 days plus the visitors who signed up before that. `503 NOT_CONFIGURED` until
+the migration that adds `FunnelHop` has run; `404` for an unknown funnel.
 `409 WRONG_STATE` when:
 
 - taking `main` offline (it's the default funnel);
@@ -357,15 +369,15 @@ the leave, like every other funnel route. Until the presence migration has run, 
 
 ## Funnel (anonymous)
 
-| Method | Path                             | Auth  | Description                                                                                                        |
-| ------ | -------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
-| POST   | `/v1/funnel/sessions`            | —     | Start a session; optional body (see below) → `201 { "token": "…" }` (returned once; only its hash is stored)       |
-| PATCH  | `/v1/funnel/sessions/current`    | guest | Save answers (merged) and the current step → `204`; answers checked against the session's funnel version           |
-| GET    | `/v1/funnel/exercise`            | guest | The speaking check for the session's goal app field (`check-<goal>`, else `check-general`; max 45 s)               |
-| POST   | `/v1/funnel/attempts`            | guest | Create the baseline attempt; body `{ mimeType, turnstileToken }`                                                   |
-| POST   | `/v1/funnel/attempts/:id/submit` | guest | Same as the signed-in submit                                                                                       |
-| GET    | `/v1/funnel/attempts/:id`        | guest | Progress only: `{ "attempt": { id, status, stage } }` — never the result                                           |
-| POST   | `/v1/funnel/claim`               | user  | Body `{ "guestToken": "…" }`; attaches the session and its attempt to the account → `{ "attemptId": "…" \| null }` |
+| Method | Path                             | Auth  | Description                                                                                                                            |
+| ------ | -------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/funnel/sessions`            | —     | Start a session; optional body (see below) → `201 { "token": "…", "splits": { … } }` (token returned once; only its hash is stored)    |
+| PATCH  | `/v1/funnel/sessions/current`    | guest | Save answers (merged), the current step and the wires walked → `200 { "splits": { … } }`; checked against the session's funnel version |
+| GET    | `/v1/funnel/exercise`            | guest | The speaking check for the session's goal app field (`check-<goal>`, else `check-general`; max 45 s)                                   |
+| POST   | `/v1/funnel/attempts`            | guest | Create the baseline attempt; body `{ mimeType, turnstileToken }`                                                                       |
+| POST   | `/v1/funnel/attempts/:id/submit` | guest | Same as the signed-in submit                                                                                                           |
+| GET    | `/v1/funnel/attempts/:id`        | guest | Progress only: `{ "attempt": { id, status, stage } }` — never the result                                                               |
+| POST   | `/v1/funnel/claim`               | user  | Body `{ "guestToken": "…" }`; attaches the session and its attempt to the account → `{ "attemptId": "…" \| null }`                     |
 
 `POST /v1/funnel/sessions` takes an optional body (`CreateFunnelSessionBodySchema`):
 `{ "funnel": { slug, version }, "attribution": { utmSource, utmMedium, utmCampaign, utmContent, utmTerm, referrerHost } }`,
@@ -380,7 +392,13 @@ best-effort: control characters are stripped from UTM values, and a field that i
 retry. Unknown keys (in the body or in `attribution`) and a bad `funnel` are still `400`. UTM values
 are stored but never logged.
 
-`PATCH /v1/funnel/sessions/current` takes `{ answers: { [questionKey]: value }, currentStep? }`.
+`splits` is the branch drawn for each A/B split node of the version the session plays
+(`{ [splitNodeId]: branchId }`, `{}` for a version without splits). The API draws them when it
+creates the session (weighted by the branches' shares, with `crypto.randomInt`) and stores them in
+`FunnelSession.splits`, so a visitor keeps their branch and can't pick one. The web app follows
+them; without them (an API older than splits, which sends none) every split takes its first branch.
+
+`PATCH /v1/funnel/sessions/current` takes `{ answers: { [questionKey]: value }, currentStep?, hops? }`.
 Keys are the funnel's own question keys (`question.key` in the definition), so the body only checks
 their shape (`FunnelSessionAnswersSchema`). The API then checks each answer against the
 **session's version**: the key must be one of its questions and the value one of that question's
@@ -392,6 +410,17 @@ test runs) is checked against the bundled default funnel, i.e. the 10 app fields
 values. On claim, only answers whose question saves to an app field (`savesTo`) are copied into
 `User.onboarding`, mapped to the app's values (`toAppAnswers`); everything else stays on the
 session as funnel data. The speaking check uses the same mapping for the goal.
+
+`hops` (optional, at most 20; older web builds send none) are the wires of the funnel graph the
+visitor walked since the last save: `[{ from, exit, to }]`, the start as `from` and `exit` null,
+including wires through routers, splits and unions. The API keeps those that are wires of the
+session's version (others are dropped and counted in the log) and stores each once per session
+(`FunnelHop`); a failed insert is logged and the request still succeeds. A session not linked to a
+funnel stores none. They feed the funnel insights below.
+
+The PATCH answers `200 { "splits": { … } }`: the session's draws, with any split of its version
+that had none (a draw that couldn't be stored at the start) drawn now and stored. It used to
+answer `204` with no body; the web app reads both.
 
 `POST /v1/funnel/attempts` checks: session not yet claimed (`409`), Turnstile (`403 BOT_CHECK_FAILED`),
 one baseline per session (`409 WRONG_STATE`; a re-take before submit replaces the unsubmitted one),
