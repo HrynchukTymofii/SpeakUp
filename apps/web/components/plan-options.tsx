@@ -4,6 +4,7 @@ import type { SellablePlan } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { UpgradeButton } from "@/components/upgrade-button";
+import { track } from "@/funnel/analytics";
 import { useIsFunnelPreview } from "@/funnel/preview";
 import { getPaddle } from "@/lib/paddle";
 import {
@@ -238,7 +239,11 @@ export function PlanCheckout({
   );
   const [own, setOwn] = useState<string | null>(null);
   const chosen = shared === undefined ? own : shared;
-  const setChosen = onChoose ?? setOwn;
+  const choose = onChoose ?? setOwn;
+  const setChosen = (planId: string) => {
+    track("plan_selected", { plan_id: planId, placement });
+    choose(planId);
+  };
   const has = (id: string | null | undefined): id is string =>
     !!id && list.some((plan) => plan.id === id);
   const selected = has(chosen) ? chosen : has(preselected) ? preselected : (list[0]?.id ?? null);

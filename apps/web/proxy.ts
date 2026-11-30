@@ -1,6 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { publicEnv } from "./lib/env";
+import { consentRegion, REGION_COOKIE } from "./lib/consent";
 import { routeForHost } from "./lib/hosts";
 
 /**
@@ -23,12 +24,18 @@ export default clerkMiddleware((_auth, request) => {
     { siteUrl: publicEnv.NEXT_PUBLIC_SITE_URL, appUrl: publicEnv.NEXT_PUBLIC_APP_URL },
   );
   if (decision.kind === "redirect") return NextResponse.redirect(decision.url, decision.status);
-  if (decision.noindex) {
-    const response = NextResponse.next();
-    response.headers.set("X-Robots-Tag", "noindex");
-    return response;
+  const response = NextResponse.next();
+  if (decision.noindex) response.headers.set("X-Robots-Tag", "noindex");
+  // Whether this visitor must be asked before analytics run (lib/consent.ts), from Vercel's
+  // country header; written once, read by the cookie banner and the analytics provider.
+  if (!request.cookies.has(REGION_COOKIE)) {
+    response.cookies.set(REGION_COOKIE, consentRegion(request.headers.get("x-vercel-ip-country")), {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 30 * 24 * 3600,
+    });
   }
-  return undefined;
+  return response;
 });
 
 export const config = {
