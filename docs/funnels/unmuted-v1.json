@@ -1,0 +1,1381 @@
+{
+  "version": 2,
+  "start": "gender",
+  "nodes": {
+    "gender": {
+      "template": "single_choice",
+      "section": "You",
+      "name": "Hero + gender",
+      "content": {
+        "heading": "You're smarter than you sound.",
+        "subtitle": "3-minute quiz · Get your personal voice plan",
+        "layout": "grid",
+        "question": {
+          "key": "gender"
+        },
+        "options": [
+          {
+            "id": "man",
+            "value": "man",
+            "label": "Man"
+          },
+          {
+            "id": "woman",
+            "value": "woman",
+            "label": "Woman"
+          }
+        ]
+      }
+    },
+    "age": {
+      "template": "single_choice",
+      "section": "You",
+      "content": {
+        "heading": "How old are you?",
+        "layout": "grid",
+        "question": {
+          "key": "age"
+        },
+        "options": [
+          {
+            "id": "18-24",
+            "value": "18-24",
+            "label": "18–24"
+          },
+          {
+            "id": "25-34",
+            "value": "25-34",
+            "label": "25–34"
+          },
+          {
+            "id": "35-44",
+            "value": "35-44",
+            "label": "35–44"
+          },
+          {
+            "id": "45-54",
+            "value": "45-54",
+            "label": "45–54"
+          },
+          {
+            "id": "55-64",
+            "value": "55-64",
+            "label": "55–64"
+          },
+          {
+            "id": "65-plus",
+            "value": "65-plus",
+            "label": "65+"
+          }
+        ]
+      }
+    },
+    "age-proof": {
+      "template": "reflection",
+      "section": "You",
+      "name": "Reflection: people your age",
+      "content": {
+        "tone": "blue",
+        "art": "people",
+        "heading": "People aged {{q:age}} train their voice with Unmuted.",
+        "body": "A few minutes a day is enough to hear a difference."
+      }
+    },
+    "main-goal": {
+      "template": "single_choice",
+      "section": "You",
+      "content": {
+        "heading": "What do you want to sound better at?",
+        "question": {
+          "key": "main-goal",
+          "savesTo": {
+            "field": "goal",
+            "map": {
+              "meetings": "meetings",
+              "interviews": "job-interviews",
+              "presentations": "presentations",
+              "pitching": "pitching",
+              "small-talk": "conversations",
+              "dates": "conversations",
+              "english": "clarity"
+            }
+          }
+        },
+        "options": [
+          {
+            "id": "meetings",
+            "value": "meetings",
+            "label": "Meetings & calls at work"
+          },
+          {
+            "id": "interviews",
+            "value": "interviews",
+            "label": "Job interviews"
+          },
+          {
+            "id": "presentations",
+            "value": "presentations",
+            "label": "Presentations & public speaking"
+          },
+          {
+            "id": "pitching",
+            "value": "pitching",
+            "label": "Pitching (clients, investors)"
+          },
+          {
+            "id": "small-talk",
+            "value": "small-talk",
+            "label": "Small talk & social life"
+          },
+          {
+            "id": "dates",
+            "value": "dates",
+            "label": "Dates"
+          },
+          {
+            "id": "english",
+            "value": "english",
+            "label": "Speaking English clearly"
+          }
+        ]
+      }
+    },
+    "science": {
+      "template": "reflection",
+      "section": "You",
+      "name": "Reflection: same words, different result",
+      "content": {
+        "tone": "blue",
+        "art": "read-vs-heard",
+        "heading": "Same words. Different result.",
+        "body": "In a study, people who heard a pitch rated the speaker as smarter than people who read the same words.",
+        "source": "Schroeder & Epley, Psychological Science, 2015"
+      }
+    },
+    "weak-situations": {
+      "template": "multi_choice",
+      "section": "You",
+      "content": {
+        "heading": "When do you feel least confident speaking?",
+        "subtitle": "Pick all that apply",
+        "question": {
+          "key": "weak-situations"
+        },
+        "options": [
+          {
+            "id": "meetings",
+            "value": "meetings",
+            "label": "In meetings"
+          },
+          {
+            "id": "video-calls",
+            "value": "video-calls",
+            "label": "On video calls"
+          },
+          {
+            "id": "groups",
+            "value": "groups",
+            "label": "Speaking to a group"
+          },
+          {
+            "id": "boss",
+            "value": "boss",
+            "label": "With my boss"
+          },
+          {
+            "id": "strangers",
+            "value": "strangers",
+            "label": "With strangers"
+          },
+          {
+            "id": "on-the-spot",
+            "value": "on-the-spot",
+            "label": "When I'm put on the spot"
+          },
+          {
+            "id": "phone",
+            "value": "phone",
+            "label": "On the phone"
+          },
+          {
+            "id": "second-language",
+            "value": "second-language",
+            "label": "In a second language"
+          }
+        ]
+      }
+    },
+    "role-model": {
+      "template": "single_choice",
+      "section": "You",
+      "name": "Whose speaking inspires you",
+      "content": {
+        "heading": "Whose way of speaking inspires you most?",
+        "layout": "grid",
+        "question": {
+          "key": "role-model"
+        },
+        "routeByAnswer": true,
+        "options": [
+          {
+            "id": "calm-leader",
+            "value": "calm-leader",
+            "label": "The calm leader"
+          },
+          {
+            "id": "storyteller",
+            "value": "storyteller",
+            "label": "The storyteller"
+          },
+          {
+            "id": "visionary",
+            "value": "visionary",
+            "label": "The visionary"
+          },
+          {
+            "id": "warm-host",
+            "value": "warm-host",
+            "label": "The warm host"
+          },
+          {
+            "id": "clear-teacher",
+            "value": "clear-teacher",
+            "label": "The clear teacher"
+          },
+          {
+            "id": "someone-else",
+            "value": "someone-else",
+            "label": "Someone else"
+          }
+        ]
+      }
+    },
+    "role-model-fact": {
+      "template": "reflection",
+      "section": "You",
+      "name": "Reflection: the leader's habit",
+      "content": {
+        "tone": "blue",
+        "art": "speaker",
+        "heading": "Great speakers aren't born. They practise one habit at a time.",
+        "body": "We'll build those habits into your plan."
+      },
+      "variants": [
+        {
+          "id": "default",
+          "default": true,
+          "content": {}
+        },
+        {
+          "id": "calm-leader",
+          "content": {
+            "heading": "Calm leaders pause. A pause before the key word makes people lean in."
+          }
+        },
+        {
+          "id": "storyteller",
+          "content": {
+            "heading": "Storytellers slow down on the words that matter."
+          }
+        },
+        {
+          "id": "visionary",
+          "content": {
+            "heading": "Visionaries rehearse until three sentences sound effortless."
+          }
+        },
+        {
+          "id": "warm-host",
+          "content": {
+            "heading": "Warm hosts smile with their voice: it lifts their pitch and pace."
+          }
+        },
+        {
+          "id": "clear-teacher",
+          "content": {
+            "heading": "Clear teachers say one idea per sentence, then stop."
+          }
+        }
+      ]
+    },
+    "write-vs-talk": {
+      "template": "single_choice",
+      "section": "How you sound",
+      "content": {
+        "heading": "Is this you?",
+        "quote": "I sound smarter when I write than when I talk.",
+        "question": {
+          "key": "write-vs-talk"
+        },
+        "options": [
+          {
+            "id": "me",
+            "value": "me",
+            "label": "That's me",
+            "reaction": {
+              "heading": "You're not alone.",
+              "body": "It's a speaking skill, and it can be trained."
+            }
+          },
+          {
+            "id": "sometimes",
+            "value": "sometimes",
+            "label": "Sometimes"
+          },
+          {
+            "id": "not-really",
+            "value": "not-really",
+            "label": "Not really"
+          }
+        ]
+      }
+    },
+    "repeat": {
+      "template": "single_choice",
+      "section": "How you sound",
+      "content": {
+        "heading": "Is this you?",
+        "quote": "People ask me to repeat myself.",
+        "question": {
+          "key": "repeat"
+        },
+        "options": [
+          {
+            "id": "yes",
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "id": "no",
+            "value": "no",
+            "label": "No"
+          }
+        ]
+      }
+    },
+    "fillers": {
+      "template": "single_choice",
+      "section": "How you sound",
+      "content": {
+        "heading": "Is this you?",
+        "quote": "I say 'um', 'like' and 'you know' a lot.",
+        "question": {
+          "key": "fillers"
+        },
+        "options": [
+          {
+            "id": "yes",
+            "value": "yes",
+            "label": "Yes"
+          },
+          {
+            "id": "no",
+            "value": "no",
+            "label": "No"
+          }
+        ]
+      }
+    },
+    "real-voice": {
+      "template": "reflection",
+      "section": "How you sound",
+      "name": "Reflection: what they hear",
+      "content": {
+        "tone": "blue",
+        "art": "soundwave",
+        "heading": "You've never really heard your own voice.",
+        "compare": [
+          {
+            "title": "What you hear",
+            "body": "Inside your head: deeper, fuller."
+          },
+          {
+            "title": "What they hear",
+            "body": "Through the air: the real you."
+          }
+        ],
+        "body": "Unmuted shows you what others hear."
+      }
+    },
+    "group-talk": {
+      "template": "single_choice",
+      "section": "How you sound",
+      "content": {
+        "heading": "When people talk in a group, you usually…",
+        "question": {
+          "key": "group-talk"
+        },
+        "options": [
+          {
+            "id": "talk-a-lot",
+            "value": "talk-a-lot",
+            "label": "Talk a lot"
+          },
+          {
+            "id": "listen",
+            "value": "listen",
+            "label": "Listen more"
+          },
+          {
+            "id": "depends",
+            "value": "depends",
+            "label": "It depends"
+          }
+        ]
+      }
+    },
+    "talked-over": {
+      "template": "single_choice",
+      "section": "How you sound",
+      "content": {
+        "heading": "Someone talks over you. What do you do?",
+        "question": {
+          "key": "talked-over"
+        },
+        "options": [
+          {
+            "id": "stop",
+            "value": "stop",
+            "label": "I stop talking",
+            "reaction": {
+              "heading": "Ouch. That hurts.",
+              "body": "Good news: holding the floor is a technique. It's in your plan."
+            }
+          },
+          {
+            "id": "give-up",
+            "value": "give-up",
+            "label": "I try, then give up",
+            "reaction": {
+              "heading": "Ouch. That hurts.",
+              "body": "Good news: holding the floor is a technique. It's in your plan."
+            }
+          },
+          {
+            "id": "louder",
+            "value": "louder",
+            "label": "I keep talking, louder"
+          },
+          {
+            "id": "calmly",
+            "value": "calmly",
+            "label": "I keep talking, calmly"
+          },
+          {
+            "id": "rarely",
+            "value": "rarely",
+            "label": "It doesn't happen much"
+          }
+        ]
+      }
+    },
+    "voice-now": {
+      "template": "multi_choice",
+      "section": "How you sound",
+      "content": {
+        "heading": "How would a friend describe your voice?",
+        "subtitle": "Pick up to 2",
+        "layout": "chips",
+        "max": 2,
+        "question": {
+          "key": "voice-now"
+        },
+        "options": [
+          {
+            "id": "quiet",
+            "value": "quiet",
+            "label": "Quiet"
+          },
+          {
+            "id": "fast",
+            "value": "fast",
+            "label": "Fast"
+          },
+          {
+            "id": "flat",
+            "value": "flat",
+            "label": "Flat"
+          },
+          {
+            "id": "soft",
+            "value": "soft",
+            "label": "Soft"
+          },
+          {
+            "id": "nervous",
+            "value": "nervous",
+            "label": "Nervous"
+          },
+          {
+            "id": "clear",
+            "value": "clear",
+            "label": "Clear"
+          },
+          {
+            "id": "warm",
+            "value": "warm",
+            "label": "Warm"
+          },
+          {
+            "id": "loud",
+            "value": "loud",
+            "label": "Loud"
+          }
+        ]
+      }
+    },
+    "calm-wins": {
+      "template": "reflection",
+      "section": "How you sound",
+      "name": "Changing text: calm and clear",
+      "content": {
+        "tone": "navy",
+        "art": "soundwave",
+        "lines": [
+          "Louder wins the moment.",
+          "Faster sounds nervous.",
+          "Calm and clear wins the room."
+        ]
+      }
+    },
+    "quiet-count": {
+      "template": "single_choice",
+      "section": "What it costs",
+      "content": {
+        "heading": "Last month, how many times did you stay quiet when you had something to say?",
+        "question": {
+          "key": "quiet-count"
+        },
+        "routeByAnswer": true,
+        "options": [
+          {
+            "id": "never",
+            "value": "never",
+            "label": "Never"
+          },
+          {
+            "id": "1-3",
+            "value": "1-3",
+            "label": "1–3 times"
+          },
+          {
+            "id": "4-10",
+            "value": "4-10",
+            "label": "4–10 times"
+          },
+          {
+            "id": "many",
+            "value": "many",
+            "label": "Too many to count"
+          }
+        ]
+      }
+    },
+    "quiet-cost": {
+      "template": "reflection",
+      "section": "What it costs",
+      "name": "Reflection: ideas left unsaid",
+      "content": {
+        "tone": "navy",
+        "heading": "{{count}} times a year your best ideas stay in your head.",
+        "body": "People don't remember who had the idea. They remember who said it.",
+        "counter": {
+          "answer": "quiet-count",
+          "values": {
+            "1-3": 2,
+            "4-10": 7,
+            "many": 12
+          },
+          "times": 12
+        }
+      }
+    },
+    "big-moment": {
+      "template": "single_choice",
+      "section": "What it costs",
+      "content": {
+        "heading": "Do you have a big moment coming up?",
+        "question": {
+          "key": "big-moment"
+        },
+        "routeByAnswer": true,
+        "options": [
+          {
+            "id": "interview",
+            "value": "interview",
+            "label": "A job interview"
+          },
+          {
+            "id": "presentation",
+            "value": "presentation",
+            "label": "A presentation"
+          },
+          {
+            "id": "pay-talk",
+            "value": "pay-talk",
+            "label": "A talk about my job or pay"
+          },
+          {
+            "id": "hard-talk",
+            "value": "hard-talk",
+            "label": "A hard conversation"
+          },
+          {
+            "id": "date",
+            "value": "date",
+            "label": "A date"
+          },
+          {
+            "id": "speech",
+            "value": "speech",
+            "label": "A speech at a wedding or party"
+          },
+          {
+            "id": "none",
+            "value": "none",
+            "label": "No, I just want to get better"
+          }
+        ]
+      }
+    },
+    "moment-date": {
+      "template": "single_choice",
+      "section": "What it costs",
+      "content": {
+        "heading": "When is it?",
+        "subtitle": "We'll plan backwards from that day.",
+        "question": {
+          "key": "moment-date"
+        },
+        "options": [
+          {
+            "id": "week",
+            "value": "week",
+            "label": "This week"
+          },
+          {
+            "id": "two-weeks",
+            "value": "two-weeks",
+            "label": "In 2 weeks"
+          },
+          {
+            "id": "month",
+            "value": "month",
+            "label": "In a month"
+          },
+          {
+            "id": "later",
+            "value": "later",
+            "label": "Later"
+          },
+          {
+            "id": "date",
+            "value": "date",
+            "label": "Pick a date",
+            "pickDate": true
+          }
+        ]
+      }
+    },
+    "enough-time": {
+      "template": "reflection",
+      "section": "What it costs",
+      "name": "Reflection: enough time",
+      "content": {
+        "tone": "blue",
+        "heading": "{{days}} days. That's enough time.",
+        "body": "{{days}} short practices before your big moment. To sound like you, on a good day.",
+        "calendar": {
+          "answer": "moment-date",
+          "days": {
+            "week": 7,
+            "two-weeks": 14,
+            "month": 30,
+            "later": 60
+          },
+          "fallbackDays": 28
+        }
+      },
+      "variants": [
+        {
+          "id": "default",
+          "default": true,
+          "content": {}
+        },
+        {
+          "id": "no-moment",
+          "content": {
+            "heading": "4 weeks is enough to hear a real difference.",
+            "body": "A few minutes a day. To sound like you, on a good day."
+          }
+        }
+      ]
+    },
+    "voice-goal": {
+      "template": "multi_choice",
+      "section": "Your plan",
+      "content": {
+        "heading": "How do you want to sound?",
+        "subtitle": "Pick up to 2",
+        "layout": "chips",
+        "max": 2,
+        "question": {
+          "key": "voice-goal"
+        },
+        "options": [
+          {
+            "id": "calm",
+            "value": "calm",
+            "label": "Calm"
+          },
+          {
+            "id": "clear",
+            "value": "clear",
+            "label": "Clear"
+          },
+          {
+            "id": "confident",
+            "value": "confident",
+            "label": "Confident"
+          },
+          {
+            "id": "warm",
+            "value": "warm",
+            "label": "Warm"
+          },
+          {
+            "id": "convincing",
+            "value": "convincing",
+            "label": "Convincing"
+          },
+          {
+            "id": "strong",
+            "value": "strong",
+            "label": "Strong"
+          },
+          {
+            "id": "friendly",
+            "value": "friendly",
+            "label": "Friendly"
+          },
+          {
+            "id": "relaxed",
+            "value": "relaxed",
+            "label": "Relaxed"
+          },
+          {
+            "id": "smart",
+            "value": "smart",
+            "label": "Smart"
+          },
+          {
+            "id": "interesting",
+            "value": "interesting",
+            "label": "Interesting"
+          },
+          {
+            "id": "natural",
+            "value": "natural",
+            "label": "Natural"
+          }
+        ]
+      }
+    },
+    "minutes": {
+      "template": "single_choice",
+      "section": "Your plan",
+      "content": {
+        "heading": "How much time can you practise each day?",
+        "subtitle": "A little every day works better than a lot once a week.",
+        "layout": "grid",
+        "question": {
+          "key": "minutes",
+          "savesTo": {
+            "field": "time"
+          }
+        },
+        "options": [
+          {
+            "id": "5",
+            "value": "5",
+            "label": "5 min",
+            "hint": "Easy"
+          },
+          {
+            "id": "10",
+            "value": "10",
+            "label": "10 min",
+            "hint": "Normal"
+          },
+          {
+            "id": "15",
+            "value": "15",
+            "label": "15 min",
+            "hint": "Serious"
+          },
+          {
+            "id": "20",
+            "value": "20",
+            "label": "20 min",
+            "hint": "Intense"
+          }
+        ]
+      }
+    },
+    "voice-check-test": {
+      "template": "split",
+      "content": {
+        "branches": [
+          {
+            "id": "no-check",
+            "label": "No voice check",
+            "weight": 50
+          },
+          {
+            "id": "check",
+            "label": "Optional voice check",
+            "weight": 50
+          }
+        ]
+      }
+    },
+    "voice-check": {
+      "template": "mic_permission",
+      "section": "Your plan",
+      "name": "Optional voice check",
+      "content": {
+        "heading": "Want a free 30-second voice check?",
+        "subtitle": "Read one short sentence out loud. We'll measure pace, pauses and filler words.",
+        "buttonLabel": "Try it (30 sec)",
+        "skipLabel": "Skip for now"
+      }
+    },
+    "recording": {
+      "template": "recording",
+      "section": "Your plan",
+      "content": {}
+    },
+    "loader": {
+      "template": "loader_with_questions",
+      "section": "Your plan",
+      "content": {
+        "heading": "Building your plan…",
+        "checklist": [
+          "Checking your speaking habits",
+          "Picking practice for {{q:main-goal|your goal}}",
+          "Planning around your big moment"
+        ],
+        "durationMs": 9000,
+        "fact": "Practising out loud trains different skills from reading about speaking.",
+        "questions": [
+          {
+            "atPct": 30,
+            "heading": "Do you replay talks in your head afterwards?",
+            "question": {
+              "key": "replay"
+            },
+            "options": [
+              {
+                "value": "often",
+                "label": "Often"
+              },
+              {
+                "value": "sometimes",
+                "label": "Sometimes"
+              },
+              {
+                "value": "rarely",
+                "label": "Rarely"
+              }
+            ]
+          },
+          {
+            "atPct": 65,
+            "heading": "Would a 2-minute warm-up before big calls help?",
+            "question": {
+              "key": "warm-up"
+            }
+          }
+        ]
+      }
+    },
+    "email": {
+      "template": "email_gate",
+      "section": "Your plan",
+      "content": {
+        "heading": "Your plan is ready. Where should we send it?",
+        "optInLabel": "Send me 1 short speaking tip a week",
+        "buttonLabel": "Show my plan"
+      }
+    },
+    "profile": {
+      "template": "profile",
+      "section": "Your plan",
+      "content": {
+        "heading": "You're {{q:archetype}}.",
+        "art": "person",
+        "question": {
+          "key": "archetype"
+        },
+        "archetypes": [
+          {
+            "id": "rusher",
+            "name": "The Rusher",
+            "tagline": "You have lots to say, but you say it fast.",
+            "habits": ["A fast voice", "'Um' and 'like'"],
+            "signs": [
+              {
+                "answer": "voice-now",
+                "values": ["fast", "nervous"]
+              },
+              {
+                "answer": "fillers",
+                "values": ["yes"]
+              }
+            ]
+          },
+          {
+            "id": "quiet-expert",
+            "name": "The Quiet Expert",
+            "tagline": "You know your stuff, but the room doesn't hear it.",
+            "habits": ["A quiet voice", "Giving up the floor"],
+            "signs": [
+              {
+                "answer": "voice-now",
+                "values": ["quiet", "soft"]
+              },
+              {
+                "answer": "talked-over",
+                "values": ["stop", "give-up"]
+              },
+              {
+                "answer": "quiet-count",
+                "values": ["4-10", "many"]
+              }
+            ]
+          },
+          {
+            "id": "over-explainer",
+            "name": "The Over-Explainer",
+            "tagline": "You say it three ways, to be sure. People stop listening at two.",
+            "habits": ["Long answers", "No clear point"],
+            "signs": [
+              {
+                "answer": "write-vs-talk",
+                "values": ["me"]
+              },
+              {
+                "answer": "group-talk",
+                "values": ["talk-a-lot"]
+              }
+            ]
+          },
+          {
+            "id": "mumbler",
+            "name": "The Mumbler",
+            "tagline": "Your ideas are good. They just don't reach the back of the room.",
+            "habits": ["Swallowed words", "A voice that drops at the end"],
+            "signs": [
+              {
+                "answer": "repeat",
+                "values": ["yes"]
+              },
+              {
+                "answer": "voice-now",
+                "values": ["soft"]
+              }
+            ]
+          },
+          {
+            "id": "monotone",
+            "name": "The Monotone",
+            "tagline": "Everything you say sounds equally important, so nothing stands out.",
+            "habits": ["A flat voice", "No pauses"],
+            "signs": [
+              {
+                "answer": "voice-now",
+                "values": ["flat"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "plan-ready": {
+      "template": "plan_ready",
+      "section": "Your plan",
+      "content": {
+        "heading": "Your plan is ready: {{q:main-goal|Speaking}}, by {{date}}",
+        "now": "voice-now",
+        "goal": "voice-goal",
+        "calendar": {
+          "answer": "moment-date",
+          "days": {
+            "week": 7,
+            "two-weeks": 14,
+            "month": 30,
+            "later": 60
+          },
+          "fallbackDays": 28
+        },
+        "steps": [
+          {
+            "title": "Slowing down and pausing",
+            "days": "Days 1–3"
+          },
+          {
+            "title": "Fewer 'ums'",
+            "days": "Days 4–6"
+          },
+          {
+            "title": "Breathing",
+            "days": "Days 7–9"
+          },
+          {
+            "title": "Staying clear under pressure",
+            "days": "Days 10–13"
+          }
+        ],
+        "buttonLabel": "Get my plan"
+      }
+    },
+    "commitment": {
+      "template": "reflection",
+      "section": "Your plan",
+      "name": "Changing text: the commitment",
+      "content": {
+        "tone": "navy",
+        "lines": ["First: pause when it matters.", "In {{days}} days: say it once, be understood."],
+        "calendar": {
+          "answer": "moment-date",
+          "days": {
+            "week": 7,
+            "two-weeks": 14,
+            "month": 30,
+            "later": 60
+          },
+          "fallbackDays": 28
+        },
+        "buttonLabel": "See my plan options"
+      }
+    },
+    "paywall": {
+      "template": "paywall",
+      "content": {
+        "heading": "Your personal voice plan is ready",
+        "timer": {
+          "minutes": 10
+        },
+        "recap": [
+          {
+            "label": "Moment",
+            "value": "{{q:big-moment|Everyday talks}}"
+          },
+          {
+            "label": "Profile",
+            "value": "{{q:archetype}}"
+          },
+          {
+            "label": "Focus",
+            "value": "{{q:main-goal}}"
+          },
+          {
+            "label": "Daily time",
+            "value": "{{q:minutes}}"
+          }
+        ],
+        "chart": {
+          "now": "voice-now",
+          "goal": "voice-goal",
+          "calendar": {
+            "answer": "moment-date",
+            "days": {
+              "week": 7,
+              "two-weeks": 14,
+              "month": 30,
+              "later": 60
+            },
+            "fallbackDays": 28
+          }
+        },
+        "inside": [
+          "A short daily session: 3 drills, about 5 minutes",
+          "Feedback on your pace, pauses and filler words",
+          "A plan that adapts to your big moment"
+        ],
+        "science": "Hearing a pitch made people rate the speaker as smarter than reading the same words (Schroeder & Epley, 2015).",
+        "guarantee": "30-day money-back guarantee",
+        "faq": [
+          {
+            "question": "How do I get the app?",
+            "answer": "Right after payment you create your account, and the app opens in your browser."
+          },
+          {
+            "question": "Is my voice private?",
+            "answer": "Yes. Recordings are used only to analyze your speaking, and you can delete them."
+          },
+          {
+            "question": "Will it work with my accent?",
+            "answer": "Yes. Unmuted works on pace, pauses, filler words and clarity, not on accents."
+          },
+          {
+            "question": "How much time does it take?",
+            "answer": "As much as you chose: {{q:minutes|a few minutes}} a day."
+          },
+          {
+            "question": "How do I cancel?",
+            "answer": "Any time, from Billing in your account. You keep your plan until the period ends."
+          },
+          {
+            "question": "What if it's not for me?",
+            "answer": "Write to us within 30 days and we'll refund you."
+          }
+        ],
+        "freeExit": false
+      }
+    }
+  },
+  "edges": [
+    {
+      "from": "gender",
+      "exit": "next",
+      "to": "age"
+    },
+    {
+      "from": "age",
+      "exit": "next",
+      "to": "age-proof"
+    },
+    {
+      "from": "age-proof",
+      "exit": "next",
+      "to": "main-goal"
+    },
+    {
+      "from": "main-goal",
+      "exit": "next",
+      "to": "science"
+    },
+    {
+      "from": "science",
+      "exit": "next",
+      "to": "weak-situations"
+    },
+    {
+      "from": "weak-situations",
+      "exit": "next",
+      "to": "role-model"
+    },
+    {
+      "from": "role-model",
+      "exit": "calm-leader",
+      "to": "role-model-fact",
+      "variant": "calm-leader"
+    },
+    {
+      "from": "role-model",
+      "exit": "storyteller",
+      "to": "role-model-fact",
+      "variant": "storyteller"
+    },
+    {
+      "from": "role-model",
+      "exit": "visionary",
+      "to": "role-model-fact",
+      "variant": "visionary"
+    },
+    {
+      "from": "role-model",
+      "exit": "warm-host",
+      "to": "role-model-fact",
+      "variant": "warm-host"
+    },
+    {
+      "from": "role-model",
+      "exit": "clear-teacher",
+      "to": "role-model-fact",
+      "variant": "clear-teacher"
+    },
+    {
+      "from": "role-model",
+      "exit": "someone-else",
+      "to": "role-model-fact"
+    },
+    {
+      "from": "role-model-fact",
+      "exit": "next",
+      "to": "write-vs-talk"
+    },
+    {
+      "from": "write-vs-talk",
+      "exit": "next",
+      "to": "repeat"
+    },
+    {
+      "from": "repeat",
+      "exit": "next",
+      "to": "fillers"
+    },
+    {
+      "from": "fillers",
+      "exit": "next",
+      "to": "real-voice"
+    },
+    {
+      "from": "real-voice",
+      "exit": "next",
+      "to": "group-talk"
+    },
+    {
+      "from": "group-talk",
+      "exit": "next",
+      "to": "talked-over"
+    },
+    {
+      "from": "talked-over",
+      "exit": "next",
+      "to": "voice-now"
+    },
+    {
+      "from": "voice-now",
+      "exit": "next",
+      "to": "calm-wins"
+    },
+    {
+      "from": "calm-wins",
+      "exit": "next",
+      "to": "quiet-count"
+    },
+    {
+      "from": "quiet-count",
+      "exit": "never",
+      "to": "big-moment"
+    },
+    {
+      "from": "quiet-count",
+      "exit": "1-3",
+      "to": "quiet-cost"
+    },
+    {
+      "from": "quiet-count",
+      "exit": "4-10",
+      "to": "quiet-cost"
+    },
+    {
+      "from": "quiet-count",
+      "exit": "many",
+      "to": "quiet-cost"
+    },
+    {
+      "from": "quiet-cost",
+      "exit": "next",
+      "to": "big-moment"
+    },
+    {
+      "from": "big-moment",
+      "exit": "interview",
+      "to": "moment-date"
+    },
+    {
+      "from": "big-moment",
+      "exit": "presentation",
+      "to": "moment-date"
+    },
+    {
+      "from": "big-moment",
+      "exit": "pay-talk",
+      "to": "moment-date"
+    },
+    {
+      "from": "big-moment",
+      "exit": "hard-talk",
+      "to": "moment-date"
+    },
+    {
+      "from": "big-moment",
+      "exit": "date",
+      "to": "moment-date"
+    },
+    {
+      "from": "big-moment",
+      "exit": "speech",
+      "to": "moment-date"
+    },
+    {
+      "from": "big-moment",
+      "exit": "none",
+      "to": "enough-time",
+      "variant": "no-moment"
+    },
+    {
+      "from": "moment-date",
+      "exit": "next",
+      "to": "enough-time"
+    },
+    {
+      "from": "enough-time",
+      "exit": "next",
+      "to": "voice-goal"
+    },
+    {
+      "from": "voice-goal",
+      "exit": "next",
+      "to": "minutes"
+    },
+    {
+      "from": "minutes",
+      "exit": "next",
+      "to": "voice-check-test"
+    },
+    {
+      "from": "voice-check-test",
+      "exit": "no-check",
+      "to": "loader"
+    },
+    {
+      "from": "voice-check-test",
+      "exit": "check",
+      "to": "voice-check"
+    },
+    {
+      "from": "voice-check",
+      "exit": "next",
+      "to": "recording"
+    },
+    {
+      "from": "voice-check",
+      "exit": "skip",
+      "to": "loader"
+    },
+    {
+      "from": "recording",
+      "exit": "next",
+      "to": "loader"
+    },
+    {
+      "from": "loader",
+      "exit": "next",
+      "to": "email"
+    },
+    {
+      "from": "email",
+      "exit": "next",
+      "to": "profile"
+    },
+    {
+      "from": "profile",
+      "exit": "next",
+      "to": "plan-ready"
+    },
+    {
+      "from": "plan-ready",
+      "exit": "next",
+      "to": "commitment"
+    },
+    {
+      "from": "commitment",
+      "exit": "next",
+      "to": "paywall"
+    }
+  ]
+}
