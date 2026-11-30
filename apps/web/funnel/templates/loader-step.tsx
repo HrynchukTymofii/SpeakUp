@@ -19,6 +19,25 @@ const curve = (t: number) => {
   return wave < 0.5 ? 4 * wave ** 3 : 1 - (-2 * wave + 2) ** 3 / 2;
 };
 
+const YES_NO = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+];
+
+/** How long each review stays before the next one. */
+const REVIEW_MS = 3_000;
+
+/** The item shown now of a list that takes turns (the first one, held still in a still preview). */
+function useRotating<T>(items: readonly T[], still: boolean): T | undefined {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (still || items.length < 2) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % items.length), REVIEW_MS);
+    return () => clearInterval(timer);
+  }, [items.length, still]);
+  return items[index];
+}
+
 /** Where a still preview (the editor's board) shows the loader: well under way. */
 const STILL_PCT = 60;
 
@@ -100,6 +119,9 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
     answers,
   );
   const questionTitle = pending && renderText(pending.heading, { ...ctx.answers, ...ownAnswers });
+  // A question's own options, else yes / no.
+  const sheetOptions = pending?.options ?? YES_NO;
+  const review = useRotating(content.reviews ?? [], still);
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-7 py-8">
@@ -132,6 +154,21 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
           </li>
         ))}
       </ul>
+      {content.fact && (
+        <div className="flex w-full flex-col gap-1 rounded-3xl bg-card p-5 shadow-soft-sm">
+          <p className="text-xs font-bold tracking-wide text-muted uppercase">From the research</p>
+          <p className="text-ink">{renderText(content.fact, ctx.answers)}</p>
+        </div>
+      )}
+      {review && (
+        <figure
+          key={review.author + review.quote}
+          className="funnel-line flex w-full flex-col gap-1 rounded-3xl bg-card p-5 shadow-soft-sm"
+        >
+          <blockquote className="text-ink">“{renderText(review.quote, ctx.answers)}”</blockquote>
+          <figcaption className="text-sm font-semibold text-muted">{review.author}</figcaption>
+        </figure>
+      )}
 
       {pending && (
         <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/70 backdrop-blur-sm">
@@ -142,8 +179,8 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
             className="funnel-sheet w-full max-w-md rounded-t-[32px] border-t border-line bg-card p-6 pb-[max(2rem,env(safe-area-inset-bottom))] shadow-soft"
           >
             <p className="mb-5 font-display text-xl leading-snug font-semibold">{questionTitle}</p>
-            <div className="grid grid-cols-2 gap-3">
-              {(["yes", "no"] as const).map((value) => (
+            <div className={`grid gap-3 ${sheetOptions.length === 2 ? "grid-cols-2" : ""}`}>
+              {sheetOptions.map(({ value, label }, i) => (
                 <button
                   key={value}
                   type="button"
@@ -151,9 +188,9 @@ export function LoaderStep({ step, content, ctx, onNext }: StepProps<"loader_wit
                     track("funnel_answer", { step: `${step.id}:${pending.question.key}`, value });
                     setAnswers((a) => ({ ...a, [pending.question.key]: value }));
                   }}
-                  className={value === "yes" ? "btn btn-primary" : "btn btn-secondary"}
+                  className={i === 0 ? "btn btn-primary" : "btn btn-secondary"}
                 >
-                  {value === "yes" ? "Yes" : "No"}
+                  {label}
                 </button>
               ))}
             </div>

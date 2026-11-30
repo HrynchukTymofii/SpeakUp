@@ -1,6 +1,6 @@
 "use client";
 
-import type { FunnelTemplateOption } from "@speakup/shared";
+import { VOICE_CHECK_KEY, type FunnelTemplateOption } from "@speakup/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot";
 import { publicEnv } from "@/lib/env";
@@ -376,7 +376,8 @@ export function MicPermissionStep({ step, content, ctx, onNext }: StepProps<"mic
       done.current = true;
       track("mic_permission_result", { result: "granted" });
       markCompleted(step.id);
-      onNext();
+      // A skippable check saves the choice: it picks the screen's exit.
+      onNext(content.skipLabel ? { [VOICE_CHECK_KEY]: "taken" } : undefined);
     } catch (err) {
       const name = err instanceof DOMException ? err.name : "";
       const result = name === "NotFoundError" ? "unsupported" : "denied";
@@ -427,6 +428,20 @@ export function MicPermissionStep({ step, content, ctx, onNext }: StepProps<"mic
             ? (content.buttonLabel ?? "Allow microphone")
             : "Try again"}
       </ContinueButton>
+      {content.skipLabel && (
+        // The voice check is optional here: always visible, never blocked by the microphone.
+        <button
+          type="button"
+          onClick={() => {
+            done.current = true;
+            markCompleted(step.id);
+            onNext({ [VOICE_CHECK_KEY]: "skipped" });
+          }}
+          className="btn btn-secondary -mt-2 min-h-12 w-full"
+        >
+          {content.skipLabel}
+        </button>
+      )}
     </div>
   );
 }
