@@ -252,6 +252,37 @@ model BillingPlan {
   updatedAt        DateTime  @updatedAt
 }
 
+enum FunnelAssetKind {
+  image
+  video
+}
+
+enum FunnelAssetStatus {
+  pending // row and pre-signed upload created; the file may not be in S3 yet
+  ready // the upload was checked (it exists, at the declared size): screens may use it
+}
+
+// An image or video admins uploaded for funnel screens (issue #72, brief §3.8). The file lives in
+// the recordings bucket under `funnel-assets/` (`key`); definitions store only this row's id, and
+// visitors load the file through GET /v1/assets/:id. `width`/`height` are what the editor measured
+// before uploading, so screens reserve the space (no layout shift). Assets are never deleted:
+// published versions keep pointing at them.
+model FunnelAsset {
+  id          String            @id @default(cuid())
+  kind        FunnelAssetKind
+  contentType String
+  sizeBytes   Int
+  key         String            @unique
+  status      FunnelAssetStatus @default(pending)
+  name        String // the file name the admin picked, for the media picker
+  width       Int?
+  height      Int?
+  createdBy   String // Clerk user id of the admin who uploaded it
+  createdAt   DateTime          @default(now())
+
+  @@index([status, kind, createdAt]) // the media picker: ready assets of a kind, newest first
+}
+
 model Attempt {
   id              String         @id @default(cuid())
   userId          String? // null while anonymous (funnel baseline); set on claim
