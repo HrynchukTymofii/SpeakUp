@@ -131,7 +131,8 @@ The app host can be installed to the home screen; the marketing host cannot.
 - **Public subnets:** only the load balancer (HTTPS, certificate from ACM).
 - **App subnets (private):** API and worker tasks, and the one-off migration task.
 - **Data subnets (private, isolated):** Postgres and Redis; only the app security groups may connect.
-- S3 is reached through a VPC gateway endpoint. Task roles may only touch `recordings/*`.
+- S3 is reached through a VPC gateway endpoint. Task roles may only touch `recordings/*`; the API
+  may also touch `funnel-assets/*` (uploaded funnel media), without delete.
 - Secrets reach containers as environment variables at task start (Secrets Manager), never in
   images, templates or git.
 
@@ -352,6 +353,12 @@ erDiagram
   (unique) and an optional Paddle discount, with the billing period and free trial Paddle reported
   when it was saved. Rows are archived (`archivedAt`), never deleted, so a renewal at an old price
   is still recognised as Pro.
+- `FunnelAsset` is an image or video admins uploaded for funnel screens (issue #72): kind, type,
+  size, the S3 key under `funnel-assets/` (random, unique), `pending` until the upload is
+  completed (the API checks the file is there at the declared size) then `ready`, the file name,
+  the width and height the editor measured, and the Clerk id of the uploader. Definitions store
+  only the id; visitors load the file through `GET /v1/assets/:id`, a redirect to a pre-signed GET
+  of the private bucket. Rows are never deleted: published versions keep pointing at them.
 - `WebhookEvent` exists only for webhook idempotency.
 - Full schema: [`packages/db/prisma/schema.prisma`](../packages/db/prisma/schema.prisma).
 

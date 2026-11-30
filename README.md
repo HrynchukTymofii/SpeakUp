@@ -65,10 +65,14 @@ To use a **real AWS bucket** instead (region `us-east-1`, next to the database):
 3. Lifecycle rule `expire-abandoned-uploads`: prefix `recordings/` + tag
    `upload-status=pending` → expire after 1 day. Every upload is signed with that tag; submitting
    the attempt removes it, so only recordings that were uploaded but never submitted are deleted.
+   Add the same rule as `expire-abandoned-asset-uploads` for prefix `funnel-assets/` (funnel
+   media admins upload: completing an upload removes the tag, so finished media never expires).
 4. A dev IAM user (no console access) whose policy allows `s3:PutObject`, `GetObject`,
    `DeleteObject`, `PutObjectTagging`, `GetObjectTagging`, `DeleteObjectTagging` on
-   `arn:aws:s3:::<bucket>/recordings/*`, plus `s3:ListBucket` limited to prefix `recordings/*`
-   (so a missing file is a 404, not a 403). In prod the ECS task role gets the same permissions.
+   `arn:aws:s3:::<bucket>/recordings/*` and `arn:aws:s3:::<bucket>/funnel-assets/*`, plus
+   `s3:ListBucket` limited to those prefixes (so a missing file is a 404, not a 403). In prod the
+   API's task role gets the same (no delete on `funnel-assets/*`); the worker's only
+   `recordings/*`.
 5. In `.env`: `S3_BUCKET`, `AWS_REGION`, the access key pair, and **empty** `S3_ENDPOINT`.
 
 ### Analysis (speech-to-text + AI feedback)
@@ -211,7 +215,8 @@ Everything on AWS is defined in [`infra/cdk`](./infra/cdk) (one stack, region `u
 - **Monitoring:** 12 CloudWatch alarms, an email each time the API or the workers scale out
   (with the reason), and a monthly AWS budget, all sent through SNS to `speakup:alarmEmail`;
   one dashboard ([`docs/runbook.md`](./docs/runbook.md#alarms)).
-- **Permissions:** IAM task roles that can only touch `recordings/*`. API keys live in Secrets
+- **Permissions:** IAM task roles that can only touch `recordings/*` (and, for the API, uploaded
+  funnel media under `funnel-assets/*`). API keys live in Secrets
   Manager and reach the containers as environment variables when the tasks start.
 
 **Cost:** roughly **$125–135/month** before traffic (NAT gateway ~$33, two Fargate tasks ~$36,

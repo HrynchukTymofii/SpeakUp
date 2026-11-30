@@ -258,6 +258,22 @@ session started on an older version. A draft or unknown slug, or an unknown vers
 `404 NOT_FOUND` with `Cache-Control: no-store`; a slug that isn't URL-safe answers `400`. A stored
 definition that fails the schema answers `500` (logged with its slug) instead of reaching visitors.
 
+When the screens use uploaded media, `funnel` also carries `assets`: `{ "<assetId>": { kind,
+width, height } }` (the size the editor measured, `null` when unknown), so screens reserve the
+space before the file loads. A funnel without uploads answers exactly as above, and the web app
+reads a response without `assets` as none.
+
+## Funnel media (public)
+
+| Method | Path             | Auth | Description                                                                                       |
+| ------ | ---------------- | ---- | ------------------------------------------------------------------------------------------------- |
+| GET    | `/v1/assets/:id` | —    | `302` to a pre-signed S3 GET of an uploaded image or video (valid 1 hour), `private, max-age=240` |
+
+What `<img>` and `<video>` on a funnel screen point at (issue #72). The redirect is cached for 4
+minutes, well inside the link's life; the response has `Cross-Origin-Resource-Policy:
+cross-origin` so the web app's pages can embed it. An unknown asset, or one still uploading,
+answers `404` with `no-store`; an id that isn't one, `400`.
+
 ## Funnel admin
 
 Admins only: a Clerk session whose user id is in `ADMIN_CLERK_USER_IDS`. Anyone else signed in
@@ -284,6 +300,14 @@ gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Respo
 | POST   | `/v1/admin/plans`                   | admin | Body `{ name, label, priceId, discountId, showOnPricing, pricingOrder }` → `201 { "plan": … }`. `400` when Paddle has no active recurring price (or usable discount) with that id; `409` if a plan already sells the price |
 | PATCH  | `/v1/admin/plans/:id`               | admin | Any of `{ name, label, discountId, showOnPricing, pricingOrder }` (never the price) → `{ "plan": … }`; `404` unknown plan                                                                                                  |
 | POST   | `/v1/admin/plans/:id/archive`       | admin | Body `{ "archived" }` → `{ "plan": … }`. `409` while a funnel's draft or published paywall offers the plan                                                                                                                 |
+| GET    | `/v1/admin/assets`                  | admin | Uploaded media that's ready, newest first (at most 200), `?kind=image\|video` for one kind: `{ "assets": [{ id, kind, contentType, name, sizeBytes, width, height, status, createdAt }] }`                                 |
+| POST   | `/v1/admin/assets`                  | admin | Body `{ name, contentType, sizeBytes, width?, height? }` → `201 { "asset": … (pending), "upload": { url, fields, maxBytes, expiresAt } }`: a pre-signed POST for exactly `sizeBytes`. 30 per admin per minute              |
+| POST   | `/v1/admin/assets/:id/complete`     | admin | After the browser's upload → `{ "asset": … (ready) }`. `409 UPLOAD_MISSING` while the file isn't in S3 at the declared size; called again once ready, the same answer                                                      |
+
+Media types: `image/png`, `image/jpeg`, `image/webp` up to 5 MB; `video/mp4`, `video/webm` up to
+50 MB (`400` otherwise). The key is random under `funnel-assets/`, never the file name; a file
+never completed is deleted by the bucket after a day. Before the `FunnelAsset` migration has run
+the media routes answer `503 NOT_CONFIGURED`.
 
 `sessions30d` is `{ started, signedUp }`: funnel sessions started in the last 30 days, and how many
 of those were claimed by a sign-up. Changing the status doesn't bump `version`.
@@ -328,7 +352,10 @@ anything, and answers `409 WRONG_STATE` (nothing changes) when there is no draft
 screens ("Add at least one screen before publishing."), when it has no sign-up screen ("Add a
 sign-up screen before publishing."; without one nobody gets an account), when some path from the
 start never reaches one ("Some paths don't reach a sign-up screen. Add one to every path before
-publishing."), or when it no longer passes the rules ("The saved changes are invalid"). A path
+publishing."), when a screen uses uploaded media that doesn't exist or isn't ready ("A screen
+uses an uploaded image or video that isn't available. Pick it again.") or of the wrong kind for
+its slot (a video as an image), or when it no longer passes the rules ("The saved changes are
+invalid"). A path
 without a paywall publishes: it ends at `/install`, then the app on the free plan. Each publish inserts an immutable
 `FunnelVersion` row in the same transaction. So do create and duplicate when the new funnel has
 screens (version 1), and taking a funnel live writes the row for its version if it is missing.
@@ -337,7 +364,8 @@ Rollback never rewrites history: version N's definition is published again as ve
 `current + 1` (a new row), and the draft, if any, is kept. It answers `404` for an unknown
 version and `409 WRONG_STATE` when that version no longer passes today's rules ("Version N is no
 longer valid."), has no sign-up screen ("Version N has no sign-up screen.") or has a path
-without one ("Version N has paths that don't reach a sign-up screen."). A version stored as a v1
+without one ("Version N has paths that don't reach a sign-up screen."), and when its uploaded
+media isn't available (same check as publishing). A version stored as a v1
 list is published again as its graph. It carries
 `expectedUpdatedAt` like every editor write. There is no UI for history or rollback yet.
 

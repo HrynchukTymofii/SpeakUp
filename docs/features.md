@@ -66,7 +66,8 @@ state is kept in the browser so a reload resumes where the visitor left off. The
 (`packages/shared`) — add, remove or reorder steps there. Conditions are declarative rules and text can insert earlier answers (`{{answer:goal}}`).
 Each screen is a template (question, multiple choice, slider, statement, video, plan loader, and
 the fixed microphone, recording, sign-up, results, plan and paywall screens) filled with content:
-its heading and copy, an optional mascot mood or image, its options and button label. The look
+its heading and copy, an optional mascot mood or image (uploaded, or on this site), on statements
+an optional uploaded video, its options and button label. The look
 comes from the template, so every funnel stays on the design system. A screen can have **variations**:
 other copy for some visitors (for example a different heading for people who want to pitch). A
 visitor sees the variation the option they picked is wired to, else the one a **union** of options
@@ -581,10 +582,16 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   screen, and a screen selected from elsewhere (the problems list) opens its group. A copy of a
   grouped screen isn't in the group. Delete doesn't remove a group card.
 - **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
-  template: heading, subtitle, body, the mascot's mood (or none), an image on this site with its
-  alt text, the button label, lists of lines (takeaways, the loader's checklist), timings in
+  template: heading, subtitle, body, the mascot's mood (or none), an image with its alt text, a
+  statement's video (with an optional poster image and alt text), the button label, lists of lines (takeaways, the loader's checklist), timings in
   seconds, and the options (add, rename, move up or down, remove; removing one also drops it from
   the routing rules and the `savesTo` mapping that name it). Screens whose copy is built in say so.
+  An image or video slot has **Upload** (a file picker: PNG, JPEG or WebP up to 5 MB, MP4 or WebM
+  up to 50 MB, checked before anything is sent; the file goes straight to S3 with a progress bar
+  and is measured first, so screens reserve its space) and **Choose from uploaded** (a grid of the
+  team's uploads of that kind, newest first); an image can still be a path on this site. Upload
+  errors show inline under the slot. Visitors get the video muted, inline and looping, with its
+  controls instead of autoplay under reduced motion; the board shows only its poster.
   Each field shows its error under it, in the schema's words ("Can't be empty", "Unknown
   placeholder {{name}}"); only a screen that passes the schema reaches the definition, so the
   preview follows every valid edit and a draft never holds a screen the API would refuse.

@@ -146,7 +146,7 @@ the happy mascot, then what this browser can do: one `btn btn-primary` "Install 
 Edge: the browser's own dialog), numbered Share → Add to Home Screen steps with the `share` and
 `plusSquare` icons (iPhone, iPad), "open in Safari or Chrome" (Instagram, Facebook, TikTok
 webviews) or a pointer to the browser menu. It renders nothing inside the installed app. The
-`download` icon marks "Download the app" links.
+`download` icon marks "Download the app" links, and `upload` the funnel editor's Upload buttons.
 
 `Dialog` (`components/dialog.tsx`) is the one modal: a `card` on the native `<dialog>` opened with
 `showModal()`, over an `ink` backdrop at 40 %, `min(100% - 2rem, 28rem)` wide, with an optional

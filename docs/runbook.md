@@ -196,6 +196,7 @@ Count there (immediate); the next `cdk deploy` restores it.
 | --------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
 | Delete unclaimed funnel sessions + their recordings | daily 03:00 UTC, older than 7 days | worker, `maintenance` queue (`apps/worker/src/cleanup.ts`) |
 | Delete uploads that were never submitted            | 1 day after upload                 | S3 lifecycle rule `expire-abandoned-uploads`               |
+| Delete funnel media uploads never completed         | 1 day after upload                 | S3 lifecycle rule `expire-abandoned-asset-uploads`         |
 | Abort incomplete multipart uploads                  | after 1 day                        | S3 lifecycle rule                                          |
 
 The cleanup schedule lives in Redis (a BullMQ job scheduler), so it runs once a day however many
