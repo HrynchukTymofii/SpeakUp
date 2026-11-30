@@ -2,6 +2,7 @@ import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Suspense, type ReactNode } from "react";
 import { PwaSetup } from "@/components/pwa/pwa-setup";
+import { HideOnFunnel } from "@/components/hide-on-funnel";
 import { SiteHeader } from "@/components/site-header";
 
 /**
@@ -29,7 +30,8 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
     // `.app-theme` switches the whole document to the app palette (globals.css, `:has`).
     <div className="app-theme contents">
       {/* "/" on the app host leads to the dashboard (or sign-in); without the split, to the landing. */}
-      <SiteHeader homeHref="/">
+      <HideOnFunnel>
+        <SiteHeader homeHref="/">
         {/* <Show> reads the request, so it must sit inside <Suspense>. */}
         <Suspense>
           <Show when="signed-out">
@@ -44,7 +46,8 @@ export default function ProductLayout({ children }: { children: ReactNode }) {
             <UserButton />
           </Show>
         </Suspense>
-      </SiteHeader>
+        </SiteHeader>
+      </HideOnFunnel>
       {children}
       <PwaSetup />
     </div>

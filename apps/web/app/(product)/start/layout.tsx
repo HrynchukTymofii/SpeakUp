@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Your 2-minute speaking check — SpeakUp",
+  title: "Your personal voice plan — Unmuted",
   // Ad landing flow: keep it out of search results.
   robots: { index: false },
 };
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 /** Mobile-first column: the funnel is mostly opened on phones from ads (SPEC §15.3). */
 export default function FunnelLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-57px)] w-full max-w-md flex-col px-4 pt-5">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-5">
       {children}
     </main>
   );

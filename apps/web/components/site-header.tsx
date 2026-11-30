@@ -16,7 +16,7 @@ export function SiteHeader({ homeHref, children }: { homeHref: string; children:
           className="flex items-center gap-2 font-display text-[22px] font-semibold tracking-tight text-ink"
         >
           <Mascot size={30} />
-          speakup
+          unmuted
         </Link>
         <nav className="flex items-center gap-2 text-sm">{children}</nav>
       </div>
