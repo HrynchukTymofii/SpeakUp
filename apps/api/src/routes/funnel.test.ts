@@ -644,3 +644,91 @@ describe("A/B split draws", () => {
     expect(res.json()).toEqual({ splits: {} });
   });
 });
+
+describe("hops (wires walked) with the session PATCH", () => {
+  async function hopSession() {
+    const ctx = await setup();
+    ctx.db.funnels.push({
+      id: "fn_ab",
+      slug: "ab",
+      status: "live",
+      version: 1,
+      definition: SPLIT_V1,
+    });
+    ctx.db.funnelVersions.push({
+      funnelId: "fn_ab",
+      version: 1,
+      definition: SPLIT_V1,
+      createdAt: new Date(),
+    });
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/funnel/sessions",
+      payload: { funnel: { slug: "ab", version: 1 } },
+    });
+    const token = res.json().token as string;
+    const patch = (hops: unknown) =>
+      ctx.app.inject({
+        method: "PATCH",
+        url: "/v1/funnel/sessions/current",
+        headers: guest(token),
+        payload: { answers: { pain: "interviews" }, hops },
+      });
+    return { ...ctx, token, patch };
+  }
+
+  const start = { from: null, exit: null, to: "pain" };
+  const intoSplit = { from: "pain", exit: "next", to: "test" };
+  const outOfSplit = { from: "test", exit: "a", to: "exercise" };
+
+  it("stores each wire of the version's graph once per session, the start as from/exit ''", async () => {
+    const { db, patch } = await hopSession();
+    expect((await patch([start])).statusCode).toBe(200);
+    expect((await patch([start, intoSplit, outOfSplit])).statusCode).toBe(200);
+    const sessionId = db.funnelSessions[0]?.id;
+    expect(db.funnelHops.map(({ from, exit, to }) => ({ from, exit, to }))).toEqual([
+      { from: "", exit: "", to: "pain" },
+      { from: "pain", exit: "next", to: "test" },
+      { from: "test", exit: "a", to: "exercise" },
+    ]);
+    expect(db.funnelHops.every((h) => h.sessionId === sessionId)).toBe(true);
+    expect(db.funnelHops.every((h) => h.funnelId === "fn_ab" && h.funnelVersion === 1)).toBe(true);
+  });
+
+  it("drops hops that aren't wires of the session's version, and keeps the rest", async () => {
+    const { db, patch } = await hopSession();
+    const res = await patch([
+      { from: null, exit: null, to: "exercise" }, // not the start
+      { from: "pain", exit: "next", to: "auth" }, // no such wire
+      { from: "test", exit: "c", to: "exercise" }, // no such exit
+      outOfSplit,
+    ]);
+    expect(res.statusCode).toBe(200);
+    expect(db.funnelHops.map((h) => h.to)).toEqual(["exercise"]);
+  });
+
+  it("never fails the PATCH when hops can't be stored (best effort)", async () => {
+    const { db, patch } = await hopSession();
+    db.failHopInserts = true;
+    expect((await patch([start])).statusCode).toBe(200);
+    expect(db.funnelSessions[0]?.answers).toEqual({ pain: "interviews" });
+    expect(db.funnelHops).toEqual([]);
+  });
+
+  it("stores no hops for a session not linked to a funnel (older builds, test runs)", async () => {
+    const { app, db, newSession } = await setup();
+    const token = await newSession();
+    await app.inject({
+      method: "PATCH",
+      url: "/v1/funnel/sessions/current",
+      headers: guest(token),
+      payload: { answers: {}, hops: [{ from: null, exit: null, to: "goal" }] },
+    });
+    expect(db.funnelHops).toEqual([]);
+  });
+
+  it("refuses more than 20 hops in one PATCH", async () => {
+    const { patch } = await hopSession();
+    expect((await patch(Array.from({ length: 21 }, () => start))).statusCode).toBe(400);
+  });
+});

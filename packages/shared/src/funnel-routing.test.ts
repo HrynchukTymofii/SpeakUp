@@ -4,8 +4,14 @@ import {
   graphRuleIssues,
   type FunnelDefinitionV2,
 } from "./funnel-graph.js";
-import { assignSplits, pickSplitBranch, routerExit, splitExit } from "./funnel-routing.js";
-import { SessionSplitsSchema } from "./funnel.js";
+import {
+  assignSplits,
+  graphHops,
+  pickSplitBranch,
+  routerExit,
+  splitExit,
+} from "./funnel-routing.js";
+import { SessionSplitsSchema, UpdateFunnelSessionBodySchema } from "./funnel.js";
 import {
   ELSE_EXIT,
   FunnelNodeSchema,
@@ -260,5 +266,32 @@ describe("split node", () => {
     const def = tested();
     def.edges = def.edges.filter((e) => !(e.from === "test" && e.exit === "b"));
     expect(messages(def)).toContain('Exit "b" goes nowhere');
+  });
+});
+
+describe("hops", () => {
+  it("keeps only the start into the start node and real wires of the graph", () => {
+    const def = tested();
+    const start = { from: null, exit: null, to: "goal" };
+    const wire = { from: "test", exit: "a", to: "pitch" };
+    expect(
+      graphHops(def, [
+        start,
+        wire,
+        { from: null, exit: null, to: "pitch" },
+        { from: "test", exit: null, to: "pitch" },
+        { from: "test", exit: "b", to: "pitch" },
+      ]),
+    ).toEqual([start, wire]);
+  });
+
+  it("are optional in the session PATCH (older builds), at most 20, ids only", () => {
+    const hop = { from: "a", exit: "next", to: "b" };
+    const body = (hops?: unknown) => UpdateFunnelSessionBodySchema.safeParse({ answers: {}, hops });
+    expect(body().success).toBe(true);
+    expect(body(Array.from({ length: 20 }, () => hop)).success).toBe(true);
+    expect(body(Array.from({ length: 21 }, () => hop)).success).toBe(false);
+    expect(body([{ ...hop, to: "<script>" }]).success).toBe(false);
+    expect(body([{ ...hop, extra: 1 }]).success).toBe(false);
   });
 });

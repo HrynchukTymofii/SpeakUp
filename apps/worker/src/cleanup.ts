@@ -74,7 +74,8 @@ export function createPrismaCleanupRepo(db: DbClient): CleanupRepo {
           select: { id: true, audioKey: true },
         });
         await tx.attempt.deleteMany({ where: { id: { in: attempts.map((a) => a.id) } } });
-        // A session that was claimed meanwhile keeps its row (userId is no longer null).
+        // A session that was claimed meanwhile keeps its row (userId is no longer null). Its
+        // FunnelHop rows (the wires it walked) go with it: ON DELETE CASCADE.
         await tx.funnelSession.deleteMany({ where: { id: { in: sessionIds }, userId: null } });
         return attempts.map((a) => a.audioKey);
       });

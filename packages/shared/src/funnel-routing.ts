@@ -1,4 +1,4 @@
-import type { FunnelAnswers, SessionSplits } from "./funnel.js";
+import type { FunnelAnswers, FunnelHop, SessionSplits } from "./funnel.js";
 import { matchesFunnelRule, type FunnelDefinitionV2 } from "./funnel-graph.js";
 import {
   ELSE_EXIT,
@@ -67,4 +67,16 @@ export function assignSplits(
       : pickSplitBranch(node, roll());
   }
   return out;
+}
+
+/**
+ * The hops that are wires of `def`: the start (`from` and `exit` null) into its start node, or an
+ * edge's from, exit and to. Anything else (another version's graph, a forged body) is left out.
+ */
+export function graphHops(def: FunnelDefinitionV2, hops: readonly FunnelHop[]): FunnelHop[] {
+  return hops.filter(({ from, exit, to }) =>
+    from === null || exit === null
+      ? from === null && exit === null && to === def.start
+      : def.edges.some((edge) => edge.from === from && edge.exit === exit && edge.to === to),
+  );
 }

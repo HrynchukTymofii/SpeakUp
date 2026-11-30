@@ -10,6 +10,7 @@ import {
   ExerciseResponseSchema,
   assignSplits,
   cleanSessionAnswers,
+  graphHops,
   FUNNEL_MAX_RECORDING_SEC,
   FunnelAttemptStatusResponseSchema,
   GENERAL_SPEAKING_CHECK,
@@ -22,13 +23,15 @@ import {
   UpdateFunnelSessionBodySchema,
   UpdateFunnelSessionResponseSchema,
   type FunnelDefinitionV2,
+  type FunnelHop,
   type SessionSplits,
 } from "@speakup/shared";
+import type { FastifyRequest } from "fastify";
 import { randomInt } from "node:crypto";
 import type { FastifyPluginAsyncZod, ZodTypeProvider } from "fastify-type-provider-zod";
 import { currentUser } from "../plugins/auth.js";
 import { AppError } from "../plugins/error-handler.js";
-import { currentGuest, requireGuest } from "../plugins/guest-auth.js";
+import { currentGuest, requireGuest, type GuestSession } from "../plugins/guest-auth.js";
 import type { AnalysisQueue } from "../services/analysis-queue.js";
 import {
   attemptSelect,
@@ -203,7 +206,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
       },
       async (request, reply) => {
         const session = currentGuest(request);
-        const { answers, currentStep } = request.body;
+        const { answers, currentStep, hops = [] } = request.body;
         const definition = await sessionDefinition(db, session);
         const valid = cleanSessionAnswers(definition, answers);
         const dropped = Object.keys(answers).length - Object.keys(valid).length;
@@ -231,9 +234,46 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
           },
           select: { id: true },
         });
+        await recordHops(request, session, definition, hops);
         return reply.code(200).send({ splits });
       },
     );
+
+    /**
+     * Stores the wires the visitor walked (FunnelHop), for the funnel insights. Best effort: a
+     * failed insert is logged and the PATCH still succeeds (answers matter more than numbers).
+     * Only for a session linked to a funnel version (test runs and older builds aren't), and only
+     * wires of that version's graph; each is stored once per session (the unique key).
+     */
+    async function recordHops(
+      request: FastifyRequest,
+      session: GuestSession,
+      definition: FunnelDefinitionV2,
+      hops: readonly FunnelHop[],
+    ) {
+      const { funnelId, funnelVersion } = session;
+      if (hops.length === 0 || funnelId === null || funnelVersion === null) return;
+      const valid = graphHops(definition, hops);
+      if (valid.length < hops.length) {
+        request.log.warn({ dropped: hops.length - valid.length }, "funnel hops dropped");
+      }
+      if (valid.length === 0) return;
+      try {
+        await db.funnelHop.createMany({
+          data: valid.map((hop) => ({
+            sessionId: session.id,
+            funnelId,
+            funnelVersion,
+            from: hop.from ?? "",
+            exit: hop.exit ?? "",
+            to: hop.to,
+          })),
+          skipDuplicates: true,
+        });
+      } catch (err) {
+        request.log.warn({ err, count: valid.length }, "funnel hops not stored");
+      }
+    }
 
     /** The speaking check for the visitor's goal (an impromptu answer, no script). */
     guest.get(

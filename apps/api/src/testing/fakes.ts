@@ -363,6 +363,43 @@ export class FakeDb {
     },
   };
 
+  /** FunnelHop rows; `failHopInserts` makes the next inserts throw (a DB hiccup). */
+  funnelHops: {
+    sessionId: string;
+    funnelId: string;
+    funnelVersion: number;
+    from: string;
+    exit: string;
+    to: string;
+    createdAt: Date;
+  }[] = [];
+  failHopInserts = false;
+
+  funnelHop = {
+    /** Mirrors the (sessionId, from, exit, to) unique key with `skipDuplicates`. */
+    createMany: async ({
+      data,
+      skipDuplicates,
+    }: {
+      data: Omit<FakeDb["funnelHops"][number], "createdAt">[];
+      skipDuplicates?: boolean;
+    }) => {
+      if (this.failHopInserts) throw new Error("connection reset");
+      const key = (h: Omit<FakeDb["funnelHops"][number], "createdAt">) =>
+        [h.sessionId, h.from, h.exit, h.to].join("\u0000");
+      let count = 0;
+      for (const hop of data) {
+        if (this.funnelHops.some((h) => key(h) === key(hop))) {
+          if (skipDuplicates) continue;
+          throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+        }
+        this.funnelHops.push({ ...hop, createdAt: new Date() });
+        count++;
+      }
+      return { count };
+    },
+  };
+
   /**
    * Funnel rows (definition is raw JSON, unvalidated). `id`, `name` and `updatedAt` get
    * defaults so public-route tests can leave them out.
