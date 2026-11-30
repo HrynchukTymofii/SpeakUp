@@ -13,6 +13,8 @@ import {
   type FunnelNodeOf,
   type FunnelOption,
   type FunnelQuestionDef,
+  type MultiChoiceTemplateId,
+  type SingleChoiceTemplateId,
 } from "@speakup/shared";
 import { useId } from "react";
 import type { GraphEditorProps } from "./editor-props";
@@ -54,9 +56,11 @@ export function QuestionSettings({ definition, onChange, selectedId }: GraphEdit
   let body;
   switch (node.template) {
     case "single_choice":
+    case "single_choice_bottom":
       body = <SingleChoice node={node} draft={draft} definition={definition} />;
       break;
     case "multi_choice":
+    case "multi_choice_bottom":
       body = <MultiChoice node={node} draft={draft} definition={definition} />;
       break;
     case "slider":
@@ -105,13 +109,15 @@ const leadTo =
   (from: string, exits: readonly string[], to: string | undefined) => (def: FunnelDefinitionV2) =>
     to === undefined ? def : exits.reduce((d, exit) => connect(d, from, exit, to), def);
 
-type ScreenProps<T extends "single_choice" | "multi_choice" | "loader_with_questions"> = {
+type ScreenProps<
+  T extends SingleChoiceTemplateId | MultiChoiceTemplateId | "loader_with_questions",
+> = {
   node: FunnelNodeOf<T>;
   draft: NodeDraft;
   definition: FunnelDefinitionV2;
 };
 
-function SingleChoice({ node, draft, definition }: ScreenProps<"single_choice">) {
+function SingleChoice({ node, draft, definition }: ScreenProps<SingleChoiceTemplateId>) {
   const id = useId();
   const { content } = node;
   const fromProvider = !Array.isArray(content.options);
@@ -169,7 +175,7 @@ function SingleChoice({ node, draft, definition }: ScreenProps<"single_choice">)
   );
 }
 
-function MultiChoice({ node, draft, definition }: ScreenProps<"multi_choice">) {
+function MultiChoice({ node, draft, definition }: ScreenProps<MultiChoiceTemplateId>) {
   const name = useId();
   const { content } = node;
   const rules = content.route?.rules ?? [];

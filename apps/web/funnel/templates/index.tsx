@@ -29,6 +29,8 @@ import { ResultsStep } from "./results-step";
 export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> } = {
   single_choice: SingleChoiceStep,
   multi_choice: MultiChoiceStep,
+  single_choice_bottom: SingleChoiceStep,
+  multi_choice_bottom: MultiChoiceStep,
   slider: SliderStep,
   statement: StatementStep,
   reflection: ReflectionStep,

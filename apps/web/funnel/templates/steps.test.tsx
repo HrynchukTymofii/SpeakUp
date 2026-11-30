@@ -447,6 +447,64 @@ describe("Unmuted v1 question looks", () => {
     expect(onNext).toHaveBeenCalledWith({ gender: "man" });
   });
 
+  it.each(["single_choice_bottom", "multi_choice_bottom"] as const)(
+    "%s puts the options in the lower part of the screen, in thumb reach (spec §1 rule 1)",
+    (template) => {
+      const { container } = renderDef({
+        id: "repeat",
+        template,
+        content: {
+          heading: "Is this you?",
+          // Only a single choice has a quote card.
+          ...(template === "single_choice_bottom" && { quote: "People ask me to repeat myself." }),
+          question: { key: "repeat" },
+          options: [
+            { id: "yes", value: "yes", label: "Yes" },
+            { id: "no", value: "no", label: "No" },
+          ],
+        },
+      } as FunnelStep);
+      // The screen fills the column, and the options' group is pushed down to its bottom.
+      expect(container.firstElementChild).toHaveClass("flex-1", "flex-col");
+      const options = screen.getByRole("button", { name: "Yes" }).parentElement;
+      const bottom = options?.closest(".mt-auto");
+      expect(bottom).not.toBeNull();
+      expect(bottom).not.toContainElement(screen.getByRole("heading", { name: "Is this you?" }));
+      const quote = screen.queryByRole("blockquote");
+      if (quote) expect(bottom).not.toContainElement(quote);
+    },
+  );
+
+  it.each(["single_choice", "multi_choice"] as const)(
+    "%s keeps the options right under the question",
+    (template) => {
+      renderDef({
+        id: "repeat",
+        template,
+        content: {
+          heading: "Is this you?",
+          question: { key: "repeat" },
+          options: [{ id: "yes", value: "yes", label: "Yes" }],
+        },
+      } as FunnelStep);
+      expect(screen.getByRole("button", { name: "Yes" }).closest(".mt-auto")).toBeNull();
+    },
+  );
+
+  it("a bottom single choice moves on at a tap, like the top one", async () => {
+    const { onNext } = renderDef({
+      id: "repeat",
+      template: "single_choice_bottom",
+      content: {
+        heading: "Is this you?",
+        question: { key: "repeat" },
+        options: [{ id: "yes", value: "yes", label: "Yes" }],
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(onNext).toHaveBeenCalledWith({ repeat: "yes" });
+  });
+
   it("shows the quote card", () => {
     renderDef({
       id: "repeat",

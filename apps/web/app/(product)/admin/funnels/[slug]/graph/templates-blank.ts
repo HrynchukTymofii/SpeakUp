@@ -11,7 +11,16 @@ import { addNode, connect, uniqueId, withLayout } from "./model";
 /** The screen library's Templates tab, grouped in the order a funnel usually runs. */
 export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly FunnelTemplateId[] }[] =
   [
-    { title: "Questions", templates: ["single_choice", "multi_choice", "slider"] },
+    {
+      title: "Questions",
+      templates: [
+        "single_choice",
+        "multi_choice",
+        "single_choice_bottom",
+        "multi_choice_bottom",
+        "slider",
+      ],
+    },
     {
       title: "Copy and lesson",
       templates: ["statement", "reflection", "video", "loader_with_questions"],
@@ -27,6 +36,8 @@ export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly Funn
 export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   single_choice: "Pick one answer; can route by it.",
   multi_choice: "Pick several; can route by the pick.",
+  single_choice_bottom: "Pick one; the options sit at the bottom, in thumb reach.",
+  multi_choice_bottom: "Pick several; options and Continue at the bottom.",
   slider: "A 1 to 5 rating.",
   statement: "A calm screen of copy.",
   reflection: "A full-colour screen that reacts to the answers.",
@@ -56,8 +67,10 @@ export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): 
   ];
   switch (template) {
     case "single_choice":
+    case "single_choice_bottom":
       return { template, content: { heading: "New question", question, options } };
     case "multi_choice":
+    case "multi_choice_bottom":
       return { template, content: { heading: "New question", question, options } };
     case "slider":
       return {

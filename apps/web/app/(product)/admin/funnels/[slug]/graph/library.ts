@@ -69,8 +69,10 @@ export function copyScreen(
   };
   switch (node.template) {
     case "single_choice":
+    case "single_choice_bottom":
       return { ...node, content: { ...node.content, question: rekey(node.content.question) } };
     case "multi_choice":
+    case "multi_choice_bottom":
       return { ...node, content: { ...node.content, question: rekey(node.content.question) } };
     case "slider":
       return { ...node, content: { ...node.content, question: rekey(node.content.question) } };

@@ -21,6 +21,8 @@ export const FUNNEL_STEPS: FunnelStep[] = FUNNEL_DEFINITION.steps.map((step) => 
 export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "single_choice",
   "multi_choice",
+  "single_choice_bottom",
+  "multi_choice_bottom",
   "slider",
   "statement",
   "reflection",

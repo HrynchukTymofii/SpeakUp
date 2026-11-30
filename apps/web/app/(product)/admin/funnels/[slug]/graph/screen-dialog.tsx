@@ -8,6 +8,7 @@ import {
   type FunnelEdge,
   type FunnelNodeDef,
   type FunnelVariantDef,
+  isMultiChoice,
 } from "@speakup/shared";
 import { useId, useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
@@ -36,7 +37,7 @@ export function optionWiring(def: FunnelDefinitionV2, nodeId: string) {
   };
   const edgeOf = (exit: string) => def.edges.find((e) => e.from === nodeId && e.exit === exit);
   // A multiple choice that routes leaves by the first rule naming the option, else by Else.
-  const rules = node?.template === "multi_choice" ? node.content.route?.rules : undefined;
+  const rules = isMultiChoice(node) ? node.content.route?.rules : undefined;
   return (optionId: string): string => {
     const exit = rules
       ? (rules.find((rule) => rule.when.includes(optionId))?.exit ?? ELSE_EXIT)

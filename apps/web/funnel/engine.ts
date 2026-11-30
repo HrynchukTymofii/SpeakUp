@@ -117,6 +117,7 @@ function isAnswered(value: unknown): boolean {
 export function isStepDone(step: FunnelNode, state: EngineState): boolean {
   switch (step.template) {
     case "single_choice":
+    case "single_choice_bottom":
       return (
         state.answers[step.content.question.key] !== undefined &&
         exitTaken(step, state.answers) !== undefined
@@ -124,6 +125,7 @@ export function isStepDone(step: FunnelNode, state: EngineState): boolean {
     case "slider":
       return state.answers[step.content.question.key] !== undefined;
     case "multi_choice":
+    case "multi_choice_bottom":
       return (
         isAnswered(state.answers[step.content.question.key]) &&
         exitTaken(step, state.answers) !== undefined

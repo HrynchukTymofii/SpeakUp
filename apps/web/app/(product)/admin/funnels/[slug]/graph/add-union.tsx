@@ -1,6 +1,12 @@
 "use client";
 
-import { isScreenNode, type FunnelDefinitionV2, type FunnelUnionInput } from "@speakup/shared";
+import {
+  isScreenNode,
+  type FunnelDefinitionV2,
+  type FunnelUnionInput,
+  isMultiChoice,
+  isSingleChoice,
+} from "@speakup/shared";
 import { useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { addUnion } from "./model";
@@ -17,7 +23,7 @@ function split(value: string): [string, string] {
 /** Every option a union can take: a single or multiple choice's own options, by screen. */
 function unionOptions(def: FunnelDefinitionV2): { value: string; label: string }[] {
   return Object.entries(def.nodes).flatMap(([id, node]) => {
-    if (node.template !== "single_choice" && node.template !== "multi_choice") return [];
+    if (!isSingleChoice(node) && !isMultiChoice(node)) return [];
     if (!Array.isArray(node.content.options)) return [];
     return node.content.options.map((option) => ({
       value: join(id, option.id),

@@ -13,6 +13,8 @@ import type { IconName } from "@/components/icons";
 export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; icon: IconName }> = {
   single_choice: { name: "Question, one answer", icon: "question" },
   multi_choice: { name: "Question, several answers", icon: "listCheck" },
+  single_choice_bottom: { name: "Question, one answer, at the bottom", icon: "question" },
+  multi_choice_bottom: { name: "Question, several answers, at the bottom", icon: "listCheck" },
   slider: { name: "Slider", icon: "sliders" },
   statement: { name: "Statement", icon: "chat" },
   reflection: { name: "Reflection", icon: "sparkle" },
@@ -93,6 +95,8 @@ export function savedFields(node: FunnelNodeDef): FunnelAnswerKey[] {
   switch (node.template) {
     case "single_choice":
     case "multi_choice":
+    case "single_choice_bottom":
+    case "multi_choice_bottom":
     case "slider":
       return node.content.question.savesTo ? [node.content.question.savesTo.field] : [];
     case "loader_with_questions":

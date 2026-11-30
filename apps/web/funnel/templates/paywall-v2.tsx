@@ -204,7 +204,9 @@ export function PaywallV2({
           {freeExit}
         </div>
         {/* Wide screens: the picker stays in view beside everything else. */}
-        <aside className="hidden @5xl/funnel:sticky @5xl/funnel:top-16 @5xl/funnel:block">{picker}</aside>
+        <aside className="hidden @5xl/funnel:sticky @5xl/funnel:top-16 @5xl/funnel:block">
+          {picker}
+        </aside>
       </div>
     </div>
   );

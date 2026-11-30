@@ -38,6 +38,8 @@ import {
   type FunnelDefinitionV2,
   type FunnelInsightsResponse,
   type FunnelScreenNodeDef,
+  isMultiChoice,
+  isSingleChoice,
 } from "@speakup/shared";
 import "@xyflow/react/dist/style.css";
 import "./funnel-canvas.css";
@@ -677,7 +679,7 @@ function conditionLabel(
 
 /** An option's text on a single or multiple choice. */
 function exitsOptionLabel(node: FunnelDefinitionV2["nodes"][string], option: string) {
-  if (node.template !== "single_choice" && node.template !== "multi_choice") return undefined;
+  if (!isSingleChoice(node) && !isMultiChoice(node)) return undefined;
   if (!Array.isArray(node.content.options)) return undefined;
   return node.content.options.find((o) => o.id === option)?.label;
 }

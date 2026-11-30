@@ -21,6 +21,8 @@ import {
   type FunnelUnionInput,
   type FunnelUnionNodeDef,
   type FunnelVariantDef,
+  isMultiChoice,
+  isSingleChoice,
 } from "@speakup/shared";
 import type { Edge, Node, XYPosition } from "@xyflow/react";
 import { describeRule } from "./routing";
@@ -80,13 +82,10 @@ export type ExitInfo = { id: string; label: string };
  */
 export function exitsOf(node: FunnelNodeDef): ExitInfo[] {
   const optionLabels = new Map<string, string>();
-  if (
-    (node.template === "single_choice" || node.template === "multi_choice") &&
-    Array.isArray(node.content.options)
-  ) {
+  if ((isSingleChoice(node) || isMultiChoice(node)) && Array.isArray(node.content.options)) {
     for (const option of node.content.options) optionLabels.set(option.id, option.label);
   }
-  const rules = node.template === "multi_choice" ? (node.content.route?.rules ?? []) : [];
+  const rules = isMultiChoice(node) ? (node.content.route?.rules ?? []) : [];
   const routes = isRouterNode(node) ? node.content.rules : [];
   return nodeExits(node).map((id, i) => {
     if (isUnionNode(node)) return { id, label: "Then show" };
@@ -449,8 +448,8 @@ function flowNode(def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): Fun
 
 /** A single or multiple choice's own options (a provider's aren't known here). */
 function optionsOf(node: FunnelNodeDef | undefined): readonly { id: string; label: string }[] {
-  if (node?.template === "multi_choice") return node.content.options;
-  if (node?.template === "single_choice" && Array.isArray(node.content.options)) {
+  if (isMultiChoice(node)) return node.content.options;
+  if (isSingleChoice(node) && Array.isArray(node.content.options)) {
     return node.content.options;
   }
   return [];
@@ -818,6 +817,8 @@ export function duplicateNode(
   switch (copy.template) {
     case "single_choice":
     case "multi_choice":
+    case "single_choice_bottom":
+    case "multi_choice_bottom":
     case "slider":
       copy.content.question.key = freshKey(copy.content.question.key);
       break;
@@ -910,7 +911,7 @@ export function connect(
  */
 function routedByAnswer(def: FunnelDefinitionV2, id: string): FunnelDefinitionV2 {
   const node = screenAt(def, id);
-  if (node?.template !== "single_choice" || node.content.routeByAnswer) return def;
+  if (!isSingleChoice(node) || node.content.routeByAnswer) return def;
   const { options } = node.content;
   if (!Array.isArray(options)) return def;
   const next = def.edges.find((edge) => edge.from === id && edge.exit === NEXT_EXIT);
@@ -935,7 +936,7 @@ export function canConnectOption(
   variant?: string,
 ): boolean {
   const node = screenAt(def, from);
-  if (node?.template !== "single_choice") return false;
+  if (!isSingleChoice(node)) return false;
   if (!optionsOf(node).some((option) => option.id === optionId)) return false;
   return canConnect(routedByAnswer(def, from), from, optionId, to, variant);
 }
