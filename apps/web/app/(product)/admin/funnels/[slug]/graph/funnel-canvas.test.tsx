@@ -792,3 +792,32 @@ describe("FunnelCanvas insights overlay", () => {
     expect(within(split).getByText("10 visitors")).toBeInTheDocument();
   });
 });
+
+describe("FunnelCanvas Add union", () => {
+  it("offers only screens (and their variations) as what the union shows", async () => {
+    const def = funnel();
+    def.nodes.route = {
+      template: "router",
+      content: { rules: [{ id: "has-goal", when: { answer: "goal", op: "answered" } }] },
+    };
+    def.nodes.test = {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "A", weight: 50 },
+          { id: "b", label: "B", weight: 50 },
+        ],
+      },
+    };
+    const { user } = setup(null, def);
+    await card("Pitches");
+    await user.click(screen.getByRole("button", { name: "Add union" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a union" });
+    const targets = within(within(dialog).getByRole("combobox", { name: "Then show" }))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(targets).toContain("Pitches");
+    expect(targets).not.toContain("Router");
+    expect(targets).not.toContain("A/B split");
+  });
+});
