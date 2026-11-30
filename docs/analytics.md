@@ -52,6 +52,7 @@ Autocaptured clicks and form fields could send text people type.
 | `funnel_recording_submitted` | `exercise` step                                          | `durationMs`                                                                                                          |
 | `funnel_signup_completed`    | `auth` step, after the anonymous check is claimed        | `step`                                                                                                                |
 | `funnel_results_viewed`      | `results` step                                           | `score`                                                                                                               |
+| `funnel_email_submitted`     | `email_gate` step, once the email is saved               | `step`, `domain` (never the address), `opt_in`                                                                        |
 | `paywall_viewed`             | `paywall` step                                           | `placement`: `funnel`                                                                                                 |
 | `funnel_free_plan_chosen`    | paywall, "Continue with the free plan"                   | —                                                                                                                     |
 | `checkout_started`           | any "Upgrade to Pro" button                              | `placement`: `funnel` · `pricing` · `lesson`                                                                          |
