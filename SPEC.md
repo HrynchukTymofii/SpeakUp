@@ -240,10 +240,32 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
   themselves, and such a subscription is Pro too. Real price protection would need
   server-created Paddle transactions or discounts restricted in Paddle. A subscription is Pro when it
   bills any catalog price (archived ones too) or the env price. Plans are archived, never deleted.
-- A `PaymentProvider` interface (`createCheckout`, `describePrice`, `discountUsable`, `getPortalUrl`, `verifyAndParseWebhook`) with
-  one implementation: **Paddle Billing**. Paddle is the merchant of record (it handles sales tax
-  and VAT) and accepts sellers from Ukraine. The web app opens Paddle.js's overlay checkout with
-  `customData: { userId }`.
+- A `PaymentProvider` interface (`createCheckout`, `quote`, `describePrice`, `discountUsable`, `getPortalUrl`, `verifyAndParseWebhook`)
+  with two implementations, picked by the env: **Stripe**, when `STRIPE_SECRET_KEY` and
+  `STRIPE_WEBHOOK_SECRET` are set, which replaces Paddle (#92); else **Paddle Billing** (until it's
+  removed). The web app's `NEXT_PUBLIC_BILLING_PROVIDER` must match.
+- **Stripe** (`services/payments/stripe.ts`):
+  - **Checkout:** the API creates a Checkout Session and the browser goes to Stripe's hosted page
+    (cards, Apple Pay, Google Pay). The session's and subscription's metadata carry `userId`, or
+    `funnelSessionId` for a guest.
+  - **Plans:** a plan's price id is a Stripe price, and its discount id a coupon (the paid
+    intro). A paid trial is on the price's metadata (`trial_days`, `trial_fee_price`: a one-off
+    price charged at checkout), since Stripe prices carry no trial.
+  - **Prices:** pages can't ask Stripe from the browser, so `/billing/plans` includes each plan's
+    `pricing` (amount, intro, period, trial) from `quote`.
+  - **Webhooks:** `/v1/webhooks/stripe` handles `checkout.session.completed` (it reads the
+    subscription) and `customer.subscription.created/updated/deleted`; the rest are recorded and
+    ignored. Statuses map to ours (`unpaid` → `past_due`; `incomplete`, `incomplete_expired`
+    and `paused` → `canceled`).
+  - **Portal:** Stripe's customer portal, returning to `/app/billing`.
+- **Guest checkout (Unmuted v1).**
+  - `POST /v1/funnel/checkout` (guest token) sells a plan offered by the paywall of the funnel
+    version the session plays, with the email from the email gate. It returns to the paywall's
+    page: `?checkout=success` asks the buyer to create their account (Clerk: Google, Apple or a
+    password), `?checkout=cancel` lets them try again.
+  - Until the claim, the `Subscription` has no `userId`, only its `funnelSessionId`. `/funnel/claim`
+    moves it to the account; a webhook arriving after the claim goes straight to the account.
+  - Paddle can't sell to a guest.
 - **Webhooks are the only source of truth** for the plan; the browser's "payment succeeded" is
   never trusted. The webhook handler:
   1. verifies the signature on the raw body (401 if invalid);
@@ -251,8 +273,8 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
   3. upserts the `Subscription` in the same transaction, ignoring events older than the one
      already applied (`lastEventAt`);
   4. answers 200 quickly.
-- Later: a Stripe adapter behind the same interface; mobile purchases via RevenueCat webhooks into
-  the same table (`source = app_store | play_store`).
+- Later: remove Paddle (contract step: its env values, columns' names and code); mobile purchases
+  via RevenueCat webhooks into the same table (`source = app_store | play_store`).
 
 ---
 
@@ -448,6 +470,7 @@ One row per significant technical choice. The bigger ones also have a decision r
 | Funnel insights come from our own table (`FunnelHop`: one row per wire a session walked, `from` / `exit` / `to`, unique per session, start = `""`), reported by the web app with the answers PATCH and counted with SQL (`COUNT DISTINCT` over `(funnelId, createdAt)`)                                                                                                                                                                                                                                                              | Owner's choice: the numbers sit next to the graph they describe, include nodes without UI (routers, splits, unions) that no page view sees, can be joined to sign-ups and purchases, and need no Amplitude export. Storing wires, not page views, gives node and wire counts from one table; once per visit keeps going back and forth from inflating them. Hops outlive the 7-day cleanup of unclaimed sessions (unlinked, counted by `visitId`), so long ranges aren't biased towards visitors who signed up                                                   | Amplitude funnels with `funnel_step_viewed` (no wires, no routers); a rollup table if the counting gets slow; deleting old hops if the table grows too big                                |
 | A/B splits are drawn by the API when the session starts (`crypto.randomInt`, by the branches' weights) and stored in `FunnelSession.splits`; the client only follows them                                                                                                                                                                                                                                                                                                                                                            | A visitor keeps their branch across reloads and devices with the same session, can't pick a cheaper paywall by editing local state, and results compare cleanly. The reserved `variant` column stays unused: a session can meet several splits                                                                                                                                                                                                                                                                                                                   | Drawing in the browser (tamperable, lost with the storage); a split service with exposure events if tests need holdouts or mid-test re-weighting                                          |
 | Funnel media = images and short videos in the private recordings bucket under `funnel-assets/` (a `FunnelAsset` row each; definitions store only the id), served by `GET /v1/assets/:id`: a 302 to a pre-signed GET valid 1 h, the redirect cached 4 min. Uploads are pre-signed POSTs pinned to the declared size, completed by the API (size check, pending tag removed); publish refuses an asset that isn't ready or is the wrong kind                                                                                           | No new infrastructure (no CDN, public bucket or env var), and the bucket stays private, so no mistake can expose recordings; the pending-tag lifecycle already cleans abandoned uploads. Each view costs one small API request (cached 4 min), and a signed link dies with the task credentials that signed it, so the redirect is cached far below both lifetimes. Sizes travel with the public funnel (`assets`), so screens reserve their space                                                                                                               | The public `media` bucket (needs CORS, an env var, API write access; serves half-done uploads); CloudFront (more infra than traffic needs yet; the route can redirect there later)        |
+| Stripe replaces Paddle (#92, owner's decision 2026-11-30): hosted Checkout page, guest checkout tied to the funnel session, account made after payment and the purchase moved by the claim; paid trials on the price's metadata, intros as coupons; plans keep their columns (`paddlePriceId` holds the Stripe price id)                                                                                                                                                                                                             | Unmuted v1 asks only for an email before the paywall: buying must work before any account exists, which Paddle's overlay (tied to a user) can't. Hosted Checkout gives Apple Pay and Google Pay with no client library. Reusing the plan columns avoided a rename migration while both providers run                                                                                                                                                                                                                                                             | Embedded Checkout or the Payment Element inline on the paywall if the redirect costs conversion; rename the columns when Paddle is removed                                                |
 
 ---
 
