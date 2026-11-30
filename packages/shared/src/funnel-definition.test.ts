@@ -440,4 +440,11 @@ describe("TemplateTextSchema", () => {
     expect(text("Broken {{answer:goal")).toBe(false);
     expect(text("")).toBe(false);
   });
+
+  it("accepts any question's answer and the computed values", () => {
+    expect(text("People aged {{q:age}} or {{q:big-moment|your day}}")).toBe(true);
+    expect(text("{{count}} times, {{days}} days")).toBe(true);
+    expect(text("{{q:Age}}")).toBe(false);
+    expect(text("{{total}}")).toBe(false);
+  });
 });
