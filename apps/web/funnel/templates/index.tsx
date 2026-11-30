@@ -17,6 +17,7 @@ import {
 } from "./question-steps";
 import { EmailGateStep } from "./email-gate-step";
 import { PlanReadyStep, ProfileStep } from "./profile-plan-steps";
+import { QuizScreenStep } from "./quiz-screen-step";
 import { RecordingStep } from "./recording-step";
 import { ReflectionStep } from "./reflection-step";
 import { ResultsStep } from "./results-step";
@@ -43,6 +44,7 @@ export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> 
   loader_with_questions: LoaderStep,
   plan_summary: PlanStep,
   paywall: PaywallStep,
+  quiz_screen: QuizScreenStep,
 };
 
 /**

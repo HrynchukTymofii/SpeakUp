@@ -138,6 +138,8 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   auth_gate: [],
   results: [],
   plan_summary: [button],
+  // Copy and art are the quiz's code; which screen it is changes in JSON.
+  quiz_screen: [],
   // Their archetypes, answers, steps and calendar are edited as JSON for now.
   email_gate: [
     text("heading", "Heading", true),
