@@ -81,6 +81,12 @@ describe("SpeakUp stack", () => {
             TagFilters: [{ Key: "upload-status", Value: "pending" }],
             ExpirationInDays: 1,
           }),
+          Match.objectLike({
+            Id: "expire-abandoned-asset-uploads",
+            Prefix: "funnel-assets/",
+            TagFilters: [{ Key: "upload-status", Value: "pending" }],
+            ExpirationInDays: 1,
+          }),
         ]),
       },
       CorsConfiguration: {
@@ -142,20 +148,62 @@ describe("SpeakUp stack", () => {
     expect(env).toContainEqual({ Name: "CORS_ORIGINS", Value: "https://app.speakup.test" });
   });
 
-  it("limits the task roles' S3 access to the recordings/ prefix", () => {
-    const policies = template.findResources("AWS::IAM::Policy");
-    const s3Statements = Object.values(policies)
+  /** The S3 statements of the task role whose logical id starts with `rolePrefix`. */
+  function s3StatementsOf(rolePrefix: string) {
+    return Object.values(template.findResources("AWS::IAM::Policy"))
+      .filter((p) =>
+        (p.Properties.Roles as { Ref: string }[]).some((r) => r.Ref.startsWith(rolePrefix)),
+      )
       .flatMap(
-        (p) => p.Properties.PolicyDocument.Statement as { Action: unknown; Resource: unknown }[],
+        (p) =>
+          p.Properties.PolicyDocument.Statement as {
+            Action: unknown;
+            Resource: unknown;
+            Condition?: unknown;
+          }[],
       )
       .filter((s) => [s.Action].flat().some((a) => String(a).startsWith("s3:")));
-    expect(s3Statements.length).toBeGreaterThan(0);
-    for (const statement of s3Statements) {
-      const resource = JSON.stringify(statement.Resource);
-      expect(resource).not.toContain('"*"');
-      if ([statement.Action].flat().includes("s3:ListBucket")) continue; // bucket ARN + prefix condition
-      expect(resource).toContain("/recordings/*");
+  }
+
+  it("limits the task roles' S3 access to recordings/ (and funnel-assets/ for the API)", () => {
+    for (const [role, prefixes] of [
+      ["ApiTaskDefTaskRole", ["/recordings/*", "/funnel-assets/*"]],
+      ["WorkerTaskTaskRole", ["/recordings/*"]],
+    ] as const) {
+      const statements = s3StatementsOf(role);
+      expect(statements.length).toBeGreaterThan(0);
+      for (const statement of statements) {
+        const resource = JSON.stringify(statement.Resource);
+        expect(resource).not.toContain('"*"');
+        if ([statement.Action].flat().includes("s3:ListBucket")) {
+          // bucket ARN + a prefix condition naming only this role's prefixes
+          const allowed = JSON.stringify(statement.Condition);
+          expect(allowed).toMatch(/recordings\/\*|funnel-assets\/\*/);
+          for (const p of ["recordings/*", "funnel-assets/*"]) {
+            if (allowed.includes(p)) expect(prefixes.some((x) => x.endsWith(p))).toBe(true);
+          }
+          continue;
+        }
+        expect(prefixes.some((prefix) => resource.includes(prefix))).toBe(true);
+      }
     }
+  });
+
+  it("lets the API upload, check and serve funnel media, and the worker not touch it", () => {
+    const onAssets = (role: string) =>
+      s3StatementsOf(role)
+        .filter((s) => JSON.stringify(s.Resource).includes("/funnel-assets/*"))
+        .flatMap((s) => [s.Action].flat());
+    expect(onAssets("ApiTaskDefTaskRole")).toEqual(
+      expect.arrayContaining([
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:PutObjectTagging",
+        "s3:DeleteObjectTagging",
+      ]),
+    );
+    expect(onAssets("ApiTaskDefTaskRole")).not.toContain("s3:DeleteObject");
+    expect(onAssets("WorkerTaskTaskRole")).toEqual([]);
   });
 
   it("gives the worker time to finish in-flight jobs on shutdown", () => {
