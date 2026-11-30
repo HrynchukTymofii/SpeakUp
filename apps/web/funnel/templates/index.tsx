@@ -16,6 +16,7 @@ import {
   VideoStep,
 } from "./question-steps";
 import { RecordingStep } from "./recording-step";
+import { ReflectionStep } from "./reflection-step";
 import { ResultsStep } from "./results-step";
 
 /**
@@ -28,6 +29,7 @@ export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> 
   multi_choice: MultiChoiceStep,
   slider: SliderStep,
   statement: StatementStep,
+  reflection: ReflectionStep,
   video: VideoStep,
   mic_permission: MicPermissionStep,
   recording: RecordingStep,

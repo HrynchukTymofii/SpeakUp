@@ -23,6 +23,7 @@ export const PROGRESS_STEP_TYPES = new Set<StepType>([
   "multi_choice",
   "slider",
   "statement",
+  "reflection",
   "video",
   "mic_permission",
   "recording",
