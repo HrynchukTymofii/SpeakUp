@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { CookieBanner } from "@/components/cookie-banner";
 import { AnalyticsProvider } from "./analytics-provider";
 
 /**
@@ -23,6 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AnalyticsProvider />
+      <CookieBanner />
       {children}
     </QueryClientProvider>
   );
