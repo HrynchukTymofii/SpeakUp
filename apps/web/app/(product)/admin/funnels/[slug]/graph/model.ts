@@ -2,6 +2,9 @@ import {
   ELSE_EXIT,
   FUNNEL_TEMPLATES,
   funnelQuestions,
+  isRouterNode,
+  isRoutingNode,
+  isScreenNode,
   isUnionNode,
   NEXT_EXIT,
   nodeExits,
@@ -11,6 +14,7 @@ import {
   type FunnelDefinitionV2,
   type FunnelEdge,
   type FunnelNodeDef,
+  type FunnelRouterNodeDef,
   type FunnelScreenNodeDef,
   type FunnelUnionInput,
   type FunnelUnionNodeDef,
@@ -80,8 +84,12 @@ export function exitsOf(node: FunnelNodeDef): ExitInfo[] {
     for (const option of node.content.options) optionLabels.set(option.id, option.label);
   }
   const rules = node.template === "multi_choice" ? (node.content.route?.rules ?? []) : [];
-  return nodeExits(node).map((id) => {
+  const routes = isRouterNode(node) ? node.content.rules : [];
+  return nodeExits(node).map((id, i) => {
     if (isUnionNode(node)) return { id, label: "Then show" };
+    if (isRouterNode(node) && id !== ELSE_EXIT) {
+      return { id, label: routes[i]?.label ?? `Rule ${i + 1}` };
+    }
     if (id === NEXT_EXIT) return { id, label: "Continue" };
     if (id === ELSE_EXIT) return { id, label: "Else" };
     const rule = rules.find((r) => r.exit === id);
@@ -248,6 +256,14 @@ export type UnionNodeData = {
   groupId: string | undefined;
   problems?: readonly FlowProblem[];
 };
+/** A router: its rules (in order, each an exit) and Else. */
+export type RouterNodeData = {
+  node: FunnelRouterNodeDef;
+  exits: ExitInfo[];
+  isStart: boolean;
+  groupId: string | undefined;
+  problems?: readonly FlowProblem[];
+};
 export type GroupNodeData = {
   groupId: string;
   members: string[];
@@ -264,7 +280,8 @@ export type GroupNodeData = {
 export type ScreenFlowNode = Node<ScreenNodeData, "screen">;
 export type GroupFlowNode = Node<GroupNodeData, "branchGroup">;
 export type UnionFlowNode = Node<UnionNodeData, "union">;
-export type FunnelFlowNode = ScreenFlowNode | GroupFlowNode | UnionFlowNode;
+export type RouterFlowNode = Node<RouterNodeData, "router">;
+export type FunnelFlowNode = ScreenFlowNode | GroupFlowNode | UnionFlowNode | RouterFlowNode;
 /**
  * `data` names the definition's edge, whatever the edge is drawn between, and the variation it
  * shows. A condition wire (`condition` set: draw it dashed) is input `input` of union `union`
@@ -377,7 +394,7 @@ export function toFlow(
   return { nodes, edges: flowEdges };
 }
 
-/** The canvas node for a screen or a union drawn on its own. */
+/** The canvas node for a screen, a union or a router drawn on its own. */
 function flowNode(def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): FunnelFlowNode {
   const position = node.position ?? ORIGIN;
   if (isUnionNode(node)) {
@@ -390,6 +407,10 @@ function flowNode(def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): Fun
     }));
     const data = { node, inputs, exits: exitsOf(node), groupId: node.group };
     return { id, type: "union", position, data };
+  }
+  if (isRouterNode(node)) {
+    const data = { node, exits: exitsOf(node), isStart: id === def.start, groupId: node.group };
+    return { id, type: "router", position, data };
   }
   const variants = (node.variants ?? []).map((v) => ({
     id: v.id,
@@ -482,11 +503,15 @@ const STACK_ROW = 32;
 const EXIT_ROW = 28;
 const GROUP_ROW = 56;
 const UNION_WIDTH = 192;
+const ROUTER_WIDTH = 224;
 
 /** How much room a node takes on the board, from its top-left `position`. */
 export function footprint(node: FunnelNodeDef): { width: number; height: number } {
   if (isUnionNode(node)) {
     return { width: UNION_WIDTH, height: 110 + node.content.allOf.length * 48 };
+  }
+  if (isRoutingNode(node)) {
+    return { width: ROUTER_WIDTH, height: 90 + nodeExits(node).length * EXIT_ROW };
   }
   const variants = node.variants?.length ?? 0;
   const behind = variants > 0 ? Math.min(variants - 1, 2) * STACK_OFFSET : 0;
@@ -811,10 +836,10 @@ function reaches(def: FunnelDefinitionV2, from: string, to: string): boolean {
 }
 
 /**
- * Whether the canvas may connect exit `exit` of `from` (a screen, or a union's exit) to screen `to`,
- * or to its variation `variant`: both exist, `from` has that exit, `to` is a screen (a union is
- * reached by condition wires), and it wouldn't point at itself or close a loop (a funnel only goes
- * forward).
+ * Whether the canvas may connect exit `exit` of `from` (a screen, a router, or a union's exit) to
+ * `to`, or to its variation `variant`: both exist, `from` has that exit, `to` is a screen or a
+ * router (a union is reached by condition wires, and its own exit picks a screen's variation), and
+ * it wouldn't point at itself or close a loop (a funnel only goes forward).
  */
 export function canConnect(
   def: FunnelDefinitionV2,
@@ -824,8 +849,9 @@ export function canConnect(
   variant?: string,
 ): boolean {
   const source = nodeAt(def, from);
-  const target = screenAt(def, to);
+  const target = nodeAt(def, to);
   if (!source || !target || from === to) return false;
+  if (isUnionNode(target) || (isUnionNode(source) && !isScreenNode(target))) return false;
   if (!nodeExits(source).includes(exit)) return false;
   if (variant !== undefined && !variantsOf(target).some((v) => v.id === variant)) return false;
   return !reaches(def, to, from);
@@ -946,10 +972,10 @@ export function parseHandle(
 
 const screenAt = (def: FunnelDefinitionV2, id: string): FunnelScreenNodeDef | undefined => {
   const node = nodeAt(def, id);
-  return node && !isUnionNode(node) ? node : undefined;
+  return node && isScreenNode(node) ? node : undefined;
 };
 const variantsOf = (node: FunnelNodeDef | undefined): readonly FunnelVariantDef[] =>
-  node && !isUnionNode(node) ? (node.variants ?? []) : [];
+  node && isScreenNode(node) ? (node.variants ?? []) : [];
 
 /** The screen with `variants` in place of its own (none: no `variants` at all). */
 function withVariants(

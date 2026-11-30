@@ -414,6 +414,68 @@ export const FunnelUnionNodeSchema = z.strictObject({
 });
 export type FunnelUnionNodeDef = z.infer<typeof FunnelUnionNodeSchema>;
 
+// ---------- Router and split (no UI) ----------
+
+/** Fewest and most rules one router checks. */
+export const ROUTER_RULES_MIN = 1;
+export const ROUTER_RULES_MAX = 8;
+/** Fewest and most branches one split sends visitors down. */
+export const SPLIT_BRANCHES_MIN = 2;
+export const SPLIT_BRANCHES_MAX = 4;
+
+/** What the editor calls a router rule or a split branch: plain text, never shown to visitors. */
+const RouteLabelSchema = PlainTextSchema.max(60);
+
+/** Never set on a router or split; declared so code can read screen fields off any node. */
+const noScreenFields = {
+  name: z.never().optional(),
+  variants: z.never().optional(),
+  showIf: z.never().optional(),
+};
+
+/** Ids are exits: unique, and never "else" (the exit for no rule matching). */
+function checkExitIds(items: readonly { id: string }[], ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  items.forEach(({ id }, i) => {
+    if (id === ELSE_EXIT) {
+      ctx.addIssue({
+        code: "custom",
+        path: [i, "id"],
+        message: `"${ELSE_EXIT}" is a reserved exit`,
+      });
+    } else if (seen.has(id)) {
+      ctx.addIssue({ code: "custom", path: [i, "id"], message: "Duplicate id" });
+    }
+    seen.add(id);
+  });
+}
+
+/**
+ * A router (brief §3.1), not a screen: navigation that reaches one checks its rules in order
+ * (the `FunnelRule` language, on the app's view of the answers) and leaves through the first
+ * that matches, else through "else". That its rules only read answers known by then is a graph
+ * rule (funnel-graph.ts).
+ */
+export const FunnelRouterNodeSchema = z.strictObject({
+  template: z.literal("router"),
+  content: z.strictObject({
+    rules: z
+      .array(
+        z.strictObject({
+          id: ExitNameSchema,
+          when: FunnelRuleSchema,
+          label: RouteLabelSchema.optional(),
+        }),
+      )
+      .min(ROUTER_RULES_MIN)
+      .max(ROUTER_RULES_MAX)
+      .superRefine(checkExitIds),
+  }),
+  ...noScreenFields,
+  ...layout,
+});
+export type FunnelRouterNodeDef = z.infer<typeof FunnelRouterNodeSchema>;
+
 export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("single_choice", FUNNEL_TEMPLATES.single_choice),
   templateNode("multi_choice", FUNNEL_TEMPLATES.multi_choice),
@@ -428,21 +490,33 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("plan_summary", FUNNEL_TEMPLATES.plan_summary),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
   FunnelUnionNodeSchema,
+  FunnelRouterNodeSchema,
 ]);
-/** Any node of a graph: a screen, or a union. */
+/** Any node of a graph: a screen, or a node without UI (union, router). */
 export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
+/** A node visitors never see: it only steers navigation or picks a variation. */
+export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef;
 /** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES). */
-export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelUnionNodeDef>;
+export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
 /** One variation of a screen, whatever its template. */
 export type FunnelVariantDef = NonNullable<FunnelScreenNodeDef["variants"]>[number];
 
 export const isUnionNode = (node: FunnelNodeDef): node is FunnelUnionNodeDef =>
   node.template === "union";
+export const isRouterNode = (node: FunnelNodeDef): node is FunnelRouterNodeDef =>
+  node.template === "router";
+/** A node navigation passes through by itself (a router): every one of its exits must lead on. */
+export const isRoutingNode = (node: FunnelNodeDef): node is FunnelRouterNodeDef =>
+  isRouterNode(node);
+/** A node visitors see (not a union or a router). */
+export const isScreenNode = (node: FunnelNodeDef): node is FunnelScreenNodeDef =>
+  !isUnionNode(node) && !isRoutingNode(node);
 
 /** A screen's exits, from its template and content. */
 export function nodeExits(node: FunnelNodeDef): string[] {
   if (isUnionNode(node)) return [UNION_EXIT];
+  if (isRouterNode(node)) return [...node.content.rules.map((rule) => rule.id), ELSE_EXIT];
   // TypeScript can't pair `node.template` with `node.content` through the union; the registry's
   // own type guarantees each template's `exits` reads its own content.
   const exits = FUNNEL_TEMPLATES[node.template].exits as (content: unknown) => string[];
@@ -456,6 +530,8 @@ export function nodeExits(node: FunnelNodeDef): string[] {
  */
 export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
   if (isUnionNode(node)) return UNION_EXIT;
+  // Not the visitor's choice: the app's view of the answers decides (funnel-routing.ts).
+  if (isRoutingNode(node)) return undefined;
   if (node.template === "single_choice" && node.content.routeByAnswer) {
     const { options, question } = node.content;
     const answer = answers[question.key];

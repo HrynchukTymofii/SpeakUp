@@ -43,6 +43,8 @@ const PATHS = {
   arrowDown: "M12 5v14m-6-6 6 6 6-6",
   close: "M6 6l12 12M18 6 6 18",
   plus: "M12 5v14M5 12h14",
+  /** A path forking two ways (the funnel editor's router). */
+  route: "M4 12h5l4-5.5h7M9 12l4 5.5h7M17.5 4l2.5 2.5L17.5 9M17.5 15l2.5 2.5-2.5 2.5",
   pencil: "M4.5 19.5v-3l11-11a2.1 2.1 0 0 1 3 3l-11 11ZM13.5 7.5l3 3",
   // Funnel screen library: search it, star a screen for the team.
   search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L20 20",

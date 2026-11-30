@@ -2,7 +2,7 @@ import type { FunnelAnswerKey, FunnelNodeDef } from "@speakup/shared";
 import type { IconName } from "@/components/icons";
 
 /**
- * What the graph editor calls each template (and the union node), and the line icon its canvas
+ * What the graph editor calls each template (and the nodes without UI), and the line icon its canvas
  * card shows. A Record, so a new template in packages/shared can't be left without a name here.
  */
 export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; icon: IconName }> = {
@@ -19,6 +19,7 @@ export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; ic
   plan_summary: { name: "Plan summary", icon: "clipboard" },
   paywall: { name: "Paywall", icon: "card" },
   union: { name: "Union", icon: "plus" },
+  router: { name: "Router", icon: "route" },
 };
 
 /** Screens whose copy is built in: what they're called without a heading of their own. */

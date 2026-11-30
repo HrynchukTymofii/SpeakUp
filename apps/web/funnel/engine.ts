@@ -1,8 +1,11 @@
 import {
   exitTaken,
+  isRouterNode,
+  isScreenNode,
   isUnionNode,
   matchesFunnelRule,
   pickVariant,
+  routerExit,
   skippedExit,
   toAppAnswers,
   UNION_EXIT,
@@ -17,7 +20,8 @@ import type { FunnelContext, FunnelGraph, FunnelNode } from "./types";
  * Pure navigation rules for the funnel (no React, no storage) — unit-tested in funnel.test.ts.
  * The funnel is a graph (definition v2): the next screen is the edge out of the exit the visitor
  * took, and the visitor's `path` (the screens they went through, in order) is what Back and the
- * deep-link guard work from. Union nodes are passed straight through, never shown.
+ * deep-link guard work from. Nodes without UI (unions, routers) are passed straight through,
+ * never shown.
  */
 
 export interface EngineState {
@@ -31,10 +35,10 @@ export interface EngineState {
   path: string[];
 }
 
-/** One screen of the graph, with its id; undefined for an unknown id or a union (no screen). */
+/** One screen of the graph, with its id; undefined for an unknown id or a node without UI. */
 export function nodeOf(graph: FunnelGraph, id: string): FunnelNode | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  return node && !isUnionNode(node) ? { ...node, id } : undefined;
+  return node && isScreenNode(node) ? { ...node, id } : undefined;
 }
 
 /**
@@ -111,7 +115,8 @@ type Arrival = { node: FunnelNode; via: FunnelEdge | undefined };
 /**
  * From node `id` (reached through `via`), the first screen that applies: `id` itself if its
  * `showIf` holds, else whatever the exit a skipped screen is passed through (`skippedExit`) leads
- * to, and so on; a union is passed straight through its one exit. Undefined at the end of the funnel.
+ * to, and so on; a union is passed straight through its one exit, a router through the exit its
+ * rules pick from the answers on the path so far (`ctx`). Undefined at the end of the funnel.
  * Bounded by the node count, so even an unvalidated definition with a loop can't hang the page.
  */
 function firstApplying(
@@ -130,6 +135,12 @@ function firstApplying(
       // Not a screen: on through its exit. The edge in still counts as the way the visitor came,
       // so the union's variation shows only when the union holds (pickVariant), like any union.
       at = edgeOut(graph, at, UNION_EXIT)?.to;
+      continue;
+    }
+    if (isRouterNode(node)) {
+      // The wire out of a router is the way the visitor came: it may point at a variation.
+      edge = edgeOut(graph, at, routerExit(node, ctx.answers));
+      at = edge?.to;
       continue;
     }
     if (matchesRule(node.showIf, ctx)) return { node: { ...node, id: at }, via: edge };

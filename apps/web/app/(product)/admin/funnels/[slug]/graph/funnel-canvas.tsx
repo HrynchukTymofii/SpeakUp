@@ -29,6 +29,7 @@ import {
   UNION_EXIT,
   UNION_INPUTS_MAX,
   UNION_INPUTS_MIN,
+  isScreenNode,
   isUnionNode,
   type FunnelDefinitionV2,
   type FunnelScreenNodeDef,
@@ -77,6 +78,7 @@ import {
   type FunnelFlowEdge,
   type FunnelFlowNode,
   type GroupFlowNode,
+  type RouterFlowNode,
   type ScreenFlowNode,
   type UnionFlowNode,
 } from "./model";
@@ -329,10 +331,11 @@ export function FunnelCanvas({
 
   const [addingUnion, setAddingUnion] = useState(false);
 
-  /** Screens open; a union or a group has nothing to edit. */
+  /** Screens open; a union, a router or a group has nothing to edit here. */
   const openScreen = (id: string | null | undefined) => {
     if (!onOpen || !id || !Object.hasOwn(definition.nodes, id)) return;
-    if (definition.nodes[id]?.template === "union") return;
+    const node = definition.nodes[id];
+    if (!node || !isScreenNode(node)) return;
     onOpen(id);
   };
   // React Flow's own Enter (on the node) selects; this runs after it, still seeing the selection
@@ -595,6 +598,9 @@ function withProblems(
       if (node.type === "screen") {
         return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
       }
+      if (node.type === "router") {
+        return { ...node, data: { ...node.data, problems: problems.byNode.get(node.id) ?? [] } };
+      }
       if (node.type === "union") {
         const inputs = node.data.inputs.map((input) => ({ ...input, screen: title(input.node) }));
         return {
@@ -780,7 +786,9 @@ function withSelection(
         ? cardLabel(node)
         : node.type === "union"
           ? unionLabel(node)
-          : groupLabel(node),
+          : node.type === "router"
+            ? routerLabel(node)
+            : groupLabel(node),
   }));
 }
 
@@ -804,6 +812,13 @@ function unionLabel(node: UnionFlowNode): string {
   const { inputs, problems = [] } = node.data;
   const all = inputs.map((i) => `${i.label} (${i.screen ?? i.node})`).join(", ");
   const name = `Union: all of ${all}`;
+  return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
+}
+
+/** "Router: Pitching, Else, start". */
+function routerLabel(node: RouterFlowNode): string {
+  const { exits, isStart, problems = [] } = node.data;
+  const name = `Router: ${exits.map((e) => e.label).join(", ")}${isStart ? ", start" : ""}`;
   return problems.length > 0 ? `${name}. ${marksText(problems)}` : name;
 }
 
@@ -1191,6 +1206,40 @@ const UnionCard = memo(function UnionCard({ data, selected }: NodeProps<UnionFlo
   );
 });
 
+/**
+ * A router: no screen, so a card with its rules in order, each an exit with its own handle, then
+ * Else. Visitors leave through the first rule that holds.
+ */
+const RouterCard = memo(function RouterCard({ data, selected }: NodeProps<RouterFlowNode>) {
+  const { exits, isStart, problems = [] } = data;
+  return (
+    <div
+      className={`relative flex w-56 flex-col gap-2 rounded-2xl border-2 bg-card p-3 text-ink shadow-soft-sm ${cardBorder(problems, selected)}`}
+    >
+      {problems.length > 0 && <ProblemTip marks={problems} />}
+      <Handle
+        type="target"
+        position={Position.Left}
+        role="button"
+        tabIndex={0}
+        aria-label="Connect to the router"
+        onKeyDown={clickOnKey}
+      />
+      <div className="flex items-center gap-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-lav text-on-pastel">
+          <Icon name="route" className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 text-xs font-extrabold tracking-wide uppercase">
+          Router · first match
+        </span>
+        {isStart && <span className="pill bg-ink text-card">Start</span>}
+      </div>
+      <ProblemBadge problems={problems} />
+      <Exits exits={exits} className="-mr-3" />
+    </div>
+  );
+});
+
 /** A handle per exit, labelled; "Ends the funnel" when there are none. */
 function Exits({
   exits,
@@ -1283,5 +1332,10 @@ function GroupCard({ data, selected }: NodeProps<GroupFlowNode>) {
 }
 
 /** Module-level so React Flow sees the same object every render. */
-const NODE_TYPES = { screen: ScreenCard, branchGroup: GroupCard, union: UnionCard };
+const NODE_TYPES = {
+  screen: ScreenCard,
+  branchGroup: GroupCard,
+  union: UnionCard,
+  router: RouterCard,
+};
 const EDGE_TYPES = { funnel: FunnelEdge };

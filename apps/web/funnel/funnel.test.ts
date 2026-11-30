@@ -1,4 +1,4 @@
-import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isUnionNode } from "@speakup/shared";
+import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isScreenNode } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { FUNNEL_DEFINITION, FUNNEL_GRAPH, FUNNEL_STEPS } from "./config";
 import {
@@ -180,7 +180,7 @@ const BRANCHING: FunnelGraph = {
 
 const node = (id: string) => {
   const found = BRANCHING.nodes[id];
-  if (!found || isUnionNode(found)) throw new Error(`no screen ${id}`);
+  if (!found || !isScreenNode(found)) throw new Error(`no screen ${id}`);
   return { ...found, id };
 };
 
@@ -583,7 +583,7 @@ describe("engine on a multiple choice that routes by the pick", () => {
 
   it("passes a skipped routing screen through else", () => {
     const kinds = ROUTED.nodes.kinds;
-    if (!kinds || isUnionNode(kinds)) throw new Error("fixture");
+    if (!kinds || !isScreenNode(kinds)) throw new Error("fixture");
     const skipped: FunnelGraph = {
       ...ROUTED,
       nodes: { ...ROUTED.nodes, kinds: { ...kinds, showIf: { answer: "goal", op: "answered" } } },
@@ -750,5 +750,85 @@ describe("engine: variations picked by wires and unions", () => {
     if (!plan) throw new Error("fixture");
     // hard, why, trips, plan, exercise, auth: the union isn't one of them.
     expect(progressOf(graph, [...path, "plan"], plan, contextOf(graph, state))).toBeCloseTo(4 / 6);
+  });
+});
+
+/**
+ * `goal` saves the app's goal; `route` (a router) sends pitching to `pitch` (its "short"
+ * variation) and everyone else to `general`.
+ */
+const ROUTER: FunnelGraph = {
+  version: 2,
+  start: "goal",
+  nodes: {
+    goal: {
+      template: "single_choice",
+      content: {
+        heading: "Your goal?",
+        question: { key: "goal", savesTo: { field: "goal" } },
+        options: [
+          { id: "pitching", value: "pitching", label: "Pitching" },
+          { id: "job-interviews", value: "job-interviews", label: "Interviews" },
+        ],
+      },
+    },
+    route: {
+      template: "router",
+      content: {
+        rules: [{ id: "pitch", when: { answer: "goal", op: "equals", value: "pitching" } }],
+      },
+    },
+    pitch: {
+      template: "statement",
+      content: { heading: "Pitches", body: "Out loud." },
+      variants: [
+        { id: "base", default: true, content: {} },
+        { id: "short", content: { heading: "Pitch it" } },
+      ],
+    },
+    general: { template: "statement", content: { heading: "Speaking", body: "Every day." } },
+    exercise: { template: "recording", content: {} },
+  },
+  edges: [
+    { from: "goal", exit: "next", to: "route" },
+    { from: "route", exit: "pitch", to: "pitch", variant: "short" },
+    { from: "route", exit: "else", to: "general" },
+    { from: "pitch", exit: "next", to: "exercise" },
+    { from: "general", exit: "next", to: "exercise" },
+  ],
+};
+
+describe("engine through a router", () => {
+  it("is a valid graph (the fixture itself)", () => {
+    expect(FunnelDefinitionV2Schema.safeParse(ROUTER).error?.issues ?? []).toEqual([]);
+  });
+
+  it("goes where the first matching rule leads, else through else, and never shows the router", () => {
+    const pitcher = { ...empty, answers: { goal: "pitching" }, path: ["goal"] };
+    const other = { ...empty, answers: { goal: "job-interviews" }, path: ["goal"] };
+    expect(nextNode(ROUTER, "goal", pitcher)?.id).toBe("pitch");
+    expect(nextNode(ROUTER, "goal", other)?.id).toBe("general");
+    expect(nodeOf(ROUTER, "route")).toBeUndefined();
+    expect(canOpen(ROUTER, pitcher, ["goal"], "route")).toBe(false);
+  });
+
+  it("counts the wire out of the router as the way in, so it can show a variation", () => {
+    const state = { ...empty, answers: { goal: "pitching" } };
+    expect(arrivedVia(ROUTER, state, ["goal", "pitch"])).toEqual({
+      from: "route",
+      exit: "pitch",
+      to: "pitch",
+      variant: "short",
+    });
+    expect(shownVariant(ROUTER, state, ["goal", "pitch"])).toBe("short");
+  });
+
+  it("starts the funnel through a router at the start", () => {
+    const graph: FunnelGraph = {
+      ...ROUTER,
+      start: "route",
+      edges: ROUTER.edges.filter((e) => e.from !== "goal"),
+    };
+    expect(startNode(graph, empty)?.id).toBe("general");
   });
 });

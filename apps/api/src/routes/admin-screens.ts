@@ -3,7 +3,7 @@ import {
   AdminScreensResponseSchema,
   ErrorCode,
   ScreenStarParamsSchema,
-  isUnionNode,
+  isScreenNode,
   type AdminScreen,
   type AdminScreensResponse,
 } from "@speakup/shared";
@@ -61,7 +61,7 @@ export const adminScreenRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
           continue;
         }
         for (const [nodeId, node] of Object.entries(graph.nodes)) {
-          if (isUnionNode(node)) continue;
+          if (!isScreenNode(node)) continue;
           screens.push({
             funnel: { slug: funnel.slug, name: funnel.name },
             nodeId,
@@ -85,7 +85,7 @@ export const adminScreenRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     });
     const nodes = funnel ? currentGraph(funnel)?.nodes : undefined;
     const node = nodes && Object.hasOwn(nodes, nodeId) ? nodes[nodeId] : undefined;
-    if (!funnel || !node || isUnionNode(node)) {
+    if (!funnel || !node || !isScreenNode(node)) {
       throw new AppError(404, ErrorCode.NOT_FOUND, "Screen not found");
     }
     return funnel.id;

@@ -2,6 +2,7 @@
 import {
   FUNNEL_TEMPLATE_IDS,
   funnelQuestions,
+  isScreenNode,
   type AdminScreen,
   type FunnelDefinitionV2,
   type FunnelScreenNodeDef,
@@ -37,7 +38,7 @@ afterEach(() => {
 
 function node(id: string): FunnelScreenNodeDef {
   const found = testFunnel().nodes[id];
-  if (!found || found.template === "union") throw new Error(id);
+  if (!found || !isScreenNode(found)) throw new Error(id);
   return found;
 }
 

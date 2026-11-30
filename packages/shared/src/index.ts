@@ -19,5 +19,6 @@ export * from "./funnel-default.js";
 export * from "./funnel-screens.js";
 export * from "./funnel-templates.js";
 export * from "./funnel-graph.js";
+export * from "./funnel-routing.js";
 export * from "./logging.js";
 export * from "./error-reporting.js";
