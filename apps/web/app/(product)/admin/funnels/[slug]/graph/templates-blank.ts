@@ -17,7 +17,10 @@ export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly Funn
       templates: ["statement", "reflection", "video", "loader_with_questions"],
     },
     { title: "Speaking check", templates: ["mic_permission", "recording", "results"] },
-    { title: "Sign-up and paywall", templates: ["auth_gate", "plan_summary", "paywall"] },
+    {
+      title: "Result, sign-up and paywall",
+      templates: ["profile", "plan_ready", "email_gate", "auth_gate", "plan_summary", "paywall"],
+    },
   ];
 
 /** What each template is for, in a line. A Record, so a new template can't be left out. */
@@ -35,6 +38,9 @@ export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   auth_gate: "Creates the account; needed to publish.",
   plan_summary: "The visitor's 4-week plan.",
   paywall: "Choose a plan. Ends the funnel.",
+  email_gate: "Asks for the email only; the account comes after payment.",
+  profile: "Reveals the speaking profile the answers point to.",
+  plan_ready: "Now → Goal chart and the plan's steps.",
 };
 
 /**
@@ -76,6 +82,39 @@ export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): 
       return {
         template,
         content: { heading: "Building your plan", checklist: [], durationMs: 6000, questions: [] },
+      };
+    case "profile":
+      return {
+        template,
+        content: {
+          question,
+          archetypes: [
+            {
+              id: "rusher",
+              name: "The Rusher",
+              tagline: "You have lots to say, but you say it fast.",
+              habits: ["A fast voice"],
+              signs: [{ answer: "voice-now", values: ["fast"] }],
+            },
+            {
+              id: "quiet-expert",
+              name: "The Quiet Expert",
+              tagline: "You know your stuff, but people don't hear it.",
+              habits: ["A quiet voice"],
+              signs: [{ answer: "voice-now", values: ["quiet"] }],
+            },
+          ],
+        },
+      };
+    case "plan_ready":
+      return {
+        template,
+        content: {
+          heading: "Your plan is ready",
+          now: "voice-now",
+          goal: "voice-goal",
+          steps: [{ title: "Slowing down and pausing", days: "Days 1–3" }],
+        },
       };
     default:
       return { template, content: {} } as FunnelNodeDef;
