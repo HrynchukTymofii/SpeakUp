@@ -132,6 +132,11 @@ model FunnelSession {
   // this API version still creates sessions before the migration that adds it has run.
   splits        Json        @default(dbgenerated("'{}'::jsonb"))
   hops          FunnelHop[]
+  // The email gate (Unmuted v1): asked before the paywall instead of sign-up; the account is
+  // made after payment. Personal data: never logged, deleted with the session.
+  email          String?
+  marketingOptIn Boolean?
+  emailAt        DateTime?
 
   @@index([createdAt]) // cleanup job for unclaimed sessions
   @@index([funnelId, createdAt]) // per-funnel conversion reports

@@ -20,6 +20,7 @@ import {
   isSplitNode,
   SessionSplitsSchema,
   toAppAnswers,
+  SetFunnelEmailBodySchema,
   UpdateFunnelSessionBodySchema,
   UpdateFunnelSessionResponseSchema,
   type FunnelDefinitionV2,
@@ -227,6 +228,25 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
         const splits = hasSplits(definition) ? await sessionSplits(session.id, definition) : {};
         await recordHops(request, session, definition, hops, splits);
         return reply.code(200).send({ splits });
+      },
+    );
+
+    /**
+     * The email gate: the visitor's email and newsletter choice, kept on the guest session (no
+     * account until payment). Given again, the latest wins. Never logged: it's personal data.
+     */
+    guest.put(
+      "/funnel/sessions/current/email",
+      { schema: { body: SetFunnelEmailBodySchema } },
+      async (request, reply) => {
+        const session = currentGuest(request);
+        const { email, marketingOptIn } = request.body;
+        await db.funnelSession.update({
+          where: { id: session.id },
+          data: { email, marketingOptIn, emailAt: new Date() },
+          select: { id: true },
+        });
+        return reply.code(204).send();
       },
     );
 

@@ -254,6 +254,16 @@ export type UpdateFunnelSessionBody = z.infer<typeof UpdateFunnelSessionBodySche
 export const UpdateFunnelSessionResponseSchema = z.object({ splits: SessionSplitsSchema });
 export type UpdateFunnelSessionResponse = z.infer<typeof UpdateFunnelSessionResponseSchema>;
 
+/**
+ * PUT /v1/funnel/sessions/current/email — the email gate (Unmuted v1): the visitor's email and
+ * whether they want speaking tips, before the paywall and without an account. 204.
+ */
+export const SetFunnelEmailBodySchema = z.strictObject({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  marketingOptIn: z.boolean(),
+});
+export type SetFunnelEmailBody = z.input<typeof SetFunnelEmailBodySchema>;
+
 /** POST /v1/funnel/attempts — the anonymous baseline. Turnstile proves a human is recording. */
 export const CreateFunnelAttemptBodySchema = z.strictObject({
   mimeType: AudioMimeTypeSchema,

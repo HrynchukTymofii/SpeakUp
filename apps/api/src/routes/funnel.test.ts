@@ -166,6 +166,44 @@ describe("POST /v1/funnel/sessions", () => {
   });
 });
 
+describe("PUT /v1/funnel/sessions/current/email", () => {
+  const put = (app: Awaited<ReturnType<typeof setup>>["app"], token: string, payload: object) =>
+    app.inject({
+      method: "PUT",
+      url: "/v1/funnel/sessions/current/email",
+      headers: guest(token),
+      payload,
+    });
+
+  it("stores the email, lower-cased and trimmed, with the opt-in and when it was given", async () => {
+    const { app, db, newSession } = await setup();
+    const token = await newSession();
+    const res = await put(app, token, { email: "  Anna@Gmail.com ", marketingOptIn: true });
+    expect(res.statusCode).toBe(204);
+    expect(db.funnelSessions[0]).toMatchObject({
+      email: "anna@gmail.com",
+      marketingOptIn: true,
+      emailAt: expect.any(Date),
+    });
+  });
+
+  it("400 on an address that isn't one", async () => {
+    const { app, newSession } = await setup();
+    const token = await newSession();
+    expect((await put(app, token, { email: "anna@", marketingOptIn: false })).statusCode).toBe(400);
+  });
+
+  it("401 without a guest token", async () => {
+    const { app } = await setup();
+    const res = await app.inject({
+      method: "PUT",
+      url: "/v1/funnel/sessions/current/email",
+      payload: { email: "a@b.co", marketingOptIn: false },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+});
+
 describe("PATCH /v1/funnel/sessions/current", () => {
   it("merges answers and remembers the step", async () => {
     const { app, db, newSession } = await setup();
