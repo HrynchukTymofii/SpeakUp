@@ -4,6 +4,7 @@ import {
   type FunnelAnswerKey,
   type FunnelRouterNodeDef,
   type FunnelRule,
+  type FunnelSplitNodeDef,
 } from "@speakup/shared";
 import { FIELD_NAMES, FIELD_VALUES } from "./templates";
 
@@ -136,4 +137,37 @@ export function blankRouter(): FunnelRouterNodeDef {
     template: "router",
     content: { rules: [{ id: "rule-1", when: { answer: "goal", op: "answered" } }] },
   };
+}
+
+/** A new A/B split: two branches, half the visitors each. */
+export function blankSplit(): FunnelSplitNodeDef {
+  return {
+    template: "split",
+    content: {
+      branches: [
+        { id: "a", label: "A", weight: 50 },
+        { id: "b", label: "B", weight: 50 },
+      ],
+    },
+  };
+}
+
+type Branch = FunnelSplitNodeDef["content"]["branches"][number];
+
+/**
+ * The branches with one more, named by the next letter and getting no visitors yet, so the shares
+ * still add up until the admin moves some to it.
+ */
+export function addBranch(branches: readonly Branch[]): Branch[] {
+  const ids = new Set(branches.map((b) => b.id));
+  const letter = "abcdefghij".split("").find((l) => !ids.has(l)) ?? "branch";
+  const id = ids.has(letter) ? `${letter}-${branches.length + 1}` : letter;
+  return [...branches, { id, label: letter.toUpperCase(), weight: 0 }];
+}
+
+/** The same branches with the visitors shared out evenly; what doesn't divide goes to the first. */
+export function evenWeights(branches: readonly Branch[]): Branch[] {
+  const each = Math.floor(100 / branches.length);
+  const rest = 100 - each * branches.length;
+  return branches.map((b, i) => ({ ...b, weight: each + (i === 0 ? rest : 0) }));
 }

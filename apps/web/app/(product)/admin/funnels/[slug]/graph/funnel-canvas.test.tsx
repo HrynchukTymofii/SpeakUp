@@ -707,3 +707,47 @@ describe("FunnelCanvas routers", () => {
     expect(within(router).getByRole("button", { name: "Connect exit “Else”" })).toBeVisible();
   });
 });
+
+describe("FunnelCanvas A/B splits", () => {
+  it("adds a 50/50 split and opens it; draws each branch with its share", async () => {
+    const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
+    const onOpen = vi.fn<(id: string) => void>();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <FunnelCanvas
+          definition={funnel()}
+          onChange={onChange}
+          selectedId="interview"
+          onSelect={() => {}}
+          onOpen={onOpen}
+        />
+      </div>,
+    );
+    await card("Interviews");
+    await userEvent.click(screen.getByRole("button", { name: "Add A/B split" }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next?.nodes.split).toMatchObject({ template: "split" });
+    expect(next?.edges).toContainEqual({ from: "interview", exit: "next", to: "split" });
+    expect(onOpen).toHaveBeenCalledWith("split");
+  });
+
+  it("draws a split as a card with a handle per branch", async () => {
+    const def = funnel();
+    def.nodes.test = {
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "Weekly", weight: 70 },
+          { id: "b", label: "Monthly", weight: 30 },
+        ],
+      },
+    };
+    setup(null, def);
+    const split = await screen.findByRole("group", {
+      name: (name) => name.startsWith("A/B split: Weekly · 70%, Monthly · 30%"),
+    });
+    expect(
+      within(split).getByRole("button", { name: "Connect exit “Weekly · 70%”" }),
+    ).toBeVisible();
+  });
+});

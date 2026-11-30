@@ -135,3 +135,68 @@ describe("RoutingDialog: a router", () => {
     expect(screen.getByRole("button", { name: "Remove rule 1" })).toBeDisabled();
   });
 });
+
+describe("RoutingDialog: an A/B split", () => {
+  const split = (): FunnelDefinitionV2 => ({
+    ...withNode({
+      template: "split",
+      content: {
+        branches: [
+          { id: "a", label: "Weekly", weight: 50 },
+          { id: "b", label: "Monthly", weight: 50 },
+        ],
+      },
+    }),
+    edges: [
+      { from: "a", exit: "next", to: "logic" },
+      { from: "logic", exit: "a", to: "b" },
+      { from: "logic", exit: "b", to: "c" },
+    ],
+  });
+
+  it("applies new shares only once they add up to 100%", async () => {
+    const { onChange, last, user } = host(split());
+    const dialog = screen.getByRole("dialog", { name: "A/B split" });
+    const first = within(dialog).getByRole("spinbutton", {
+      name: "Branch 1 share of visitors (%)",
+    });
+    await user.clear(first);
+    await user.type(first, "70");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(within(dialog).getByText(/Total: 120%/)).toHaveClass("text-danger");
+    const second = within(dialog).getByRole("spinbutton", {
+      name: "Branch 2 share of visitors (%)",
+    });
+    await user.clear(second);
+    await user.type(second, "30");
+    const node = last();
+    expect(node?.template === "split" && node.content.branches.map((b) => b.weight)).toEqual([
+      70, 30,
+    ]);
+  });
+
+  it("adds a branch with no visitors yet, splits evenly, and keeps two at least", async () => {
+    const { last, user } = host(split());
+    await user.click(screen.getByRole("button", { name: "Add branch" }));
+    let node = last();
+    expect(node?.template === "split" && node.content.branches[2]).toEqual({
+      id: "c",
+      label: "C",
+      weight: 0,
+    });
+    await user.click(screen.getByRole("button", { name: "Split evenly" }));
+    node = last();
+    expect(node?.template === "split" && node.content.branches.map((b) => b.weight)).toEqual([
+      34, 33, 33,
+    ]);
+    await user.click(screen.getByRole("button", { name: "Remove branch 3" }));
+    expect(screen.getByRole("button", { name: "Remove branch 1" })).toBeDisabled();
+  });
+
+  it("refuses a branch without a name", async () => {
+    const { onChange, user } = host(split());
+    await user.clear(screen.getByRole("textbox", { name: "Branch 1 name" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+});

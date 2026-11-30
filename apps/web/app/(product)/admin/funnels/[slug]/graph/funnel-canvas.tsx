@@ -86,7 +86,7 @@ import {
   type SplitFlowNode,
   type UnionFlowNode,
 } from "./model";
-import { blankRouter } from "./routing";
+import { blankRouter, blankSplit } from "./routing";
 import { ScreenThumb, THUMB_HEIGHT, THUMB_WIDTH } from "./screen-thumb";
 import { FIELD_NAMES, TEMPLATE_INFO, nodeTitle, savedFields } from "./templates";
 import {
@@ -504,6 +504,16 @@ export function FunnelCanvas({
               >
                 <Icon name="route" className="size-4" />
                 Add router
+              </button>
+            )}
+            {nodes.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-sm min-h-11 btn-secondary shadow-soft-sm"
+                onClick={() => addLogicNode(blankSplit())}
+              >
+                <Icon name="percent" className="size-4" />
+                Add A/B split
               </button>
             )}
           </Panel>
