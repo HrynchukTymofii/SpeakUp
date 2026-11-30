@@ -29,6 +29,7 @@ vi.mock("@/lib/use-api", () => ({ useApi: () => api }));
 // No Paddle here: prices show "…" (lib/plan-terms.test.ts covers the wording).
 vi.mock("@/lib/paddle", () => ({ getPaddle: () => Promise.resolve(null) }));
 vi.mock("../analytics", () => ({ track: vi.fn() }));
+vi.mock("../funnel-context", () => ({ useFunnel: () => ({ basePath: "/start" }) }));
 vi.mock("@/lib/use-me", () => ({
   useMe: () => ({ data: { entitlements: { plan: me.plan } } }),
 }));
