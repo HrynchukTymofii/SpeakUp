@@ -24,6 +24,7 @@ import type { AttemptEvents } from "./services/attempt-events.js";
 import { billingPublicRoutes, billingRoutes } from "./routes/billing.js";
 import { funnelClaimRoutes, funnelGuestRoutes } from "./routes/funnel.js";
 import { funnelPublicRoutes } from "./routes/funnels.js";
+import { assetPublicRoutes } from "./routes/assets.js";
 import { adminFunnelRoutes } from "./routes/admin-funnels.js";
 import { adminFunnelInsightsRoutes } from "./routes/admin-funnel-insights.js";
 import {
@@ -156,6 +157,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   });
   // Published funnel definitions: anonymous visitors load them before any session exists.
   await app.register(funnelPublicRoutes, { prefix: "/v1", db: deps.db });
+  // Uploaded funnel media: the same visitors load the screens' images and videos.
+  await app.register(assetPublicRoutes, { prefix: "/v1", db: deps.db, storage: deps.storage });
 
   // Anonymous funnel routes: no Clerk session, a guest token instead (SPEC §7).
   await app.register(funnelGuestRoutes, {
