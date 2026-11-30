@@ -57,9 +57,9 @@ const BROWSER_BAR = {
 
 const VIEWPORT_BASE = {
   responsive:
-    "no-scrollbar flex flex-col bg-page text-ink sm:min-h-0 sm:overflow-x-hidden sm:overflow-y-auto sm:[transform:translateZ(0)]",
+    "@container/funnel no-scrollbar flex flex-col bg-page text-ink sm:min-h-0 sm:overflow-x-hidden sm:overflow-y-auto sm:[transform:translateZ(0)]",
   framed:
-    "no-scrollbar flex flex-col bg-page text-ink min-h-0 overflow-x-hidden overflow-y-auto [transform:translateZ(0)]",
+    "@container/funnel no-scrollbar flex flex-col bg-page text-ink min-h-0 overflow-x-hidden overflow-y-auto [transform:translateZ(0)]",
 } as const satisfies Record<Variant, string>;
 
 /*
@@ -87,7 +87,9 @@ const VIEWPORT = {
  *
  * The viewport is the scroll container, and `translateZ(0)` makes it the containing block for
  * `position: fixed` children (the loader's question sheet, sticky Continue), so they stay inside
- * the frame instead of covering the admin page.
+ * the frame instead of covering the admin page. It is also the `funnel` width container, as the
+ * window is in the live funnel (start/layout.tsx): screens that change with width (the paywall's
+ * two columns) follow the frame's width, not the admin's window.
  *
  * From `sm` up the web frame fills at most its parent's height, so the parent needs a definite
  * height (e.g. a flex column sized to the window); a short window gets a shorter screen that

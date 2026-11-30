@@ -60,7 +60,8 @@ function useOffer(enabled: boolean) {
 /**
  * The Unmuted paywall (spec §31): a sticky countdown, the plan recap and Now → Goal chart, a plan
  * picker with the fine print, social proof, what's inside, a science line, the guarantee, an FAQ
- * and a second place to buy. On a wide screen two columns, the picker sticky on the right.
+ * and a second place to buy. Two columns, the picker sticky on the right, once the funnel is at
+ * least 1024 px wide (its `funnel` container: the window, or the editor's frame).
  */
 export function PaywallV2({
   content,
@@ -130,7 +131,7 @@ export function PaywallV2({
             : `Your personal discount is reserved for ${offer.text}`}
         </p>
       )}
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
+      <div className="flex flex-col gap-5 @5xl/funnel:grid @5xl/funnel:grid-cols-[minmax(0,1fr)_400px] @5xl/funnel:items-start @5xl/funnel:gap-10">
         <div className="flex flex-col gap-5">
           <StepHeading title={content.heading ? text(content.heading) : "Your plan is ready"} />
           {content.recap && content.recap.length > 0 && (
@@ -148,7 +149,7 @@ export function PaywallV2({
           )}
           {chart}
           {/* Phones: the first place to buy comes right after the plan. */}
-          <div className="lg:hidden">{picker}</div>
+          <div className="@5xl/funnel:hidden">{picker}</div>
           {(content.rating || content.reviews) && (
             <section aria-label="What people say" className="flex flex-col gap-3">
               {content.rating && <p className="font-bold text-ink">{text(content.rating)}</p>}
@@ -199,11 +200,11 @@ export function PaywallV2({
             </section>
           )}
           {/* Phones: the second place to buy, after the reasons to. */}
-          <div className="lg:hidden">{picker}</div>
+          <div className="@5xl/funnel:hidden">{picker}</div>
           {freeExit}
         </div>
         {/* Wide screens: the picker stays in view beside everything else. */}
-        <aside className="hidden lg:sticky lg:top-16 lg:block">{picker}</aside>
+        <aside className="hidden @5xl/funnel:sticky @5xl/funnel:top-16 @5xl/funnel:block">{picker}</aside>
       </div>
     </div>
   );
