@@ -164,6 +164,14 @@ describe("paywall v2 (Unmuted)", () => {
     expect(screen.queryByRole("button", { name: /free plan/ })).toBeNull();
   });
 
+  it("goes two-column by the funnel's own width, not the window's (a phone preview on a laptop stays one column)", () => {
+    api.getBillingPlans.mockResolvedValue({ plans: [plan("four-weeks")] });
+    const { container } = renderPaywall(sections);
+    expect(container.innerHTML).not.toMatch(/(^|[\s"])lg:/);
+    expect(container.innerHTML).toContain("@5xl/funnel:grid");
+    expect(screen.getByRole("complementary")).toHaveClass("hidden", "@5xl/funnel:block");
+  });
+
   it("counts down the offer the API keeps, and says when it's over", async () => {
     useFunnelStore.setState({ guestToken: "tok" });
     api.getBillingPlans.mockResolvedValue({ plans: [plan("four-weeks")] });

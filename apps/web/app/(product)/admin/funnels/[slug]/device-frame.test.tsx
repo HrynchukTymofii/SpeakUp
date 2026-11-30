@@ -30,6 +30,20 @@ describe("DeviceFrame", () => {
     expect(container.querySelector("[data-testid='browser-bar']")).not.toBeNull();
   });
 
+  it.each(["phone", "web"] as const)(
+    "makes the %s screen the funnel's width container, so screens size to it, not the window",
+    (device) => {
+      const { container } = render(<DeviceFrame device={device}>screen</DeviceFrame>);
+      expect(viewport(container)).toHaveClass("@container/funnel");
+      const framed = render(
+        <DeviceFrame framed device={device}>
+          screen
+        </DeviceFrame>,
+      );
+      expect(viewport(framed.container)).toHaveClass("@container/funnel");
+    },
+  );
+
   it("renders the children inside the viewport", () => {
     const { container } = render(
       <DeviceFrame device="phone">

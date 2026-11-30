@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
-import { FUNNEL_OPTIONS } from "@speakup/shared";
+import { FUNNEL_OPTIONS, type FunnelTemplateContent } from "@speakup/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "../analytics";
 import { FUNNEL_STEPS } from "../config";
+import { FunnelStillContext } from "../preview";
 import { useFunnelStore } from "../store";
 import type { FunnelContext, FunnelStep } from "../types";
 import { FunnelScreen } from "./index";
+import { lineProgress } from "./loader-step";
 
 /**
  * Characterization tests for the step components: each renders through the public contract
@@ -291,6 +293,36 @@ describe("loader questions", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("fills {{q:…}} placeholders in its copy: the answer's label, else the fallback, never the raw text", () => {
+    renderDef(
+      {
+        id: "loader",
+        template: "loader_with_questions",
+        content: {
+          heading: "Building your plan for {{q:main-goal|you}}",
+          checklist: [
+            "Picking practice for {{q:main-goal|your goal}}",
+            "Planning {{q:moment|ahead}}",
+          ],
+          durationMs: 9000,
+          fact: "Built around {{q:main-goal|your goal}}.",
+          questions: [],
+        },
+      },
+      {
+        questionAnswers: { "main-goal": "interviews" },
+        labels: { "main-goal": { interviews: "Job interviews" } },
+      },
+    );
+    expect(screen.getByText("Picking practice for Job interviews")).toBeInTheDocument();
+    expect(screen.getByText("Planning ahead")).toBeInTheDocument();
+    expect(screen.getByText("Built around Job interviews.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Building your plan for Job interviews" }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("{{");
+  });
+
   it("a question's title sees the answer given to an earlier question in the same loader", async () => {
     renderDef({
       id: "loader",
@@ -422,6 +454,36 @@ describe("answer drawers", () => {
 });
 
 describe("Unmuted v1 question looks", () => {
+  it("fills {{q:…}} placeholders in a question's heading, subtitle and drawer", async () => {
+    renderDef(
+      {
+        id: "talked-over",
+        template: "single_choice",
+        content: {
+          heading: "For {{q:main-goal|your goal}}",
+          subtitle: "About {{q:main-goal|it}}",
+          question: { key: "talked-over" },
+          options: [
+            {
+              id: "stop",
+              value: "stop",
+              label: "I stop talking",
+              reaction: { body: "It's in your {{q:main-goal|goal}} plan." },
+            },
+          ],
+        },
+      },
+      {
+        questionAnswers: { "main-goal": "interviews" },
+        labels: { "main-goal": { interviews: "Job interviews" } },
+      },
+    );
+    expect(screen.getByRole("heading", { name: "For Job interviews" })).toBeInTheDocument();
+    expect(screen.getByText("About Job interviews")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "I stop talking" }));
+    expect(screen.getByText("It's in your Job interviews plan.")).toBeInTheDocument();
+  });
+
   it("photo cards in a grid, with hints, move on at a tap", async () => {
     const { onNext } = renderDef({
       id: "gender",
@@ -445,6 +507,64 @@ describe("Unmuted v1 question looks", () => {
     expect(screen.getByText("Photo soon")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: /Man/ }));
     expect(onNext).toHaveBeenCalledWith({ gender: "man" });
+  });
+
+  it.each(["single_choice_bottom", "multi_choice_bottom"] as const)(
+    "%s puts the options in the lower part of the screen, in thumb reach (spec §1 rule 1)",
+    (template) => {
+      const { container } = renderDef({
+        id: "repeat",
+        template,
+        content: {
+          heading: "Is this you?",
+          // Only a single choice has a quote card.
+          ...(template === "single_choice_bottom" && { quote: "People ask me to repeat myself." }),
+          question: { key: "repeat" },
+          options: [
+            { id: "yes", value: "yes", label: "Yes" },
+            { id: "no", value: "no", label: "No" },
+          ],
+        },
+      } as FunnelStep);
+      // The screen fills the column, and the options' group is pushed down to its bottom.
+      expect(container.firstElementChild).toHaveClass("flex-1", "flex-col");
+      const options = screen.getByRole("button", { name: "Yes" }).parentElement;
+      const bottom = options?.closest(".mt-auto");
+      expect(bottom).not.toBeNull();
+      expect(bottom).not.toContainElement(screen.getByRole("heading", { name: "Is this you?" }));
+      const quote = screen.queryByRole("blockquote");
+      if (quote) expect(bottom).not.toContainElement(quote);
+    },
+  );
+
+  it.each(["single_choice", "multi_choice"] as const)(
+    "%s keeps the options right under the question",
+    (template) => {
+      renderDef({
+        id: "repeat",
+        template,
+        content: {
+          heading: "Is this you?",
+          question: { key: "repeat" },
+          options: [{ id: "yes", value: "yes", label: "Yes" }],
+        },
+      } as FunnelStep);
+      expect(screen.getByRole("button", { name: "Yes" }).closest(".mt-auto")).toBeNull();
+    },
+  );
+
+  it("a bottom single choice moves on at a tap, like the top one", async () => {
+    const { onNext } = renderDef({
+      id: "repeat",
+      template: "single_choice_bottom",
+      content: {
+        heading: "Is this you?",
+        question: { key: "repeat" },
+        options: [{ id: "yes", value: "yes", label: "Yes" }],
+      },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(onNext).toHaveBeenCalledWith({ repeat: "yes" });
   });
 
   it("shows the quote card", () => {
@@ -503,5 +623,57 @@ describe("Unmuted v1 question looks", () => {
       "moment-date": "date",
       "moment-date-date": "2026-12-24",
     });
+  });
+});
+
+describe("loader_ring (the plan loader with a ring)", () => {
+  const ring = (questions: FunnelTemplateContent<"loader_ring">["questions"] = []) =>
+    render(
+      <FunnelStillContext.Provider value>
+        <FunnelScreen
+          step={{
+            id: "loader",
+            template: "loader_ring",
+            content: {
+              heading: "Building your plan",
+              checklist: ["Checking your habits", "Picking practice", "Planning ahead"],
+              durationMs: 9000,
+              reviews: [{ quote: "I stopped rushing.", author: "Anna, 31" }],
+              fact: "Practice out loud.",
+              questions,
+            },
+          }}
+          ctx={{ answers: {}, questionAnswers: {}, topIssues: [] }}
+          onNext={vi.fn()}
+        />
+      </FunnelStillContext.Provider>,
+    );
+
+  it("shows the overall progress in a ring and fills each line's bar in turn", () => {
+    ring();
+    // Held still at 60 %: of three lines, the first is done, the second 80 % and the third 0 %.
+    expect(screen.getByRole("progressbar", { name: "Building your plan" })).toHaveAttribute(
+      "aria-valuenow",
+      "60",
+    );
+    expect(screen.getByText("60%")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Done")).toHaveLength(1);
+    expect(screen.getByText("80%")).toBeInTheDocument();
+    expect(screen.getByText("0%")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "5 out of 5 stars" })).toBeInTheDocument();
+    expect(screen.getByText(/I stopped rushing/)).toBeInTheDocument();
+    expect(screen.getByText("Practice out loud.")).toBeInTheDocument();
+  });
+
+  it("stops for its questions like the classic loader", () => {
+    ring([{ atPct: 30, heading: "Do you replay talks?", question: { key: "replay" } }]);
+    expect(screen.getByRole("dialog", { name: "Do you replay talks?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yes" })).toBeInTheDocument();
+  });
+
+  it("splits the progress across the lines", () => {
+    expect([0, 1, 2].map((i) => lineProgress(50, i, 3))).toEqual([1, 0.5, 0]);
+    expect(lineProgress(100, 2, 3)).toBe(1);
+    expect(lineProgress(0, 0, 3)).toBe(0);
   });
 });

@@ -351,15 +351,11 @@ describe("TryFunnel (test run)", () => {
     expect(el.scrollTop).toBe(0);
   });
 
-  it("keeps the visitor header pinned to the top of the frame and out of reach", async () => {
+  it("draws no site header above the funnel, as the live funnel hides it", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(null));
     const { container } = renderTry();
     await screen.findByRole("button", { name: "Start over" });
-    // `sticky` only sticks within its parent, so the sticky box must be the viewport's own child.
-    const header = viewport(container).firstElementChild;
-    expect(header).toHaveClass("sticky", "top-0", "hidden", "sm:block");
-    expect(header).toHaveAttribute("inert");
-    expect(header?.querySelector("header")).not.toBeNull();
+    expect(viewport(container).querySelector("header")).toBeNull();
   });
 
   it("keeps the dock off the funnel's own bottom controls on phones", async () => {

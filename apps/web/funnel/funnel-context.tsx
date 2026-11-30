@@ -21,7 +21,7 @@ import { setEventContext } from "./analytics";
 import { funnelApi } from "./api";
 import { FunnelAssetsProvider } from "./assets";
 import { readAttribution } from "./attribution";
-import { FunnelPreviewContext } from "./preview";
+import { FunnelPreviewContext, FunnelTestRunContext } from "./preview";
 import { useFunnelStore } from "./store";
 import type { FunnelGraph } from "./types";
 
@@ -166,9 +166,11 @@ export function FunnelProvider({
   const value = { slug, version: played.version, graph: played.graph, basePath, testRun };
   return (
     <FunnelContext.Provider value={value}>
-      <FunnelAssetsProvider assets={played.assets}>
-        {entered ? children : <div className="flex-1" aria-busy />}
-      </FunnelAssetsProvider>
+      <FunnelTestRunContext.Provider value={testRun}>
+        <FunnelAssetsProvider assets={played.assets}>
+          {entered ? children : <div className="flex-1" aria-busy />}
+        </FunnelAssetsProvider>
+      </FunnelTestRunContext.Provider>
     </FunnelContext.Provider>
   );
 }

@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { InstallCard } from "@/components/pwa/install-card";
 import { track } from "@/funnel/analytics";
-import { useIsFunnelPreview } from "@/funnel/preview";
+import { useAsVisitor } from "@/funnel/preview";
 import { ApiClientError } from "@/lib/api";
 import { getPaddle, onPaddleEvent, paddleConfigured } from "@/lib/paddle";
 import { goTo } from "@/lib/navigate";
@@ -62,9 +62,9 @@ export function UpgradeButton({
   }, [phase]);
   const [message, setMessage] = useState<string | null>(null);
   const account = useMe();
-  // The funnel editor previews the visitor's paywall, not the (maybe Pro) admin's own status.
-  const preview = useIsFunnelPreview();
-  const alreadyPro = !preview && account.data?.entitlements.plan === "pro";
+  // The funnel editor's preview and test run show the visitor's paywall, not the (maybe Pro)
+  // admin's own status.
+  const alreadyPro = !useAsVisitor() && account.data?.entitlements.plan === "pro";
 
   // While activating, poll the entitlements.
   const me = useQuery({
