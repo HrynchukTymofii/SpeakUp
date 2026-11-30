@@ -92,6 +92,15 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
     video,
     button,
   ],
+  // Tone, art, changing lines, compare cards, counter and calendar are edited as JSON.
+  reflection: [
+    { key: "heading", kind: "text", label: "Heading", optional: true, variant: true },
+    { key: "body", kind: "longText", label: "Body", optional: true, variant: true },
+    { key: "source", kind: "text", label: "Source line", optional: true, variant: true },
+    image,
+    video,
+    button,
+  ],
   video: [
     heading,
     { key: "takeaways", kind: "lines", label: "Takeaways", item: "Takeaway", variant: true },

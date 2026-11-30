@@ -12,7 +12,10 @@ import { addNode, connect, uniqueId, withLayout } from "./model";
 export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly FunnelTemplateId[] }[] =
   [
     { title: "Questions", templates: ["single_choice", "multi_choice", "slider"] },
-    { title: "Copy and lesson", templates: ["statement", "video", "loader_with_questions"] },
+    {
+      title: "Copy and lesson",
+      templates: ["statement", "reflection", "video", "loader_with_questions"],
+    },
     { title: "Speaking check", templates: ["mic_permission", "recording", "results"] },
     { title: "Sign-up and paywall", templates: ["auth_gate", "plan_summary", "paywall"] },
   ];
@@ -23,6 +26,7 @@ export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   multi_choice: "Pick several; can route by the pick.",
   slider: "A 1 to 5 rating.",
   statement: "A calm screen of copy.",
+  reflection: "A full-colour screen that reacts to the answers.",
   video: "A short lesson video with takeaways.",
   loader_with_questions: "Builds the plan, asking yes or no on the way.",
   mic_permission: "Asks for the microphone.",
@@ -56,6 +60,16 @@ export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): 
       };
     case "statement":
       return { template, content: { heading: "New screen", body: "Write the copy here." } };
+    case "reflection":
+      return {
+        template,
+        content: {
+          tone: "blue",
+          art: "people",
+          heading: "New reflection",
+          body: "Write the copy here.",
+        },
+      };
     case "video":
       return { template, content: { heading: "New lesson", takeaways: [], unlockAfterSec: 20 } };
     case "loader_with_questions":

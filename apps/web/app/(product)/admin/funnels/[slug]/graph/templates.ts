@@ -15,6 +15,7 @@ export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; ic
   multi_choice: { name: "Question, several answers", icon: "listCheck" },
   slider: { name: "Slider", icon: "sliders" },
   statement: { name: "Statement", icon: "chat" },
+  reflection: { name: "Reflection", icon: "sparkle" },
   video: { name: "Mini-lesson video", icon: "play" },
   loader_with_questions: { name: "Plan loader", icon: "timer" },
   mic_permission: { name: "Microphone", icon: "mic" },
