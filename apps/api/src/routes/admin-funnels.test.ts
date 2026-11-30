@@ -781,6 +781,45 @@ describe("funnel editor: drafts and publishing", () => {
     expect(forbidden.statusCode).toBe(403);
   });
 
+  it("counts screens only in a version, never routers, splits or unions", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const statement = (heading: string) =>
+      ({ template: "statement", content: { heading, body: "Body" } }) as const;
+    db.funnelVersions.push({
+      funnelId: "fn_main",
+      version: 3,
+      definition: {
+        version: 2,
+        start: "test",
+        nodes: {
+          test: {
+            template: "split",
+            content: {
+              branches: [
+                { id: "a", label: "A", weight: 50 },
+                { id: "b", label: "B", weight: 50 },
+              ],
+            },
+          },
+          a: statement("A"),
+          b: statement("B"),
+        },
+        edges: [
+          { from: "test", exit: "a", to: "a" },
+          { from: "test", exit: "b", to: "b" },
+        ],
+      },
+      createdAt: new Date("2026-11-01"),
+    });
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/admin/funnels/main/versions",
+      headers: ADMIN,
+    });
+    expect(res.json().versions[0]).toMatchObject({ version: 3, screens: 2 });
+  });
+
   it("rolls back by publishing an old version's definition as a new version", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });

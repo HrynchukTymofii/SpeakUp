@@ -16,6 +16,7 @@ import {
   offeredPlanIds,
   PublishableFunnelDefinitionSchema,
   graphRuleIssues,
+  isScreenNode,
   RollbackFunnelBodySchema,
   SaveFunnelDraftBodySchema,
   StoredFunnelDefinitionSchema,
@@ -88,7 +89,9 @@ export function readGraph(stored: unknown): FunnelDefinitionV2 | null {
   return published.success ? toV2(published.data) : null;
 }
 
-const screenCount = (graph: FunnelDefinitionV2) => Object.keys(graph.nodes).length;
+/** How many screens a graph has: nodes without UI (unions, routers, splits) aren't screens. */
+const screenCount = (graph: FunnelDefinitionV2) =>
+  Object.values(graph.nodes).filter(isScreenNode).length;
 
 type FunnelUpdate = Parameters<DbClient["funnel"]["updateMany"]>[0]["data"];
 type DbOrTx = Pick<DbClient, "funnel">;
@@ -587,7 +590,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         versions: rows.map((row) => ({
           version: row.version,
           createdAt: row.createdAt.toISOString(),
-          screens: Object.keys(servableDefinition(row.definition)?.nodes ?? {}).length,
+          screens: screenCount(servableDefinition(row.definition) ?? EMPTY_GRAPH),
           current: row.version === funnel.version,
         })),
       };
