@@ -232,13 +232,13 @@ const QUESTION_TEXT = /\{\{q:([a-z0-9-]{1,64})(?:\|([^{}|]*))?\}\}/g;
 
 /**
  * Template text with every placeholder filled: any question's answer by its option label
- * (`{{q:…}}`, several joined by commas), the numbers a reflection works out (`{{count}}`,
- * `{{days}}`), then the app fields (`renderText`).
+ * (`{{q:…}}`, several joined by commas), what a reflection or plan works out (`{{count}}`,
+ * `{{days}}`, `{{date}}`), then the app fields (`renderText`).
  */
 export function fillText(
   text: string,
   ctx: FunnelContext,
-  values: { count?: number; days?: number } = {},
+  values: { count?: number; days?: number; date?: string } = {},
 ): string {
   if (!text.includes("{{")) return text;
   const filled = text
@@ -248,7 +248,7 @@ export function fillText(
       if (picked.length === 0) return fallback ?? "";
       return picked.map((value) => ctx.labels?.[key]?.[value] ?? value).join(", ");
     })
-    .replace(/\{\{(count|days)\}\}/g, (match, name: "count" | "days") =>
+    .replace(/\{\{(count|days|date)\}\}/g, (match, name: "count" | "days" | "date") =>
       values[name] === undefined ? match : String(values[name]),
     );
   return renderText(filled, ctx.answers);
