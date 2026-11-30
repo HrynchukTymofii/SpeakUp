@@ -5,6 +5,7 @@ import {
   ExerciseResponseSchema,
   FunnelAttemptStatusResponseSchema,
   FunnelResponseReadSchema,
+  UpdateFunnelSessionResponseSchema,
   type CreateAttemptResponse,
   type CreateFunnelSessionBody,
   type CreateFunnelAttemptBody,
@@ -58,8 +59,9 @@ export const funnelApi = {
       ...(body ? { body: JSON.stringify(body) } : {}),
     }),
 
+  /** The session's split draws; null from an API older than splits (204, no body). */
   updateSession: (token: string, body: UpdateFunnelSessionBody) =>
-    guestRequest("/v1/funnel/sessions/current", null, {
+    guestRequest("/v1/funnel/sessions/current", UpdateFunnelSessionResponseSchema.nullable(), {
       method: "PATCH",
       token,
       body: JSON.stringify(body),

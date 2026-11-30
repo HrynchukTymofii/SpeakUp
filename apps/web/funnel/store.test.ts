@@ -110,3 +110,28 @@ describe("useFunnelStore", () => {
     expect(state().attribution).toEqual({ utmSource: "google", utmCampaign: "spring" });
   });
 });
+
+describe("wires queued for the funnel insights", () => {
+  it("queues each wire once per session and drops what the API took", () => {
+    const store = useFunnelStore.getState();
+    store.reset();
+    const start = { from: null, exit: null, to: "goal" };
+    const next = { from: "goal", exit: "next", to: "route" };
+    store.queueHops([start, next]);
+    store.queueHops([start]); // walked again: not sent again
+    expect(useFunnelStore.getState().hops).toEqual([start, next]);
+    useFunnelStore.getState().hopsSent([start]);
+    expect(useFunnelStore.getState().hops).toEqual([next]);
+    useFunnelStore.getState().queueHops([start]);
+    expect(useFunnelStore.getState().hops).toEqual([next]);
+  });
+
+  it("a different funnel starts with no draws and no wires", () => {
+    const store = useFunnelStore.getState();
+    store.enterFunnel("one", 1);
+    store.setSplits({ test: "b" });
+    store.queueHops([{ from: null, exit: null, to: "goal" }]);
+    useFunnelStore.getState().enterFunnel("two", 1);
+    expect(useFunnelStore.getState()).toMatchObject({ splits: {}, hops: [], hopKeys: [] });
+  });
+});

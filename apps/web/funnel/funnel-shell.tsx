@@ -1,9 +1,10 @@
 "use client";
 
-import type { FunnelSessionAnswers } from "@speakup/shared";
+import { FUNNEL_HOPS_MAX, type FunnelSessionAnswers } from "@speakup/shared";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
+import { ApiClientError } from "@/lib/api";
 import { installHref } from "@/lib/pwa/install-href";
 import { setUserProperties, track } from "./analytics";
 import { funnelApi } from "./api";
@@ -20,6 +21,7 @@ import {
   progressOf,
   resolvePath,
   shownVariant,
+  walkFrom,
   type EngineState,
 } from "./engine";
 import { useFunnelStore, type FunnelState } from "./store";
@@ -32,6 +34,7 @@ const engineState = (s: FunnelState): EngineState => ({
   attemptId: s.attemptId,
   claimed: s.claimed,
   path: s.path,
+  splits: s.splits,
 });
 
 /**
@@ -65,7 +68,12 @@ function useGuestSession() {
           .createSession(
             testRun ? {} : { funnel: { slug, version }, ...(attribution ? { attribution } : {}) },
           )
-          .then(({ token: t }) => useFunnelStore.getState().setGuestToken(t))
+          .then(({ token: t, splits }) => {
+            const store = useFunnelStore.getState();
+            store.setGuestToken(t);
+            // An API older than splits sends none: every split then takes its first branch.
+            if (splits) store.setSplits(splits);
+          })
           .catch(() => setFailures((f) => f + 1))
           .finally(() => {
             creatingSession = null;
@@ -77,19 +85,51 @@ function useGuestSession() {
   }, [token, failures, slug, version, testRun]);
 }
 
-/** PATCH answers + current step to the server, debounced; failures never block the UI. */
+/**
+ * PATCH answers + current step to the server, debounced, with the wires walked since the last one
+ * (the funnel insights); failures never block the UI. The answer is the session's split draws
+ * (a split the session had none for is drawn then). After sign-up only wires are still sent: the
+ * answers are already in the account. A test run sends none (its session counts nowhere).
+ */
 function useAnswerSync(stepId: string) {
+  const { testRun } = useFunnel();
   const token = useFunnelStore((s) => s.guestToken);
   const answers = useFunnelStore((s) => s.answers);
   const claimed = useFunnelStore((s) => s.claimed);
+  const hops = useFunnelStore((s) => (testRun ? NO_HOPS : s.hops));
+  // What the last PATCH said: the queue emptying after a send must not send the same again.
+  const lastSent = useRef<string | null>(null);
   useEffect(() => {
-    if (!token || claimed) return;
+    if (!token || (claimed && hops.length === 0)) return;
     const timer = setTimeout(() => {
-      funnelApi.updateSession(token, { answers, currentStep: stepId }).catch(() => {});
+      const batch = hops.slice(0, FUNNEL_HOPS_MAX);
+      const body = { answers, currentStep: stepId };
+      const said = JSON.stringify(body);
+      if (batch.length === 0 && said === lastSent.current) return;
+      lastSent.current = said;
+      const sent = (res: { splits?: Record<string, string> } | null) => {
+        const store = useFunnelStore.getState();
+        store.hopsSent(batch);
+        if (res?.splits) store.setSplits(res.splits);
+      };
+      funnelApi
+        .updateSession(token, batch.length > 0 ? { ...body, hops: batch } : body)
+        .then(sent)
+        .catch((err: unknown) => {
+          // An API older than hops refuses the field (400): save the answers without them, and
+          // drop the wires, which it can never store.
+          if (batch.length === 0 || !(err instanceof ApiClientError) || err.status !== 400) return;
+          funnelApi
+            .updateSession(token, body)
+            .then(sent)
+            .catch(() => {});
+        });
     }, 500);
     return () => clearTimeout(timer);
-  }, [token, answers, stepId, claimed]);
+  }, [token, answers, stepId, claimed, hops]);
 }
+
+const NO_HOPS: never[] = [];
 
 /**
  * Renders one funnel node (`<basePath>/<nodeId>`): progress bar, back button, guarded navigation
@@ -128,6 +168,12 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   }, [pathKey]);
 
   const shown = step !== undefined;
+  // The first screen: the wires from the start to it are walked (queued once per session).
+  useEffect(() => {
+    if (!shown || index !== 0) return;
+    const store = useFunnelStore.getState();
+    store.queueHops(walkFrom(graph, undefined, engineState(store)));
+  }, [shown, index, graph]);
   // What the screen reads: answers from the screens on the path up to this one.
   const ctx = contextOf(graph, { ...state, path: shownPath });
   // Which variation the visitor sees (the wire they came through, a union, a rule or the
@@ -153,7 +199,9 @@ export function FunnelShell({ stepId }: { stepId: string }) {
         );
       }
       // Re-read: the answer just given picks the exit and may change which nodes apply.
-      const next = nextNode(graph, stepId, engineState(useFunnelStore.getState()));
+      const state = engineState(useFunnelStore.getState());
+      const next = nextNode(graph, stepId, state);
+      useFunnelStore.getState().queueHops(walkFrom(graph, stepId, state));
       useSlideDirection.getState().set("forward");
       // A funnel without a paywall ends here: the same exit as "Continue with the free plan".
       router.push(next ? `${basePath}/${next.id}` : installHref("funnel"));

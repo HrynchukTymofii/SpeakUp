@@ -16,6 +16,7 @@ import {
   resolvePath,
   shownVariant,
   startNode,
+  walkFrom,
   type EngineState,
 } from "./engine";
 import { funnelExerciseKey } from "./query-keys";
@@ -873,5 +874,38 @@ describe("engine through an A/B split", () => {
     const state = { ...empty, answers: { goal: "job-interviews" }, path: ["goal"] };
     expect(nextNode(SPLIT, "goal", state)?.id).toBe("pitch");
     expect(nextNode(SPLIT, "goal", { ...state, splits: { route: "gone" } })?.id).toBe("pitch");
+  });
+});
+
+describe("walkFrom (the wires reported for the funnel insights)", () => {
+  it("from the start: the start hop, then through a router at the start", () => {
+    const graph: FunnelGraph = {
+      ...ROUTER,
+      start: "route",
+      edges: ROUTER.edges.filter((e) => e.from !== "goal"),
+    };
+    expect(walkFrom(graph, undefined, empty)).toEqual([
+      { from: null, exit: null, to: "route" },
+      { from: "route", exit: "else", to: "general" },
+    ]);
+    expect(walkFrom(ROUTER, undefined, empty)).toEqual([{ from: null, exit: null, to: "goal" }]);
+  });
+
+  it("from a screen: its exit's wire, then on through a router to the next screen", () => {
+    const state = { ...empty, answers: { goal: "pitching" }, path: ["goal"] };
+    expect(walkFrom(ROUTER, "goal", state)).toEqual([
+      { from: "goal", exit: "next", to: "route" },
+      { from: "route", exit: "pitch", to: "pitch" },
+    ]);
+  });
+
+  it("through skipped screens and unions; nothing past the end", () => {
+    const investor = { ...empty, answers: { pain: "interviews" }, path: ["pain"] };
+    // interview → tip (skipped: not pitching) → exercise
+    expect(walkFrom(BRANCHING, "interview", { ...investor, path: ["pain", "interview"] })).toEqual([
+      { from: "interview", exit: "next", to: "tip" },
+      { from: "tip", exit: "next", to: "exercise" },
+    ]);
+    expect(walkFrom(BRANCHING, "paywall", investor)).toEqual([]);
   });
 });

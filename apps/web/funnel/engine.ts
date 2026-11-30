@@ -12,6 +12,7 @@ import {
   toAppAnswers,
   UNION_EXIT,
   type FunnelEdge,
+  type FunnelHop,
   type FunnelRule,
   type FunnelSessionAnswers,
   type SessionSplits,
@@ -114,8 +115,11 @@ function edgeOut(graph: FunnelGraph, from: string, exit: string | undefined) {
   return graph.edges.find((edge) => edge.from === from && edge.exit === exit);
 }
 
-/** A screen the visitor reaches, and the last edge followed to it (none for the start). */
-type Arrival = { node: FunnelNode; via: FunnelEdge | undefined };
+/**
+ * A screen the visitor reaches, the last edge followed to it (none for the start), and every edge
+ * followed from where the walk began (through skipped screens and nodes without UI), in order.
+ */
+type Arrival = { node: FunnelNode; via: FunnelEdge | undefined; walked: FunnelEdge[] };
 
 /**
  * From node `id` (reached through `via`), the first screen that applies: `id` itself if its
@@ -135,25 +139,30 @@ function firstApplying(
   const limit = Object.keys(graph.nodes).length;
   let at = id;
   let edge = via;
+  const walked = via ? [via] : [];
+  const follow = (next: FunnelEdge | undefined) => {
+    if (next) walked.push(next);
+    return next?.to;
+  };
   for (let hops = 0; at !== undefined && hops <= limit; hops++) {
     const node = Object.hasOwn(graph.nodes, at) ? graph.nodes[at] : undefined;
     if (!node) return undefined;
     if (isUnionNode(node)) {
       // Not a screen: on through its exit. The edge in still counts as the way the visitor came,
       // so the union's variation shows only when the union holds (pickVariant), like any union.
-      at = edgeOut(graph, at, UNION_EXIT)?.to;
+      at = follow(edgeOut(graph, at, UNION_EXIT));
       continue;
     }
     if (isRouterNode(node) || isSplitNode(node)) {
       // The wire out is the way the visitor came: it may point at a variation (an A/B test of copy).
       const exit = isRouterNode(node) ? routerExit(node, ctx.answers) : splitExit(node, at, splits);
       edge = edgeOut(graph, at, exit);
-      at = edge?.to;
+      at = follow(edge);
       continue;
     }
-    if (matchesRule(node.showIf, ctx)) return { node: { ...node, id: at }, via: edge };
+    if (matchesRule(node.showIf, ctx)) return { node: { ...node, id: at }, via: edge, walked };
     edge = edgeOut(graph, at, skippedExit(node));
-    at = edge?.to;
+    at = follow(edge);
   }
   return undefined;
 }
@@ -169,6 +178,23 @@ function nextArrival(graph: FunnelGraph, id: string, state: EngineState): Arriva
   const edge = edgeOut(graph, id, exitTaken(node, state.answers));
   const path = state.path.length > 0 ? pathAt(state.path, id) : [];
   return firstApplying(graph, edge?.to, contextOf(graph, { ...state, path }), edge, state.splits);
+}
+
+/**
+ * The wires walked to the next screen shown (FunnelHop, for the funnel insights): from screen
+ * `from` given the visitor's answers, or from the start (`from` undefined; its first hop has no
+ * `from`), through any skipped screens, unions, routers and splits on the way. Empty when the
+ * funnel ends there.
+ */
+export function walkFrom(
+  graph: FunnelGraph,
+  from: string | undefined,
+  state: EngineState,
+): FunnelHop[] {
+  const arrival = from === undefined ? startArrival(graph, state) : nextArrival(graph, from, state);
+  if (!arrival) return [];
+  const wires = arrival.walked.map(({ from: f, exit, to }) => ({ from: f, exit, to }));
+  return from === undefined ? [{ from: null, exit: null, to: graph.start }, ...wires] : wires;
 }
 
 /** The first node a visitor sees (nothing is on their path before it). */
