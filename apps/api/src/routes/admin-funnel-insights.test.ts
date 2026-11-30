@@ -70,6 +70,7 @@ function walk(
   const hop = (from: string, exit: string, to: string) =>
     db.funnelHops.push({
       sessionId: id,
+      visitId: id,
       funnelId: "fn_ab",
       funnelVersion: 1,
       from,
@@ -141,6 +142,19 @@ describe("GET /v1/admin/funnels/:slug/insights", () => {
         b: { visitors: 1, signups: 0, purchases: 0 },
       },
     });
+  });
+
+  it("still counts visitors whose session the 7-day cleanup deleted (never as sign-ups)", async () => {
+    const { db, insights } = await setup();
+    walk(db, ["pain", "test", "a"], { ageDays: 20 });
+    walk(db, ["pain", "test", "a"], { ageDays: 20 });
+    // The cleanup deletes the first, unclaimed session: its hops stay, unlinked (SET NULL).
+    const gone = db.funnelSessions.shift();
+    for (const hop of db.funnelHops) if (hop.sessionId === gone?.id) hop.sessionId = null;
+    const body = (await insights()).json();
+    expect(body.sessions).toBe(2);
+    expect(body.nodes.pain).toEqual({ sessions: 2 });
+    expect(body.splits.test.a).toEqual({ visitors: 2, signups: 0, purchases: 0 });
   });
 
   it("counts only the range asked for (30 days by default)", async () => {

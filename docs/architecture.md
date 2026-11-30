@@ -338,11 +338,12 @@ erDiagram
   default `{}`) holds the branch the API drew for each A/B split of the version the session plays,
   drawn when the session starts.
 - `FunnelHop` records the wires of a funnel's graph each session walked (`from`, `exit`, `to`; the
-  start is `""` / `""`, not NULL, so the unique key `(sessionId, from, exit, to)` stores each wire
-  once per session), with the funnel and version copied from the session and indexed by
-  `(funnelId, createdAt)` for the editor's insights. Rows are deleted with their session
-  (`ON DELETE CASCADE`), so the daily cleanup of unclaimed sessions removes them too, and with their
-  funnel.
+  start is `""` / `""`, not NULL, so the unique key `(visitId, from, exit, to)` stores each wire
+  once per visit), with the funnel and version copied from the session and indexed by
+  `(funnelId, createdAt)` for the editor's insights. They outlive their session: the daily cleanup
+  of unclaimed sessions sets `sessionId` to NULL (`ON DELETE SET NULL`) and `visitId`, the
+  session's id copied, keeps the visit counted once. They're deleted with their funnel
+  (`ON DELETE CASCADE`). A hop holds graph ids and an opaque id only.
 - `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and
   Clerk user id (the primary key), with the display name looked up from Clerk and `lastSeenAt`,
   which the editor's heartbeat touches. Rows older than the 75 s TTL (`FUNNEL_PRESENCE_TTL_MS` in

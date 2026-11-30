@@ -172,7 +172,7 @@ segmenting charts.
 - **Funnel insights in the editor** don't come from Amplitude: the web app reports the wires each
   visitor walks through a funnel's graph (routers and splits included) to the API, which stores
   them in `FunnelHop` and counts them per screen, wire and split branch (`docs/api.md`, "Funnel
-  admin"). They count only sessions linked to a live funnel (no test runs), and lose unclaimed
-  visitors after 7 days with the rest of their session.
+  admin"). They count only sessions linked to a live funnel (no test runs), and keep counting
+  unclaimed visitors after the 7-day cleanup deletes their session (the hops stay, unlinked).
 - **Consent:** analytics starts without a cookie banner. For EU/UK visitors a consent banner may be
   required before Amplitude is started. Not built yet (see `SPEC.md` §12).

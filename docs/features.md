@@ -402,8 +402,8 @@ a graph.
   router and split shows its visitors and drop-off (the share that went no further; none at an
   end), each wire its visitors and their share of the node it leaves, and each split a table of
   its branches' visitors, sign-ups and purchases with their rates. A bar under the actions holds
-  the range, the visitor count and a note that unclaimed visitors are deleted after 7 days, so
-  longer ranges show less drop-off than there was. There's no revenue yet.
+  the range and the visitor count. Visitors who never signed up are counted in every range, even
+  after their session is deleted. There's no revenue yet.
 - **Add screen** opens the **screen library** on the left of the board (`LibraryPanel`, brief
   §3.6a; the button shows it's open, and closing the panel puts focus back on it). It has a search
   bar and two tabs: **Templates**, a blank screen of each template, grouped (questions; copy and

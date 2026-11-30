@@ -737,7 +737,9 @@ describe("hops (wires walked) with the session PATCH", () => {
       { from: "pain", exit: "next", to: "test" },
       { from: "test", exit: "a", to: "exercise" },
     ]);
-    expect(db.funnelHops.every((h) => h.sessionId === sessionId)).toBe(true);
+    expect(db.funnelHops.every((h) => h.sessionId === sessionId && h.visitId === sessionId)).toBe(
+      true,
+    );
     expect(db.funnelHops.every((h) => h.funnelId === "fn_ab" && h.funnelVersion === 1)).toBe(true);
   });
 

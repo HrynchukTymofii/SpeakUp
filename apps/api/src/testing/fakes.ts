@@ -387,7 +387,8 @@ export class FakeDb {
 
   /** FunnelHop rows; `failHopInserts` makes the next inserts throw (a DB hiccup). */
   funnelHops: {
-    sessionId: string;
+    sessionId: string | null;
+    visitId: string;
     funnelId: string;
     funnelVersion: number;
     from: string;
@@ -402,7 +403,7 @@ export class FakeDb {
   missingHopsTable = false;
 
   funnelHop = {
-    /** Mirrors the (sessionId, from, exit, to) unique key with `skipDuplicates`. */
+    /** Mirrors the (visitId, from, exit, to) unique key with `skipDuplicates`. */
     createMany: async ({
       data,
       skipDuplicates,
@@ -412,7 +413,7 @@ export class FakeDb {
     }) => {
       if (this.failHopInserts) throw new Error("connection reset");
       const key = (h: Omit<FakeDb["funnelHops"][number], "createdAt">) =>
-        [h.sessionId, h.from, h.exit, h.to].join("\u0000");
+        [h.visitId, h.from, h.exit, h.to].join("\u0000");
       let count = 0;
       for (const hop of data) {
         if (this.funnelHops.some((h) => key(h) === key(hop))) {
@@ -1212,13 +1213,13 @@ export class FakeFunnelInsights implements FunnelInsightsRepo {
       throw Object.assign(new Error("The table `FunnelHop` does not exist"), { code: "P2021" });
     }
     const hops = this.db.funnelHops.filter((h) => h.funnelId === funnelId && h.createdAt >= since);
-    const distinct = (rows: typeof hops) => new Set(rows.map((h) => h.sessionId)).size;
+    const distinct = (rows: typeof hops) => new Set(rows.map((h) => h.visitId)).size;
     const groups = <K extends string>(key: (h: (typeof hops)[number]) => K) => {
       const out = new Map<K, typeof hops>();
       for (const hop of hops) out.set(key(hop), [...(out.get(key(hop)) ?? []), hop]);
       return out;
     };
-    const session = (id: string) => this.db.funnelSessions.find((s) => s.id === id);
+    const session = (id: string | null) => this.db.funnelSessions.find((s) => s.id === id);
     const paid = (userId: string | null | undefined) =>
       userId != null && this.db.subscriptions.some((s) => s.userId === userId && s.plan === "pro");
 
@@ -1237,14 +1238,15 @@ export class FakeFunnelInsights implements FunnelInsightsRepo {
       ([key, rows]) => {
         const [node = "", branch = ""] = key.split("\u0000");
         if (!splitIds.includes(node)) return [];
-        const ids = [...new Set(rows.map((h) => h.sessionId))];
+        // One row per visit; its session is gone (null) once the cleanup deleted it.
+        const visits = [...new Map(rows.map((h) => [h.visitId, h.sessionId])).values()];
         return [
           {
             node,
             branch,
-            visitors: ids.length,
-            signups: ids.filter((id) => session(id)?.userId != null).length,
-            purchases: ids.filter((id) => paid(session(id)?.userId)).length,
+            visitors: visits.length,
+            signups: visits.filter((id) => session(id)?.userId != null).length,
+            purchases: visits.filter((id) => paid(session(id)?.userId)).length,
           },
         ];
       },

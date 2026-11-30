@@ -292,6 +292,7 @@ export const funnelGuestRoutes: FastifyPluginAsyncZod<FunnelRoutesOptions> = asy
         await db.funnelHop.createMany({
           data: valid.map((hop) => ({
             sessionId: session.id,
+            visitId: session.id,
             funnelId,
             funnelVersion,
             from: hop.from ?? "",

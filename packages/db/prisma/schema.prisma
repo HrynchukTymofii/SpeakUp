@@ -209,25 +209,30 @@ model ScreenStar {
 // One wire of a funnel's graph a session walked (funnel builder phase 7): from node `from`, out of
 // its exit `exit`, into node `to`, including wires through nodes without UI (routers, splits,
 // unions). The funnel insights (drop-off per node and wire, results per split branch) count
-// distinct sessions over these rows. The web app reports them with the session PATCH; a hop is
-// stored once per session (going back and forth doesn't count twice). The start is `from` = "" and
+// distinct visits over these rows. The web app reports them with the session PATCH; a hop is
+// stored once per visit (going back and forth doesn't count twice). The start is `from` = "" and
 // `exit` = "" (not NULL: Postgres treats NULLs as distinct, so the unique key wouldn't hold).
-// Deleted with the session (the unclaimed-session cleanup), so they're never kept longer than it.
-// `funnelId` / `funnelVersion` are copied from the session so a report needs no join.
+// Hops outlive their session: the daily cleanup deletes unclaimed sessions after 7 days, and the
+// insights must still count those visitors. So `sessionId` (the link, for sign-ups and purchases)
+// is set to NULL then, and `visitId` (the session's id, copied, not a link) keeps counting the
+// visit once. A hop holds no personal data: graph ids and an opaque id. `funnelId` /
+// `funnelVersion` are copied from the session so a report needs no join.
 model FunnelHop {
-  id            String        @id @default(cuid())
-  sessionId     String
-  session       FunnelSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id            String         @id @default(cuid())
+  sessionId     String? // null once the session is deleted (unclaimed, after 7 days)
+  session       FunnelSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  visitId       String // the session's id when it was recorded; never cleared
   funnelId      String
-  funnel        Funnel        @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  funnel        Funnel         @relation(fields: [funnelId], references: [id], onDelete: Cascade)
   funnelVersion Int
   from          String // "" = the start
   exit          String // "" for the start
   to            String
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime       @default(now())
 
-  @@unique([sessionId, from, exit, to])
+  @@unique([visitId, from, exit, to])
   @@index([funnelId, createdAt]) // insights for one funnel over a date range
+  @@index([sessionId]) // the cleanup's SET NULL when it deletes a session
 }
 
 // A sellable plan of the admin's catalog (issue #71, brief §3.6b): a name for a Paddle price.

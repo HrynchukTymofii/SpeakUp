@@ -37,9 +37,8 @@ function splitIdsOf(def: Parameters<typeof toV2>[0] | undefined): string[] {
 /**
  * The funnel insights (issue #72) for the editor's overlay: how many sessions reached each node
  * and took each wire, and what each A/B split branch's visitors did, over the last 7, 30 or 90
- * days. Counted from FunnelHop (the wires the web app reports as visitors move on). Unclaimed
- * sessions are deleted after 7 days with their hops, so a longer range counts everyone of the
- * last 7 days plus the visitors who signed up before that.
+ * days. Counted from FunnelHop (the wires the web app reports as visitors move on), which outlives
+ * the 7-day cleanup of unclaimed sessions, so every range counts every visitor.
  */
 export const adminFunnelInsightsRoutes: FastifyPluginAsyncZod<{
   db: DbClient;

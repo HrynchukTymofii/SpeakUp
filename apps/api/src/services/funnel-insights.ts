@@ -27,10 +27,12 @@ export interface FunnelInsightsRepo {
 }
 
 /**
- * The counts in SQL: distinct-session counts over the funnel's rows in the range (the
- * (funnelId, createdAt) index). A wire's rows are already one per session (the unique key), so a
- * plain count is distinct there. A sign-up is a claimed session; a purchase, a claimed session
- * whose account has a Pro subscription (any status: it bought, even if it later cancelled).
+ * The counts in SQL: distinct visits (`visitId`, the session's id, kept after the session is
+ * deleted) over the funnel's rows in the range (the (funnelId, createdAt) index). A wire's rows
+ * are already one per visit (the unique key), so a plain count is distinct there. A sign-up is a
+ * claimed session; a purchase, a claimed session whose account has a Pro subscription (any
+ * status: it bought, even if it later cancelled). A hop whose session the cleanup deleted
+ * (`sessionId` NULL) was never claimed: it counts as a visitor only.
  */
 export function createPrismaFunnelInsightsRepo(db: DbClient): FunnelInsightsRepo {
   return {
@@ -41,13 +43,13 @@ export function createPrismaFunnelInsightsRepo(db: DbClient): FunnelInsightsRepo
           ? Promise.resolve([])
           : db.$queryRaw<FunnelInsightsCounts["branches"]>`
               SELECT h."from" AS node, h."exit" AS branch,
-                COUNT(DISTINCT h."sessionId")::int AS visitors,
-                COUNT(DISTINCT h."sessionId") FILTER (WHERE s."userId" IS NOT NULL)::int
+                COUNT(DISTINCT h."visitId")::int AS visitors,
+                COUNT(DISTINCT h."visitId") FILTER (WHERE s."userId" IS NOT NULL)::int
                   AS signups,
-                COUNT(DISTINCT h."sessionId") FILTER (WHERE paid."userId" IS NOT NULL)::int
+                COUNT(DISTINCT h."visitId") FILTER (WHERE paid."userId" IS NOT NULL)::int
                   AS purchases
               FROM "FunnelHop" h
-              JOIN "FunnelSession" s ON s."id" = h."sessionId"
+              LEFT JOIN "FunnelSession" s ON s."id" = h."sessionId"
               LEFT JOIN (
                 SELECT DISTINCT "userId" FROM "Subscription" WHERE "plan" = 'pro'
               ) paid ON paid."userId" = s."userId"
@@ -55,10 +57,10 @@ export function createPrismaFunnelInsightsRepo(db: DbClient): FunnelInsightsRepo
               GROUP BY h."from", h."exit"`;
       const [total, nodes, edges, perBranch] = await Promise.all([
         db.$queryRaw<{ sessions: number }[]>`
-          SELECT COUNT(DISTINCT h."sessionId")::int AS sessions
+          SELECT COUNT(DISTINCT h."visitId")::int AS sessions
           FROM "FunnelHop" h WHERE ${inRange}`,
         db.$queryRaw<FunnelInsightsCounts["nodes"]>`
-          SELECT h."to", COUNT(DISTINCT h."sessionId")::int AS sessions
+          SELECT h."to", COUNT(DISTINCT h."visitId")::int AS sessions
           FROM "FunnelHop" h WHERE ${inRange}
           GROUP BY h."to"`,
         db.$queryRaw<FunnelInsightsCounts["edges"]>`

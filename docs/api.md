@@ -319,8 +319,10 @@ every count distinct sessions that walked a wire in the range (`FunnelHop`): `se
 `splits` lists every split of the funnel's published graph and draft: per branch the sessions that
 went down it, how many signed up (the session was claimed) and how many bought (that account has a
 Pro subscription, whatever its status). There's no revenue: the API stores no amounts (Paddle
-has them). Unclaimed sessions and their hops are deleted after 7 days, so a longer range counts
-everyone of the last 7 days plus the visitors who signed up before that. `503 NOT_CONFIGURED` until
+has them). A purchase is counted only for a **Pro** subscription (the only paid plan), and an
+account counts once however many subscriptions it has. Hops outlive their session: the 7-day
+cleanup of unclaimed sessions sets their `sessionId` to NULL and keeps `visitId`, so every range
+counts every visitor, and a visitor whose session is gone counts as not signed up. `503 NOT_CONFIGURED` until
 the migration that adds `FunnelHop` has run; `404` for an unknown funnel.
 `409 WRONG_STATE` when:
 

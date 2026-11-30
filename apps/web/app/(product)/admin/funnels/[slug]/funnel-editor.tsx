@@ -680,7 +680,7 @@ function Editor({
 
 /**
  * While Insights is on: the range, how many visitors it covers (or that it's loading, or why it
- * failed), and the one thing to know when reading longer ranges.
+ * failed), and how a visitor is counted.
  */
 function InsightsBar({
   days,
@@ -722,8 +722,8 @@ function InsightsBar({
         </span>
       </div>
       <p className="text-muted">
-        Counts are visitors, on every screen and wire. Visitors who don’t sign up are deleted after
-        7 days, so longer ranges show less drop-off than there was.
+        Counts are visitors, on every screen and wire. A visitor who went back and took another way
+        counts once on each screen.
       </p>
     </div>
   );
