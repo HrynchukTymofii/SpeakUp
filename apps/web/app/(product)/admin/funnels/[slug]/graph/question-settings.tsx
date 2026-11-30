@@ -15,6 +15,7 @@ import {
   type FunnelQuestionDef,
   type MultiChoiceTemplateId,
   type SingleChoiceTemplateId,
+  type LoaderTemplateId,
 } from "@speakup/shared";
 import { useId } from "react";
 import type { GraphEditorProps } from "./editor-props";
@@ -76,6 +77,7 @@ export function QuestionSettings({ definition, onChange, selectedId }: GraphEdit
       );
       break;
     case "loader_with_questions":
+    case "loader_ring":
       body = <LoaderQuestions node={node} draft={draft} definition={definition} />;
       break;
     default:
@@ -109,9 +111,7 @@ const leadTo =
   (from: string, exits: readonly string[], to: string | undefined) => (def: FunnelDefinitionV2) =>
     to === undefined ? def : exits.reduce((d, exit) => connect(d, from, exit, to), def);
 
-type ScreenProps<
-  T extends SingleChoiceTemplateId | MultiChoiceTemplateId | "loader_with_questions",
-> = {
+type ScreenProps<T extends SingleChoiceTemplateId | MultiChoiceTemplateId | LoaderTemplateId> = {
   node: FunnelNodeOf<T>;
   draft: NodeDraft;
   definition: FunnelDefinitionV2;
@@ -330,7 +330,7 @@ function MultiChoice({ node, draft, definition }: ScreenProps<MultiChoiceTemplat
 /** Most questions one loader asks (LoaderContentSchema). */
 const LOADER_QUESTIONS_MAX = 5;
 
-function LoaderQuestions({ node, draft, definition }: ScreenProps<"loader_with_questions">) {
+function LoaderQuestions({ node, draft, definition }: ScreenProps<LoaderTemplateId>) {
   const { questions } = node.content;
   const setQuestions = (next: typeof questions) =>
     draft.update(withContent(node, { questions: next }));

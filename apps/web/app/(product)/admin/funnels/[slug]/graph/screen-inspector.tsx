@@ -72,6 +72,21 @@ const video: Slot = { key: "video", kind: "video", variant: true };
 const button: Slot = { key: "buttonLabel", kind: "button", variant: true };
 const options: Slot = { key: "options", kind: "options", variant: false };
 
+/** Both plan loaders edit the same things. */
+const LOADER_SLOTS: readonly Slot[] = [
+  heading,
+  { key: "checklist", kind: "lines", label: "Checklist", item: "Checklist line", variant: true },
+  {
+    key: "durationMs",
+    kind: "number",
+    label: "Loading time (seconds)",
+    min: 1,
+    max: 60,
+    scale: 1000,
+    variant: false,
+  },
+];
+
 /** A union, router or split isn't a screen: it has no slots. */
 export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
@@ -119,19 +134,8 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
       variant: false,
     },
   ],
-  loader_with_questions: [
-    heading,
-    { key: "checklist", kind: "lines", label: "Checklist", item: "Checklist line", variant: true },
-    {
-      key: "durationMs",
-      kind: "number",
-      label: "Loading time (seconds)",
-      min: 1,
-      max: 60,
-      scale: 1000,
-      variant: false,
-    },
-  ],
+  loader_with_questions: LOADER_SLOTS,
+  loader_ring: LOADER_SLOTS,
   mic_permission: [
     text("heading", "Heading", true),
     subtitle,

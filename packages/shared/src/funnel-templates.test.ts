@@ -5,6 +5,7 @@ import {
   FUNNEL_TEMPLATE_IDS,
   FUNNEL_TEMPLATES,
   FunnelNodeSchema,
+  isLoader,
   isMultiChoice,
   isSingleChoice,
   nodeContent,
@@ -46,6 +47,7 @@ describe("template content schemas", () => {
       [
         "auth_gate",
         "email_gate",
+        "loader_ring",
         "loader_with_questions",
         "mic_permission",
         "multi_choice",
@@ -718,5 +720,22 @@ describe("options at the bottom (single_choice_bottom, multi_choice_bottom)", ()
     expect(isMultiChoice(node({ template: "multi_choice_bottom", content: multi }))).toBe(true);
     expect(isMultiChoice(node({ template: "single_choice_bottom", content: single }))).toBe(false);
     expect(isSingleChoice(undefined)).toBe(false);
+  });
+});
+
+describe("loader_ring", () => {
+  const loader = {
+    heading: "Building your plan",
+    checklist: ["Checking your habits"],
+    durationMs: 6000,
+    questions: [{ atPct: 30, heading: "Replay talks?", question: question("replay") }],
+  };
+  it("takes the classic loader's content and exits, and counts as a loader", () => {
+    const ring = node({ template: "loader_ring", content: loader });
+    const classic = node({ template: "loader_with_questions", content: loader });
+    expect(nodeExits(ring)).toEqual(nodeExits(classic));
+    expect(isLoader(ring)).toBe(true);
+    expect(isLoader(classic)).toBe(true);
+    expect(isLoader(node({ template: "single_choice", content: single }))).toBe(false);
   });
 });

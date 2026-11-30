@@ -192,6 +192,7 @@ function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
         },
       ];
     case "loader_with_questions":
+    case "loader_ring":
       return node.content.questions.map((q, i) => ({
         nodeId: id,
         question: q.question,

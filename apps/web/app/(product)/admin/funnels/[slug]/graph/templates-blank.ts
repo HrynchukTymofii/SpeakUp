@@ -23,7 +23,7 @@ export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly Funn
     },
     {
       title: "Copy and lesson",
-      templates: ["statement", "reflection", "video", "loader_with_questions"],
+      templates: ["statement", "reflection", "video", "loader_with_questions", "loader_ring"],
     },
     { title: "Speaking check", templates: ["mic_permission", "recording", "results"] },
     {
@@ -43,6 +43,7 @@ export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   reflection: "A full-colour screen that reacts to the answers.",
   video: "A short lesson video with takeaways.",
   loader_with_questions: "Builds the plan, asking yes or no on the way.",
+  loader_ring: "The plan loader with a progress ring and a bar per line.",
   mic_permission: "Asks for the microphone.",
   recording: "The speaking check itself.",
   results: "The speaking check's results.",
@@ -92,6 +93,7 @@ export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): 
     case "video":
       return { template, content: { heading: "New lesson", takeaways: [], unlockAfterSec: 20 } };
     case "loader_with_questions":
+    case "loader_ring":
       return {
         template,
         content: { heading: "Building your plan", checklist: [], durationMs: 6000, questions: [] },

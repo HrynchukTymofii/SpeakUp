@@ -77,6 +77,7 @@ export function copyScreen(
     case "slider":
       return { ...node, content: { ...node.content, question: rekey(node.content.question) } };
     case "loader_with_questions":
+    case "loader_ring":
       return {
         ...node,
         content: {

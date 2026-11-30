@@ -4,7 +4,7 @@ import { variantContent, type FunnelSessionAnswers } from "@speakup/shared";
 import type { ComponentType } from "react";
 import type { FunnelContext, FunnelStep, StepType } from "../types";
 import { AuthStep } from "./auth-step";
-import { LoaderStep } from "./loader-step";
+import { LoaderStep, RingLoaderStep } from "./loader-step";
 import { PaywallStep, PlanStep } from "./plan-paywall-steps";
 import type { StepProps } from "./props";
 import {
@@ -43,6 +43,7 @@ export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> 
   auth_gate: AuthStep,
   results: ResultsStep,
   loader_with_questions: LoaderStep,
+  loader_ring: RingLoaderStep,
   plan_summary: PlanStep,
   paywall: PaywallStep,
 };

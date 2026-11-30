@@ -612,6 +612,8 @@ export const FUNNEL_TEMPLATES = {
   reflection: template(reflectionSlots, ReflectionContentSchema, next),
   video: template(videoSlots, VideoContentSchema, next),
   loader_with_questions: template(loaderSlots, LoaderContentSchema, next),
+  // The same loader drawn with a progress ring and a bar per checklist line (Unmuted spec #25).
+  loader_ring: template(loaderSlots, LoaderContentSchema, next),
   mic_permission: template(micSlots, z.strictObject(micSlots), (c) =>
     c.skipLabel ? [NEXT_EXIT, SKIP_EXIT] : [NEXT_EXIT],
   ),
@@ -873,6 +875,7 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("reflection", FUNNEL_TEMPLATES.reflection),
   templateNode("video", FUNNEL_TEMPLATES.video),
   templateNode("loader_with_questions", FUNNEL_TEMPLATES.loader_with_questions),
+  templateNode("loader_ring", FUNNEL_TEMPLATES.loader_ring),
   templateNode("mic_permission", FUNNEL_TEMPLATES.mic_permission),
   templateNode("recording", FUNNEL_TEMPLATES.recording),
   templateNode("auth_gate", FUNNEL_TEMPLATES.auth_gate),
@@ -916,6 +919,15 @@ export const isMultiChoice = <N extends { template: string }>(
   node: N | undefined,
 ): node is Extract<N, { template: MultiChoiceTemplateId }> =>
   node !== undefined && (MULTI_CHOICE_TEMPLATES as readonly string[]).includes(node.template);
+
+/** The plan loaders: the classic look (loader_with_questions) or the ring (loader_ring). */
+export const LOADER_TEMPLATES = ["loader_with_questions", "loader_ring"] as const;
+export type LoaderTemplateId = (typeof LOADER_TEMPLATES)[number];
+/** A plan loader, whichever look (see isSingleChoice). */
+export const isLoader = <N extends { template: string }>(
+  node: N | undefined,
+): node is Extract<N, { template: LoaderTemplateId }> =>
+  node !== undefined && (LOADER_TEMPLATES as readonly string[]).includes(node.template);
 
 export const isUnionNode = (node: FunnelNodeDef): node is FunnelUnionNodeDef =>
   node.template === "union";

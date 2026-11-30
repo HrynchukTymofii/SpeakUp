@@ -823,6 +823,7 @@ export function duplicateNode(
       copy.content.question.key = freshKey(copy.content.question.key);
       break;
     case "loader_with_questions":
+    case "loader_ring":
       for (const q of copy.content.questions) q.question.key = freshKey(q.question.key);
       break;
     default:

@@ -20,6 +20,7 @@ export const TEMPLATE_INFO: Record<FunnelNodeDef["template"], { name: string; ic
   reflection: { name: "Reflection", icon: "sparkle" },
   video: { name: "Mini-lesson video", icon: "play" },
   loader_with_questions: { name: "Plan loader", icon: "timer" },
+  loader_ring: { name: "Plan loader, ring", icon: "timer" },
   mic_permission: { name: "Microphone", icon: "mic" },
   recording: { name: "Speaking check", icon: "waves" },
   auth_gate: { name: "Sign-up", icon: "user" },
@@ -100,6 +101,7 @@ export function savedFields(node: FunnelNodeDef): FunnelAnswerKey[] {
     case "slider":
       return node.content.question.savesTo ? [node.content.question.savesTo.field] : [];
     case "loader_with_questions":
+    case "loader_ring":
       return node.content.questions.flatMap((q) =>
         q.question.savesTo ? [q.question.savesTo.field] : [],
       );
