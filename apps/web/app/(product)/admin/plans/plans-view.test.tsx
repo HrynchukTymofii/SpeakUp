@@ -96,7 +96,7 @@ describe("PlansView", () => {
     const form = screen.getByRole("form", { name: "New plan" });
     await userEvent.type(within(form).getByRole("textbox", { name: "Name" }), "Weekly");
     await userEvent.type(
-      within(form).getByRole("textbox", { name: "Paddle price id" }),
+      within(form).getByRole("textbox", { name: "Price id" }),
       "pri_01weekly0000abc",
     );
     await userEvent.click(within(form).getByRole("checkbox", { name: /Show on \/pricing/ }));
@@ -125,7 +125,7 @@ describe("PlansView", () => {
     const form = screen.getByRole("form", { name: "New plan" });
     await userEvent.type(within(form).getByRole("textbox", { name: "Name" }), "X");
     await userEvent.type(
-      within(form).getByRole("textbox", { name: "Paddle price id" }),
+      within(form).getByRole("textbox", { name: "Price id" }),
       "pri_01nope00000000",
     );
     await userEvent.click(within(form).getByRole("button", { name: "Add plan" }));
@@ -148,7 +148,7 @@ describe("PlansView", () => {
     const plan = await card("Weekly");
     await userEvent.click(within(plan).getByRole("button", { name: "Edit" }));
     const form = within(plan).getByRole("form", { name: "Edit Weekly" });
-    expect(within(form).queryByRole("textbox", { name: "Paddle price id" })).toBeNull();
+    expect(within(form).queryByRole("textbox", { name: "Price id" })).toBeNull();
     const label = within(form).getByRole("textbox", { name: "Badge (optional)" });
     await userEvent.clear(label);
     await userEvent.type(label, "Best value");
