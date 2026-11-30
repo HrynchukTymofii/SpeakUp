@@ -8,13 +8,6 @@ export const BillingPeriodSchema = z.strictObject({
 });
 export type BillingPeriod = z.infer<typeof BillingPeriodSchema>;
 
-/** A Paddle price id (`pri_…`) or discount id (`dsc_…`). */
-const PaddleId = (prefix: "pri" | "dsc") =>
-  z
-    .string()
-    .trim()
-    .regex(new RegExp(`^${prefix}_[a-z0-9]{10,64}$`), `A Paddle id starting with ${prefix}_`);
-
 /** A plan's price: a Stripe price id (`price_…`), or a Paddle one while Paddle is still on. */
 const PriceIdSchema = z
   .string()
