@@ -304,14 +304,12 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 26. Email gate (Special) ⭐
 
-- **Headline:** "Your plan is ready. Where should we send it?"
-- **Field:** email, with **domain suggestion chips** under it: gmail.com · icloud.com · outlook.com · yahoo.com · hotmail.com. Tapping a chip completes the email. Also autocorrect typos ("gmial.com" → "gmail.com").
-- **Checkbox (A/B):** "Send me 1 short speaking tip a week" (replaces v0's separate newsletter screen)
-- **Line:** "We'll only use it to save your plan. No spam."
-- **CTA:** Show my plan
-- **No password and no sign-in here.**
-- **Source:** RiseGuide 34 + Unmuted v0 38
-- **Data:** `email`, `marketing_opt_in`
+- **Headline (centred):** "Enter your email to receive your personal **Unmuted plan**" ("Unmuted plan" in blue)
+- **Field:** one email input with the domain dropdown and typo fix; "We respect your privacy" line
+- **Bonus box:** soft blue box with a gift: "Make sure your email is valid – don't miss your **BONUS!**"
+- **CTA at the bottom:** "Show my plan", with "We'll only use it to save your plan. No spam." under it
+- No newsletter checkbox; no account, no password
+- **Source:** RiseGuide email screen
 
 #### 27. Profile reveal (R / result)
 

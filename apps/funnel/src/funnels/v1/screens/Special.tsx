@@ -368,13 +368,12 @@ function MicroQuestion({
 }
 
 /**
- * 26 · Email gate: one input with the domain dropdown, privacy line, bonus banner, weekly-tip checkbox. Typos are
- * fixed on submit. No password, no sign-in. The lead isn't sent anywhere yet (services are mocked for v1).
+ * 26 · Email gate (RiseGuide): one input with the domain dropdown, privacy line and bonus box; the button sits at
+ * the bottom. Typos are fixed on submit. No password, no sign-in. The lead isn't sent anywhere yet (services are mocked for v1).
  */
 export function EmailGate({ st, next }: V1Props) {
   const E = COPY.email;
   const [email, setEmail] = useState(st.email ?? "");
-  const [tips, setTips] = useState(st.marketing);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -385,20 +384,18 @@ export function EmailGate({ st, next }: V1Props) {
     const val = fixEmailTypo(email.trim().toLowerCase());
     if (!EMAIL_RE.test(val)) return setError(E.invalid);
     setBusy(true);
-    updateV1((s) => ({ ...s, email: val, marketing: tips }));
-    services.tracking.event("v1_email_submitted", { domain: val.split("@")[1], opt_in: tips });
+    updateV1((s) => ({ ...s, email: val }));
+    services.tracking.event("v1_email_submitted", { domain: val.split("@")[1] });
     inputRef.current?.blur();
     next();
   };
 
   return (
     <Frame st={st}>
-      <span className={v.readyBadge}>
-        <Icon name="check" size={14} stroke={3} />
-        {fill(COPY.plan.id, { n: planNumber(st.sessionId) })}
-      </span>
-      <h1 className={cx(ui.title, ui.balance, v.emailTitle)}>{E.title}</h1>
-      <form onSubmit={submit} noValidate className={emailCss.form}>
+      <h1 className={cx(ui.title, ui.balance, v.emailTitle)}>
+        {E.title} <span className={v.blueText}>{E.titleBlue}</span>
+      </h1>
+      <form onSubmit={submit} noValidate className={cx(emailCss.form, v.emailForm)}>
         <EmailField
           ref={inputRef}
           label={E.label}
@@ -436,24 +433,19 @@ export function EmailGate({ st, next }: V1Props) {
         </p>
         <p className={v.bonus}>
           <span className={v.bonusIcon}>
-            <Icon name="gift" size={20} stroke={2} />
+            <Icon name="gift" size={34} stroke={1.8} />
           </span>
           <span>
             <Rich text={E.bonus} />
           </span>
         </p>
-        <label className={v.check}>
-          <input type="checkbox" checked={tips} onChange={(e) => setTips(e.target.checked)} />
-          <span className={cx(ui.box, tips && ui.boxOn)} aria-hidden="true">
-            {tips && <Icon name="check" size={14} stroke={3.2} />}
-          </span>
-          {E.tips}
-        </label>
-        <PrimaryButton type="submit" busy={busy} disabled={busy} className={emailCss.submit}>
-          {busy ? E.saving : E.cta}
-        </PrimaryButton>
+        <div className={cx(ui.cta, v.emailCta)}>
+          <PrimaryButton type="submit" busy={busy} disabled={busy}>
+            {busy ? E.saving : E.cta}
+          </PrimaryButton>
+          <p className={cx(sh.legal, v.emailLegal)}>{E.noSpam}</p>
+        </div>
       </form>
-      <p className={sh.legal}>{E.noSpam}</p>
     </Frame>
   );
 }

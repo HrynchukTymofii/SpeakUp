@@ -747,62 +747,42 @@ img.breathe {
 }
 
 /* ---------- Email gate ---------- */
-.readyBadge {
-  align-self: flex-start;
-  margin-top: 20px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 9999px;
-  background: var(--good-tint);
-  color: var(--good-ink);
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 .emailTitle {
-  margin-top: 14px;
+  margin-top: 28px;
+  text-align: center;
 }
+.blueText {
+  color: var(--cobalt);
+}
+/* The form fills the screen so its CTA block can sit at the bottom. */
+.emailForm.emailForm {
+  flex: 1;
+}
+.emailCta.emailCta {
+  padding-top: 24px;
+}
+.emailLegal.emailLegal {
+  margin-top: 8px;
+  padding-top: 0;
+}
+/* "Make sure your email is valid" (RiseGuide): soft blue box, a big gift, BONUS in blue. */
 .bonus {
-  padding: 12px 14px;
+  margin-top: 8px;
+  padding: 14px 16px;
   border-radius: 14px;
-  background: var(--work-tint);
-  color: var(--work-ink);
+  background: var(--cobalt-tint);
+  color: var(--ink);
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.4;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 .bonusIcon {
-  width: 36px;
-  height: 36px;
   flex: none;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.7);
   display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.check {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.check input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-.check input:focus-visible + span {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 2px;
+  color: var(--cobalt);
 }
 
 /* ---------- Plan ready ---------- */
