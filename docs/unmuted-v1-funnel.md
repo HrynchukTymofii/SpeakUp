@@ -311,14 +311,14 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - Then the sticky "Get my plan"
 - **Source:** RiseGuide plan-ready screen
 
-#### 29. Changing-text commitment (R, special)
+#### 29. Commitment (R, dark, special)
 
-- One screen with changing text (like Woofz 24–27):
-  1. "By {date − 9 days}: Pause when it matters."
-  2. "By {date}: Say it once, be understood."
-- **CTA:** See my plan options
-
-- **Motion:** no graphic on top; each line fades in and grows into place (scale 0.85 → 1). The Wins screen (16) uses the same component. On dark screens the header logo is drawn white (its wordmark is dark navy; a light logo asset would keep the icon's colours)
+- **Starts blank**, then three slides land one by one, centred, no dots and no button:
+  - "By {early}" (small, grey) / **Pause** (big, white) / _when it matters._ (light blue)
+  - "By {date}" / **Say it once.** / _Be understood._
+  - **Let's go!**
+- **Motion** (`COMMIT_TIMING`): blank 0.5 s; each slide lands from in front of the viewer (starts big, blurred and clear, shrinks into place, 0.7 s), holds 1.5 s, then grows and fades out fast (0.35 s). One second after "Let's go!" lands, the paywall opens on its own
+- Dates read in full ("By January 17"): early = 9 days before the plan end, end = plan end from minutes a day
 
 #### 30. (Optional) Newsletter opt-in as its own screen
 

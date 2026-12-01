@@ -654,9 +654,13 @@ export const COPY = {
     cta: "Get my plan",
   },
 
+  /** Screen 29: three slides that land one by one, then the paywall. {early} / {date} read "January 17". */
   commit: {
-    lines: ["By {early}: Pause when it matters.", "By {date}: Say it once, be understood."],
-    cta: "See my plan options",
+    slides: [
+      { lead: "By {early}", main: "Pause", accent: "when it matters." },
+      { lead: "By {date}", main: "Say it once.", accent: "Be understood." },
+      { lead: "", main: "Let’s go!", accent: "" },
+    ],
   },
   paywall: {
     /** Creative at the top (a /public path, e.g. "/video/paywall.mp4"). null shows the placeholder. */

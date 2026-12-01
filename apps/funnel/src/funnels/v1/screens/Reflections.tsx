@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
 import { prefersReducedMotion } from "@/lib/device";
-import { fmt } from "@/lib/quiz/logic";
+import { MONTHS_LONG } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
 import { COPY, LEADERS } from "../content";
 import { commitDates, quietPerYear, scienceQuote } from "../logic";
+import type { Answers } from "../types";
 import { Continue, Frame, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
@@ -288,10 +289,61 @@ export function Wins(p: V1Props) {
   return <ChangingText {...p} lines={COPY.wins} cta={COPY.continue} />;
 }
 
-export function Commit(p: V1Props) {
-  const { early, end } = commitDates(p.st.answers);
-  const lines = COPY.commit.lines.map((l) => fill(l, { early: fmt(early), date: fmt(end) }));
-  return <ChangingText {...p} lines={lines} cta={COPY.commit.cta} />;
+/** Screen 29's slides with the visitor's dates ("By January 17"). */
+export function commitSlides(a: Answers, now = new Date()) {
+  const { early, end } = commitDates(a, now);
+  const long = (d: Date) => `${MONTHS_LONG[d.getMonth()]} ${d.getDate()}`;
+  return COPY.commit.slides.map((s) => ({
+    ...s,
+    lead: fill(s.lead, { early: long(early), date: long(end) }),
+  }));
+}
+
+/** Blank first; each slide lands (big + clear → normal), holds, then grows and fades out fast. */
+export const COMMIT_TIMING = { blank: 500, land: 700, hold: 1500, leave: 350, last: 1000 };
+
+/**
+ * 29 · Commitment (owner's spec): a blank navy screen, then three slides that land from "in front of" the viewer:
+ * each starts big and transparent and shrinks into place, holds, then grows and fades out fast before the next.
+ * One second after "Let's go!" the paywall opens on its own. No button, no dots.
+ */
+export function Commit({ st, next }: V1Props) {
+  const slides = commitSlides(st.answers);
+  const T = COMMIT_TIMING;
+  // -1 = blank screen; then the index of the slide on screen.
+  const [i, setI] = useState(-1);
+  const [leaving, setLeaving] = useState(false);
+  const nextRef = useRef(next);
+  useEffect(() => {
+    nextRef.current = next;
+  });
+  useEffect(() => {
+    const last = i === slides.length - 1;
+    let t: ReturnType<typeof setTimeout>;
+    if (i < 0) t = setTimeout(() => setI(0), T.blank);
+    else if (last) t = setTimeout(() => nextRef.current(), T.land + T.last);
+    else if (!leaving) t = setTimeout(() => setLeaving(true), T.land + T.hold);
+    else
+      t = setTimeout(() => {
+        setLeaving(false);
+        setI((n) => n + 1);
+      }, T.leave);
+    return () => clearTimeout(t);
+  }, [i, leaving, slides.length, T]);
+  const s = slides[i];
+  return (
+    <Frame st={st} dark>
+      <div className={v.landing} aria-live="polite">
+        {s && (
+          <p key={i} className={cx(v.landLine, leaving ? v.landOut : v.landIn)}>
+            {s.lead && <span className={v.landLead}>{s.lead}</span>}
+            <span className={v.landMain}>{s.main}</span>
+            {s.accent && <span className={v.landAccent}>{s.accent}</span>}
+          </p>
+        )}
+      </div>
+    </Frame>
+  );
 }
 
 /** 18 · Cost of staying quiet: dark full screen, a number counting up and a grid of dots filling in. */
