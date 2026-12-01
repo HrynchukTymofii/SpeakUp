@@ -1,0 +1,631 @@
+/**
+ * Unmuted v1 funnel: screens, options and copy, from unmuted_v1_funnel_spec.md (draft v1: copy, answers and prices
+ * are starting points to test). Markup: *cobalt emphasis*, **bold**, {placeholders}.
+ *
+ * Text in [brackets] is a placeholder the spec says must be real before launch (user counts, ratings, press,
+ * reviews). Leader lines need a fact-check (spec §4.8).
+ */
+import type { Archetype, Option, ScreenDef, ScreenId, Section } from "./types.ts";
+
+export const SECTIONS: Record<Section, string> = {
+  1: "You",
+  2: "How you sound",
+  3: "What it costs",
+  4: "Your plan",
+};
+
+const yesNo: Option[] = [
+  { v: "yes", t: "Yes" },
+  { v: "no", t: "No" },
+];
+
+export const GOALS: Option[] = [
+  { v: "work", t: "Meetings & calls at work", img: "laptop-call" },
+  { v: "interview", t: "Job interviews", img: "handshake" },
+  { v: "presentation", t: "Presentations & public speaking", img: "podium" },
+  { v: "pitch", t: "Pitching (clients, investors)", img: "target" },
+  { v: "social", t: "Small talk & social life", img: "bubbles-two" },
+  { v: "dates", t: "Dates", img: "bubble-heart" },
+  { v: "english", t: "Speaking English clearly", img: "mouth-waves" },
+];
+
+/** main_goal as it reads inside a sentence ("Picking practice for {goal}"). */
+export const GOAL_PHRASE: Record<string, string> = {
+  work: "meetings & calls",
+  interview: "job interviews",
+  presentation: "presentations",
+  pitch: "pitching",
+  social: "small talk",
+  dates: "dates",
+  english: "clear English",
+};
+
+/** Headline on the plan: "{x}-ready by {date}". */
+export const GOAL_READY: Record<string, string> = {
+  work: "Meeting",
+  interview: "Interview",
+  presentation: "Presentation",
+  pitch: "Pitch",
+  social: "Conversation",
+  dates: "Date",
+  english: "Call",
+};
+
+export const MOMENTS: Option[] = [
+  { v: "interview", t: "A job interview", img: "handshake" },
+  { v: "presentation", t: "A presentation", img: "flipchart" },
+  { v: "review", t: "A talk about my job or pay", img: "two-chairs" },
+  { v: "conversation", t: "A hard conversation", img: "bubble-bolt" },
+  { v: "date", t: "A date", img: "bubble-heart" },
+  { v: "speech", t: "A speech at a wedding or party", img: "mic-handheld" },
+  { v: "none", t: "No, I just want to get better", img: "target" },
+];
+
+/** big_moment inside a sentence ("before your {moment}"). */
+export const MOMENT_PHRASE: Record<string, string> = {
+  interview: "interview",
+  presentation: "presentation",
+  review: "pay talk",
+  conversation: "hard conversation",
+  date: "date",
+  speech: "speech",
+};
+
+/** "When is it?" quick picks: [value, label, days from today]. "date" opens the date picker. */
+export const WHEN: [string, string, number][] = [
+  ["week", "This week", 5],
+  ["2weeks", "In 2 weeks", 14],
+  ["month", "In a month", 30],
+  ["later", "Later", 60],
+];
+
+export const VOICE_NOW: Option[] = [
+  { v: "quiet", t: "Quiet" },
+  { v: "fast", t: "Fast" },
+  { v: "flat", t: "Flat" },
+  { v: "soft", t: "Soft" },
+  { v: "nervous", t: "Nervous" },
+  { v: "clear", t: "Clear" },
+  { v: "warm", t: "Warm" },
+  { v: "loud", t: "Loud" },
+];
+
+export const VOICE_GOAL: Option[] = [
+  { v: "calm", t: "Calm" },
+  { v: "clear", t: "Clear" },
+  { v: "confident", t: "Confident" },
+  { v: "warm", t: "Warm" },
+  { v: "convincing", t: "Convincing" },
+  { v: "strong", t: "Strong" },
+  { v: "friendly", t: "Friendly" },
+  { v: "relaxed", t: "Relaxed" },
+  { v: "smart", t: "Smart" },
+  { v: "interesting", t: "Interesting" },
+  { v: "natural", t: "Natural" },
+];
+
+/**
+ * Screen 7 leaders, 3×3. `img` is where a licensed / public-domain portrait goes (spec legal note); until a file is
+ * there the tile shows initials. `line` is screen 8's text for the first leader picked: fact-check before launch.
+ */
+export const LEADERS: { v: string; name: string; initials: string; img?: string; line: string }[] =
+  [
+    {
+      v: "jobs",
+      name: "Steve Jobs",
+      initials: "SJ",
+      line: "Jobs rehearsed for weeks so a few sentences sounded effortless.",
+    },
+    {
+      v: "oprah",
+      name: "Oprah Winfrey",
+      initials: "OW",
+      line: "Oprah slows down on the words that matter.",
+    },
+    {
+      v: "obama",
+      name: "Barack Obama",
+      initials: "BO",
+      line: "Obama’s secret? Pauses. He lets the big lines land in silence.",
+    },
+    {
+      v: "brown",
+      name: "Brené Brown",
+      initials: "BB",
+      line: "Brené Brown tells it like a story, not a lecture.",
+    },
+    {
+      v: "mlk",
+      name: "Martin Luther King Jr.",
+      initials: "MLK",
+      line: "King built momentum: short lines, repeated, then a pause.",
+    },
+    {
+      v: "rowling",
+      name: "J.K. Rowling",
+      initials: "JKR",
+      line: "Rowling’s best-known speech uses plain words, said slowly.",
+    },
+    {
+      v: "lincoln",
+      name: "Abraham Lincoln",
+      initials: "AL",
+      line: "Lincoln’s Gettysburg Address took about two minutes. Short wins.",
+    },
+    {
+      v: "robbins",
+      name: "Tony Robbins",
+      initials: "TR",
+      line: "Robbins changes pace and volume to keep a whole room awake.",
+    },
+    {
+      v: "nadella",
+      name: "Satya Nadella",
+      initials: "SN",
+      line: "Nadella stays calm and clear, even when the news is hard.",
+    },
+  ];
+
+/** The flow, in order (spec §3–4). Screens with kind "screen" have their own component. */
+export const SCREENS: ScreenDef[] = [
+  // ---------- Section 1 · You ----------
+  { id: "hero", section: 1, kind: "screen", key: "gender" },
+  {
+    id: "age",
+    section: 1,
+    kind: "screen",
+    key: "age_range",
+    title: "How old are you?",
+    opts: [
+      { v: "18-34", t: "18–34" },
+      { v: "35-44", t: "35–44" },
+      { v: "45-54", t: "45–54" },
+      { v: "55+", t: "55+" },
+    ],
+  },
+  { id: "proof", section: 1, kind: "screen" },
+  {
+    id: "goal",
+    section: 1,
+    kind: "single",
+    key: "main_goal",
+    title: "What do you want to sound better at?",
+    opts: GOALS,
+  },
+  { id: "science", section: 1, kind: "screen" },
+  {
+    id: "weak",
+    section: 1,
+    kind: "multi",
+    key: "weak_situations",
+    title: "When do you feel least confident speaking?",
+    sub: "Pick all that apply",
+    opts: [
+      { v: "meetings", t: "In meetings", img: "laptop-call" },
+      { v: "video", t: "On video calls", img: "headset" },
+      { v: "group", t: "Speaking to a group", img: "podium" },
+      { v: "boss", t: "With my boss", img: "two-chairs" },
+      { v: "strangers", t: "With strangers", img: "handshake" },
+      { v: "spot", t: "When I’m put on the spot", img: "spotlight" },
+      { v: "phone", t: "On the phone", img: "phone-recording" },
+      { v: "language", t: "In a second language", img: "bubbles-two" },
+    ],
+  },
+  {
+    id: "leaders",
+    section: 1,
+    kind: "screen",
+    key: "role_models",
+    title: "Which of these leaders inspire you?",
+  },
+  { id: "leader_line", section: 1, kind: "screen" },
+
+  // ---------- Section 2 · How you sound ----------
+  {
+    id: "q_write",
+    section: 2,
+    kind: "yesno",
+    key: "q_write_vs_talk",
+    title: "I sound smarter when I write than when I talk.",
+    opts: [
+      {
+        v: "me",
+        t: "That’s me",
+        drawer: {
+          title: "You’re not alone.",
+          body: "7 in 10 people say this. It’s a speaking skill, and it can be trained.",
+          img: "quill",
+        },
+      },
+      { v: "sometimes", t: "Sometimes" },
+      { v: "no", t: "Not really" },
+    ],
+  },
+  {
+    id: "q_repeat",
+    section: 2,
+    kind: "yesno",
+    key: "q_repeat",
+    title: "People ask me to repeat myself.",
+    opts: yesNo,
+  },
+  {
+    id: "q_fillers",
+    section: 2,
+    kind: "yesno",
+    key: "q_fillers",
+    title: "I say “um”, “like” and “you know” a lot.",
+    opts: yesNo,
+  },
+  { id: "own_voice", section: 2, kind: "screen" },
+  {
+    id: "group",
+    section: 2,
+    kind: "single",
+    key: "group_style",
+    title: "When people talk in a group, you usually…",
+    opts: [
+      { v: "talk", t: "Talk a lot", img: "megaphone" },
+      { v: "listen", t: "Listen more", img: "hand-to-ear" },
+      { v: "depends", t: "It depends", img: "masks" },
+    ],
+  },
+  {
+    id: "talked_over",
+    section: 2,
+    kind: "single",
+    key: "talked_over",
+    title: "Someone talks over you. What do you do?",
+    opts: [
+      {
+        v: "stop",
+        t: "I stop talking",
+        img: "bubble-dots",
+        drawer: {
+          title: "Ouch. That hurts.",
+          body: "Good news: holding the floor is a technique. It’s in your plan.",
+          img: "mic-handheld",
+        },
+      },
+      {
+        v: "give",
+        t: "I try, then give up",
+        img: "bubble-bolt",
+        drawer: {
+          title: "Ouch. That hurts.",
+          body: "Good news: holding the floor is a technique. It’s in your plan.",
+          img: "mic-handheld",
+        },
+      },
+      { v: "louder", t: "I keep talking, louder", img: "megaphone" },
+      { v: "calm", t: "I keep talking, calmly", img: "mic-studio" },
+      { v: "rare", t: "It doesn’t happen much", img: "bubble-check" },
+    ],
+  },
+  {
+    id: "voice_now",
+    section: 2,
+    kind: "chips",
+    key: "voice_now",
+    title: "How would a friend describe your voice?",
+    sub: "Pick up to 2",
+    opts: VOICE_NOW,
+    max: 2,
+  },
+  { id: "wins", section: 2, kind: "screen" },
+
+  // ---------- Section 3 · What it costs ----------
+  {
+    id: "quiet",
+    section: 3,
+    kind: "single",
+    key: "quiet_count",
+    title: "Last month, how many times did you stay quiet when you had something to say?",
+    opts: [
+      { v: "never", t: "Never", img: "bubble-check" },
+      { v: "1-3", t: "1–3 times", img: "hourglass" },
+      { v: "4-10", t: "4–10 times", img: "bubble-dots" },
+      { v: "lots", t: "Too many to count", img: "gong" },
+    ],
+  },
+  { id: "quiet_cost", section: 3, kind: "screen" },
+  {
+    id: "moment",
+    section: 3,
+    kind: "single",
+    key: "big_moment",
+    title: "Do you have a big moment coming up?",
+    opts: MOMENTS,
+  },
+  {
+    id: "when",
+    section: 3,
+    kind: "screen",
+    key: "moment_date",
+    title: "When is it?",
+    sub: "We’ll plan backwards from that day.",
+  },
+  { id: "enough_time", section: 3, kind: "screen" },
+
+  // ---------- Section 4 · Your plan ----------
+  {
+    id: "voice_goal",
+    section: 4,
+    kind: "chips",
+    key: "voice_goal",
+    title: "How do you want to sound?",
+    sub: "Pick up to 2",
+    opts: VOICE_GOAL,
+    max: 2,
+  },
+  {
+    id: "minutes",
+    section: 4,
+    kind: "screen",
+    key: "minutes_per_day",
+    title: "How much time can you practice each day?",
+    sub: "A little every day works better than a lot once a week.",
+    opts: [
+      { v: "5", t: "Easy" },
+      { v: "10", t: "Normal" },
+      { v: "15", t: "Serious" },
+      { v: "20", t: "Intense" },
+    ],
+  },
+  { id: "voice_check", section: 4, kind: "screen", key: "voice_check" },
+  { id: "loader", section: 4, kind: "screen" },
+  { id: "email", section: 4, kind: "screen" },
+  { id: "profile", section: 4, kind: "screen" },
+  { id: "plan", section: 4, kind: "screen" },
+  { id: "commit", section: 4, kind: "screen" },
+  { id: "paywall", section: 4, kind: "screen" },
+];
+
+export const ORDER: ScreenId[] = SCREENS.map((s) => s.id);
+export const SCREEN: Record<ScreenId, ScreenDef> = Object.fromEntries(
+  SCREENS.map((s) => [s.id, s]),
+) as Record<ScreenId, ScreenDef>;
+
+/** Archetypes (screen 27). */
+export const ARCHETYPES: Record<
+  Archetype,
+  { name: string; tag: string; habits: [string, string] }
+> = {
+  rusher: {
+    name: "The Rusher",
+    tag: "You have lots to say, but you say it fast.",
+    habits: ["A fast voice", "“Um” and “like”"],
+  },
+  quiet_expert: {
+    name: "The Quiet Expert",
+    tag: "You know the answer. The room doesn’t hear it.",
+    habits: ["A quiet voice", "Giving up the floor"],
+  },
+  over_explainer: {
+    name: "The Over-Explainer",
+    tag: "Your point is great. It just arrives late.",
+    habits: ["Long answers", "Saying it twice"],
+  },
+  mumbler: {
+    name: "The Mumbler",
+    tag: "Smart ideas, swallowed words.",
+    habits: ["Unclear words", "Trailing off"],
+  },
+  monotone: {
+    name: "The Monotone",
+    tag: "Clear words, flat delivery.",
+    habits: ["A flat voice", "Too few pauses"],
+  },
+};
+
+/** Copy for screens with their own component. */
+export const COPY = {
+  continue: "Continue",
+  continueCount: "Continue ({n})",
+  terms: "Terms",
+  privacy: "Privacy",
+
+  hero: {
+    chip: "3-minute quiz",
+    title: ["You’re smarter ", "than you sound."],
+    sub: "Get your personal voice plan",
+    man: { label: "Man", alt: "Portrait of a smiling man" },
+    woman: { label: "Woman", alt: "Portrait of a smiling woman" },
+    legal: "By continuing you agree to our",
+  },
+  proof: {
+    big: "[N]+ people",
+    under: "already use Unmuted",
+    quote: "“[Press quote about Unmuted, from a real outlet]”",
+    outlet: "[Outlet]",
+    featured: "Featured in:",
+    logos: ["[Press logo]", "[Press logo]", "[Press logo]", "[Press logo]"],
+  },
+  science: {
+    read: "Read it",
+    heard: "Heard it",
+    smart: "Rated smart",
+    title: "Same words. Different result.",
+    body: "In a study, people who *heard* a pitch rated the speaker as smarter than people who *read* the same words.",
+    source: "Schroeder & Epley, Psychological Science, 2015",
+    today: "Today",
+    month: "In 1 month",
+    chart: "Your voice, with daily practice",
+  },
+  leaders: {
+    none: "Pick at least one",
+  },
+  leaderLine: {
+    fallback: "Great speakers aren’t born. They practise a few habits on purpose.",
+    sub: "We’ll build that habit into your plan.",
+  },
+  ownVoice: {
+    figure:
+      "What you hear inside your head is deeper and fuller than what others hear through the air.",
+    inner: { pill: "What you hear", cap: "Inside your head", foot: "Deeper, fuller" },
+    outer: { pill: "What they hear", cap: "Through the air", foot: "The real you" },
+    title: "You’ve never really heard your own voice.",
+    body: "Unmuted shows you what others hear.",
+  },
+  friend: {
+    says: "“If I had to describe how you sound, I’d say… *{words}*”",
+    empty: "…",
+    alt: "A friend thinking about how you sound",
+  },
+  wins: ["Louder wins the moment.", "Faster sounds nervous.", "Calm and clear wins the room."],
+  quietCost: {
+    title: "times a year your best ideas stay in your head.",
+    sub: "People don’t remember who had the idea. They remember who said it.",
+  },
+  when: {
+    pick: "Pick a date",
+    field: "Date",
+  },
+  enoughTime: {
+    title: "*{days} days.* That’s enough time.",
+    sub: "{days} short practices before your {moment}. To sound like you, on a good day.",
+    titleNone: "4 weeks is enough to hear a real difference.",
+    subNone: "A few minutes a day, every day.",
+    lines: ["Clarity", "Confidence", "Calm"],
+    learnable: "All of this is learnable. A few minutes a day is enough.",
+    day0: "Day 0",
+  },
+  minutes: { min: "min", aria: "{min} minutes a day, {label}" },
+  voiceCheck: {
+    title: "Want a free 30-second voice check?",
+    sub: "Read one short sentence out loud. We’ll measure pace, pauses and filler words.",
+    sentence: "“I’d like to share one idea that could save us a week of work.”",
+    try: "Try it (30 sec)",
+    skip: "Skip for now",
+    privacy: "Your recording is private and deleted if you don’t sign up.",
+    recording: "Recording… read the sentence",
+    stop: "Done",
+    noMic: "We couldn’t use your microphone. You can skip this for now.",
+    done: "Got it. We’ll add your results to your plan.",
+  },
+  loader: {
+    title: "Building your plan…",
+    steps: [
+      "Checking your speaking habits",
+      "Picking practice for {goal}",
+      "Planning around your {moment} on {date}",
+    ],
+    stepNoMoment: "Planning your first 4 weeks",
+    quick: "Quick question",
+    questions: [
+      {
+        key: "l_replay",
+        q: "Do you replay talks in your head afterwards?",
+        options: ["Often", "Sometimes", "Rarely"],
+      },
+      {
+        key: "l_warmup",
+        q: "Would a 2-minute warm-up before big calls help?",
+        options: ["Yes", "No"],
+      },
+      { key: "l_practice", q: "Do you practice speaking out loud now?", options: ["Yes", "No"] },
+    ] as const,
+    researchLabel: "From the research",
+    research:
+      "Listeners judge confidence from *how* you speak within seconds, before they weigh *what* you say.",
+    researchSource: "[Source to confirm before launch]",
+    review: "“[Short review from a real user]”",
+    reviewer: "[Name, city]",
+  },
+  email: {
+    title: "Your plan is ready. Where should we send it?",
+    label: "Email",
+    placeholder: "you@example.com",
+    privacy: "We respect your privacy and protect your data",
+    bonus: "Make sure your email is valid. Don’t miss your **bonus**!",
+    tips: "Send me 1 short speaking tip a week",
+    noSpam: "We’ll only use it to save your plan. No spam.",
+    cta: "Show my plan",
+    saving: "Saving…",
+    invalid: "Please check your email.",
+    failed: "That didn’t work. Check your connection and try again.",
+    didYouMean: "Did you mean *{domain}*?",
+  },
+  profile: {
+    label: "Your speaking profile",
+    youre: "You’re",
+    showed: "You showed *{n} of {max}* signs we look for",
+    habits: "Habits to change first",
+    voiceCheck:
+      "Your voice check is being analysed. Your pace, pauses and filler words will be in your plan.",
+    cta: "See my plan",
+  },
+  plan: {
+    id: "Plan #UM-{n}",
+    readyBy: "{goal}-ready by {date}",
+    readyIn: "{goal}-ready in 4 weeks",
+    now: "Now",
+    goal: "Goal",
+    blocks: [
+      "Slowing down and pausing",
+      "Fewer “ums”",
+      "Breathing",
+      "Staying clear under pressure",
+    ],
+    days: "Days {from}–{to}",
+    day: "Day {from}",
+    rating: "[4.7] rating",
+    same: "[N] people with the same goal",
+    cta: "Get my plan",
+  },
+  commit: {
+    lines: ["By {early}: Pause when it matters.", "By {date}: Say it once, be understood."],
+    cta: "See my plan options",
+  },
+  paywall: {
+    timer: "Your personal discount is reserved for",
+    expired: "Your discount has expired",
+    title: "Your voice plan is ready",
+    recap: { moment: "Moment", profile: "Profile", focus: "Focus", daily: "Daily time" },
+    noMoment: "No deadline · 4-week plan",
+    minutes: "{min} min a day",
+    choose: "Choose your plan",
+    popular: "Most popular",
+    bestValue: "Best value",
+    cta: "Get my plan",
+    pay: "Pay with card, Apple Pay or Google Pay",
+    then: "Then {price} {period}",
+    perDay: "per day",
+    fine: "You’ll be charged {intro} today for your first {period}. Then {renew} {renewPeriod} until you cancel. Cancel anytime. 30-day money-back guarantee.",
+    proofTitle: "People like you",
+    rating: "[4.7] ★ · [App Store / Trustpilot]",
+    users: "[N] people use Unmuted",
+    reviews: [
+      ["[Real review from a user]", "[Name]"],
+      ["[Real review from a user]", "[Name]"],
+      ["[Real review from a user]", "[Name]"],
+    ] as [string, string][],
+    insideTitle: "What’s inside",
+    inside: {
+      day: "Day 5",
+      meta: "3 drills · {min} min",
+      drills: ["Slow down", "Pause on purpose", "Say it once"],
+    },
+    science: "People who *heard* a pitch rated the speaker as smarter than people who *read* it.",
+    scienceSource: "Schroeder & Epley, Psychological Science, 2015",
+    guarantee: "30-day money-back guarantee",
+    guaranteeBody: "Not for you? Ask for a refund within 30 days of your first payment.",
+    faqTitle: "Questions",
+    faq: [
+      ["How do I get the app?", "[Decide: web app link or app store download (spec §8).]"],
+      ["Is my voice private?", "Your recordings are private to you. You can delete them anytime."],
+      [
+        "Will it work with my accent?",
+        "Yes. We train clarity, so people understand you the first time.",
+      ],
+      ["How much time does it take?", "5 to 20 minutes a day, as you chose."],
+      ["How do I cancel?", "Anytime, in two taps. No emails or calls."],
+      ["What if it’s not for me?", "Ask for a refund within 30 days of your first payment."],
+    ] as [string, string][],
+    again: "Start today",
+    checkoutTitle: "Checkout isn’t connected yet",
+    checkoutBody:
+      "This funnel is in development: Stripe is mocked. You picked the *{plan}* for *{price}*.",
+    close: "Close",
+  },
+};
