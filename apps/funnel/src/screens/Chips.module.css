@@ -1,0 +1,42 @@
+.friend {
+  margin-top: 20px;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.friendPic {
+  position: relative;
+  width: 104px;
+  height: 116px;
+  flex: none;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--backdrop-portrait);
+}
+.friendPic img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 104px;
+  height: auto;
+}
+.friendSays {
+  margin-bottom: 18px;
+  flex: 1;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--surface);
+  box-shadow: 0 12px 26px -14px rgba(15, 27, 61, 0.4);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--muted);
+  transform-origin: left bottom;
+  animation: f-pop 520ms var(--ease) 260ms both;
+}
+.headAfterFriend.headAfterFriend {
+  margin-top: 20px;
+}
+.chips {
+  margin-top: 20px;
+}

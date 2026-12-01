@@ -11,6 +11,7 @@ The product spec is in [`SPEC.md`](./SPEC.md); all other documentation starts at
 ```
 apps/
   web/      Next.js (App Router) + Tailwind — the UI           → http://localhost:3000
+  funnel/   Next.js — public funnels only (own subdomain)       → http://localhost:3200
   api/      Fastify REST API                                    → http://localhost:4000
   worker/   BullMQ worker that runs audio analysis jobs
 packages/
@@ -118,6 +119,15 @@ check → sign-up → results → plan → paywall (SPEC §15). How it works is 
   also keeps the first-touch UTM parameters and referrer host. To restart the funnel in a browser:
   DevTools → Application → Local Storage → delete `speakup-funnel`.
 
+### Funnel app (`apps/funnel`)
+
+A separate Next.js app that only renders funnels, deployed as its own Vercel project on its own
+subdomain. Today it holds the hand-coded Unmuted quiz (quiz → result → plan → paywall → checkout),
+with every server call still mocked (see [`apps/funnel/INTEGRATION.md`](./apps/funnel/INTEGRATION.md)).
+It reads its env from `apps/funnel/.env.local` (template: `apps/funnel/.env.example`), not the
+root `.env`. Run it alone with `pnpm --filter @speakup/funnel dev`; details in
+[`apps/funnel/README.md`](./apps/funnel/README.md).
+
 ### Payments (Stripe)
 
 Stripe replaces Paddle (#92). The buyer pays on Stripe's hosted checkout page (cards, Apple Pay,
@@ -205,17 +215,18 @@ variables with Zod at startup and exits with a readable error if something is mi
 Only `NEXT_PUBLIC_*` variables are exposed to the browser. The table below covers the variables
 that need more explanation than their comment in `.env.example`.
 
-| Variable                                                                              | Where              | Purpose                                                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL` / `NEXT_PUBLIC_APP_URL`                                        | web, Vercel (Prod) | Domain split: origin of the marketing site and of the product app. Set both or neither. With both set, `proxy.ts` redirects each page to its host (see `docs/architecture.md`, "Two hosts"). Empty in dev and previews.     |
-| `NEXT_PUBLIC_AMPLITUDE_API_KEY`                                                       | web, Vercel        | Amplitude API key for product analytics. Prod key in Production, the dev project (or empty) in Preview. Empty = nothing is sent. See [`docs/analytics.md`](./docs/analytics.md).                                            |
-| `LOAD_TEST_AUTH_SECRET`, `LOAD_TEST_STACK`                                            | api                | Load testing only. Lets k6 sign in as `loadtest_*` users with HMAC tokens instead of Clerk. Refused in production unless `LOAD_TEST_STACK=true`. See [`docs/load-testing.md`](./docs/load-testing.md).                      |
-| `SENTRY_DSN`                                                                          | api, worker        | Sentry DSN for error reports (production: `speakup:sentryDsn` in `cdk.json`). Empty = off. See [`docs/runbook.md`](./docs/runbook.md#errors-in-sentry).                                                                     |
-| `NEXT_PUBLIC_SENTRY_DSN`                                                              | web, Vercel        | Sentry DSN for browser and Next server errors. Production only; empty in Preview and dev = off.                                                                                                                             |
-| `ADMIN_CLERK_USER_IDS`                                                                | api                | Clerk user ids allowed into the funnel admin (`/admin/funnels`), comma-separated (production: `speakup:adminClerkUserIds` in `cdk.json`). Empty = nobody. Adding an admin = change it and redeploy the API.                 |
-| `DB_POOL_MAX`                                                                         | api, worker        | Postgres connections per process (default 10). Sized in CDK so all tasks at max scale fit the database.                                                                                                                     |
-| `QUEUE_METRICS_NAMESPACE`                                                             | worker             | CloudWatch namespace for the queue depth that drives worker autoscaling. Empty locally (nothing published).                                                                                                                 |
-| `ANALYSIS_PROVIDERS`, `FAKE_STT_MEDIAN_MS`, `FAKE_LLM_MEDIAN_MS`, `FAKE_FAILURE_RATE` | worker             | Load testing only. `fake` replaces Deepgram and Claude with simulated providers (realistic delays, optional failure rate, no network calls, no keys). See [`docs/load-testing.md`](./docs/load-testing.md). Default `real`. |
+| Variable                                                                                                                                 | Where              | Purpose                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL` / `NEXT_PUBLIC_APP_URL`                                                                                           | web, Vercel (Prod) | Domain split: origin of the marketing site and of the product app. Set both or neither. With both set, `proxy.ts` redirects each page to its host (see `docs/architecture.md`, "Two hosts"). Empty in dev and previews.     |
+| `NEXT_PUBLIC_AMPLITUDE_API_KEY`                                                                                                          | web, Vercel        | Amplitude API key for product analytics. Prod key in Production, the dev project (or empty) in Preview. Empty = nothing is sent. See [`docs/analytics.md`](./docs/analytics.md).                                            |
+| `LOAD_TEST_AUTH_SECRET`, `LOAD_TEST_STACK`                                                                                               | api                | Load testing only. Lets k6 sign in as `loadtest_*` users with HMAC tokens instead of Clerk. Refused in production unless `LOAD_TEST_STACK=true`. See [`docs/load-testing.md`](./docs/load-testing.md).                      |
+| `SENTRY_DSN`                                                                                                                             | api, worker        | Sentry DSN for error reports (production: `speakup:sentryDsn` in `cdk.json`). Empty = off. See [`docs/runbook.md`](./docs/runbook.md#errors-in-sentry).                                                                     |
+| `NEXT_PUBLIC_SENTRY_DSN`                                                                                                                 | web, Vercel        | Sentry DSN for browser and Next server errors. Production only; empty in Preview and dev = off.                                                                                                                             |
+| `ADMIN_CLERK_USER_IDS`                                                                                                                   | api                | Clerk user ids allowed into the funnel admin (`/admin/funnels`), comma-separated (production: `speakup:adminClerkUserIds` in `cdk.json`). Empty = nobody. Adding an admin = change it and redeploy the API.                 |
+| `NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_LEGAL_LINE`, `NEXT_PUBLIC_DEMO_TOOLS`, `NEXT_PUBLIC_CONSENT_MODE` | funnel, Vercel     | Funnel app only, set in `apps/funnel/.env.local` or its Vercel project. Each is explained in `apps/funnel/.env.example`. There, `NEXT_PUBLIC_APP_URL` is where buyers are sent after paying (the product app).              |
+| `DB_POOL_MAX`                                                                                                                            | api, worker        | Postgres connections per process (default 10). Sized in CDK so all tasks at max scale fit the database.                                                                                                                     |
+| `QUEUE_METRICS_NAMESPACE`                                                                                                                | worker             | CloudWatch namespace for the queue depth that drives worker autoscaling. Empty locally (nothing published).                                                                                                                 |
+| `ANALYSIS_PROVIDERS`, `FAKE_STT_MEDIAN_MS`, `FAKE_LLM_MEDIAN_MS`, `FAKE_FAILURE_RATE`                                                    | worker             | Load testing only. `fake` replaces Deepgram and Claude with simulated providers (realistic delays, optional failure rate, no network calls, no keys). See [`docs/load-testing.md`](./docs/load-testing.md). Default `real`. |
 
 ## Deploy (AWS + Vercel)
 

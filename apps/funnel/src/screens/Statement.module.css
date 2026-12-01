@@ -1,0 +1,47 @@
+.isYou {
+  margin-top: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cobalt);
+}
+.quoteWrap {
+  margin-top: 14px;
+  position: relative;
+}
+.quote {
+  background: var(--surface);
+  border-radius: 22px 22px 22px 6px;
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    0 20px 40px -28px rgba(15, 27, 61, 0.35);
+  padding: 22px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: f-rise 520ms var(--ease) both;
+}
+.quote p {
+  margin-top: 4px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.overheard {
+  position: absolute;
+  right: 16px;
+  top: -14px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 15px 15px 4px 15px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  animation: f-pop 520ms var(--ease) 300ms both;
+}

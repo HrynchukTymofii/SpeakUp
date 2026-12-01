@@ -1,0 +1,61 @@
+.search {
+  margin-top: 20px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--cobalt);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  height: 50px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.langGroup {
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.langRow {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  border-top: 1px solid var(--divider, #ededec);
+}
+.langRow:first-child {
+  border-top: 0;
+}
+.langRow:active {
+  background: var(--cobalt-tint);
+}
+.native {
+  font-size: 14px;
+  color: var(--muted);
+  margin-left: 10px;
+}
+.lists {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.allLabel {
+  margin-top: 12px;
+}

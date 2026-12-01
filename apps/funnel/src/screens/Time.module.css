@@ -1,0 +1,91 @@
+.timeGrid {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.timeTile {
+  height: 204px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: f-rise 520ms var(--ease) both;
+  transition: transform 120ms ease-out;
+}
+.timeTile:active {
+  transform: scale(0.985);
+}
+.timeMedia {
+  flex: 1;
+  margin: 6px 6px 0;
+  border-radius: 12px;
+  background: var(--cobalt-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.timeOn {
+  background: var(--cobalt-tint);
+  box-shadow: inset 0 0 0 2px var(--cobalt);
+}
+.timeOn .timeMedia {
+  background: var(--surface);
+}
+.ring {
+  position: relative;
+  width: 104px;
+  height: 104px;
+}
+.ring svg {
+  transform: rotate(-90deg);
+}
+.ringArc {
+  animation: ringIn 600ms var(--ease) 150ms both;
+}
+.ringNum {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.ringNum b {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ringNum span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.timeLabel {
+  height: 48px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 600;
+}
+@keyframes ringIn {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.track {
+  stroke: var(--surface);
+}
+.timeOn .track {
+  stroke: var(--cobalt-tint);
+}
+.ringArc {
+  stroke: var(--cobalt);
+}
