@@ -7,7 +7,6 @@ export type ScreenId =
   // Section 1 · You
   | "hero"
   | "age"
-  | "proof"
   | "goal"
   | "science"
   | "weak"

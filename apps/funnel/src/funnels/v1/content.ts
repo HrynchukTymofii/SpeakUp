@@ -184,7 +184,6 @@ export const SCREENS: ScreenDef[] = [
       { v: "55+", t: "55+" },
     ],
   },
-  { id: "proof", section: 1, kind: "screen" },
   {
     id: "goal",
     section: 1,
@@ -437,14 +436,6 @@ export const COPY = {
       { doc: "privacy", label: "Privacy Policy" },
       { doc: "cookies", label: "Cookie Policy" },
     ],
-  },
-  proof: {
-    big: "[N]+ people",
-    under: "already use Unmuted",
-    quote: "“[Press quote about Unmuted, from a real outlet]”",
-    outlet: "[Outlet]",
-    featured: "Featured in:",
-    logos: ["[Press logo]", "[Press logo]", "[Press logo]", "[Press logo]"],
   },
   science: {
     read: "Read it",

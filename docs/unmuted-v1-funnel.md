@@ -11,7 +11,7 @@
 ## 0. TL;DR
 
 - **Structure:** take VocalImage's. Add RiseGuide's loader questions and email-domain helper, Woofz's creative style and paywall quality, and Unmuted v0's quotes and answer drawers.
-- **Length:** about 31 screens in 4 sections (You → How you sound → What it costs → Your plan), then the paywall.
+- **Length:** about 30 screens in 4 sections (You → How you sound → What it costs → Your plan), then the paywall.
 - **No sign-in before the paywall.** Ask for email only. The account is created after payment.
 - **Must connect:** Stripe (payments), Amplitude (product analytics), Meta Pixel + Conversions API (ads), and BigQuery as the raw data store holding every answer and event.
 
@@ -126,14 +126,6 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 - **Options (6):** photo cards for 18–24 · 25–34 · 35–44 · 45–54 · 55–64 · 65+ (people of that age and of the chosen gender)
 - **Source:** RiseGuide age cards
 - **Data:** `age_range`
-
-#### 3. Reflection: social proof (R)
-
-- **Visual:** animated people of the chosen age and gender, full blue background
-- **Text:** "**412,000** people aged {age_range} already train their voice with Unmuted."
-- **Sub:** "Most see a difference in 2 weeks."
-- **CTA:** Continue
-- **Note:** use real numbers once we have them. Until then, phrase it softly or remove it.
 
 #### 4. Main goal (Q-single)
 

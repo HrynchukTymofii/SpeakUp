@@ -14,32 +14,6 @@ import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-/** 3 · Social proof (VocalImage 34 layout). Numbers, quote and press are placeholders until they're real. */
-export function Proof({ st, next }: V1Props) {
-  const P = COPY.proof;
-  return (
-    <Frame st={st}>
-      <div className={v.proofTop}>
-        <h1 className={v.proofBig}>{P.big}</h1>
-        <p className={v.proofUnder}>{P.under}</p>
-      </div>
-      <figure className={cx(ui.card, v.proofQuote)}>
-        <blockquote>{P.quote}</blockquote>
-        <figcaption>{P.outlet}</figcaption>
-      </figure>
-      <p className={v.featured}>{P.featured}</p>
-      <div className={v.logos}>
-        {P.logos.map((l, i) => (
-          <span key={i} className={v.logo}>
-            {l}
-          </span>
-        ))}
-      </div>
-      <Continue next={next} />
-    </Frame>
-  );
-}
-
 const READ_LINES = [92, 78, 88, 64, 84, 52];
 const HEARD = speechWave(18, 44, 6, 4);
 

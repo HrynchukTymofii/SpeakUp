@@ -11,7 +11,6 @@ import {
   EnoughTime,
   LeaderLine,
   OwnVoice,
-  Proof,
   QuietCost,
   Science,
   Wins,
@@ -35,7 +34,6 @@ import { EmailGate, Loader, PlanReady, Profile, VoiceCheck } from "./screens/Spe
 const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   hero: Hero,
   age: Age,
-  proof: Proof,
   science: Science,
   leaders: Leaders,
   leader_line: LeaderLine,
