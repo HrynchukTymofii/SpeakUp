@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
-import { prefersReducedMotion } from "@/lib/device";
 import { MONTHS_LONG } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
 import { COPY, LEADERS } from "../content";
