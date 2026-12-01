@@ -1,9 +1,27 @@
 "use client";
 
-import { forwardRef, useId, useState } from "react";
+import { forwardRef, useId, useImperativeHandle, useRef, useState } from "react";
 import { emailSuggestions } from "@/lib/email";
 import { cx, ui } from "./ui";
 import s from "./EmailField.module.css";
+
+/**
+ * Whether a suggestion row is being pressed. iOS Safari blurs the input on a tap even when pointerdown is cancelled,
+ * so closing the list on blur would remove the row before the tap's click lands. While a row is pressed, blur keeps
+ * the list open; the click (or a cancelled press) ends it.
+ */
+export function listPress() {
+  let pressing = false;
+  return {
+    down: () => {
+      pressing = true;
+    },
+    end: () => {
+      pressing = false;
+    },
+    blurCloses: () => !pressing,
+  };
+}
 
 /**
  * Email input with an autocomplete dropdown right under it (combobox): from the first character it lists
@@ -25,6 +43,9 @@ export const EmailField = forwardRef<
   const listId = `${id}-list`;
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [press] = useState(listPress);
+  const input = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => input.current!);
   const rows = open ? emailSuggestions(value) : [];
   const shown = rows.length > 0;
 
@@ -41,7 +62,7 @@ export const EmailField = forwardRef<
       </label>
       <div className={s.wrap}>
         <input
-          ref={ref}
+          ref={input}
           id={id}
           className={cx(ui.input, invalid && ui.inputError, shown && s.inputOpen)}
           type="email"
@@ -68,7 +89,7 @@ export const EmailField = forwardRef<
             setActive(-1);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={() => press.blurCloses() && setOpen(false)}
           onKeyDown={(e) => {
             if (!shown) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -94,8 +115,19 @@ export const EmailField = forwardRef<
                 aria-selected={i === active}
                 className={cx(s.row, i === active && s.rowActive)}
                 // Keep focus in the input (no blur before the click lands).
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => choose(r)}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  press.down();
+                }}
+                // A press that turns into a scroll: close if the input lost focus meanwhile.
+                onPointerCancel={() => {
+                  press.end();
+                  if (document.activeElement !== input.current) setOpen(false);
+                }}
+                onClick={() => {
+                  press.end();
+                  choose(r);
+                }}
               >
                 {r.slice(0, at)}
                 <span className={s.domain}>{r.slice(at)}</span>
