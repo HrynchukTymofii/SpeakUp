@@ -20,7 +20,6 @@ describe("commitment screen (before the paywall)", () => {
     const out = renderToStaticMarkup(<Commit st={{ ...getV1(), cur: "commit" }} next={() => {}} />);
     expect(out).toContain(v.landing);
     expect(out).not.toContain("By ");
-    expect(out).not.toContain(v.dots);
     expect(out).not.toContain('<button type="button" class="' + ui.btn);
   });
 

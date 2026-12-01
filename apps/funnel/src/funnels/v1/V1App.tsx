@@ -17,7 +17,7 @@ import {
   PersonalityFit,
   QuietCost,
   Science,
-  Wins,
+  VoicePerception,
 } from "./screens/Reflections";
 import { Paywall } from "./screens/Paywall";
 import type { V1Props } from "./screens/parts";
@@ -34,7 +34,7 @@ const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   leaders: Leaders,
   leader_line: LeaderLine,
   own_voice: OwnVoice,
-  wins: Wins,
+  voice_perception: VoicePerception,
   quiet_cost: QuietCost,
   minutes: Minutes,
   loader: Loader,

@@ -406,7 +406,7 @@ export const SCREENS: ScreenDef[] = [
     opts: VOICE_NOW,
     max: 2,
   },
-  { id: "wins", section: 3, kind: "screen" },
+  { id: "voice_perception", section: 3, kind: "screen" },
 
 
   // ---------- Section 4 · Your plan ----------
@@ -570,7 +570,20 @@ export const COPY = {
     empty: "…",
     alt: "A friend thinking about how you sound",
   },
-  wins: ["Louder wins the moment.", "Faster sounds nervous.", "Calm and clear wins the room."],
+  /**
+   * After the friend question (owner's ref: VocalImage's "people describe their voice wrongly"). Source check
+   * (2026-12-01): Wikipedia's "Voice confrontation" states "In a 1967 study, only 38% of people were able to identify
+   * recordings of their own voice within 5 seconds", citing Rousey & Holzman, "Recognition of one's own voice",
+   * J Pers Soc Psychol 6(4), 464–466 (1967). The paper itself was not read: VERIFY BEFORE LAUNCH.
+   */
+  voicePerception: {
+    /** The illustration (a /public path). null shows the studio mic object until the owner adds the art. */
+    art: null as string | null,
+    artFallback: "mic-studio",
+    title: "Only 38% of people recognise their own recorded voice right away",
+    body: "It’s called voice confrontation: the voice you hear in your head isn’t the one others hear. Unmuted lets you hear yourself the way they do.",
+    source: "Based on: Rousey & Holzman · JPSP, 1967",
+  },
   quietCost: {
     title: "times a year your best ideas stay in your head.",
     sub: "People don’t remember who had the idea. They remember who said it.",

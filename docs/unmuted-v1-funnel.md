@@ -240,14 +240,13 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Options (8 chips):** Quiet · Fast · Flat · Soft · Nervous · Clear · Warm · Loud
 - **Data:** `voice_now[]` (used as "NOW" on the plan chart)
 
-#### 16. Changing-text animation (R, special)
+#### 16. You don't hear your own voice (R, dark)
 
-- **One screen** whose headline changes every ~1.5 s with a smooth animation (as in VocalImage 18 and Woofz 24–27):
-  1. "Louder wins the moment."
-  2. "Faster sounds nervous."
-  3. "Calm and clear wins the room."
-- **Background:** dark, looping animated sound wave. A visible style change.
-- **CTA appears after the last line.**
+- **Layout (owner's ref: VocalImage's voice-confrontation screen):** a picture on top, then centred text, Continue at the bottom, on the navy full-colour background
+- **Picture:** `COPY.voicePerception.art`; until the owner adds the illustration, the studio-mic object stands in
+- **Headline:** "Only 38% of people recognise their own recorded voice right away"
+- **Text:** "It's called voice confrontation: the voice you hear in your head isn't the one others hear. Unmuted lets you hear yourself the way they do."
+- **Source:** "Based on: Rousey & Holzman · JPSP, 1967" (the 38% within 5 seconds figure, via Wikipedia; **verify against the paper before launch**)
 
 #### 22. Target voice (Q-multi, max 2, chips)
 

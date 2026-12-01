@@ -233,60 +233,25 @@ export function OwnVoice({ st, next }: V1Props) {
   );
 }
 
-const STEP_MS = 1600;
-
 /**
- * 16 and 29 · One dark screen whose headline changes every ~1.5 s (VocalImage 18, Woofz 24–27).
- * The CTA appears after the last line; with reduced motion every line shows at once.
+ * 16 · "You don't hear your own voice" (dark; owner's ref: VocalImage's voice-confrontation screen): a picture, the
+ * stat, why it happens, and the research it's based on.
  */
-function ChangingText({
-  st,
-  next,
-  lines,
-  cta,
-}: V1Props & {
-  lines: string[];
-  cta: string;
-}) {
-  const reduced = prefersReducedMotion();
-  const [i, setI] = useState(reduced ? lines.length - 1 : 0);
-  useEffect(() => {
-    if (i >= lines.length - 1) return;
-    const t = setTimeout(() => setI((n) => n + 1), STEP_MS);
-    return () => clearTimeout(t);
-  }, [i, lines.length]);
-  const done = i >= lines.length - 1;
+export function VoicePerception({ st, next }: V1Props) {
+  const P = COPY.voicePerception;
   return (
     <Frame st={st} dark>
-      <div className={v.changing} aria-live="polite">
-        {reduced ? (
-          lines.map((l) => (
-            <p key={l} className={v.changingLine}>
-              {l}
-            </p>
-          ))
-        ) : (
-          <p key={i} className={cx(v.changingLine, v.changingIn)}>
-            {lines[i]}
-          </p>
-        )}
+      <div className={v.perceiveArt} data-art="voice">
+        <Img src={P.art ?? obj(P.artFallback)} className={v.perceiveImg} priority />
       </div>
-      <div className={v.dots} aria-hidden="true">
-        {lines.map((l, n) => (
-          <span key={l} className={cx(v.dot, n <= i && v.dotOn)} />
-        ))}
+      <div className={v.perceiveText}>
+        <h1 className={v.darkTitle}>{P.title}</h1>
+        <p className={v.darkSub}>{P.body}</p>
+        <p className={v.sciSource}>{P.source}</p>
       </div>
-      <div className={cx(ui.cta, v.lateCta, done && v.lateCtaOn)}>
-        <PrimaryButton onNavy onClick={next} disabled={!done} tabIndex={done ? 0 : -1}>
-          {cta}
-        </PrimaryButton>
-      </div>
+      <Continue next={next} onNavy />
     </Frame>
   );
-}
-
-export function Wins(p: V1Props) {
-  return <ChangingText {...p} lines={COPY.wins} cta={COPY.continue} />;
 }
 
 /** Screen 29's slides with the visitor's dates ("By January 17"). */

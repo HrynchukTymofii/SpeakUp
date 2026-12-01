@@ -26,7 +26,7 @@ export type ScreenId =
   // Section 3 · How others hear you
   | "native"
   | "voice_now"
-  | "wins"
+  | "voice_perception"
   // Section 4 · Your plan
   | "voice_goal"
   | "minutes"

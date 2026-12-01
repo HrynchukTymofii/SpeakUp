@@ -106,7 +106,7 @@ describe("big-moment screens", () => {
   });
 
   it("so the last how-others-hear-you screen leads straight to the voice goal", () => {
-    expect(nextId("wins", {}, off)).toBe("voice_goal");
+    expect(nextId("voice_perception", {}, off)).toBe("voice_goal");
   });
 
   it("and runs saved on those screens start over", () => {
