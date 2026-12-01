@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { COPY, SCIENCE_QUOTES } from "../content";
@@ -46,5 +48,11 @@ describe("screen 5 · science reflection", () => {
     const out = renderToStaticMarkup(<ConfidenceChart />);
     expect(out).toContain(COPY.science.chart.with);
     expect(out).toContain(COPY.science.chart.without);
+  });
+
+  it("sets the quote 40% bigger than the old 22px (31px)", () => {
+    const css = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
+    const at = css.indexOf("\n.sciQuote {");
+    expect(css.slice(at, css.indexOf("}", at))).toMatch(/font-size: 31px/);
   });
 });

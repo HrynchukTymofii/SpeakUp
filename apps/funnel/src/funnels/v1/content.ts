@@ -89,7 +89,7 @@ export const SCIENCE_QUOTES: Record<string, { quote: string; source: string }> =
     source: "Schroeder & Epley · Harvard, 2015",
   },
   meetings: {
-    quote: "“Speaking up — and being heard — in organizations is critical.”",
+    quote: "“Speaking up – and being heard – in organizations is critical.”",
     source: "Reitz & Edmondson · Harvard, 2024",
   },
   presentations: {

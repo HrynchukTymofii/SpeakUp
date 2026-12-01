@@ -10,7 +10,7 @@ describe("screen 5 quote, picked from screen 3 (screen 4 as a fallback)", () => 
         source: "Schroeder & Epley · Harvard, 2015",
       },
       meetings: {
-        quote: "“Speaking up — and being heard — in organizations is critical.”",
+        quote: "“Speaking up – and being heard – in organizations is critical.”",
         source: "Reitz & Edmondson · Harvard, 2024",
       },
       presentations: {
@@ -60,5 +60,13 @@ describe("screen 5 quote, picked from screen 3 (screen 4 as a fallback)", () => 
     );
     expect(scienceQuote({ situation: "dating" })).toBe(SCIENCE_QUOTES.interview);
     expect(scienceQuote({})).toBe(SCIENCE_QUOTES.interview);
+  });
+
+  it("uses en dashes (–), never em dashes (—), in quotes", () => {
+    for (const { quote } of Object.values(SCIENCE_QUOTES)) expect(quote).not.toContain("—");
+  });
+
+  it("never lets a line start with a dash: a no-break space sits before each en dash", () => {
+    for (const { quote } of Object.values(SCIENCE_QUOTES)) expect(quote).not.toMatch(/ –/);
   });
 });
