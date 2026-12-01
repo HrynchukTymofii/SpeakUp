@@ -14,6 +14,11 @@ export const SIGNS_MAX = 28;
 
 /* ---------- Path ---------- */
 
+/** The app's name heads the first screen only; after it the header is just back + progress. */
+export function showsWordmark(id: ScreenId): boolean {
+  return id === ORDER[0];
+}
+
 export function visible(id: ScreenId, a: Answers, f: Flags): boolean {
   switch (id) {
     case "quiet_cost":
