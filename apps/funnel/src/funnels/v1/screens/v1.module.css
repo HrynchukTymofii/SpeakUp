@@ -1319,3 +1319,50 @@ img.breathe {
   text-align: center;
   text-wrap: balance;
 }
+
+/* ---------- Loader: steps appear in turn; reviews marquee ---------- */
+.stepIn {
+  animation: var(--f-rise) 420ms var(--ease) both;
+}
+.marquee {
+  margin: 16px -20px 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, var(--ink) 8%, var(--ink) 92%, transparent);
+}
+.marqueeTrack {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  padding: 4px 20px;
+  animation: marquee 36s linear infinite;
+}
+.marqueeCard {
+  margin: 0;
+  width: 240px;
+  flex: none;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.marqueeCard blockquote {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.marqueeCard figcaption {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marqueeTrack {
+    animation: none;
+  }
+}

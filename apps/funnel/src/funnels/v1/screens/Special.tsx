@@ -22,6 +22,7 @@ import { EMAIL_RE, fixEmailTypo, typoFix } from "@/lib/email";
 import { addDays, fmt, iso } from "@/lib/quiz/logic";
 import type { Answers as QuizAnswers } from "@/lib/quiz/types";
 import { useCountUp } from "@/screens/shared/parts";
+import { DEMO_TOOLS } from "@/config/funnel";
 import { services } from "@/services";
 import {
   ARCHETYPES,
@@ -177,7 +178,9 @@ export function VoiceCheck({ st, next }: V1Props) {
   );
 }
 
-const STEP_MS = 1300;
+/** One loader step (40% slower than the original 1.3s); each step stops at LOADER_ASK_AT for its question. */
+export const LOADER_STEP_MS = 1820;
+export const LOADER_ASK_AT = 0.53;
 const BARS = 52;
 
 /** 25 · Building your plan: 3 steps fill one by one, a quick question pops up after each, then the email gate. */
@@ -192,39 +195,44 @@ export function Loader({ st, next }: V1Props) {
       ? fill(L.steps[2], { moment: MOMENT_PHRASE[a.big_moment ?? ""] ?? "moment", date: fmt(md) })
       : L.stepNoMoment,
   ];
-  // phase: 0 step 1 · 1 question · 2 step 2 · 3 question · 4 step 3 · 5 question · 6 done
-  const [phase, setPhase] = useState(0);
+  // Each step runs to LOADER_ASK_AT, asks its question, then runs on to 100%. Steps appear one at a time.
+  const [step, setStep] = useState(0);
   const [p, setP] = useState(0);
+  const [asking, setAsking] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const nextRef = useRef(next);
   useEffect(() => {
     nextRef.current = next;
   });
 
   useEffect(() => {
-    if (phase === 6) {
+    if (step >= steps.length) {
       const t = setTimeout(() => nextRef.current(), 600);
       return () => clearTimeout(t);
     }
-    if (phase % 2 === 1) return;
-    const start = performance.now();
+    if (asking) return;
+    const target = L.questions[step] && !answered ? LOADER_ASK_AT : 1;
+    // Resume from where the step paused (the question), not from 0.
+    const start = performance.now() - (answered ? LOADER_ASK_AT : 0) * LOADER_STEP_MS;
     const iv = setInterval(() => {
-      const val = Math.min(1, (performance.now() - start) / STEP_MS);
+      const val = Math.min(target, (performance.now() - start) / LOADER_STEP_MS);
       setP(val);
-      if (val >= 1) {
+      if (val >= target) {
         clearInterval(iv);
-        setP(0);
-        setPhase((ph) => ph + 1);
+        if (target < 1) setAsking(true);
+        else {
+          setP(0);
+          setAnswered(false);
+          setStep((s) => s + 1);
+        }
       }
     }, 40);
     return () => clearInterval(iv);
-  }, [phase]);
+  }, [step, asking, answered, steps.length, L.questions]);
 
-  const running = phase % 2 === 0 && phase < 6;
-  const doneSteps = Math.ceil(phase / 2);
-  const pctOf = (i: number) =>
-    i < doneSteps ? 100 : i === doneSteps && running ? Math.round(p * 100) : 0;
-  const overall = (Math.min(doneSteps, 3) + (running ? p : 0)) / 3;
-  const q = phase % 2 === 1 ? L.questions[(phase - 1) / 2] : null;
+  const pctOf = (i: number) => (i < step ? 100 : i === step ? Math.round(p * 100) : 0);
+  const overall = (Math.min(step, steps.length) + (step < steps.length ? p : 0)) / steps.length;
+  const q = asking ? L.questions[step] : null;
 
   return (
     <Frame st={st}>
@@ -247,7 +255,7 @@ export function Loader({ st, next }: V1Props) {
         </span>
       </div>
       <ol className={loaderCss.steps} aria-live="polite">
-        {steps.map((label, i) => {
+        {steps.slice(0, Math.min(step + 1, steps.length)).map((label, i) => {
           const pct = pctOf(i);
           const done = pct >= 100;
           const active = pct > 0 && !done;
@@ -256,6 +264,7 @@ export function Loader({ st, next }: V1Props) {
               key={i}
               className={cx(
                 loaderCss.step,
+                v.stepIn,
                 pct === 0 && loaderCss.waiting,
                 active && loaderCss.active,
                 done && loaderCss.done,
@@ -288,24 +297,21 @@ export function Loader({ st, next }: V1Props) {
           </p>
           <span className={ui.small}>{L.researchSource}</span>
         </section>
-        <figure className={cx(ui.card, v.review)}>
-          <span className={v.stars} aria-hidden="true">
-            ★★★★★
-          </span>
-          <blockquote>{L.review}</blockquote>
-          <figcaption>{L.reviewer}</figcaption>
-        </figure>
       </div>
+      <ReviewMarquee show={DEMO_TOOLS || !COPY.paywall.reviewsDraft} />
 
       {q && (
         <MicroQuestion
-          key={phase}
+          key={step}
           q={q.q}
           options={[...q.options]}
           value={a[q.key]}
           onPick={(val) => {
             setAnswer(q.key, val);
-            setTimeout(() => setPhase((ph) => ph + 1), 220);
+            setTimeout(() => {
+              setAnswered(true);
+              setAsking(false);
+            }, 220);
           }}
         />
       )}
@@ -584,5 +590,33 @@ export function PlanReady({ st, next }: V1Props) {
         <PrimaryButton onClick={next}>{P.cta}</PrimaryButton>
       </div>
     </Frame>
+  );
+}
+
+/**
+ * Reviews scrolling sideways in a loop (the list is rendered twice and slid by half). The reviews are DRAFTS, so like
+ * the paywall's they only render where `show` is true (DEMO_TOOLS) until real ones replace them.
+ */
+export function ReviewMarquee({ show }: { show: boolean }) {
+  if (!show) return null;
+  const items = [...COPY.loader.reviews, ...COPY.loader.reviews];
+  return (
+    <div className={v.marquee} aria-label="Reviews">
+      <div className={v.marqueeTrack}>
+        {items.map(([text, who], i) => (
+          <figure
+            key={i}
+            className={cx(ui.card, v.marqueeCard)}
+            aria-hidden={i >= COPY.loader.reviews.length}
+          >
+            <span className={v.stars} aria-hidden="true">
+              ★★★★★
+            </span>
+            <blockquote>{text}</blockquote>
+            <figcaption>{who}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -580,7 +580,7 @@ export const COPY = {
       "Planning around your {moment} on {date}",
     ],
     stepNoMoment: "Planning your first 4 weeks",
-    quick: "Quick question",
+    quick: "To improve your recommendations, please specify",
     questions: [
       {
         key: "l_replay",
@@ -598,8 +598,15 @@ export const COPY = {
     research:
       "Listeners judge confidence from *how* you speak within seconds, before they weigh *what* you say.",
     researchSource: "[Source to confirm before launch]",
-    review: "“[Short review from a real user]”",
-    reviewer: "[Name, city]",
+    /** DRAFT reviews (see COPY.paywall.reviewsDraft): shown on local / previews only until real ones replace them. */
+    reviews: [
+      ["Ten minutes a day and my team stopped talking over me in stand-ups.", "@sarah.k"],
+      ["I finally pause instead of saying “um”. My last pitch felt calm.", "@marco_d"],
+      ["Short drills I can do on the bus. My voice sounds steadier on calls.", "@aisha.r"],
+      ["I used to rush everything. Now people actually wait for my point.", "@tom.w"],
+      ["English isn’t my first language. Clients ask me to repeat myself far less.", "@yuki.n"],
+      ["Two weeks in, my interview answers sound like me, just clearer.", "@ben.l"],
+    ] as [string, string][],
   },
   email: {
     title: "Your plan is ready. Where should we send it?",

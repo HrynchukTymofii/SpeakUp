@@ -294,12 +294,12 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 25. Loader with questions (Special)
 
 - **Headline:** "Building your plan…"
-- **Progress (3 lines, filling one by one):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks
-- **Bottom-sheet questions that pop up mid-load (pick 2–3):**
+- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes 1.82 s (`LOADER_STEP_MS`, 40% slower than before) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on
+- **Bottom-sheet questions at 53% of each line**, headed "To improve your recommendations, please specify" (options in one row):
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No
   - "Do you practice speaking out loud now?" Yes / No
-- **Also shows:** a rotating review card and a short "From the research" card
+- **Also shows:** a "From the research" card and a marquee of reviews. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them
 - **Source:** RiseGuide + SpeakUp loader questions. Fixes VocalImage 35.
 
 #### 26. Email gate (Special) ⭐
