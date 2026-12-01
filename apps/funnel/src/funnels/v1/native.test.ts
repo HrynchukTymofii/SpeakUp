@@ -17,5 +17,7 @@ describe("native speaker question", () => {
     expect(d.key).toBe("native_speaker");
     expect(d.title).toBe("Are you a native English speaker?");
     expect(d.opts!.map((o) => o.v)).toEqual(["yes", "no"]);
+    // Owner: just "Yes" / "No", no long answer cards.
+    expect(d.opts!.map((o) => o.t)).toEqual(["Yes", "No"]);
   });
 });

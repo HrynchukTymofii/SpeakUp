@@ -392,8 +392,8 @@ export const SCREENS: ScreenDef[] = [
     key: "native_speaker",
     title: "Are you a native English speaker?",
     opts: [
-      { v: "yes", t: "Yes, English is my first language" },
-      { v: "no", t: "No, I learned it later" },
+      { v: "yes", t: "Yes" },
+      { v: "no", t: "No" },
     ],
   },
   {
