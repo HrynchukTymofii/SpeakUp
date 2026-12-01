@@ -146,11 +146,10 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 5. Reflection: science (R, dark)
 
-- **Layout:** dark navy reflection. The page scrolls; Continue is pinned to the bottom and content slides under it.
+- **Layout:** dark navy reflection; the page scrolls and Continue is pinned to the bottom.
 - **Video (top, 4:3, full width):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
-- **Headline (the HBR quote, 22px):** "When you want people to see how smart you are, _“your best ally may be your own voice.”_" The quoted words are verbatim from HBR's "The Science of Sounding Smart" (7 Oct 2015); keep them exact.
-- **Source line:** "Schroeder & Epley, Harvard Business Review, 2015" (the researchers behind the pitch study, Psychological Science, 2015)
-- **Chart:** two lines from Today to In 1 month: rising to "With Unmuted daily", dipping to "Doing nothing". Lines draw in, end dots and labels appear after.
+- **Quote (headline) + source line, picked from screen 3** (`scienceQuote`; quotes in `SCIENCE_QUOTES`): meetings ← work, presentations ← presentation, job interviews ← interview, small talk ← someone new / casual, pronunciation ← English. Dating and "Other" use the first matching difficulty from screen 4 (finding words, too fast, pronunciation), else the HBR line ("Your best ally may be your own voice."). **Verify each quote against its paper before launch**: the status of each is noted next to it in `content.ts` (two citations could not be found at all).
+- **Chart:** taken off this screen, kept as `ConfidenceChart` to go right before the paywall.
 - **Source:** VocalImage "Improve your communication with science" layout
 
 #### 5a. Personality (Q-single)

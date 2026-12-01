@@ -7,18 +7,17 @@ import { prefersReducedMotion } from "@/lib/device";
 import { MONTHS_LONG, addDays, fmt, today } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
 import { COPY, LEADERS, MOMENT_PHRASE } from "../content";
-import { commitDates, daysLeft, momentDate, planDays, quietPerYear } from "../logic";
+import { commitDates, daysLeft, momentDate, planDays, quietPerYear, scienceQuote } from "../logic";
 import { Continue, Frame, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
 import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-/** 4 · Science reflection (dark): short clip, an HBR quote, a two-line confidence chart; Continue pinned. */
+/** 5 · Science reflection (dark): short clip, then a study quote picked from screen 3; Continue pinned. */
 export function Science({ st, next }: V1Props) {
   const S = COPY.science;
-  const C = S.chart;
-  const g = useId();
+  const q = scienceQuote(st.answers);
   return (
     <Frame st={st} dark>
       {S.video ? (
@@ -40,63 +39,9 @@ export function Science({ st, next }: V1Props) {
           {S.videoPlaceholder}
         </div>
       )}
-      <h1 className={v.sciQuote}>
-        <Rich text={S.body} />
-      </h1>
-      <p className={v.sciSource}>{S.source}</p>
+      <h1 className={v.sciQuote}>{q.quote}</h1>
+      <p className={v.sciSource}>{q.source}</p>
 
-      <figure className={cx(ui.card, v.sciChart)} role="img" aria-label={C.aria}>
-        <div className={v.sciPlot}>
-          <svg viewBox="0 0 320 172" width="100%" aria-hidden="true">
-            <defs>
-              <linearGradient id={`${g}up`} x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0" stopColor="var(--navy-icon)" />
-                <stop offset="1" stopColor="var(--good-on-stage)" />
-              </linearGradient>
-              <linearGradient id={`${g}down`} x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0" stopColor="var(--navy-icon)" />
-                <stop offset="1" stopColor="var(--navy-muted)" />
-              </linearGradient>
-              <linearGradient id={`${g}fill`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor="var(--good-on-stage)" stopOpacity="0.22" />
-                <stop offset="1" stopColor="var(--good-on-stage)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {[30, 64, 98, 132].map((y) => (
-              <line key={y} className={v.sciGrid} x1="0" x2="320" y1={y} y2={y} />
-            ))}
-            <line className={v.sciBase} x1="0" x2="320" y1="166" y2="166" />
-            <line className={v.sciStem} x1="28" x2="28" y1="120" y2="166" />
-            <line className={cx(v.sciStem, v.sciStemEnd)} x1="288" x2="288" y1="40" y2="166" />
-            <path
-              className={v.sciArea}
-              d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40 L 288 166 L 28 166 Z"
-              fill={`url(#${g}fill)`}
-            />
-            <path
-              className={v.sciLine}
-              d="M28 120 C 90 122, 140 146, 206 148"
-              stroke={`url(#${g}down)`}
-              pathLength={1}
-            />
-            <path
-              className={cx(v.sciLine, v.sciLineUp)}
-              d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40"
-              stroke={`url(#${g}up)`}
-              pathLength={1}
-            />
-            <circle className={v.sciStart} cx="28" cy="120" r="8" />
-            <circle className={cx(v.sciEnd, v.sciEndDown)} cx="206" cy="148" r="7" />
-            <circle className={cx(v.sciEnd, v.sciEndUp)} cx="288" cy="40" r="9" />
-          </svg>
-          <span className={cx(v.sciTag, v.sciTagUp)}>{C.with}</span>
-          <span className={cx(v.sciTag, v.sciTagDown)}>{C.without}</span>
-        </div>
-        <div className={v.sciAxis}>
-          <span>{C.today}</span>
-          <span>{C.month}</span>
-        </div>
-      </figure>
       <div className={cx(ui.sticky, v.sciSticky)}>
         <PrimaryButton onClick={next} onNavy>
           {COPY.continue}
@@ -125,6 +70,69 @@ export function PersonalityFit({ st, next }: V1Props) {
       <p className={cx(v.darkSub, sh.lead)}>{F.body}</p>
       <Continue next={next} onNavy />
     </Frame>
+  );
+}
+
+/**
+ * Two-line confidence chart (with Unmuted daily vs doing nothing), drawn for the navy reflection style. Off screen 5
+ * for now; the owner wants it back right before the paywall.
+ */
+export function ConfidenceChart() {
+  const C = COPY.science.chart;
+  const g = useId();
+  return (
+    <figure className={cx(ui.card, v.sciChart)} role="img" aria-label={C.aria}>
+      <div className={v.sciPlot}>
+        <svg viewBox="0 0 320 172" width="100%" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${g}up`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="var(--navy-icon)" />
+              <stop offset="1" stopColor="var(--good-on-stage)" />
+            </linearGradient>
+            <linearGradient id={`${g}down`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="var(--navy-icon)" />
+              <stop offset="1" stopColor="var(--navy-muted)" />
+            </linearGradient>
+            <linearGradient id={`${g}fill`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--good-on-stage)" stopOpacity="0.22" />
+              <stop offset="1" stopColor="var(--good-on-stage)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[30, 64, 98, 132].map((y) => (
+            <line key={y} className={v.sciGrid} x1="0" x2="320" y1={y} y2={y} />
+          ))}
+          <line className={v.sciBase} x1="0" x2="320" y1="166" y2="166" />
+          <line className={v.sciStem} x1="28" x2="28" y1="120" y2="166" />
+          <line className={cx(v.sciStem, v.sciStemEnd)} x1="288" x2="288" y1="40" y2="166" />
+          <path
+            className={v.sciArea}
+            d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40 L 288 166 L 28 166 Z"
+            fill={`url(#${g}fill)`}
+          />
+          <path
+            className={v.sciLine}
+            d="M28 120 C 90 122, 140 146, 206 148"
+            stroke={`url(#${g}down)`}
+            pathLength={1}
+          />
+          <path
+            className={cx(v.sciLine, v.sciLineUp)}
+            d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40"
+            stroke={`url(#${g}up)`}
+            pathLength={1}
+          />
+          <circle className={v.sciStart} cx="28" cy="120" r="8" />
+          <circle className={cx(v.sciEnd, v.sciEndDown)} cx="206" cy="148" r="7" />
+          <circle className={cx(v.sciEnd, v.sciEndUp)} cx="288" cy="40" r="9" />
+        </svg>
+        <span className={cx(v.sciTag, v.sciTagUp)}>{C.with}</span>
+        <span className={cx(v.sciTag, v.sciTagDown)}>{C.without}</span>
+      </div>
+      <div className={v.sciAxis}>
+        <span>{C.today}</span>
+        <span>{C.month}</span>
+      </div>
+    </figure>
   );
 }
 

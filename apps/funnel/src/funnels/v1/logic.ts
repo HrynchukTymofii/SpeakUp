@@ -3,7 +3,7 @@
  * Date helpers are shared with the quiz so both funnels count days the same way.
  */
 import { addDays, iso, today } from "../../lib/quiz/logic.ts";
-import { DATING_OPTION, ORDER, SCREEN } from "./content.ts";
+import { DATING_OPTION, ORDER, SCIENCE_QUOTES, SCREEN } from "./content.ts";
 import type { Answers, Archetype, Flags, Option, ScreenId } from "./types.ts";
 
 const DAY = 864e5;
@@ -216,4 +216,23 @@ export function optionsFor(id: ScreenId, a: Answers): Option[] {
   if (id !== "situation" || !a.gender) return opts;
   const at = a.gender === "man" ? opts.findIndex((o) => o.v === "interview") + 1 : opts.length - 1;
   return [...opts.slice(0, at), DATING_OPTION[a.gender], ...opts.slice(at)];
+}
+
+const QUOTE_BY_SITUATION: Record<string, string> = {
+  work: "meetings",
+  presentation: "presentations",
+  interview: "interview",
+  new_people: "small_talk",
+  casual: "small_talk",
+  english: "pronunciation",
+};
+const QUOTE_BY_DIFFICULTY = ["words", "fast", "pronunciation"];
+
+/** Screen 5's quote: by the situation; for dating / other, by the first matching difficulty; else the HBR line. */
+export function scienceQuote(a: Answers): { quote: string; source: string } {
+  const key =
+    QUOTE_BY_SITUATION[a.situation ?? ""] ??
+    (a.difficulties ?? []).find((d) => QUOTE_BY_DIFFICULTY.includes(d)) ??
+    "interview";
+  return SCIENCE_QUOTES[key];
 }

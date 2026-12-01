@@ -72,6 +72,49 @@ export const PLAN_TOPIC: Record<string, string> = {
   dating: "Dating",
 };
 
+/**
+ * Screen 5's quote, chosen by scienceQuote() from screen 3 (screen 4 as a fallback). The owner's quotes, word for word.
+ * Checked 2026-12-01 — VERIFY BEFORE LAUNCH where marked:
+ *   interview      verified: HBR "The Science of Sounding Smart" (2015) standfirst, read at source
+ *   fast           paper found (Guyer et al., J Nonverbal Behav, DOI 10.1007/s10919-024-00477-6); matches its summary
+ *   meetings       paper found (Reitz & Edmondson, HBR 2024); exact sentence NOT found
+ *   words          paper found (Burke et al., JML 30, 1991); exact phrase NOT found in it
+ *   pronunciation  paper found (Chau & Huensch, SSLA 47(1), 2025); exact phrase NOT found
+ *   small_talk     no 2021 JSPR paper by Sandstrom & Boothby found; citation UNVERIFIED
+ *   presentations  "LeVasseur & Munz · BCCA, 2025" not found anywhere; citation UNVERIFIED
+ */
+export const SCIENCE_QUOTES: Record<string, { quote: string; source: string }> = {
+  interview: {
+    quote: "“Your best ally may be your own voice.”",
+    source: "Schroeder & Epley · Harvard, 2015",
+  },
+  meetings: {
+    quote: "“Speaking up — and being heard — in organizations is critical.”",
+    source: "Reitz & Edmondson · Harvard, 2024",
+  },
+  presentations: {
+    quote: "“Evaluations focused much more on speech delivery than on speech content.”",
+    source: "LeVasseur & Munz · BCCA, 2025",
+  },
+  small_talk: {
+    quote: "“People are often happier when they talk to strangers.”",
+    source: "Sandstrom & Boothby · JSPR, 2021",
+  },
+  words: {
+    quote: "“Temporarily unable to retrieve a known word.”",
+    source: "Burke et al. · JML, 1991",
+  },
+  fast: {
+    quote:
+      "“Faster vocal speed initially increases perceived source confidence and message processing.”",
+    source: "Journal of Nonverbal Behavior, 2024",
+  },
+  pronunciation: {
+    quote: "“Having an accent does not mean being unintelligible.”",
+    source: "Chau & Huensch · SSLA, 2025",
+  },
+};
+
 export const MOMENTS: Option[] = [
   { v: "interview", t: "A job interview", img: "handshake" },
   { v: "presentation", t: "A presentation", img: "flipchart" },
@@ -486,10 +529,6 @@ export const COPY = {
     /** The short clip at the top (a /public path, e.g. "/video/science.mp4"). null shows the placeholder. */
     video: null as string | null,
     videoPlaceholder: "Short video goes here",
-    /** The quoted words are HBR's own (standfirst of "The Science of Sounding Smart", 7 Oct 2015). Keep them verbatim. */
-    body: "When you want people to see how smart you are, *“your best ally may be your own voice.”*",
-    /** Juliana Schroeder & Nicholas Epley, the researchers behind the pitch study (Psychological Science, 2015). */
-    source: "Schroeder & Epley, Harvard Business Review, 2015",
     chart: {
       aria: "Chart: with daily practice, speaking confidence climbs over a month; without it, it slips.",
       with: "With Unmuted daily",
