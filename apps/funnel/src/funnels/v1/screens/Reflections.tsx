@@ -137,7 +137,6 @@ export function ConfidenceChart() {
   );
 }
 
-
 /** 22b · Learn from the best (RiseGuide): title, a short clip, then the habit of the leader they picked. */
 export function LeaderLine({ st, next }: V1Props) {
   const L = COPY.leaderLine;
