@@ -454,7 +454,6 @@ export const COPY = {
     /** The short clip at the top (a /public path, e.g. "/video/science.mp4"). null shows the placeholder. */
     video: null as string | null,
     videoPlaceholder: "Short video goes here",
-    title: "Same words. Different result.",
     /** The quoted words are HBR's own (standfirst of "The Science of Sounding Smart", 7 Oct 2015). Keep them verbatim. */
     body: "When you want people to see how smart you are, *“your best ally may be your own voice.”*",
     /** Juliana Schroeder & Nicholas Epley, the researchers behind the pitch study (Psychological Science, 2015). */

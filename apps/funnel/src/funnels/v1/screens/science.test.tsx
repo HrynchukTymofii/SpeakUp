@@ -20,7 +20,7 @@ describe("screen 4 · science reflection", () => {
     expect(COPY.science.video).toBeNull();
     const out = html();
     expect(out).toContain('data-video="placeholder"');
-    expect(out.indexOf('data-video="placeholder"')).toBeLessThan(out.indexOf(COPY.science.title));
+    expect(out.indexOf('data-video="placeholder"')).toBeLessThan(out.indexOf("your best ally"));
   });
 
   it("quotes Harvard Business Review word for word instead of the old study line", () => {
@@ -29,10 +29,16 @@ describe("screen 4 · science reflection", () => {
     expect(COPY.science.source).toBe("Schroeder & Epley, Harvard Business Review, 2015");
   });
 
-  it("then the text, then the two-line chart", () => {
+  it("has no 'Same words' title: the HBR quote is the headline", () => {
+    const out = html();
+    expect(out).not.toContain("Same words");
+    expect(out).toMatch(new RegExp(`<h1 class="${v.sciQuote}">When you want`));
+  });
+
+  it("then the quote, its source, then the two-line chart", () => {
     const out = html();
     const C = COPY.science.chart;
-    const at = [COPY.science.title, "Harvard Business Review", C.with, C.without].map((t) =>
+    const at = ["your best ally", "Harvard Business Review", C.with, C.without].map((t) =>
       out.indexOf(t),
     );
     expect(at.every((i) => i >= 0)).toBe(true);

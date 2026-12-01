@@ -40,10 +40,9 @@ export function Science({ st, next }: V1Props) {
           {S.videoPlaceholder}
         </div>
       )}
-      <h1 className={cx(v.darkTitle, v.sciTitle)}>{S.title}</h1>
-      <p className={cx(v.darkSub, v.sciBody)}>
+      <h1 className={v.sciQuote}>
         <Rich text={S.body} />
-      </p>
+      </h1>
       <p className={v.sciSource}>{S.source}</p>
 
       <figure className={cx(ui.card, v.sciChart)} role="img" aria-label={C.aria}>

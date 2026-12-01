@@ -252,13 +252,14 @@ img.breathe {
   background: var(--cobalt-bright);
   color: var(--navy-text);
 }
-.sciTitle {
-  margin-top: 18px;
-  font-size: 26px;
-}
-.sciBody {
-  margin-top: 8px;
-  font-size: 16px;
+/* The HBR quote is the headline: bigger than body text, highlighted words in light blue. */
+.sciQuote {
+  margin-top: 20px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
   /* Rich's highlighted words use --cobalt, too dark on navy. */
   --cobalt: var(--navy-icon);
 }
