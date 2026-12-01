@@ -27,3 +27,13 @@ describe("cost of staying quiet: picture on top (owner, 1.12.2026)", () => {
     expect(COPY.quietCost.art).toBe("/img/scenes/quiet-ideas.webp?v=1");
   });
 });
+
+describe("staying-quiet pictures (cost and 'Never' screens)", () => {
+  it("are 15% taller than before: 230px, up from 200px", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const css = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
+    const at = css.indexOf("\n.costArt {");
+    expect(css.slice(at, css.indexOf("}", at))).toMatch(/max-height: 230px/);
+  });
+});
