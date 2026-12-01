@@ -258,17 +258,12 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Legal note:** using real people's photos and names needs a legal check. The fallback is illustrated portraits or style labels ("The Calm Leader", "The Storyteller").
 - **Data:** `role_models[]`
 
-#### 22b. Reflection tied to the leader (R, dynamic)
+#### 22b. Reflection: learn from the best (R)
 
-- **Visual:** animated speaker silhouette with a pulsing sound wave
-- **Text (examples by `role_model`):**
-  - Obama: "Obama's secret? Pauses. He pauses almost twice as often as the average speaker."
-  - Jobs: "Jobs rehearsed for weeks so 3 sentences sounded effortless."
-  - Oprah: "Oprah slows down on the words that matter."
-- **Sub:** "We'll build that habit into your plan."
-- **Note:** fact-check every claim before launch.
-
----
+- **Headline:** "To become your best, you have to learn from the best"
+- **Video** under the title (`COPY.leaderLine.video`; a placeholder until the clip exists)
+- **Text:** "Your plan is built on the habits of great speakers like **{leader}**." followed by that leader's line (fallback without a pick)
+- **Source:** RiseGuide "learn from the best"
 
 #### 23. Time per day (Q-single, cards)
 

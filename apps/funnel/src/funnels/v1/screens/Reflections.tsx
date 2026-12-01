@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { Bars, Img, PrimaryButton, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
+import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
 import { prefersReducedMotion } from "@/lib/device";
 import { fmt } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
@@ -137,23 +137,43 @@ export function ConfidenceChart() {
   );
 }
 
-const PULSE = speechWave(26, 46, 2, 5);
 
-/** 8 · A line about the first leader picked, with a speaking silhouette and a pulsing wave. */
+/** 22b · Learn from the best (RiseGuide): title, a short clip, then the habit of the leader they picked. */
 export function LeaderLine({ st, next }: V1Props) {
+  const L = COPY.leaderLine;
   const first = LEADERS.find((l) => l.v === st.answers.role_models?.[0]);
   return (
-    <Frame st={st} dark>
-      <figure className={v.speaker} aria-hidden="true">
-        <span className={cx(ui.navyLight, v.speakerLight)} />
-        <Img src={obj("profile-speaking")} className={v.speakerImg} />
-        <Bars heights={PULSE} colors="#9DB8FF" className={v.pulse} />
-      </figure>
-      <h1 className={cx(v.darkTitle, sh.titleAfterFigure)}>
-        {first?.line ?? COPY.leaderLine.fallback}
-      </h1>
-      <p className={cx(v.darkSub, sh.lead)}>{COPY.leaderLine.sub}</p>
-      <Continue next={next} onNavy />
+    <Frame st={st}>
+      <h1 className={cx(ui.title, ui.balance, v.bestTitle)}>{L.title}</h1>
+      {L.video ? (
+        <video
+          className={v.bestVideo}
+          src={L.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+        />
+      ) : (
+        <div className={cx(v.bestVideo, v.payVideoEmpty)} data-video="placeholder">
+          <span className={v.sciPlay}>
+            <Icon name="play" size={22} stroke={2.2} />
+          </span>
+          {L.videoPlaceholder}
+        </div>
+      )}
+      <p className={cx(ui.body, v.bestBody)}>
+        {first ? (
+          <>
+            <Rich text={fill(L.body, { name: first.name })} /> {first.line}
+          </>
+        ) : (
+          L.fallback
+        )}
+      </p>
+      <Continue next={next} />
     </Frame>
   );
 }

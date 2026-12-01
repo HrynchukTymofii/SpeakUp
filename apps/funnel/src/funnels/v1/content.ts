@@ -534,8 +534,12 @@ export const COPY = {
     caption: "Based on {min} minutes of practice a day.",
   },
   leaderLine: {
+    title: "To become your best, you have to learn from the best",
+    /** The clip under the title (a /public path). null shows the placeholder. */
+    video: null as string | null,
+    videoPlaceholder: "Video goes here",
+    body: "Your plan is built on the habits of great speakers like *{name}*.",
     fallback: "Great speakers aren’t born. They practise a few habits on purpose.",
-    sub: "We’ll build that habit into your plan.",
   },
   ownVoice: {
     figure:

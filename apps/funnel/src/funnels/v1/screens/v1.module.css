@@ -1299,3 +1299,23 @@ img.breathe {
   margin-top: 14px;
   text-align: center;
 }
+
+/* ---------- Learn from the best (after leaders) ---------- */
+.bestTitle {
+  margin-top: 22px;
+  text-align: center;
+}
+.bestVideo {
+  margin-top: 18px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--chip);
+  animation: var(--f-rise) 520ms var(--ease) both;
+}
+.bestBody {
+  margin-top: 18px;
+  text-align: center;
+  text-wrap: balance;
+}
