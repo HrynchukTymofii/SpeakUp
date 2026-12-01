@@ -13,7 +13,6 @@ import {
   cx,
   fill,
   jit,
-  obj,
   speechWave,
   ui,
 } from "@/components/ui/ui";
@@ -276,18 +275,8 @@ export function Loader({ st, next }: V1Props) {
         })}
       </ol>
       <div className={v.loaderCards}>
-        <section className={cx(ui.card, loaderCss.fact)} aria-label={L.researchLabel}>
-          <span className={cx(ui.label, loaderCss.factLabel)}>
-            <Img src={obj("book-sound")} />
-            {L.researchLabel}
-          </span>
-          <p className={loaderCss.factText}>
-            <Rich text={L.research} />
-          </p>
-          <span className={ui.small}>{L.researchSource}</span>
-        </section>
+        <ReviewMarquee show={DEMO_TOOLS || !COPY.paywall.reviewsDraft} />
       </div>
-      <ReviewMarquee show={DEMO_TOOLS || !COPY.paywall.reviewsDraft} />
 
       {q && (
         <MicroQuestion
@@ -585,22 +574,29 @@ export function ReviewMarquee({ show }: { show: boolean }) {
   if (!show) return null;
   const items = [...COPY.loader.reviews, ...COPY.loader.reviews];
   return (
-    <div className={v.marquee} aria-label="Reviews">
-      <div className={v.marqueeTrack}>
-        {items.map(([text, who], i) => (
-          <figure
-            key={i}
-            className={cx(ui.card, v.marqueeCard)}
-            aria-hidden={i >= COPY.loader.reviews.length}
-          >
-            <span className={v.stars} aria-hidden="true">
-              ★★★★★
-            </span>
-            <blockquote>{text}</blockquote>
-            <figcaption>{who}</figcaption>
-          </figure>
-        ))}
+    <section aria-label={COPY.loader.reviewsTitle}>
+      <h2 className={v.marqueeTitle}>{COPY.loader.reviewsTitle}</h2>
+      <div className={v.marquee}>
+        <div className={v.marqueeTrack}>
+          {items.map(([text, who], i) => (
+            <figure
+              key={i}
+              className={cx(ui.card, v.marqueeCard)}
+              aria-hidden={i >= COPY.loader.reviews.length}
+            >
+              <span className={v.starBoxes} role="img" aria-label="5 out of 5 stars">
+                {[0, 1, 2, 3, 4].map((n) => (
+                  <span key={n} className={v.starBox}>
+                    ★
+                  </span>
+                ))}
+              </span>
+              <blockquote>{text}</blockquote>
+              <figcaption>{who}</figcaption>
+            </figure>
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

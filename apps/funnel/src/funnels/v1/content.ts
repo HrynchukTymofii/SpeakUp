@@ -623,10 +623,8 @@ export const COPY = {
       },
       { key: "l_practice", q: "Do you practice speaking out loud now?", options: ["Yes", "No"] },
     ] as const,
-    researchLabel: "From the research",
-    research:
-      "Listeners judge confidence from *how* you speak within seconds, before they weigh *what* you say.",
-    researchSource: "[Source to confirm before launch]",
+    /** Over the review marquee. The Trustpilot name/logo goes here only once the reviews really come from there. */
+    reviewsTitle: "What people say after a few weeks",
     /** DRAFT reviews (see COPY.paywall.reviewsDraft): shown on local / previews only until real ones replace them. */
     reviews: [
       ["Ten minutes a day and my team stopped talking over me in stand-ups.", "@sarah.k"],

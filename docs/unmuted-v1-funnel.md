@@ -294,7 +294,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No
   - "Do you practice speaking out loud now?" Yes / No
-- **Also shows:** a "From the research" card and a marquee of reviews. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them
+- **Also shows (bottom):** "What people say after a few weeks" over a marquee of review cards, each with five stars in green squares (review-site look). No research card. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them; the Trustpilot name or logo goes on only once the reviews really come from Trustpilot
 - **Source:** RiseGuide + SpeakUp loader questions. Fixes VocalImage 35.
 
 #### 26. Email gate (Special) ⭐
