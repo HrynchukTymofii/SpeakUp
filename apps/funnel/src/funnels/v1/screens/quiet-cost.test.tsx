@@ -23,7 +23,7 @@ describe("cost of staying quiet: picture on top (owner, 1.12.2026)", () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
-  it("uses the meeting scene until a short clip replaces it", () => {
-    expect(COPY.quietCost.art).toBe("/img/scenes/meeting-neg.webp");
+  it("shows the owner's man thinking under a cloud of ideas", () => {
+    expect(COPY.quietCost.art).toBe("/img/scenes/quiet-ideas.webp?v=1");
   });
 });

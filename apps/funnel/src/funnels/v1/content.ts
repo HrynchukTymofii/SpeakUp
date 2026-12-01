@@ -582,8 +582,8 @@ export const COPY = {
     source: "Based on: Rousey & Holzman · JPSP, 1967",
   },
   quietCost: {
-    /** Picture on top (a /public path): the meeting scene for now; the owner may swap in a short looping clip. */
-    art: "/img/scenes/meeting-neg.webp",
+    /** The owner's picture on top: a man thinking under a cloud of ideas (560px WebP; bump ?v= when replacing). */
+    art: "/img/scenes/quiet-ideas.webp?v=1",
     title: "times a year your best ideas stay in your head.",
     sub: "People don’t remember who had the idea. They remember who said it.",
   },
