@@ -455,9 +455,10 @@ export const COPY = {
     video: null as string | null,
     videoPlaceholder: "Short video goes here",
     title: "Same words. Different result.",
-    body: "People who *heard* a pitch rated the speaker as smarter than people who *read* the same words.",
-    /** HBR article by the study's author (Juliana Schroeder), on Schroeder & Epley, Psychological Science, 2015. */
-    source: "“The Science of Sounding Smart”, Harvard Business Review, 2015",
+    /** The quoted words are HBR's own (standfirst of "The Science of Sounding Smart", 7 Oct 2015). Keep them verbatim. */
+    body: "When you want people to see how smart you are, *“your best ally may be your own voice.”*",
+    /** Juliana Schroeder & Nicholas Epley, the researchers behind the pitch study (Psychological Science, 2015). */
+    source: "Schroeder & Epley, Harvard Business Review, 2015",
     chart: {
       aria: "Chart: with daily practice, speaking confidence climbs over a month; without it, it slips.",
       with: "With Unmuted daily",

@@ -14,13 +14,13 @@ import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-/** 4 · Science reflection (dark, one viewport): short clip, the HBR pitch finding, a two-line confidence chart. */
+/** 4 · Science reflection (dark): short clip, an HBR quote, a two-line confidence chart; Continue pinned. */
 export function Science({ st, next }: V1Props) {
   const S = COPY.science;
   const C = S.chart;
   const g = useId();
   return (
-    <Frame st={st} dark className={v.sciScreen}>
+    <Frame st={st} dark>
       {S.video ? (
         <video
           className={v.sciVideo}
@@ -98,7 +98,11 @@ export function Science({ st, next }: V1Props) {
           <span>{C.month}</span>
         </div>
       </figure>
-      <Continue next={next} onNavy />
+      <div className={cx(ui.sticky, v.sciSticky)}>
+        <PrimaryButton onClick={next} onNavy>
+          {COPY.continue}
+        </PrimaryButton>
+      </div>
     </Frame>
   );
 }

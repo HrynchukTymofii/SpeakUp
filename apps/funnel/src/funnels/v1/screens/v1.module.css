@@ -221,19 +221,12 @@ img.breathe {
   text-align: center;
 }
 
-/* ---------- Science reflection (screen 4): dark, one viewport, Continue always visible ---------- */
-/* The screen is exactly one viewport tall; the video takes whatever height is left, so nothing scrolls
-   on a phone down to 375×667. Below that the video stops at its minimum and the page scrolls. */
-.sciScreen {
-  height: 100vh;
-  height: 100dvh;
-}
+/* ---------- Science reflection (screen 4): dark, scrolls, Continue pinned to the bottom ---------- */
 .sciVideo {
   margin-top: 14px;
-  flex: 1 1 0;
-  min-height: 60px;
-  max-height: 220px;
+  flex: none;
   width: 100%;
+  aspect-ratio: 4 / 3;
   border-radius: var(--r-card);
   object-fit: cover;
   background: var(--navy-tile);
@@ -268,6 +261,13 @@ img.breathe {
   font-size: 16px;
   /* Rich's highlighted words use --cobalt, too dark on navy. */
   --cobalt: var(--navy-icon);
+}
+/* Doubled class: beats ui.sticky's light background whatever the stylesheet order. Navy fades in
+   above the button so scrolled content slides under it. */
+.sciSticky.sciSticky {
+  background: linear-gradient(transparent, var(--navy) 18px);
+  box-shadow: none;
+  padding-top: 24px;
 }
 .sciSource {
   margin-top: 6px;

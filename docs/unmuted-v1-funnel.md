@@ -151,11 +151,11 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 5. Reflection: science (R, dark)
 
-- **Layout:** dark navy reflection, exactly one viewport tall with Continue always on screen (no scroll down to 375×667); the video shrinks to make room.
-- **Video (top):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
+- **Layout:** dark navy reflection. The page scrolls; Continue is pinned to the bottom and content slides under it.
+- **Video (top, 4:3, full width):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
 - **Headline:** "Same words. Different result."
-- **Text:** "People who _heard_ a pitch rated the speaker as smarter than people who _read_ the same words."
-- **Source line:** "“The Science of Sounding Smart”, Harvard Business Review, 2015" (the study's author, Juliana Schroeder, writing on Schroeder & Epley, Psychological Science, 2015)
+- **Text:** "When you want people to see how smart you are, _“your best ally may be your own voice.”_" The quoted words are verbatim from HBR's "The Science of Sounding Smart" (7 Oct 2015); keep them exact.
+- **Source line:** "Schroeder & Epley, Harvard Business Review, 2015" (the researchers behind the pitch study, Psychological Science, 2015)
 - **Chart:** two lines from Today to In 1 month: rising to "With Unmuted daily", dipping to "Doing nothing". Lines draw in, end dots and labels appear after.
 - **Source:** VocalImage "Improve your communication with science" layout
 
