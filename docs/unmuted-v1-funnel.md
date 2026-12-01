@@ -21,7 +21,7 @@
 
 1. **Buttons at the bottom**, inside thumb reach. On every question screen after the first, the options (and their Continue) are pushed to the bottom of the screen, with the title and any picture at the top (as in VocalImage).
 1. **Option icons sit straight on the card**, with no tinted tile behind them (one-pick and multi-pick lists).
-1. **Yes/no answers** carry a symbol inline before the word, no background: green ✓ (yes, "That's me"), red ✕ (no, "Not really"; red is the owner's call), blue dash ("Sometimes"). Buttons are 112 px tall side by side, 76 px when stacked.
+1. **Yes/no answers** carry a symbol inline before the word, no background: green ✓ (yes, "That's me"), red ✕ (no, "Not really"; red is the owner's call), blue dash ("Sometimes"). Buttons are 112 px tall side by side, 76 px when stacked; the chosen one shows by its blue border and tint only (no check badge).
 1. **Motion** (`src/funnels/v1/motion.ts`, same feel as the web funnel): a tapped answer stays highlighted 220 ms, the screen fades and drifts out (160 ms), and the next slides in 24 px from the right over 0.32 s (from the left going back). Options fade up one after another. Reduced motion skips the exit and the global rule cuts the rest.
 1. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
 1. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { getV1 } from "../state";
+import type { Answers } from "../types";
 import type { ScreenId } from "../types";
 import { YesNoQ } from "./Questions";
 
@@ -39,5 +40,16 @@ describe("yes/no answers", () => {
     expect(block(".ynIcon")).not.toMatch(/background/);
     expect(block(".yn_close .ynIcon")).toMatch(/color: var\(--danger\)/);
     expect(block(".yn_check .ynIcon")).toMatch(/color: var\(--good\)/);
+  });
+
+  it("mark the chosen answer with border and background only, no check badge", () => {
+    const answers: Answers = { q_repeat: "yes" };
+    const out = renderToStaticMarkup(
+      <YesNoQ st={{ ...getV1(), cur: "q_repeat", answers }} next={() => {}} />,
+    );
+    expect(out).toContain('aria-checked="true"');
+    // Inside the answers, only the two symbols (✓, ✕) are drawn: no extra check badge on the chosen one.
+    const group = out.slice(out.indexOf('role="radiogroup"'));
+    expect(group.match(/<svg/g)).toHaveLength(2);
   });
 });

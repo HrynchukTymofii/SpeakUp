@@ -259,7 +259,6 @@ export function YesNoQ({ st, next }: V1Props) {
                   <Icon name={YN_ICON[o.v] ?? "minus"} size={24} stroke={2.8} />
                 </span>
                 <span className={ui.rowLabel}>{o.t}</span>
-                {on && <CheckBadge />}
               </button>
             );
           })}
