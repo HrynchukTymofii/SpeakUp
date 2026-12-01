@@ -766,17 +766,36 @@ img.breathe {
 }
 
 /* ---------- Paywall extras ---------- */
+/* Full width, pinned to the top of the window, slides in once the visitor scrolls (page.ts). */
 .timerBar {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 6;
-  margin: 8px -20px 0;
-  padding: 10px 20px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: calc(10px + var(--safe-top)) 20px 10px;
   background: var(--navy);
   color: #fff;
   font-size: 14px;
   font-weight: 500;
   text-align: center;
+  box-shadow: 0 2px 12px rgba(15, 27, 61, 0.18);
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition:
+    transform 240ms var(--ease),
+    visibility 0s linear 240ms;
+}
+.timerShown {
+  transform: none;
+  visibility: visible;
+  transition: transform 240ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .timerBar,
+  .timerShown {
+    transition: none;
+  }
 }
 .timerBar b {
   font-variant-numeric: tabular-nums;

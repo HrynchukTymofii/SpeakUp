@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DARK_PAGE, paintPage } from "./page";
+import { DARK_PAGE, paintPage, timerShown } from "./page";
 
 /** Just the bits of `document` paintPage touches. */
 function fakeDoc() {
@@ -24,5 +24,14 @@ describe("paintPage", () => {
     paintPage(doc, false);
     expect(doc.classes.has(DARK_PAGE)).toBe(false);
     expect(doc.meta.content).toBe("#F5F5F4");
+  });
+});
+
+describe("timerShown", () => {
+  it("hides the paywall timer at the top and shows it once the visitor scrolls", () => {
+    expect(timerShown(0)).toBe(false);
+    expect(timerShown(4)).toBe(false);
+    expect(timerShown(24)).toBe(true);
+    expect(timerShown(2000)).toBe(true);
   });
 });

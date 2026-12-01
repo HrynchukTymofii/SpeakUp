@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { NowGoal } from "@/components/funnel/NowGoal";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
@@ -10,6 +11,7 @@ import { fmt } from "@/lib/quiz/logic";
 import { services, type PlanId, type PricePlan } from "@/services";
 import { ARCHETYPES, COPY, MOMENTS } from "../content";
 import { archetype, momentDate } from "../logic";
+import { timerShown } from "../page";
 import { TIMER_MS, updateV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
 import { goalLabel, nowGoalAnswers, nowLabel } from "./Special";
@@ -44,12 +46,24 @@ function useCountdown(endsAt: number | null): number {
   return endsAt ? Math.max(0, endsAt - now) : TIMER_MS;
 }
 
+/** Whether the page is scrolled far enough to show the timer; null until mounted (no window on the server). */
+function useScrolled(): boolean | null {
+  const [shown, setShown] = useState<boolean | null>(null);
+  useEffect(() => {
+    const check = () => setShown(timerShown(window.scrollY));
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, []);
+  return shown;
+}
+
 const mmss = (ms: number) => {
   const s = Math.ceil(ms / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** 31 · Paywall: sticky timer, recap, Now → Goal, plans + CTA, proof, what's inside, science, guarantee, FAQ, again. */
+/** 31 · Paywall: timer bar on scroll, recap, Now → Goal, plans + CTA, proof, what's inside, science, guarantee, FAQ, again. */
 export function Paywall({ st }: V1Props) {
   const P = COPY.paywall;
   const a = st.answers;
@@ -58,6 +72,7 @@ export function Paywall({ st }: V1Props) {
   const plans = priced(services.billing.getPlans(), expired);
   const plan = plans.find((x) => x.id === (st.planId ?? POPULAR)) ?? plans[0];
   const [checkout, setCheckout] = useState(false);
+  const scrolled = useScrolled();
 
   useEffect(() => {
     if (!st.timerEndsAt) updateV1((s) => ({ ...s, timerEndsAt: Date.now() + TIMER_MS }));
@@ -98,15 +113,25 @@ export function Paywall({ st }: V1Props) {
 
   return (
     <Frame st={st} className={p.page}>
-      <div className={cx(v.timerBar, expired && v.timerOff)} role="timer" aria-live="off">
-        {expired ? (
-          P.expired
-        ) : (
-          <>
-            {P.timer} <b>{mmss(left)}</b>
-          </>
+      {/* On <body>: the screen's slide-in transform would pin a fixed bar to the column, not the window. */}
+      {scrolled !== null &&
+        createPortal(
+          <div
+            className={cx(v.timerBar, scrolled && v.timerShown, expired && v.timerOff)}
+            role="timer"
+            aria-live="off"
+            aria-hidden={!scrolled}
+          >
+            {expired ? (
+              P.expired
+            ) : (
+              <>
+                {P.timer} <b>{mmss(left)}</b>
+              </>
+            )}
+          </div>,
+          document.body,
         )}
-      </div>
 
       <section className={p.top}>
         <h1 className={p.h1}>{P.title}</h1>

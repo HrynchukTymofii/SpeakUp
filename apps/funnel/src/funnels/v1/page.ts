@@ -20,3 +20,11 @@ export function paintPage(doc: Doc, dark: boolean): void {
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", dark ? BAR.dark : BAR.light);
 }
+
+/** Scroll (px) after which the paywall timer slides in: a few px of rubber-band bounce don't count. */
+const TIMER_AFTER = 12;
+
+/** The paywall timer stays out of the way at the top and appears once the visitor starts scrolling. */
+export function timerShown(scrollY: number): boolean {
+  return scrollY > TIMER_AFTER;
+}
