@@ -221,107 +221,203 @@ img.breathe {
   text-align: center;
 }
 
-/* ---------- Science split ---------- */
-.split {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ---------- Science reflection (screen 4) ---------- */
+.sciVideo {
+  margin-top: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--chip);
+  animation: f-rise 520ms var(--ease) both;
+}
+.sciVideoEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px var(--line);
 }
-.splitCard {
-  height: 190px;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+.sciPlay {
+  width: 52px;
+  height: 52px;
+  border-radius: 9999px;
   display: grid;
-  grid-template-columns: 1fr 14px;
-  grid-template-rows: auto 1fr auto;
-  column-gap: 10px;
-  row-gap: 10px;
+  place-items: center;
+  background: var(--surface);
+  color: var(--cobalt);
+  box-shadow: var(--glow-card);
 }
-.splitHeard {
-  background: var(--cobalt-tint);
-  box-shadow: inset 0 0 0 1.5px var(--cobalt);
+.sciTitle {
+  margin-top: 22px;
 }
-.splitLabel {
-  grid-column: 1 / -1;
+.source {
+  margin-top: 8px;
+}
+.sciChart {
+  margin: 18px 0 0;
+  padding: 16px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sciPlot {
+  position: relative;
+  padding-top: 20px;
+}
+.sciPlot svg {
+  display: block;
+  overflow: visible;
+}
+.sciGrid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+.sciBase {
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.sciStem {
+  stroke: var(--cobalt);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+.sciStemEnd {
+  stroke: var(--good);
+  animation: f-rise 400ms var(--ease) 1300ms both;
+}
+.sciArea {
+  animation: sciFade 700ms var(--ease) 1100ms both;
+}
+.sciLine {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: draw 1100ms var(--ease) 300ms both;
+}
+.sciLineUp {
+  animation-delay: 450ms;
+}
+.sciStart {
+  fill: var(--cobalt);
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+.sciEnd {
+  stroke: var(--surface);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: f-pop 450ms var(--ease) both;
+}
+.sciEndUp {
+  fill: var(--good);
+  animation-delay: 1500ms;
+}
+.sciEndDown {
+  fill: var(--subtle);
+  animation-delay: 1300ms;
+}
+/* Bubble labels sit over the SVG; positions are the end points as % of the 320×172 viewBox. */
+.sciTag {
+  position: absolute;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--surface);
+  animation: sciFade 400ms var(--ease) both;
+}
+.sciTag::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border: 6px solid transparent;
+}
+.sciTagUp {
+  right: -4px;
+  top: calc(20px + 40 / 172 * (100% - 20px) - 44px);
+  background: var(--good);
+  animation-delay: 1600ms;
+}
+.sciTagUp::after {
+  right: 14px;
+  border-top-color: var(--good);
+}
+.sciTagDown {
+  left: calc(206 / 320 * 100%);
+  top: calc(20px + 148 / 172 * (100% - 20px) - 44px);
+  transform: translateX(-50%);
+  background: var(--muted);
+  animation-delay: 1400ms;
+}
+.sciTagDown::after {
+  left: calc(50% - 6px);
+  border-top-color: var(--muted);
+}
+.sciAxis,
+.upAxis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sciAxis span:first-child {
+  color: var(--cobalt);
+}
+.sciAxis span:last-child {
+  color: var(--good-ink);
+}
+.upAxis {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.sciCaption {
+  margin-top: 4px;
+  text-align: center;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
-.splitHeard .splitLabel {
-  color: var(--cobalt);
-}
-.page {
+.sciHbr {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--ink);
+  border-radius: 4px var(--r-row) var(--r-row) 4px;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding-top: 6px;
+  gap: 4px;
 }
-.page i {
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--line);
+.sciHbr b {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
 }
-.heardWave {
-  display: flex;
-  align-items: center;
-}
-.meter {
-  grid-column: 2;
-  grid-row: 2 / 4;
-  width: 14px;
-  border-radius: 9999px;
-  background: var(--chip);
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-}
-.meterFill {
-  width: 100%;
-  border-radius: 9999px;
-  background: var(--check-ring);
-  transform-origin: bottom;
-  animation: grow 900ms var(--ease) 300ms both;
-}
-.meterHigh {
-  background: var(--cobalt);
-}
-.meterLabel {
-  grid-column: 1;
-  font-size: 12px;
-  font-weight: 600;
+.sciHbr p {
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--muted);
 }
-@keyframes grow {
+@keyframes sciFade {
   from {
-    transform: scaleY(0);
+    opacity: 0;
   }
-}
-.source {
-  margin-top: 8px;
-}
-.upChart {
-  margin-top: 18px;
-  padding: 14px 16px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.upLine {
-  fill: none;
-  stroke: var(--cobalt);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation: draw 1100ms var(--ease) 300ms both;
-}
-.upDot {
-  animation: f-pop 500ms var(--ease) 1300ms both;
-  transform-origin: 292px 8px;
 }
 @keyframes draw {
   from {
@@ -330,13 +426,6 @@ img.breathe {
   to {
     stroke-dashoffset: 0;
   }
-}
-.upAxis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
 }
 
 /* ---------- Leader line (dark) ---------- */

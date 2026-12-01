@@ -438,15 +438,25 @@ export const COPY = {
     ],
   },
   science: {
-    read: "Read it",
-    heard: "Heard it",
-    smart: "Rated smart",
+    /** The short clip at the top (a /public path, e.g. "/video/science.mp4"). null shows the placeholder. */
+    video: null as string | null,
+    videoPlaceholder: "Short video goes here",
     title: "Same words. Different result.",
     body: "In a study, people who *heard* a pitch rated the speaker as smarter than people who *read* the same words.",
     source: "Schroeder & Epley, Psychological Science, 2015",
-    today: "Today",
-    month: "In 1 month",
-    chart: "Your voice, with daily practice",
+    chart: {
+      aria: "Chart: with daily practice, speaking confidence climbs over a month; without it, it slips.",
+      with: "With Unmuted daily",
+      without: "Doing nothing",
+      today: "Today",
+      month: "In 1 month",
+      caption: "Confidence when you speak",
+    },
+    /** Paraphrase, shown as a citation (no HBR logo: trademark). Link the exact article before launch. */
+    hbr: {
+      name: "Harvard Business Review",
+      text: "How you sound, not only what you say, shapes how colleagues and managers judge your presence as a leader.",
+    },
   },
   leaders: {
     none: "Pick at least one",

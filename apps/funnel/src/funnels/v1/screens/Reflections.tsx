@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
 import { prefersReducedMotion } from "@/lib/device";
@@ -14,59 +14,96 @@ import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-const READ_LINES = [92, 78, 88, 64, 84, 52];
-const HEARD = speechWave(18, 44, 6, 4);
-
-/** 5 · Same words, different result: "read it" vs "heard it", and a line going up over a month. */
+/** 4 · Science reflection: short clip, the pitch study, a two-line confidence chart, and an HBR note. */
 export function Science({ st, next }: V1Props) {
   const S = COPY.science;
+  const C = S.chart;
+  const g = useId();
   return (
     <Frame st={st}>
-      <figure className={v.split} role="img" aria-label={S.body.replace(/\*/g, "")}>
-        <div className={v.splitCard}>
-          <span className={v.splitLabel}>{S.read}</span>
-          <span className={v.page} aria-hidden="true">
-            {READ_LINES.map((w, i) => (
-              <i key={i} style={{ width: `${w}%` }} />
-            ))}
+      {S.video ? (
+        <video
+          className={v.sciVideo}
+          src={S.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+        />
+      ) : (
+        <div className={cx(v.sciVideo, v.sciVideoEmpty)} data-video="placeholder">
+          <span className={v.sciPlay}>
+            <Icon name="play" size={22} stroke={2.2} />
           </span>
-          <span className={v.meter}>
-            <span className={v.meterFill} style={{ height: "42%" }} />
-          </span>
-          <span className={v.meterLabel}>{S.smart}</span>
+          {S.videoPlaceholder}
         </div>
-        <div className={cx(v.splitCard, v.splitHeard)}>
-          <span className={v.splitLabel}>{S.heard}</span>
-          <span className={v.heardWave}>
-            <Bars heights={HEARD} colors="#1F4FD8" delay={200} />
-          </span>
-          <span className={v.meter}>
-            <span className={cx(v.meterFill, v.meterHigh)} style={{ height: "86%" }} />
-          </span>
-          <span className={v.meterLabel}>{S.smart}</span>
-        </div>
-      </figure>
-      <h1 className={cx(ui.title, sh.titleAfterFigure)}>{S.title}</h1>
+      )}
+      <h1 className={cx(ui.title, v.sciTitle)}>{S.title}</h1>
       <p className={cx(ui.body, sh.lead)}>
         <Rich text={S.body} />
       </p>
       <p className={cx(ui.small, v.source)}>{S.source}</p>
-      <div className={cx(ui.card, v.upChart)} aria-label={S.chart}>
-        <span className={ui.label}>{S.chart}</span>
-        <svg viewBox="0 0 300 70" width="100%" height="70" aria-hidden="true">
-          <path
-            className={v.upLine}
-            d="M8 60 C 90 58, 160 46, 210 30 S 280 10, 292 8"
-            pathLength={1}
-          />
-          <circle cx="8" cy="60" r="5" fill="#A1A1AA" />
-          <circle className={v.upDot} cx="292" cy="8" r="6" fill="#1F4FD8" />
-        </svg>
-        <span className={v.upAxis}>
-          <span>{S.today}</span>
-          <span>{S.month}</span>
-        </span>
-      </div>
+
+      <figure className={cx(ui.card, v.sciChart)} role="img" aria-label={C.aria}>
+        <div className={v.sciPlot}>
+          <svg viewBox="0 0 320 172" width="100%" aria-hidden="true">
+            <defs>
+              <linearGradient id={`${g}up`} x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stopColor="var(--cobalt)" />
+                <stop offset="1" stopColor="var(--good)" />
+              </linearGradient>
+              <linearGradient id={`${g}down`} x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stopColor="var(--cobalt)" />
+                <stop offset="1" stopColor="var(--subtle)" />
+              </linearGradient>
+              <linearGradient id={`${g}fill`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor="var(--good)" stopOpacity="0.18" />
+                <stop offset="1" stopColor="var(--good)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {[30, 64, 98, 132].map((y) => (
+              <line key={y} className={v.sciGrid} x1="0" x2="320" y1={y} y2={y} />
+            ))}
+            <line className={v.sciBase} x1="0" x2="320" y1="166" y2="166" />
+            <line className={v.sciStem} x1="28" x2="28" y1="120" y2="166" />
+            <line className={cx(v.sciStem, v.sciStemEnd)} x1="288" x2="288" y1="40" y2="166" />
+            <path
+              className={v.sciArea}
+              d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40 L 288 166 L 28 166 Z"
+              fill={`url(#${g}fill)`}
+            />
+            <path
+              className={v.sciLine}
+              d="M28 120 C 90 122, 140 146, 206 148"
+              stroke={`url(#${g}down)`}
+              pathLength={1}
+            />
+            <path
+              className={cx(v.sciLine, v.sciLineUp)}
+              d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40"
+              stroke={`url(#${g}up)`}
+              pathLength={1}
+            />
+            <circle className={v.sciStart} cx="28" cy="120" r="8" />
+            <circle className={cx(v.sciEnd, v.sciEndDown)} cx="206" cy="148" r="7" />
+            <circle className={cx(v.sciEnd, v.sciEndUp)} cx="288" cy="40" r="9" />
+          </svg>
+          <span className={cx(v.sciTag, v.sciTagUp)}>{C.with}</span>
+          <span className={cx(v.sciTag, v.sciTagDown)}>{C.without}</span>
+        </div>
+        <div className={v.sciAxis}>
+          <span>{C.today}</span>
+          <span>{C.month}</span>
+        </div>
+        <figcaption className={v.sciCaption}>{C.caption}</figcaption>
+      </figure>
+
+      <aside className={v.sciHbr}>
+        <b>{S.hbr.name}</b>
+        <p>{S.hbr.text}</p>
+      </aside>
       <Continue next={next} />
     </Frame>
   );

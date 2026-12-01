@@ -142,11 +142,13 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 
 #### 5. Reflection: science (R)
 
-- **Visual:** split animation. On the left, a page of text ("read it"); on the right, a sound wave ("heard it"). The "heard it" bar fills higher.
+- **Video (top):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
 - **Headline:** "Same words. Different result."
 - **Text:** "In a study, people who _heard_ a pitch rated the speaker as smarter than people who _read_ the same words."
 - **Source line:** "Schroeder & Epley, Psychological Science, 2015"
-- **Source:** Unmuted v0 screen 7, restyled like VocalImage
+- **Chart:** two lines from Today to In 1 month under "Confidence when you speak": blue→green rising to "With Unmuted daily", grey dipping to "Doing nothing". Lines draw in, end dots and labels pop in after.
+- **Harvard Business Review note:** a short paraphrase shown as a citation (no HBR logo). **Link the exact article before launch.**
+- **Source:** VocalImage "Improve your communication with science" layout
 
 #### 6. Where you feel least confident (Q-multi)
 
