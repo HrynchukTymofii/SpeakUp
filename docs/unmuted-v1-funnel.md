@@ -395,13 +395,15 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 12. **Plan picker #2 + CTA #2** (the second place to pay)
 13. Footer: Terms · Privacy · Subscription terms · Support email · Legal entity (**fill in real values**; v0 still has placeholders)
 
-**Plans (start from v0 prices; A/B test them):**
+**Plans: read from Stripe** (`apps/funnel/src/lib/stripe-plans.ts`; setup in `apps/funnel/README.md`). Current Stripe setup:
 
-| Plan         | Intro price       | Then              | Per day | Badge                          |
-| ------------ | ----------------- | ----------------- | ------- | ------------------------------ |
-| 1-week trial | $6.99 for 7 days  | $29.99 / 4 weeks  | $1.00   |                                |
-| 4-week       | ~~$29.99~~ $19.99 | $29.99 / 4 weeks  | $0.71   | **Most popular (preselected)** |
-| 12-week      | ~~$59.99~~ $39.99 | $59.99 / 12 weeks | $0.48   | Best value                     |
+| Plan    | Stripe Price (lookup key)         | Intro coupon (once)  | Paywall shows                     | Badge                          |
+| ------- | --------------------------------- | -------------------- | --------------------------------- | ------------------------------ |
+| 1-month | $39.99 / month (`unmuted_1m`)     | $20 off → **$19.99** | ~~$39.99~~ $19.99, then $39.99/mo |                                |
+| 3-month | $79.99 / 3 months (`unmuted_3m`)  | $40 off → **$39.99** | ~~$79.99~~ $39.99, then $79.99    | **Most popular (preselected)** |
+| 6-month | $149.99 / 6 months (`unmuted_6m`) | $60 off → **$89.99** | ~~$149.99~~ $89.99, then $149.99  | Best value                     |
+
+Without a key (or if Stripe fails) the paywall shows the configured fallback plans in `src/config/funnel.ts`.
 
 - Competitors preselect the middle plan. Test 4-week vs 12-week as the preselected one.
 - **When the timer ends:** prices go up to the full price (as RiseGuide does). This must be real, not fake.

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlans } from "../plans";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { NowGoal } from "@/components/funnel/NowGoal";
@@ -69,7 +70,7 @@ export function Paywall({ st }: V1Props) {
   const a = st.answers;
   const left = useCountdown(st.timerEndsAt);
   const expired = st.timerEndsAt != null && left === 0;
-  const plans = priced(services.billing.getPlans(), expired);
+  const plans = priced(usePlans(), expired);
   const plan = plans.find((x) => x.id === (st.planId ?? POPULAR)) ?? plans[0];
   const [checkout, setCheckout] = useState(false);
   const scrolled = useScrolled();

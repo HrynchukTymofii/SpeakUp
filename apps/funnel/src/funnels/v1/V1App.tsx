@@ -1,5 +1,8 @@
 "use client";
 
+import { PRICE_SETS } from "@/config/funnel";
+import type { PricePlan } from "@/services/types";
+import { PlansProvider } from "./plans";
 import { createElement, useEffect, useRef, type ComponentType } from "react";
 import { ui } from "@/components/ui/ui";
 import { services } from "@/services";
@@ -62,7 +65,7 @@ function screenFor(id: ScreenId): ComponentType<V1Props> {
 }
 
 /** Unmuted v1 funnel (unmuted_v1_funnel_spec.md): one screen at a time from its own store, no route changes. */
-export function V1App() {
+export function V1App({ plans }: { plans?: PricePlan[] }) {
   const st = useV1();
   const shownAt = useRef(0);
 
@@ -84,10 +87,15 @@ export function V1App() {
   const next = () => void advance();
   const dir = navDirection();
   return (
-    <div id="funnel-root">
-      <div key={st.cur} className={dir === "back" ? ui.back : st.hist.length ? ui.fwd : undefined}>
-        {createElement(screenFor(st.cur), { st, next })}
+    <PlansProvider plans={plans ?? PRICE_SETS.control}>
+      <div id="funnel-root">
+        <div
+          key={st.cur}
+          className={dir === "back" ? ui.back : st.hist.length ? ui.fwd : undefined}
+        >
+          {createElement(screenFor(st.cur), { st, next })}
+        </div>
       </div>
-    </div>
+    </PlansProvider>
   );
 }
