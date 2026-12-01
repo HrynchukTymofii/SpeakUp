@@ -11,12 +11,15 @@ describe("v1 flow", () => {
     expect(Object.keys(SCREEN)).not.toContain("proof");
   });
 
-  it("runs age → weak spots → goal → science → leaders", () => {
-    const path = ["age", "weak", "goal", "science", "leaders"];
+  it("runs age → weak spots → goal → science → personality → its reflection → leaders", () => {
+    const path = ["age", "weak", "goal", "science", "personality", "personality_fit", "leaders"];
     for (let i = 0; i < path.length - 1; i++)
       expect(nextId(path[i] as ScreenId, {}, off)).toBe(path[i + 1]);
   });
 
+  it("asks extrovert, introvert or both", () => {
+    expect(SCREEN.personality.opts!.map((o) => o.v)).toEqual(["extrovert", "introvert", "both"]);
+  });
 
   it("names the first chapter Profile", () => {
     expect(SECTIONS[1]).toBe("Profile");

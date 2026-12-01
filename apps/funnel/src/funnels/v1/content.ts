@@ -212,6 +212,19 @@ export const SCREENS: ScreenDef[] = [
   },
   { id: "science", section: 1, kind: "screen" },
   {
+    id: "personality",
+    section: 1,
+    kind: "single",
+    key: "personality",
+    title: "How would you describe yourself?",
+    opts: [
+      { v: "extrovert", t: "Extrovert", img: "megaphone" },
+      { v: "introvert", t: "Introvert", img: "headphones" },
+      { v: "both", t: "A bit of both", img: "bubbles-two" },
+    ],
+  },
+  { id: "personality_fit", section: 1, kind: "screen" },
+  {
     id: "leaders",
     section: 1,
     kind: "screen",
@@ -456,6 +469,24 @@ export const COPY = {
     hbr: {
       name: "Harvard Business Review",
       text: "How you sound, not only what you say, shapes how colleagues and managers judge your presence as a leader.",
+    },
+  },
+  /** Reflection after "How would you describe yourself?", one message per answer. */
+  personalityFit: {
+    extrovert: {
+      img: "megaphone",
+      title: "People give you energy. Let’s aim it.",
+      body: "Extroverts think out loud. We’ll train your pace, pauses and how you land a point, so that energy comes across as confidence.",
+    },
+    introvert: {
+      img: "headphones",
+      title: "Many great speakers are introverts.",
+      body: "You think before you speak, and that’s a strength. We’ll build a calm, prepared delivery that doesn’t drain you.",
+    },
+    both: {
+      img: "bubbles-two",
+      title: "Welcome to the ambivert team!",
+      body: "Outgoing in some rooms, reserved in others. We’ll shape your training around both sides of you.",
     },
   },
   leaders: {

@@ -9,6 +9,8 @@ export type ScreenId =
   | "age"
   | "goal"
   | "science"
+  | "personality"
+  | "personality_fit"
   | "weak"
   | "leaders"
   | "leader_line"
@@ -56,6 +58,7 @@ export interface Answers {
   age_range?: string;
   main_goal?: string;
   weak_situations?: string[];
+  personality?: "extrovert" | "introvert" | "both";
   role_models?: string[];
   q_write_vs_talk?: string;
   q_repeat?: string;

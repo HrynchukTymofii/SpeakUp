@@ -159,6 +159,20 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Harvard Business Review note:** a short paraphrase shown as a citation (no HBR logo). **Link the exact article before launch.**
 - **Source:** VocalImage "Improve your communication with science" layout
 
+#### 5a. Personality (Q-single)
+
+- **Headline:** "How would you describe yourself?"
+- **Options (3):** Extrovert (megaphone) · Introvert (headphones) · A bit of both (two speech bubbles)
+- **Data:** `personality`
+- **Source:** VocalImage "What do you consider yourself?"
+
+#### 5b. Reflection: personality (R, dark)
+
+- **Visual:** the answer's object on the navy stage
+- **Text by answer:** Extrovert "People give you energy. Let’s aim it." · Introvert "Many great speakers are introverts." · Both (and fallback) "Welcome to the ambivert team!", each with one line on how the plan adapts
+- **CTA:** Continue
+- **Source:** VocalImage ambivert reflection
+
 #### 7. Leaders who inspire you (Q-single, photo grid) ⭐ must have
 
 - **Headline:** "Whose way of speaking inspires you most?"
