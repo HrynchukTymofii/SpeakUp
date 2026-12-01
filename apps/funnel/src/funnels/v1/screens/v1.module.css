@@ -1474,6 +1474,15 @@ img.breathe {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* Habits to change first: outline pills on the white card. Doubled: beats the shared chip's fill. The number
+   badge keeps its shape but takes the tint, since its white fill would vanish without the pill's. */
+.habitOutline.habitOutline {
+  background: none;
+  border: 1.5px solid var(--work-border);
+}
+.habitOutline.habitOutline > span {
+  background: var(--work-tint);
+}
 
 /* ---------- Loader question sheet ---------- */
 /* Small grey hint above the question, in the body font, on one line. */

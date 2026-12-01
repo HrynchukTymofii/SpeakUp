@@ -561,7 +561,7 @@ export function PlanReady({ st, next }: V1Props) {
           <span className={v.factHabitsLabel}>{COPY.profile.habits}</span>
           <div className={resultCss.habits}>
             {A.habits.map((h, i) => (
-              <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
+              <span key={h} className={cx(sh.habitChip, resultCss.habit, v.habitOutline)}>
                 <span className={resultCss.habitNum}>{i + 1}</span>
                 {h}
               </span>
