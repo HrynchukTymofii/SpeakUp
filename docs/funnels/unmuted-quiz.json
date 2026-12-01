@@ -1,0 +1,483 @@
+{
+  "version": 2,
+  "start": "q1",
+  "nodes": {
+    "q1": {
+      "template": "quiz_screen",
+      "name": "Q1 · Opener: gender",
+      "content": {
+        "screen": "Q1"
+      }
+    },
+    "q2": {
+      "template": "quiz_screen",
+      "name": "Q2 · Age",
+      "content": {
+        "screen": "Q2"
+      }
+    },
+    "q3": {
+      "template": "quiz_screen",
+      "name": "Q3 · Goal",
+      "content": {
+        "screen": "Q3"
+      }
+    },
+    "q4": {
+      "template": "quiz_screen",
+      "name": "Q4 · What matters",
+      "content": {
+        "screen": "Q4"
+      }
+    },
+    "i1": {
+      "template": "quiz_screen",
+      "name": "I1 · Info: start",
+      "content": {
+        "screen": "I1"
+      }
+    },
+    "q5": {
+      "template": "quiz_screen",
+      "name": "Q5 · What you do",
+      "content": {
+        "screen": "Q5"
+      }
+    },
+    "i2": {
+      "template": "quiz_screen",
+      "name": "I2 · Info: read vs heard",
+      "content": {
+        "screen": "I2"
+      }
+    },
+    "q6": {
+      "template": "quiz_screen",
+      "name": "Q6 · English first language",
+      "content": {
+        "screen": "Q6"
+      }
+    },
+    "q6a": {
+      "template": "quiz_screen",
+      "name": "Q6a · Which language",
+      "content": {
+        "screen": "Q6a"
+      }
+    },
+    "i3": {
+      "template": "quiz_screen",
+      "name": "I3 · Info: same mind",
+      "content": {
+        "screen": "I3"
+      }
+    },
+    "q7": {
+      "template": "quiz_screen",
+      "name": "Q7 · Group talk",
+      "content": {
+        "screen": "Q7"
+      }
+    },
+    "q8": {
+      "template": "quiz_screen",
+      "name": "Q8 · Statement: ideas",
+      "content": {
+        "screen": "Q8"
+      }
+    },
+    "q9": {
+      "template": "quiz_screen",
+      "name": "Q9 · Silence",
+      "content": {
+        "screen": "Q9"
+      }
+    },
+    "i4": {
+      "template": "quiz_screen",
+      "name": "I4 · Info: reframe",
+      "content": {
+        "screen": "I4"
+      }
+    },
+    "q10": {
+      "template": "quiz_screen",
+      "name": "Q10 · Statement",
+      "content": {
+        "screen": "Q10"
+      }
+    },
+    "q11": {
+      "template": "quiz_screen",
+      "name": "Q11 · Idea taken",
+      "content": {
+        "screen": "Q11"
+      }
+    },
+    "q12": {
+      "template": "quiz_screen",
+      "name": "Q12 · Talked over",
+      "content": {
+        "screen": "Q12"
+      }
+    },
+    "i5": {
+      "template": "quiz_screen",
+      "name": "I5 · Info: the room",
+      "content": {
+        "screen": "I5"
+      }
+    },
+    "q13": {
+      "template": "quiz_screen",
+      "name": "Q13 · Friend's words",
+      "content": {
+        "screen": "Q13"
+      }
+    },
+    "i6": {
+      "template": "quiz_screen",
+      "name": "I6 · Info: own voice",
+      "content": {
+        "screen": "I6"
+      }
+    },
+    "q14": {
+      "template": "quiz_screen",
+      "name": "Q14 · Recording",
+      "content": {
+        "screen": "Q14"
+      }
+    },
+    "q15": {
+      "template": "quiz_screen",
+      "name": "Q15 · What people told you",
+      "content": {
+        "screen": "Q15"
+      }
+    },
+    "q16": {
+      "template": "quiz_screen",
+      "name": "Q16 · Habits",
+      "content": {
+        "screen": "Q16"
+      }
+    },
+    "i7": {
+      "template": "quiz_screen",
+      "name": "I7 · Info: what people hear",
+      "content": {
+        "screen": "I7"
+      }
+    },
+    "q17": {
+      "template": "quiz_screen",
+      "name": "Q17 · Words don't come",
+      "content": {
+        "screen": "Q17"
+      }
+    },
+    "q18": {
+      "template": "quiz_screen",
+      "name": "Q18 · Speaking feeling",
+      "content": {
+        "screen": "Q18"
+      }
+    },
+    "i8": {
+      "template": "quiz_screen",
+      "name": "I8 · Info: the body",
+      "content": {
+        "screen": "I8"
+      }
+    },
+    "q19": {
+      "template": "quiz_screen",
+      "name": "Q19 · Times stayed quiet",
+      "content": {
+        "screen": "Q19"
+      }
+    },
+    "i9": {
+      "template": "quiz_screen",
+      "name": "I9 · Info: moments",
+      "content": {
+        "screen": "I9"
+      }
+    },
+    "q20": {
+      "template": "quiz_screen",
+      "name": "Q20 · Big moment",
+      "content": {
+        "screen": "Q20"
+      }
+    },
+    "q20a": {
+      "template": "quiz_screen",
+      "name": "Q20a · When is it",
+      "content": {
+        "screen": "Q20a"
+      }
+    },
+    "i10": {
+      "template": "quiz_screen",
+      "name": "I10 · Info: days to go",
+      "content": {
+        "screen": "I10"
+      }
+    },
+    "q21": {
+      "template": "quiz_screen",
+      "name": "Q21 · How you want to sound",
+      "content": {
+        "screen": "Q21"
+      }
+    },
+    "q22": {
+      "template": "quiz_screen",
+      "name": "Q22 · Minutes a day",
+      "content": {
+        "screen": "Q22"
+      }
+    },
+    "load": {
+      "template": "quiz_screen",
+      "name": "LOAD · Loader",
+      "content": {
+        "screen": "LOAD"
+      }
+    },
+    "email": {
+      "template": "quiz_screen",
+      "name": "EMAIL · Email",
+      "content": {
+        "screen": "EMAIL"
+      }
+    },
+    "consent": {
+      "template": "quiz_screen",
+      "name": "CONSENT · Tips opt-in",
+      "content": {
+        "screen": "CONSENT"
+      }
+    },
+    "result": {
+      "template": "quiz_screen",
+      "name": "RESULT · Result",
+      "content": {
+        "screen": "RESULT"
+      }
+    },
+    "plan": {
+      "template": "quiz_screen",
+      "name": "PLAN · Plan",
+      "content": {
+        "screen": "PLAN"
+      }
+    },
+    "i11": {
+      "template": "quiz_screen",
+      "name": "I11 · Dated goals",
+      "content": {
+        "screen": "I11"
+      }
+    }
+  },
+  "edges": [
+    {
+      "from": "q1",
+      "exit": "next",
+      "to": "q2"
+    },
+    {
+      "from": "q2",
+      "exit": "next",
+      "to": "q3"
+    },
+    {
+      "from": "q3",
+      "exit": "next",
+      "to": "q4"
+    },
+    {
+      "from": "q4",
+      "exit": "next",
+      "to": "i1"
+    },
+    {
+      "from": "i1",
+      "exit": "next",
+      "to": "q5"
+    },
+    {
+      "from": "q5",
+      "exit": "next",
+      "to": "i2"
+    },
+    {
+      "from": "i2",
+      "exit": "next",
+      "to": "q6"
+    },
+    {
+      "from": "q6",
+      "exit": "next",
+      "to": "q6a"
+    },
+    {
+      "from": "q6a",
+      "exit": "next",
+      "to": "i3"
+    },
+    {
+      "from": "i3",
+      "exit": "next",
+      "to": "q7"
+    },
+    {
+      "from": "q7",
+      "exit": "next",
+      "to": "q8"
+    },
+    {
+      "from": "q8",
+      "exit": "next",
+      "to": "q9"
+    },
+    {
+      "from": "q9",
+      "exit": "next",
+      "to": "i4"
+    },
+    {
+      "from": "i4",
+      "exit": "next",
+      "to": "q10"
+    },
+    {
+      "from": "q10",
+      "exit": "next",
+      "to": "q11"
+    },
+    {
+      "from": "q11",
+      "exit": "next",
+      "to": "q12"
+    },
+    {
+      "from": "q12",
+      "exit": "next",
+      "to": "i5"
+    },
+    {
+      "from": "i5",
+      "exit": "next",
+      "to": "q13"
+    },
+    {
+      "from": "q13",
+      "exit": "next",
+      "to": "i6"
+    },
+    {
+      "from": "i6",
+      "exit": "next",
+      "to": "q14"
+    },
+    {
+      "from": "q14",
+      "exit": "next",
+      "to": "q15"
+    },
+    {
+      "from": "q15",
+      "exit": "next",
+      "to": "q16"
+    },
+    {
+      "from": "q16",
+      "exit": "next",
+      "to": "i7"
+    },
+    {
+      "from": "i7",
+      "exit": "next",
+      "to": "q17"
+    },
+    {
+      "from": "q17",
+      "exit": "next",
+      "to": "q18"
+    },
+    {
+      "from": "q18",
+      "exit": "next",
+      "to": "i8"
+    },
+    {
+      "from": "i8",
+      "exit": "next",
+      "to": "q19"
+    },
+    {
+      "from": "q19",
+      "exit": "next",
+      "to": "i9"
+    },
+    {
+      "from": "i9",
+      "exit": "next",
+      "to": "q20"
+    },
+    {
+      "from": "q20",
+      "exit": "next",
+      "to": "q20a"
+    },
+    {
+      "from": "q20a",
+      "exit": "next",
+      "to": "i10"
+    },
+    {
+      "from": "i10",
+      "exit": "next",
+      "to": "q21"
+    },
+    {
+      "from": "q21",
+      "exit": "next",
+      "to": "q22"
+    },
+    {
+      "from": "q22",
+      "exit": "next",
+      "to": "load"
+    },
+    {
+      "from": "load",
+      "exit": "next",
+      "to": "email"
+    },
+    {
+      "from": "email",
+      "exit": "next",
+      "to": "consent"
+    },
+    {
+      "from": "consent",
+      "exit": "next",
+      "to": "result"
+    },
+    {
+      "from": "result",
+      "exit": "next",
+      "to": "plan"
+    },
+    {
+      "from": "plan",
+      "exit": "next",
+      "to": "i11"
+    }
+  ]
+}

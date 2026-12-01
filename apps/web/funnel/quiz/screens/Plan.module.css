@@ -1,0 +1,122 @@
+.planTitle {
+  margin-top: 20px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.planTitle span {
+  color: var(--cobalt);
+}
+.infoChips {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.infoChip {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: var(--chip);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.3;
+}
+.infoChipFocus {
+  background: var(--cobalt-tint);
+  color: var(--cobalt);
+  font-weight: 600;
+}
+.blocks {
+  margin-top: 14px;
+  padding: 6px 16px;
+}
+.block {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  border-top: 1px solid #ededec;
+  padding: 8px 0;
+}
+.block:first-child {
+  border-top: 0;
+}
+.blockNum {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--chip);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+.blockFirst .blockNum {
+  background: var(--cobalt);
+  color: #fff;
+  box-shadow: 0 8px 18px -8px rgba(47, 94, 240, 0.8);
+}
+.blockTitle {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.blockWhen {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.blockFirst .blockWhen {
+  color: var(--cobalt);
+  font-weight: 600;
+}
+.includes {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.includes > span:first-child {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--cobalt-tint);
+  color: var(--cobalt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--work-tint);
+  color: var(--work-ink);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.planTitle .lead {
+  color: inherit;
+  white-space: nowrap;
+}
+.blockText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.bar {
+  margin-top: 24px;
+}

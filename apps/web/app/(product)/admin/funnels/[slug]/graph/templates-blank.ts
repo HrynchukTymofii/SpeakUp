@@ -30,6 +30,7 @@ export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly Funn
       title: "Result, sign-up and paywall",
       templates: ["profile", "plan_ready", "email_gate", "auth_gate", "plan_summary", "paywall"],
     },
+    { title: "Unmuted quiz", templates: ["quiz_screen"] },
   ];
 
 /** What each template is for, in a line. A Record, so a new template can't be left out. */
@@ -53,6 +54,7 @@ export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
   email_gate: "Asks for the email only; the account comes after payment.",
   profile: "Reveals the speaking profile the answers point to.",
   plan_ready: "Now → Goal chart and the plan's steps.",
+  quiz_screen: "A screen of the Unmuted quiz, drawn as designed (pick it in JSON).",
 };
 
 /**
@@ -131,6 +133,8 @@ export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): 
           steps: [{ title: "Slowing down and pausing", days: "Days 1–3" }],
         },
       };
+    case "quiz_screen":
+      return { template, content: { screen: "Q1" } };
     default:
       return { template, content: {} } as FunnelNodeDef;
   }
