@@ -136,10 +136,16 @@ describe("profile", () => {
 
   it("counts signs, capped", () => {
     expect(signals({})).toBe(0);
-    expect(signals({ q_repeat: "yes", q_fillers: "yes", weak_situations: ["phone", "boss"] })).toBe(
+    expect(signals({ q_repeat: "yes", q_fillers: "yes", difficulties: ["fast", "nervous"] })).toBe(
       4,
     );
-    expect(signals({ weak_situations: Array(40).fill("x") })).toBe(SIGNS_MAX);
+    expect(signals({ difficulties: Array(40).fill("x") })).toBe(SIGNS_MAX);
+  });
+
+  it("reads the difficulties into the profile", () => {
+    expect(archetype({ difficulties: ["fast"] })).toBe("rusher");
+    expect(archetype({ difficulties: ["pronunciation"] })).toBe("mumbler");
+    expect(archetype({ situation: "english" })).toBe("mumbler");
   });
 });
 

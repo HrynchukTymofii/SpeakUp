@@ -157,7 +157,13 @@ export function archetype(a: Answers): Archetype {
   if (a.talked_over === "louder") add("rusher", 1);
   if (a.quiet_count === "4-10") add("quiet_expert", 1);
   if (a.quiet_count === "lots") add("quiet_expert", 2);
-  if (a.weak_situations?.includes("language")) add("mumbler", 1);
+  if (a.situation === "english") add("mumbler", 1);
+  for (const d of a.difficulties ?? []) {
+    if (d === "fast") add("rusher", 1);
+    if (d === "nervous") add("quiet_expert", 1);
+    if (d === "pronunciation" || d === "fluent") add("mumbler", 1);
+    if (d === "clearly" || d === "train") add("over_explainer", 1);
+  }
   for (const v of a.voice_goal ?? []) {
     if (v === "interesting" || v === "convincing") add("monotone", 1);
     if (v === "calm" || v === "relaxed") add("rusher", 1);
@@ -173,7 +179,7 @@ const QUIET_SIGNS: Record<string, number> = { "1-3": 1, "4-10": 2, lots: 3 };
 /** "You showed n of 28 signs we look for": one per answer that points at a habit to train. */
 export function signals(a: Answers): number {
   const n =
-    (a.weak_situations?.length ?? 0) +
+    (a.difficulties?.length ?? 0) +
     (a.q_write_vs_talk === "me" ? 1 : 0) +
     (a.q_repeat === "yes" ? 1 : 0) +
     (a.q_fillers === "yes" ? 1 : 0) +

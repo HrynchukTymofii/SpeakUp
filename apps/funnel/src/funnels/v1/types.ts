@@ -7,11 +7,11 @@ export type ScreenId =
   // Section 1 · You
   | "hero"
   | "age"
-  | "goal"
+  | "situation"
+  | "difficulties"
   | "science"
   | "personality"
   | "personality_fit"
-  | "weak"
   | "leaders"
   | "leader_line"
   // Section 2 · How you sound
@@ -58,8 +58,10 @@ export interface Option {
 export interface Answers {
   gender?: Gender;
   age_range?: string;
-  main_goal?: string;
-  weak_situations?: string[];
+  /** Screen 3: the last time speaking didn't go well (SITUATIONS). */
+  situation?: string;
+  /** Screen 4: what was hard then. */
+  difficulties?: string[];
   personality?: "extrovert" | "introvert" | "both";
   role_models?: string[];
   q_write_vs_talk?: string;

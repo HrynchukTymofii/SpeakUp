@@ -9,7 +9,7 @@ import { CheckoutBody, DraftReviews, Paywall } from "./Paywall";
 const html = () =>
   renderToStaticMarkup(
     <Paywall
-      st={{ ...getV1(), cur: "paywall", hist: ["hero", "age"], answers: { main_goal: "meetings" } }}
+      st={{ ...getV1(), cur: "paywall", hist: ["hero", "age"], answers: { situation: "other" } }}
       next={() => {}}
     />,
   );
@@ -30,7 +30,7 @@ describe("v1 paywall", () => {
     const out = html();
     expect(out).not.toContain(p.nowGoal);
     expect(out).toContain(COPY.paywall.yourPlan.title);
-    // main_goal "meetings" isn't a known goal, so the topic falls back to "Communication".
+    // "Other situations" has no topic, so the plan falls back to "Communication".
     expect(out).toContain(`<span>${COPY.paywall.yourPlan.fallbackTopic}</span>`);
     expect(out).toMatch(/role="tablist"/);
     for (const t of COPY.paywall.yourPlan.tabs) expect(out).toContain(`>${t.label}<`);

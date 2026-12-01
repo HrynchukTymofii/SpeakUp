@@ -176,7 +176,7 @@ export function Paywall({ st }: V1Props) {
       </section>
 
       <PlanShowcase
-        goal={PLAN_TOPIC[a.main_goal ?? ""] ?? P.yourPlan.fallbackTopic}
+        goal={PLAN_TOPIC[a.situation ?? ""] ?? P.yourPlan.fallbackTopic}
         period={plan.introLabel.replace(/^for /, "")}
         minutes={a.minutes_per_day ?? "10"}
       />

@@ -19,46 +19,44 @@ const yesNo: Option[] = [
   { v: "no", t: "No" },
 ];
 
-export const GOALS: Option[] = [
-  { v: "work", t: "Meetings & calls at work", img: "laptop-call" },
-  { v: "interview", t: "Job interviews", img: "handshake" },
-  { v: "presentation", t: "Presentations & public speaking", img: "podium" },
-  { v: "pitch", t: "Pitching (clients, investors)", img: "target" },
-  { v: "social", t: "Small talk & social life", img: "bubbles-two" },
-  { v: "dates", t: "Dates", img: "bubble-heart" },
-  { v: "english", t: "Speaking English clearly", img: "mouth-waves" },
+/** Screen 3: the last time speaking didn't go well. Drives the plan topic and the loader / plan-ready lines. */
+export const SITUATIONS: Option[] = [
+  { v: "work", t: "At work or in a meeting", img: "laptop-call" },
+  { v: "presentation", t: "During a presentation", img: "podium" },
+  { v: "interview", t: "In a job interview", img: "handshake" },
+  { v: "new_people", t: "Talking to someone new", img: "bubbles-two" },
+  { v: "casual", t: "In a casual conversation", img: "tea" },
+  { v: "english", t: "Speaking English", img: "mouth-waves" },
+  { v: "other", t: "Other situations", img: "bubble-dots" },
 ];
 
-/** main_goal as it reads inside a sentence ("Picking practice for {goal}"). */
+/** situation as it reads inside a sentence ("Picking practice for {goal}"). */
 export const GOAL_PHRASE: Record<string, string> = {
   work: "meetings & calls",
-  interview: "job interviews",
   presentation: "presentations",
-  pitch: "pitching",
-  social: "small talk",
-  dates: "dates",
+  interview: "job interviews",
+  new_people: "meeting new people",
+  casual: "everyday conversations",
   english: "clear English",
 };
 
 /** Headline on the plan: "{x}-ready by {date}". */
 export const GOAL_READY: Record<string, string> = {
   work: "Meeting",
-  interview: "Interview",
   presentation: "Presentation",
-  pitch: "Pitch",
-  social: "Conversation",
-  dates: "Date",
+  interview: "Interview",
+  new_people: "Conversation",
+  casual: "Conversation",
   english: "Call",
 };
 
-/** main_goal as the paywall's plan topic ("Your plan: Public speaking"); no answer reads "Communication". */
+/** situation as the paywall's plan topic ("Your plan: Public speaking"); "other" or none reads "Communication". */
 export const PLAN_TOPIC: Record<string, string> = {
   work: "Meetings & calls",
-  interview: "Job interviews",
   presentation: "Public speaking",
-  pitch: "Pitching",
-  social: "Small talk",
-  dates: "Dating",
+  interview: "Job interviews",
+  new_people: "First impressions",
+  casual: "Everyday conversations",
   english: "Clear English",
 };
 
@@ -206,30 +204,31 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   {
-    id: "weak",
-    section: 1,
-    kind: "multi",
-    key: "weak_situations",
-    title: "When do you feel least confident speaking?",
-    sub: "Pick all that apply",
-    opts: [
-      { v: "meetings", t: "In meetings", img: "laptop-call" },
-      { v: "video", t: "On video calls", img: "headset" },
-      { v: "group", t: "Speaking to a group", img: "podium" },
-      { v: "boss", t: "With my boss", img: "two-chairs" },
-      { v: "strangers", t: "With strangers", img: "handshake" },
-      { v: "spot", t: "When I’m put on the spot", img: "spotlight" },
-      { v: "phone", t: "On the phone", img: "phone-recording" },
-      { v: "language", t: "In a second language", img: "bubbles-two" },
-    ],
-  },
-  {
-    id: "goal",
+    id: "situation",
     section: 1,
     kind: "single",
-    key: "main_goal",
-    title: "What do you want to sound better at?",
-    opts: GOALS,
+    key: "situation",
+    title: "What was the situation?",
+    sub: "Think about the last time speaking didn’t go as you wanted.",
+    opts: SITUATIONS,
+  },
+  {
+    id: "difficulties",
+    section: 1,
+    kind: "multi",
+    key: "difficulties",
+    title: "What exactly was difficult for you?",
+    sub: "Select all that apply",
+    opts: [
+      { v: "words", t: "Finding the right words", img: "book-sound" },
+      { v: "fast", t: "Speaking too fast", img: "stopwatch" },
+      { v: "train", t: "Losing my train of thought", img: "bubble-dots" },
+      { v: "pronunciation", t: "Pronunciation & accent", img: "mouth-waves" },
+      { v: "clearly", t: "Expressing ideas clearly", img: "bubble-check" },
+      { v: "nervous", t: "Feeling nervous", img: "spotlight" },
+      { v: "quick", t: "Responding quickly", img: "bubble-bolt" },
+      { v: "fluent", t: "Speaking fluently", img: "waveform" },
+    ],
   },
   { id: "science", section: 1, kind: "screen" },
   {

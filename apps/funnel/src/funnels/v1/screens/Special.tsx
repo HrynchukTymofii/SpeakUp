@@ -187,7 +187,7 @@ export function Loader({ st, next }: V1Props) {
   const md = momentDate(a);
   const steps = [
     L.steps[0],
-    fill(L.steps[1], { goal: GOAL_PHRASE[a.main_goal ?? ""] ?? "you" }),
+    fill(L.steps[1], { goal: GOAL_PHRASE[a.situation ?? ""] ?? "you" }),
     md
       ? fill(L.steps[2], { moment: MOMENT_PHRASE[a.big_moment ?? ""] ?? "moment", date: fmt(md) })
       : L.stepNoMoment,
@@ -542,7 +542,7 @@ export function PlanReady({ st, next }: V1Props) {
   const P = COPY.plan;
   const a = st.answers;
   const md = momentDate(a);
-  const goal = GOAL_READY[a.main_goal ?? ""] ?? "Speaking";
+  const goal = GOAL_READY[a.situation ?? ""] ?? "Speaking";
   const blocks = planBlocks(planDays(a));
   return (
     <Frame st={st}>

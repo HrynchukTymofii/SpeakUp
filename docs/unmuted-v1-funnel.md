@@ -130,25 +130,19 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Source:** RiseGuide age cards
 - **Data:** `age_range`
 
-#### 6. Where you feel least confident (Q-multi)
+#### 3. Last difficult situation (Q-single)
 
-- **Headline:** "When do you feel least confident speaking?"
-- **Sub:** "Pick all that apply"
-- **Options (8):** In meetings · On video calls · Speaking to a group · With my boss · With strangers · When I'm put on the spot · On the phone · In a second language
-- **Data:** `weak_situations[]`
+- **Headline:** "What was the situation?"
+- **Sub:** "Think about the last time speaking didn't go as you wanted."
+- **Options (7):** At work or in a meeting · During a presentation · In a job interview · Talking to someone new · In a casual conversation · Speaking English · Other situations
+- **Data:** `situation`. It names the plan ("Your plan: Meetings & calls" on the paywall; "Other" reads "Communication") and fills the loader and plan-ready lines
 
-#### 4. Main goal (Q-single)
+#### 4. What was difficult (Q-multi)
 
-- **Headline:** "What do you want to sound better at?"
-- **Options (7):**
-  1. Meetings & calls at work
-  2. Job interviews
-  3. Presentations & public speaking
-  4. Pitching (clients, investors)
-  5. Small talk & social life
-  6. Dates
-  7. Speaking English clearly
-- **Data:** `main_goal` (drives copy everywhere after this)
+- **Headline:** "What exactly was difficult for you?"
+- **Sub:** "Select all that apply"
+- **Options (8):** Finding the right words · Speaking too fast · Losing my train of thought · Pronunciation & accent · Expressing ideas clearly · Feeling nervous · Responding quickly · Speaking fluently
+- **Data:** `difficulties[]`. Each counts toward the "signs" total and nudges the profile (fast → Rusher, nervous → Quiet Expert, pronunciation / fluency → Mumbler, clarity / train of thought → Over-explainer)
 
 #### 5. Reflection: science (R, dark)
 
