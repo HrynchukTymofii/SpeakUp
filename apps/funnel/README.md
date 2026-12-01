@@ -79,6 +79,7 @@ handoff/                HANDOFF.md + the logic prototype the parity test runs (d
 - **Consent**: EEA/UK/CH visitors (by device time zone) get a cookie banner on the opener and the paywall. Until they accept, nothing goes to Meta or analytics and no cookies are set; held events are sent on Accept and dropped on Decline.
 - **Measurement**: every screen shown is an analytics event (with step, time on the previous screen, variants, ad context, in-app flag) → drop-off per question. Errors and web vitals go to `services.monitoring`.
 - **Email step** (both funnels): suggestions show as a dropdown under the field (typed text + `@` + common domain, filtered after `@`), from `src/lib/email.ts`; typos get a "Did you mean" fix (v1 also fixes them on submit).
+- **Portraits** (`public/img/people/`) are photos that fill their card (`object-fit: cover`). `/img/*` is cached for 30 days, so when you replace a portrait under the same name, bump the `?v=` on every path that uses it (a test fails on an unversioned path).
 - **Q16 "I stutter or stammer"** (design only) is stored as `Q16_stutter` and continues; not scored. Decide what it should trigger.
 
 Launch: **[docs/LAUNCH-CHECKLIST.md](docs/LAUNCH-CHECKLIST.md)**.

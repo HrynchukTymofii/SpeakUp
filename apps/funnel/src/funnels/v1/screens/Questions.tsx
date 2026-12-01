@@ -25,23 +25,23 @@ const single = (a: Answers, k: Key) => a[k] as string | undefined;
 const many = (a: Answers, k: Key) => (a[k] as string[] | undefined) ?? [];
 
 export const PORTRAIT: Record<Gender, string> = {
-  man: "/img/people/p-man-mid.webp",
-  woman: "/img/people/p-woman-blonde-mid.webp",
+  man: "/img/people/p-man-mid.webp?v=2",
+  woman: "/img/people/p-woman-blonde-mid.webp?v=2",
 };
 
 /** Age card people, by gender and band (the same portraits the quiz uses). */
 const AGE_PEOPLE: Record<Gender, Record<string, string>> = {
   man: {
-    "18-34": "/img/people/p-man-young.webp",
-    "35-44": "/img/people/p-man-mid.webp",
-    "45-54": "/img/people/p-man-older.webp",
-    "55+": "/img/people/p-man-silver.webp",
+    "18-34": "/img/people/p-man-young.webp?v=2",
+    "35-44": "/img/people/p-man-mid.webp?v=2",
+    "45-54": "/img/people/p-man-older.webp?v=2",
+    "55+": "/img/people/p-man-silver.webp?v=2",
   },
   woman: {
-    "18-34": "/img/people/p-woman-blonde-young.webp",
-    "35-44": "/img/people/p-woman-mid.webp",
-    "45-54": "/img/people/p-woman-older.webp",
-    "55+": "/img/people/p-woman-silver.webp",
+    "18-34": "/img/people/p-woman-blonde-young.webp?v=2",
+    "35-44": "/img/people/p-woman-mid.webp?v=2",
+    "45-54": "/img/people/p-woman-older.webp?v=2",
+    "55+": "/img/people/p-woman-silver.webp?v=2",
   },
 };
 
@@ -283,7 +283,7 @@ export function ChipsQ({ st, next }: V1Props) {
         <div className={chipsCss.friend}>
           <span className={chipsCss.friendPic}>
             <Img
-              src="/img/people/p-woman-young.webp"
+              src="/img/people/p-woman-young.webp?v=2"
               alt={COPY.friend.alt}
               width={104}
               height={130}
