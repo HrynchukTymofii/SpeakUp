@@ -4,6 +4,7 @@
  */
 import { addDays, iso, today } from "../../lib/quiz/logic.ts";
 import {
+  COPY,
   DATING_OPTION,
   LEADERS,
   ORDER,
@@ -54,6 +55,18 @@ export function sectionFill(id: ScreenId, a: Answers, f: Flags): number {
   const list = ORDER.filter((x) => SCREEN[x].section === sec && visible(x, a, f));
   const i = list.indexOf(id);
   return list.length < 2 || i < 0 ? 0 : i / (list.length - 1);
+}
+
+/* ---------- Clips ---------- */
+
+/** Every clip the funnel plays, in the order they're seen: the order they download ahead in. */
+export function clipsInOrder(): string[] {
+  return [
+    COPY.science.video,
+    COPY.personalityFit.video,
+    COPY.leaderLine.video,
+    COPY.paywall.video,
+  ].filter((v): v is string => !!v);
 }
 
 /* ---------- What it costs ---------- */

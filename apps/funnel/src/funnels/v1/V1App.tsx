@@ -7,8 +7,10 @@ import type { PricePlan } from "@/services/types";
 import { PlansProvider } from "./plans";
 import { createElement, useEffect, useRef, useState, type ComponentType } from "react";
 import { services } from "@/services";
+import { videos } from "@/lib/preload";
 import { SCREEN } from "./content";
 import { advance, listenV1History, navDirection, useV1 } from "./state";
+import { clipsInOrder } from "./logic";
 import type { ScreenId } from "./types";
 import {
   Commit,
@@ -60,6 +62,12 @@ export function V1App({ plans }: { plans?: PricePlan[] }) {
   const shownAt = useRef(0);
 
   useEffect(() => listenV1History(), []);
+
+  // Download the clips once the first screen has painted, so video screens play without buffering.
+  useEffect(() => {
+    const t = setTimeout(() => void videos.preload(clipsInOrder()), 1500);
+    return () => clearTimeout(t);
+  }, []);
 
   // One analytics screen view per screen: the drop-off report per screen comes from these.
   useEffect(() => {

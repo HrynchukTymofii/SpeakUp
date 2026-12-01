@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
 import { MONTHS_LONG } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
+import { videos } from "@/lib/preload";
 import { COPY, LEADERS } from "../content";
 import { commitDates, quietPerYear, scienceQuote } from "../logic";
 import type { Answers } from "../types";
@@ -22,7 +23,7 @@ export function Science({ st, next }: V1Props) {
       {S.video ? (
         <video
           className={v.sciVideo}
-          src={S.video}
+          src={videos.src(S.video)}
           autoPlay
           muted
           loop
@@ -59,7 +60,7 @@ export function PersonalityFit({ st, next }: V1Props) {
     <Frame st={st} dark>
       <video
         className={v.fitVideo}
-        src={COPY.personalityFit.video}
+        src={videos.src(COPY.personalityFit.video)}
         autoPlay
         muted
         loop
@@ -147,7 +148,7 @@ export function LeaderLine({ st, next }: V1Props) {
       {L.video ? (
         <video
           className={v.bestVideo}
-          src={L.video}
+          src={videos.src(L.video)}
           autoPlay
           muted
           loop

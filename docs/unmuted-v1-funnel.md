@@ -26,6 +26,7 @@
 1. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
 1. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
 1. **Animated people instead of static images.** Short loops or Lottie/video of real-looking people, like VocalImage's blue screens. Woofz-level creative quality.
+1. **Clips are small and download ahead.** Encode each loop at 854 px wide, H.264, no audio (they play muted), with faststart, e.g. `ffmpeg -i in.mp4 -an -vf scale=854:-2 -c:v libx264 -preset veryslow -crf 28 -pix_fmt yuv420p -movflags +faststart out.mp4` (a 10 s loop comes to about 200–300 KB). The funnel downloads every clip in `clipsInOrder()` one by one, in the order they're seen, 1.5 s after the first screen paints (skipped under "save data"), and video screens play the in-memory copy (`src/lib/preload.ts`); a clip that hasn't arrived yet streams as usual.
 1. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
 1. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
 1. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.

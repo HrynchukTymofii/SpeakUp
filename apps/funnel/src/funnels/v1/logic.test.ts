@@ -161,3 +161,14 @@ describe("header", () => {
     for (const id of ORDER.slice(1)) expect(showsLogo(id)).toBe(false);
   });
 });
+
+describe("clips to download ahead (owner: no waiting on video screens)", () => {
+  it("lists every clip the funnel plays, in the order they're seen", async () => {
+    const { clipsInOrder } = await import("./logic");
+    expect(clipsInOrder()).toEqual([
+      "/video/science.mp4",
+      "/video/personality.mp4",
+      "/video/leader.mp4",
+    ]);
+  });
+});
