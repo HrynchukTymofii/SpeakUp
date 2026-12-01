@@ -8,7 +8,7 @@
 import type { Archetype, Option, ScreenDef, ScreenId, Section } from "./types.ts";
 
 export const SECTIONS: Record<Section, string> = {
-  1: "You",
+  1: "Profile",
   2: "How you sound",
   3: "What it costs",
   4: "Your plan",

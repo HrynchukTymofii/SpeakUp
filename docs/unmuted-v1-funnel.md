@@ -11,7 +11,7 @@
 ## 0. TL;DR
 
 - **Structure:** take VocalImage's. Add RiseGuide's loader questions and email-domain helper, Woofz's creative style and paywall quality, and Unmuted v0's quotes and answer drawers.
-- **Length:** about 30 screens in 4 sections (You → How you sound → What it costs → Your plan), then the paywall.
+- **Length:** about 30 screens in 4 sections (Profile → How you sound → What it costs → Your plan), then the paywall.
 - **No sign-in before the paywall.** Ask for email only. The account is created after payment.
 - **Must connect:** Stripe (payments), Amplitude (product analytics), Meta Pixel + Conversions API (ads), and BigQuery as the raw data store holding every answer and event.
 
@@ -107,7 +107,7 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 
 ## 4. Screen by screen
 
-### SECTION 1: YOU
+### SECTION 1: PROFILE
 
 #### 1. Hero + gender (Q-single)
 

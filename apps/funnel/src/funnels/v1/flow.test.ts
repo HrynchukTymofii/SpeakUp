@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCREEN } from "./content";
+import { SCREEN, SECTIONS } from "./content";
 import { nextId } from "./logic";
 import { restorable } from "./state";
 
@@ -11,6 +11,9 @@ describe("v1 flow", () => {
     expect(nextId("age", {}, off)).toBe("goal");
   });
 
+  it("names the first chapter Profile", () => {
+    expect(SECTIONS[1]).toBe("Profile");
+  });
 });
 
 describe("restorable", () => {
