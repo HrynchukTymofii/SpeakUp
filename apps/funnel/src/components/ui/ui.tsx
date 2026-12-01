@@ -16,11 +16,14 @@ export function Header({
   onBack,
   stage,
   fill,
+  wordmark = true,
 }: {
   onBack?: (() => void) | null;
   /** Stage label + 4-segment progress. Omit to hide (email, result, plan…). */
   stage?: { n: 1 | 2 | 3 | 4; label: string } | null;
   fill?: number;
+  /** The app's name in the middle of the header. */
+  wordmark?: boolean;
 }) {
   return (
     <>
@@ -30,10 +33,12 @@ export function Header({
             <Icon name="back" size={24} />
           </button>
         )}
-        <span className={s.wordmark}>
-          <Glyph />
-          Unmuted
-        </span>
+        {wordmark && (
+          <span className={s.wordmark}>
+            <Glyph />
+            Unmuted
+          </span>
+        )}
       </header>
       {stage && (
         <div className={s.progress}>

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Header, Img, PrimaryButton, Rich, Sheet, cx, obj, ui } from "@/components/ui/ui";
 import { services } from "@/services";
 import { COPY, SCREEN, SECTIONS } from "../content";
-import { sectionFill } from "../logic";
+import { sectionFill, showsWordmark } from "../logic";
+import { paintPage } from "../page";
 import { goBack, type V1State } from "../state";
 import type { Option, ScreenId } from "../types";
 import sh from "@/screens/shared/shared.module.css";
@@ -18,7 +19,7 @@ export interface V1Props {
 const NO_BACK = new Set<ScreenId>(["hero", "loader"]);
 const NO_PROGRESS = new Set<ScreenId>(["email", "profile", "plan", "commit", "paywall"]);
 
-/** Header (back + wordmark) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
+/** Header (back, plus the wordmark on the first screen) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
 export function Frame({
   st,
   dark,
@@ -32,12 +33,19 @@ export function Frame({
 }) {
   const id = st.cur;
   const sec = SCREEN[id].section;
+  // Before paint, so the window and the screen change colour in the same frame.
+  useLayoutEffect(() => {
+    if (!dark) return;
+    paintPage(document, true);
+    return () => paintPage(document, false);
+  }, [dark]);
   return (
     <div className={cx(ui.screen, dark && v.dark, className)}>
       <Header
         onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
         stage={NO_PROGRESS.has(id) ? null : { n: sec, label: SECTIONS[sec] }}
         fill={sectionFill(id, st.answers, st.flags)}
+        wordmark={showsWordmark(id)}
       />
       {children}
     </div>

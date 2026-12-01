@@ -21,12 +21,12 @@
 
 1. **Buttons at the bottom**, inside thumb reach. Options and CTAs sit in the lower half of the screen (as in VocalImage).
 2. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
-3. **Reflection screens must look different from question screens.** Use a full-colour background, animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
+3. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
 4. **Animated people instead of static images.** Short loops or Lottie/video of real-looking people, like VocalImage's blue screens. Woofz-level creative quality.
 5. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
 6. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
 7. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.
-8. **Progress bar** split into 4 sections and labelled with the section name.
+8. **Progress bar** split into 4 sections and labelled with the section name. The app's name (wordmark) heads the first screen only, in this funnel and in the quiz at `/` (including its paywall); after it the header is just the back arrow and the progress bar.
 9. **Drawers (bottom sheets)** can open after an answer to react to it (from Unmuted v0). Use them on 3–4 emotional questions, not everywhere.
 10. **Desktop layout must work.** On desktop, use a centred card of at most 480 px for the quiz and a two-column paywall. Don't ship Woofz's thin mobile strip.
 11. **Back arrow** on every screen except the first. Answers are kept when going back.
@@ -371,7 +371,7 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 
 **Structure, top to bottom:**
 
-1. **Sticky timer bar:** "Your personal discount is reserved for 09:59" (counts down)
+1. **Timer bar:** "Your personal discount is reserved for 09:59" (counts down). Full window width, pinned to the top edge, and hidden until the visitor starts scrolling.
 2. **Plan recap:** Moment · Profile · Focus · Daily time (4 rows with checkmarks)
 3. **Now → Goal chart** (same as screen 28)
 4. **Plan picker #1** (3 plans; see the prices below)

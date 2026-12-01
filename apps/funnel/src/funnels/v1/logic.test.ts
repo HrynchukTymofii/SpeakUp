@@ -10,6 +10,7 @@ import {
   planEnd,
   quietPerYear,
   sectionFill,
+  showsWordmark,
   signals,
   SIGNS_MAX,
   toggle,
@@ -152,5 +153,12 @@ describe("toggle", () => {
     expect(toggle(opts, [], "a")).toEqual(["a"]);
     expect(toggle(opts, ["a"], "a")).toEqual([]);
     expect(toggle(opts, ["a", "b"], "c", 2)).toEqual(["b", "c"]);
+  });
+});
+
+describe("header", () => {
+  it("shows the wordmark on the first screen only", () => {
+    expect(showsWordmark("hero")).toBe(true);
+    for (const id of ORDER.slice(1)) expect(showsWordmark(id)).toBe(false);
   });
 });
