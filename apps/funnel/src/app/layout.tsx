@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Boot } from "@/components/funnel/Boot";
+import { FunnelSwitcher } from "@/components/funnel/FunnelSwitcher";
 import "@/styles/globals.css";
 
 const inter = Inter({
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <div className="app-column">{children}</div>
         <Boot />
+        <FunnelSwitcher />
       </body>
     </html>
   );
