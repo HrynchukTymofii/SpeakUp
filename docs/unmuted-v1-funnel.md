@@ -381,14 +381,14 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 **Structure, top to bottom:**
 
+0. **Header:** the Unmuted logo, no back button (the paywall is a destination, not a step).
 1. **Timer bar:** "Your personal discount is reserved for 09:59" (counts down). Full window width, pinned to the top edge, and hidden until the visitor starts scrolling.
-2. **Plan recap:** Moment · Profile · Focus · Daily time (4 rows with checkmarks)
-3. **Now → Goal chart** (same as screen 28)
+2. **Video creative** at the top (`COPY.paywall.video`; a placeholder until the clip exists), then the title and **plan recap:** Moment · Profile · Focus · Daily time
+3. **"Your plan: <topic>"** (topic from the main goal, e.g. "Public speaking"; "Communication" without one) with three tabs that rotate every 4.5 s until tapped, each with its own animation: **Daily plan** (drills slide in and tick off), **Progress** (weekly bars grow, example numbers), **Community** (a streak board where "You" climbs to #1, example names)
 4. **Plan picker #1** (3 plans; see the prices below)
 5. **CTA #1:** "Get my plan", with **Apple Pay / Google Pay** inline (Stripe Payment Request) and card
 6. **Fine print** under the CTA (renewal terms; required)
-7. **Social proof:** rating (e.g. 4.7★ App Store / Trustpilot), user count, 3–5 reviews with photos
-8. **"What's inside":** a long, animated app preview (a looping video of a session, "Day 5 · 3 drills · 5 min"), like VocalImage's plan section
+7. **Social proof:** rating, user count and 3 reviews. The current reviews are **drafts written for layout**: they show only on local and preview builds (`DEMO_TOOLS`) and never in production until real reviews replace them and `reviewsDraft` is set to false (invented reviews are illegal to publish, FTC 16 CFR 465)
 9. **Science block** (one study line)
 10. **30-day money-back guarantee** (badge)
 11. **FAQ** (accordion, 5–6 questions): How do I get the app? · Is my voice private? · Will it work with my accent? · How much time does it take? · How do I cancel? · What if it's not for me?

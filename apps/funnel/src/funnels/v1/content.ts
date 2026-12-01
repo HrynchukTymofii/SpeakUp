@@ -51,6 +51,17 @@ export const GOAL_READY: Record<string, string> = {
   english: "Call",
 };
 
+/** main_goal as the paywall's plan topic ("Your plan: Public speaking"); no answer reads "Communication". */
+export const PLAN_TOPIC: Record<string, string> = {
+  work: "Meetings & calls",
+  interview: "Job interviews",
+  presentation: "Public speaking",
+  pitch: "Pitching",
+  social: "Small talk",
+  dates: "Dating",
+  english: "Clear English",
+};
+
 export const MOMENTS: Option[] = [
   { v: "interview", t: "A job interview", img: "handshake" },
   { v: "presentation", t: "A presentation", img: "flipchart" },
@@ -618,6 +629,9 @@ export const COPY = {
     cta: "See my plan options",
   },
   paywall: {
+    /** Creative at the top (a /public path, e.g. "/video/paywall.mp4"). null shows the placeholder. */
+    video: null as string | null,
+    videoPlaceholder: "Your plan video goes here",
     timer: "Your personal discount is reserved for",
     expired: "Your discount has expired",
     title: "Your voice plan is ready",
@@ -635,16 +649,54 @@ export const COPY = {
     proofTitle: "People like you",
     rating: "[4.7] ★ · [App Store / Trustpilot]",
     users: "[N] people use Unmuted",
+    /**
+     * DRAFT reviews written for layout, not from real users. Publishing invented reviews as genuine is illegal
+     * (FTC rule on fake reviews, 16 CFR 465), so they only render where DEMO_TOOLS is on (local + previews).
+     * Replace with real reviews (with permission), then set reviewsDraft to false.
+     */
+    reviewsDraft: true,
     reviews: [
-      ["[Real review from a user]", "[Name]"],
-      ["[Real review from a user]", "[Name]"],
-      ["[Real review from a user]", "[Name]"],
+      [
+        "I used to rush through my updates in meetings. After two weeks of the pause drills, people actually wait for me to finish.",
+        "@maria_k",
+      ],
+      [
+        "Ten minutes a day on the train. My manager said my last presentation was the clearest one I’ve given.",
+        "@dan.r",
+      ],
+      [
+        "English is my second language. Slowing down and stressing the key words did more than any accent course.",
+        "@lucia.m",
+      ],
     ] as [string, string][],
-    insideTitle: "What’s inside",
-    inside: {
-      day: "Day 5",
-      meta: "3 drills · {min} min",
-      drills: ["Slow down", "Pause on purpose", "Say it once"],
+    /** "Your plan" block: three tabs that rotate on their own, each with its own animation. Numbers are examples. */
+    yourPlan: {
+      title: "Your plan:",
+      fallbackTopic: "Communication",
+      sub: "A personal plan for the next {period} to strengthen how you speak in real-life moments.",
+      tabs: [
+        { id: "daily", label: "Daily plan" },
+        { id: "progress", label: "Progress" },
+        { id: "community", label: "Community" },
+      ],
+      daily: {
+        day: "Day 5",
+        meta: "3 drills · {min} min",
+        drills: ["Slow down", "Pause on purpose", "Say it once"],
+        start: "Start",
+      },
+      progress: {
+        caption: "Example: clarity score over 4 weeks",
+        weeks: ["Week 1", "Week 2", "Week 3", "Week 4"],
+        values: [38, 52, 66, 81],
+      },
+      community: {
+        caption: "Example: this week’s practice streaks",
+        you: "You",
+        others: ["Alex", "Maya", "Sam"],
+        scores: [21, 18, 16, 12],
+        unit: "days",
+      },
     },
     science: "People who *heard* a pitch rated the speaker as smarter than people who *read* it.",
     scienceSource: "Schroeder & Epley, Psychological Science, 2015",

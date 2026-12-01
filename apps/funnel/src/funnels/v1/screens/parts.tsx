@@ -16,7 +16,7 @@ export interface V1Props {
   next: () => void;
 }
 
-const NO_BACK = new Set<ScreenId>(["hero", "loader"]);
+const NO_BACK = new Set<ScreenId>(["hero", "loader", "paywall"]);
 const NO_PROGRESS = new Set<ScreenId>(["email", "profile", "plan", "commit", "paywall"]);
 
 /** Header (back + logo on the first screen) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
@@ -45,7 +45,7 @@ export function Frame({
         onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
         stage={NO_PROGRESS.has(id) ? null : { n: sec, label: SECTIONS[sec] }}
         fill={sectionFill(id, st.answers, st.flags)}
-        logo={showsLogo(id)}
+        logo={showsLogo(id) || id === "paywall"}
       />
       {children}
     </div>

@@ -3,19 +3,18 @@
 import { usePlans } from "../plans";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { NowGoal } from "@/components/funnel/NowGoal";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
-import { LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
+import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
 import { money } from "@/lib/handoff";
 import { fmt } from "@/lib/quiz/logic";
 import { services, type PlanId, type PricePlan } from "@/services";
-import { ARCHETYPES, COPY, MOMENTS } from "../content";
+import { ARCHETYPES, COPY, MOMENTS, PLAN_TOPIC } from "../content";
 import { archetype, momentDate } from "../logic";
 import { timerShown } from "../page";
 import { TIMER_MS, updateV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
-import { goalLabel, nowGoalAnswers, nowLabel } from "./Special";
+import { goalLabel } from "./Special";
 import p from "@/app/plan/paywall.module.css";
 import v from "./v1.module.css";
 
@@ -64,7 +63,7 @@ const mmss = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** 31 · Paywall: timer bar on scroll, recap, Now → Goal, plans + CTA, proof, what's inside, science, guarantee, FAQ, again. */
+/** 31 · Paywall: video, recap, "Your plan" tabs, plans + CTA, reviews, science, guarantee, FAQ, plans again. No back button. */
 export function Paywall({ st }: V1Props) {
   const P = COPY.paywall;
   const a = st.answers;
@@ -134,6 +133,26 @@ export function Paywall({ st }: V1Props) {
           document.body,
         )}
 
+      {P.video ? (
+        <video
+          className={v.payVideo}
+          src={P.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+        />
+      ) : (
+        <div className={cx(v.payVideo, v.payVideoEmpty)} data-video="placeholder">
+          <span className={v.sciPlay}>
+            <Icon name="play" size={22} stroke={2.2} />
+          </span>
+          {P.videoPlaceholder}
+        </div>
+      )}
+
       <section className={p.top}>
         <h1 className={p.h1}>{P.title}</h1>
         <ul className={cx(ui.card, p.summary)}>
@@ -151,12 +170,10 @@ export function Paywall({ st }: V1Props) {
         </ul>
       </section>
 
-      <NowGoal
-        answers={nowGoalAnswers(a)}
-        now={nowLabel(a)}
-        goal={goalLabel(a)}
-        compact
-        className={p.nowGoal}
+      <PlanShowcase
+        goal={PLAN_TOPIC[a.main_goal ?? ""] ?? P.yourPlan.fallbackTopic}
+        period={plan.introLabel.replace(/^for /, "")}
+        minutes={a.minutes_per_day ?? "10"}
       />
 
       <section className={cx(p.section, p.gap12)}>
@@ -171,50 +188,7 @@ export function Paywall({ st }: V1Props) {
         <p className={ui.small}>{fine}</p>
       </div>
 
-      <section className={cx(p.sectionWide, p.gap12)} aria-labelledby="v1-proof">
-        <h2 className={p.h2} id="v1-proof">
-          {P.proofTitle}
-        </h2>
-        <p className={v.proofStrip}>
-          <span>{P.rating}</span>
-          <span>{P.users}</span>
-        </p>
-        <div className={v.reviews}>
-          {P.reviews.map(([text, who], i) => (
-            <figure key={i} className={cx(ui.card, v.review)}>
-              <span className={v.stars} aria-hidden="true">
-                ★★★★★
-              </span>
-              <blockquote>{text}</blockquote>
-              <figcaption>{who}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
-
-      <section className={cx(p.sectionWide, p.gap14)} aria-labelledby="v1-inside">
-        <h2 className={p.h2} id="v1-inside">
-          {P.insideTitle}
-        </h2>
-        <div className={cx(p.slideCard, p.sessionCard, v.insideCard)}>
-          <span className={cx(ui.label, p.slideLabel)}>Today’s session</span>
-          <span className={p.sessionHead}>
-            <span>{P.inside.day}</span>
-            <span>{fill(P.inside.meta, { min: a.minutes_per_day ?? "10" })}</span>
-          </span>
-          {P.inside.drills.map((d, i) => (
-            <span
-              key={d}
-              className={cx(p.drill, v.drillIn)}
-              style={{ animationDelay: `${i * 400}ms` }}
-            >
-              <span />
-              {d}
-            </span>
-          ))}
-          <span className={p.start}>Start</span>
-        </div>
-      </section>
+      <DraftReviews show={DEMO_TOOLS || !P.reviewsDraft} />
 
       <section className={cx(ui.card, p.research)} aria-label="Research">
         <p className={ui.body}>
@@ -354,5 +328,146 @@ function Faq() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Reviews block. While the reviews are drafts it renders only where `show` is true (DEMO_TOOLS). */
+export function DraftReviews({ show }: { show: boolean }) {
+  const P = COPY.paywall;
+  if (!show) return null;
+  return (
+    <section className={cx(p.sectionWide, p.gap12)} aria-labelledby="v1-proof">
+      <h2 className={p.h2} id="v1-proof">
+        {P.proofTitle}
+      </h2>
+      <p className={v.proofStrip}>
+        <span>{P.rating}</span>
+        <span>{P.users}</span>
+      </p>
+      <div className={v.reviews}>
+        {P.reviews.map(([text, who], i) => (
+          <figure key={i} className={cx(ui.card, v.review)}>
+            <span className={v.stars} aria-label="5 out of 5 stars">
+              ★★★★★
+            </span>
+            <blockquote>{text}</blockquote>
+            <figcaption>{who}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const ROTATE_MS = 4500;
+
+/** "Your plan: <goal>": three tabs (daily plan, progress, community) that rotate until the visitor picks one. */
+export function PlanShowcase({
+  goal,
+  period,
+  minutes,
+}: {
+  goal: string;
+  period: string;
+  minutes: string;
+}) {
+  const Y = COPY.paywall.yourPlan;
+  const [tab, setTab] = useState(0);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => setTab((x) => (x + 1) % Y.tabs.length), ROTATE_MS);
+    return () => clearInterval(t);
+  }, [auto, Y.tabs.length]);
+  const id = Y.tabs[tab].id;
+  return (
+    <section className={cx(ui.card, v.plan)} aria-labelledby="v1-yourplan">
+      <h2 className={v.planTitle} id="v1-yourplan">
+        {Y.title} <span>{goal}</span>
+      </h2>
+      <p className={v.planSub}>{fill(Y.sub, { period })}</p>
+      <div className={v.planTabs} role="tablist" aria-label={Y.title}>
+        {Y.tabs.map((t, i) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`v1-tab-${t.id}`}
+            aria-selected={i === tab}
+            aria-controls="v1-tabpanel"
+            className={cx(v.planTab, i === tab && v.planTabOn)}
+            onClick={() => {
+              setAuto(false);
+              setTab(i);
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {/* Keyed by tab so each panel's animation replays when it comes round again. */}
+      <div
+        key={id}
+        id="v1-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`v1-tab-${id}`}
+        className={v.planPanel}
+      >
+        {id === "daily" && (
+          <div className={v.daily}>
+            <span className={v.dailyHead}>
+              <b>{Y.daily.day}</b>
+              <span>{fill(Y.daily.meta, { min: minutes })}</span>
+            </span>
+            {Y.daily.drills.map((d, i) => (
+              <span key={d} className={v.drillRow} style={{ animationDelay: `${200 + i * 450}ms` }}>
+                <span className={v.drillCheck} style={{ animationDelay: `${500 + i * 450}ms` }}>
+                  <Icon name="check" size={12} stroke={3.2} />
+                </span>
+                {d}
+              </span>
+            ))}
+            <span className={v.dailyStart}>{Y.daily.start}</span>
+          </div>
+        )}
+        {id === "progress" && (
+          <figure className={v.progress}>
+            <div className={v.bars}>
+              {Y.progress.values.map((n, i) => (
+                <span key={i} className={v.barCol}>
+                  <b style={{ animationDelay: `${300 + i * 250}ms` }}>{n}</b>
+                  <span
+                    className={cx(v.bar, i === Y.progress.values.length - 1 && v.barLast)}
+                    style={{ height: `${n}%`, animationDelay: `${i * 250}ms` }}
+                  />
+                  <small>{Y.progress.weeks[i]}</small>
+                </span>
+              ))}
+            </div>
+            <figcaption>{Y.progress.caption}</figcaption>
+          </figure>
+        )}
+        {id === "community" && (
+          <figure className={v.board}>
+            <ol>
+              {[Y.community.you, ...Y.community.others].map((name, i) => (
+                <li
+                  key={name}
+                  className={cx(v.boardRow, i === 0 && v.boardYou)}
+                  style={{ animationDelay: `${i === 0 ? 500 : i * 120}ms` }}
+                >
+                  <span className={v.boardRank}>{i + 1}</span>
+                  <span className={v.boardName}>{name}</span>
+                  <span className={v.boardScore}>
+                    {Y.community.scores[i]} {Y.community.unit}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <figcaption>{Y.community.caption}</figcaption>
+          </figure>
+        )}
+      </div>
+    </section>
   );
 }
