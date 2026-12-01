@@ -94,14 +94,9 @@ export function Hero({ st, next }: V1Props) {
       <ConsentBanner placement="inline" />
       <footer className={v.heroLegal}>
         <address>
-          {COMPANY.name}
-          <br />
-          {COMPANY.address}
-          <br />
-          <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a> ·{" "}
-          <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
+          {COMPANY.address} ·{" "}
+          <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a>
         </address>
-        <p>{H.legal}</p>
         <p>
           {H.links.map((l, i) => (
             <span key={l.doc}>

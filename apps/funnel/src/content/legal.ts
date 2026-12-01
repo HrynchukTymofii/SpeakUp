@@ -7,12 +7,13 @@ export const LEGAL_DOCS: Record<string, string> = {
 };
 
 /**
- * Company details shown in the funnel footer. PLACEHOLDER: the address is invented and the phone
- * uses the fictional 555-01xx range; replace both with the registered entity's details before launch.
+ * Short company address and phone for the funnel footer, kept to one line on a 375 px screen.
+ * PLACEHOLDER: the address is invented and the phone uses the fictional 555-01xx range; replace
+ * both with the registered entity's details before launch.
  */
 export const COMPANY = {
-  name: "Unmuted Inc.",
-  address: "1250 Mission Street, Suite 400, San Francisco, CA 94103, USA",
+  address: "1250 Mission St, San Francisco, CA",
   phone: "+1 (415) 555-0142",
-  email: "support@unmuted.com",
 };
+
+export const companyLine = () => `${COMPANY.address} · ${COMPANY.phone}`;

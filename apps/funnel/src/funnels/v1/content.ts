@@ -431,7 +431,6 @@ export const COPY = {
     sub: "Get your personal voice plan",
     man: { label: "Man", alt: "Portrait of a smiling man" },
     woman: { label: "Woman", alt: "Portrait of a smiling woman" },
-    legal: "By continuing you agree to our",
     links: [
       { doc: "terms", label: "Terms of Service" },
       { doc: "privacy", label: "Privacy Policy" },

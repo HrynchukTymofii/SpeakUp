@@ -68,8 +68,8 @@ img.breathe {
 }
 .heroLegal address {
   font-style: normal;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  white-space: nowrap;
 }
 .heroLegal a {
   color: var(--muted);

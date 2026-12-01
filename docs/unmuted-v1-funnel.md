@@ -114,7 +114,7 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 - **Headline:** "You're smarter than you sound."
 - **Sub:** "3-minute quiz · Get your personal voice plan"
 - **Options (2):** photo card **Man** / photo card **Woman** (real people, subtle looping animation)
-- **Footer:** the cookie banner, then the company block (name, address, phone, email from `src/content/legal.ts`; the address and phone are **placeholders**, fill in the registered entity before launch), then "By continuing you agree to our" and Terms of Service · Privacy Policy · Cookie Policy
+- **Footer:** the cookie banner, then one line with the short company address and phone (`src/content/legal.ts`; both are **placeholders**, fill in the registered entity before launch), then Terms of Service · Privacy Policy · Cookie Policy
 - **Source:** VocalImage screen 1 + Unmuted v0 screen 1
 - **Why:** one tap to start, with a face to look at. Gender also picks the people shown on later screens.
 - **Data:** `gender`
