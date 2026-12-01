@@ -2,15 +2,14 @@
 
 import { useEffect, useId, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
+import { Bars, Img, PrimaryButton, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
 import { prefersReducedMotion } from "@/lib/device";
-import { MONTHS_LONG, addDays, fmt, today } from "@/lib/quiz/logic";
+import { fmt } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
-import { COPY, LEADERS, MOMENT_PHRASE } from "../content";
-import { commitDates, daysLeft, momentDate, planDays, quietPerYear, scienceQuote } from "../logic";
+import { COPY, LEADERS } from "../content";
+import { commitDates, quietPerYear, scienceQuote } from "../logic";
 import { Continue, Frame, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
-import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
@@ -303,135 +302,6 @@ export function QuietCost({ st, next }: V1Props) {
       </div>
       <p className={cx(v.darkSub, sh.lead)}>{COPY.quietCost.sub}</p>
       <Continue next={next} onNavy />
-    </Frame>
-  );
-}
-
-type Kind = "today" | "session" | "event" | "past" | "after";
-
-/** Calendar from Monday of this week to the moment (≤ 6 weeks shown), or a 28-day strip without one. */
-function calendar(end: Date | null, days: number) {
-  const t = today();
-  if (end) {
-    const start = addDays(t, -((t.getDay() + 6) % 7));
-    const shownEnd = days > 41 ? addDays(start, 41) : addDays(end, 6 - ((end.getDay() + 6) % 7));
-    const cells: { key: string; n: number; kind: Kind; delay: number }[] = [];
-    for (let c = start; c <= shownEnd; c = addDays(c, 1)) {
-      const diff = Math.round((c.getTime() - t.getTime()) / 864e5);
-      const kind: Kind =
-        diff < 0
-          ? "past"
-          : diff === 0
-            ? "today"
-            : diff < days
-              ? "session"
-              : diff === days
-                ? "event"
-                : "after";
-      cells.push({
-        key: c.toISOString(),
-        n: c.getDate(),
-        kind,
-        delay: Math.max(0, diff) * Math.min(50, 800 / days),
-      });
-    }
-    const month =
-      t.getMonth() === end.getMonth()
-        ? MONTHS_LONG[t.getMonth()]
-        : `${MONTHS_LONG[t.getMonth()]} – ${MONTHS_LONG[end.getMonth()]}`;
-    return { cells, month };
-  }
-  const cells = Array.from({ length: 28 }, (_, i) => ({
-    key: String(i),
-    n: i + 1,
-    kind: (i === 0 ? "today" : i === 27 ? "event" : "session") as Kind,
-    delay: (i + 1) * 28,
-  }));
-  return { cells, month: "Your first 4 weeks" };
-}
-
-/** 21 · Enough time: calendar with a practice on each day, then three skills rising to the moment. */
-export function EnoughTime({ st, next }: V1Props) {
-  const E = COPY.enoughTime;
-  const end = momentDate(st.answers);
-  const days = daysLeft(st.answers);
-  const total = planDays(st.answers);
-  const { cells, month } = calendar(end, total);
-  const moment = MOMENT_PHRASE[st.answers.big_moment ?? ""] ?? "";
-  return (
-    <Frame st={st}>
-      <figure className={cal.cal} aria-hidden="true">
-        <div className={cal.calHead}>
-          <span className={cal.month}>{month}</span>
-          <span className={cal.range}>{end ? fmt(end) : ""}</span>
-        </div>
-        <div className={cx(cal.calGrid, cells.length > 28 && cal.calDense)}>
-          {["M", "T", "W", "T", "F", "S", "S"].map((w, i) => (
-            <span key={i} className={cal.wd}>
-              {w}
-            </span>
-          ))}
-          {cells.map((c) => (
-            <span
-              key={c.key}
-              className={cx(
-                cal.cell,
-                c.kind === "today" && cal.cellToday,
-                c.kind === "session" && cal.cellSession,
-                c.kind === "event" && cal.cellEvent,
-              )}
-            >
-              {c.n}
-              {c.kind === "today" && <i className={cal.dotToday} />}
-              {c.kind === "session" && (
-                <i
-                  className={cx(cal.tick, cal.dotSession)}
-                  style={{ animationDelay: `${c.delay}ms` }}
-                />
-              )}
-              {c.kind === "event" && <i className={cx(cal.evGlow, cal.dotEvent)} />}
-            </span>
-          ))}
-        </div>
-      </figure>
-      <h1 className={cx(ui.title, ui.balance, sh.titleAfterCard)}>
-        {days ? <Rich text={fill(E.title, { days })} /> : E.titleNone}
-      </h1>
-      <p className={cx(ui.body, sh.lead)}>{days ? fill(E.sub, { days, moment }) : E.subNone}</p>
-      <div className={cx(ui.card, v.skills)}>
-        <svg viewBox="0 0 300 110" width="100%" height="110" role="img" aria-label={E.learnable}>
-          {[
-            ["M8 96 C 90 92, 170 60, 252 22", "#1F4FD8"],
-            ["M8 100 C 90 98, 170 74, 252 46", "#16A34A"],
-            ["M8 104 C 90 102, 170 88, 252 70", "#E0A526"],
-          ].map(([d, c], i) => (
-            <path
-              key={i}
-              className={v.skillLine}
-              d={d}
-              stroke={c}
-              pathLength={1}
-              style={{ animationDelay: `${200 + i * 180}ms` }}
-            />
-          ))}
-        </svg>
-        <span className={v.skillTags}>
-          {E.lines.map((l, i) => (
-            <span key={l} className={v[`tag${i}`]}>
-              {l}
-            </span>
-          ))}
-        </span>
-        <span className={v.upAxis}>
-          <span>{E.day0}</span>
-          <span>{end ? fmt(end) : fmt(addDays(today(), 28))}</span>
-        </span>
-      </div>
-      <p className={cx(ui.small, v.source)}>
-        <Icon name="check" size={14} stroke={2.6} style={{ display: "inline", marginRight: 6 }} />
-        {E.learnable}
-      </p>
-      <Continue next={next} />
     </Frame>
   );
 }

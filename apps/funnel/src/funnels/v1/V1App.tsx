@@ -12,7 +12,6 @@ import { advance, listenV1History, navDirection, useV1 } from "./state";
 import type { ScreenId } from "./types";
 import {
   Commit,
-  EnoughTime,
   LeaderLine,
   OwnVoice,
   PersonalityFit,
@@ -30,7 +29,6 @@ import {
   Minutes,
   MultiQ,
   SingleQ,
-  When,
   YesNoQ,
 } from "./screens/Questions";
 import { EmailGate, Loader, PlanReady, Profile, VoiceCheck } from "./screens/Special";
@@ -46,8 +44,6 @@ const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   own_voice: OwnVoice,
   wins: Wins,
   quiet_cost: QuietCost,
-  when: When,
-  enough_time: EnoughTime,
   minutes: Minutes,
   voice_check: VoiceCheck,
   loader: Loader,

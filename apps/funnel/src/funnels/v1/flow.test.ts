@@ -98,3 +98,18 @@ describe("screens 3–4: last difficult situation, then what was hard", () => {
     }
   });
 });
+
+describe("big-moment screens", () => {
+  it("are gone: no 'big moment', 'When is it?' or calendar screen", () => {
+    for (const id of ["moment", "when", "enough_time"])
+      expect(Object.keys(SCREEN)).not.toContain(id);
+  });
+
+  it("so the quiet-cost screen leads straight to the voice goal", () => {
+    expect(nextId("quiet_cost", {}, off)).toBe("voice_goal");
+  });
+
+  it("and runs saved on those screens start over", () => {
+    expect(restorable({ cur: "when", hist: ["hero", "age"] })).toBe(false);
+  });
+});

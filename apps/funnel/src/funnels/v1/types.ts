@@ -26,9 +26,6 @@ export type ScreenId =
   // Section 3 · What it costs
   | "quiet"
   | "quiet_cost"
-  | "moment"
-  | "when"
-  | "enough_time"
   // Section 4 · Your plan
   | "voice_goal"
   | "minutes"

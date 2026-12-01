@@ -5,16 +5,14 @@ import { ConsentBanner } from "@/components/funnel/ConsentBanner";
 import { Icon, QuoteMarks } from "@/components/ui/Icon";
 import { CheckBadge, Img, PrimaryButton, Rich, cx, fill, obj, ui } from "@/components/ui/ui";
 import { COMPANY } from "@/content/legal";
-import { MONTHS, addDays, iso, today } from "@/lib/quiz/logic";
 import { services } from "@/services";
-import { COPY, LEADERS, SCREEN, WHEN } from "../content";
+import { COPY, LEADERS, SCREEN } from "../content";
 import { optionsFor, toggle } from "../logic";
 import { getV1, setAnswer } from "../state";
 import type { Answers, Gender, Option } from "../types";
 import { Drawer, Frame, Title, usePick, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
 import chipsCss from "@/screens/Chips.module.css";
-import dateCss from "@/screens/DatePick.module.css";
 import multiCss from "@/screens/Multi.module.css";
 import opener from "@/screens/Opener.module.css";
 import statement from "@/screens/Statement.module.css";
@@ -484,99 +482,6 @@ export function Minutes({ st, next }: V1Props) {
             );
           })}
         </div>
-      </div>
-    </Frame>
-  );
-}
-
-/** 20 · When is it? Quick picks advance at once; "Pick a date" opens the phone's date picker + Continue. */
-export function When({ st, next }: V1Props) {
-  const pick = usePick(next);
-  const t = today();
-  const tomorrow = iso(addDays(t, 1));
-  const [open, setOpen] = useState(st.answers.moment_when === "date");
-  const value = st.answers.moment_date ?? "";
-  return (
-    <Frame st={st}>
-      <Title id="when" />
-      <div className={v.bottom}>
-        <div className={cx(ui.list, dateCss.list)} role="radiogroup" aria-label={SCREEN.when.title}>
-          {WHEN.map(([key, label, days], i) => {
-            const day = addDays(t, days);
-            const on = !open && st.answers.moment_when === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                className={cx(ui.row, ui.rowIcon, on && ui.rowOn)}
-                style={{ animationDelay: `${i * 50}ms` }}
-                onClick={() =>
-                  pick(() => {
-                    setOpen(false);
-                    setAnswer("moment_when", key);
-                    setAnswer("moment_date", iso(day));
-                  })
-                }
-              >
-                <span className={dateCss.dateTile} aria-hidden="true">
-                  <b>{MONTHS[day.getMonth()].toUpperCase()}</b>
-                  <span>
-                    {day.getDate()}
-                    {key === "later" ? "+" : ""}
-                  </span>
-                </span>
-                <span className={ui.rowLabel}>{label}</span>
-                {on && <CheckBadge />}
-              </button>
-            );
-          })}
-          {open ? (
-            <div className={dateCss.pickBox}>
-              <button type="button" role="radio" aria-checked="true" className={dateCss.pickHead}>
-                <span className={dateCss.dateTile}>
-                  <Icon name="calendar" size={20} />
-                </span>
-                {COPY.when.pick}
-              </button>
-              <label className={dateCss.dateField}>
-                <span className={dateCss.fieldLabel}>{COPY.when.field}</span>
-                <input
-                  type="date"
-                  min={tomorrow}
-                  value={value}
-                  onChange={(e) => setAnswer("moment_date", e.target.value || undefined)}
-                  autoFocus
-                />
-              </label>
-            </div>
-          ) : (
-            <button
-              type="button"
-              role="radio"
-              aria-checked="false"
-              className={cx(ui.row, ui.rowIcon, dateCss.pickRow)}
-              onClick={() => {
-                setOpen(true);
-                setAnswer("moment_when", "date");
-                setAnswer("moment_date", undefined);
-              }}
-            >
-              <span className={dateCss.dateTile}>
-                <Icon name="calendar" size={20} />
-              </span>
-              <span className={ui.rowLabel}>{COPY.when.pick}</span>
-            </button>
-          )}
-        </div>
-        {open && (
-          <div className={ui.cta}>
-            <PrimaryButton disabled={!value || value < tomorrow} onClick={next}>
-              {COPY.continue}
-            </PrimaryButton>
-          </div>
-        )}
       </div>
     </Frame>
   );

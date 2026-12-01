@@ -31,13 +31,8 @@ describe("path", () => {
   });
 
   it("hides the cost screen when the visitor never stays quiet", () => {
-    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("moment");
+    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("voice_goal");
     expect(nextId("quiet", { quiet_count: "4-10" }, off)).toBe("quiet_cost");
-  });
-
-  it("skips 'When is it?' without a big moment", () => {
-    expect(nextId("moment", { big_moment: "none" }, off)).toBe("enough_time");
-    expect(nextId("moment", { big_moment: "date" }, off)).toBe("when");
   });
 
   it("shows the voice check only in variant B", () => {

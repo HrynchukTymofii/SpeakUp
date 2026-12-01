@@ -7,10 +7,9 @@ import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
 import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
 import { money } from "@/lib/handoff";
-import { fmt } from "@/lib/quiz/logic";
 import { services, type PlanId, type PricePlan } from "@/services";
-import { ARCHETYPES, COPY, MOMENTS, PLAN_TOPIC } from "../content";
-import { archetype, momentDate } from "../logic";
+import { ARCHETYPES, COPY, PLAN_TOPIC } from "../content";
+import { archetype } from "../logic";
 import { timerShown } from "../page";
 import { TIMER_MS, updateV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
@@ -89,10 +88,7 @@ export function Paywall({ st }: V1Props) {
     if (expired) services.tracking.event("v1_timer_expired");
   }, [expired]);
 
-  const md = momentDate(a);
-  const moment = MOMENTS.find((m) => m.v === a.big_moment);
   const recap: [string, string][] = [
-    [P.recap.moment, md && moment ? `${moment.t} · ${fmt(md)}` : P.noMoment],
     [P.recap.profile, ARCHETYPES[archetype(a)].name],
     [P.recap.focus, goalLabel(a)],
     [P.recap.daily, fill(P.minutes, { min: a.minutes_per_day ?? "10" })],

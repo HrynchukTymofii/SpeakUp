@@ -115,16 +115,6 @@ export const SCIENCE_QUOTES: Record<string, { quote: string; source: string }> =
   },
 };
 
-export const MOMENTS: Option[] = [
-  { v: "interview", t: "A job interview", img: "handshake" },
-  { v: "presentation", t: "A presentation", img: "flipchart" },
-  { v: "review", t: "A talk about my job or pay", img: "two-chairs" },
-  { v: "conversation", t: "A hard conversation", img: "bubble-bolt" },
-  { v: "date", t: "A date", img: "bubble-heart" },
-  { v: "speech", t: "A speech at a wedding or party", img: "mic-handheld" },
-  { v: "none", t: "No, I just want to get better", img: "target" },
-];
-
 /** big_moment inside a sentence ("before your {moment}"). */
 export const MOMENT_PHRASE: Record<string, string> = {
   interview: "interview",
@@ -134,14 +124,6 @@ export const MOMENT_PHRASE: Record<string, string> = {
   date: "date",
   speech: "speech",
 };
-
-/** "When is it?" quick picks: [value, label, days from today]. "date" opens the date picker. */
-export const WHEN: [string, string, number][] = [
-  ["week", "This week", 5],
-  ["2weeks", "In 2 weeks", 14],
-  ["month", "In a month", 30],
-  ["later", "Later", 60],
-];
 
 export const VOICE_NOW: Option[] = [
   { v: "quiet", t: "Quiet" },
@@ -417,23 +399,6 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   { id: "quiet_cost", section: 3, kind: "screen" },
-  {
-    id: "moment",
-    section: 3,
-    kind: "single",
-    key: "big_moment",
-    title: "Do you have a big moment coming up?",
-    opts: MOMENTS,
-  },
-  {
-    id: "when",
-    section: 3,
-    kind: "screen",
-    key: "moment_date",
-    title: "When is it?",
-    sub: "We’ll plan backwards from that day.",
-  },
-  { id: "enough_time", section: 3, kind: "screen" },
 
   // ---------- Section 4 · Your plan ----------
   {
@@ -581,19 +546,6 @@ export const COPY = {
     title: "times a year your best ideas stay in your head.",
     sub: "People don’t remember who had the idea. They remember who said it.",
   },
-  when: {
-    pick: "Pick a date",
-    field: "Date",
-  },
-  enoughTime: {
-    title: "*{days} days.* That’s enough time.",
-    sub: "{days} short practices before your {moment}. To sound like you, on a good day.",
-    titleNone: "4 weeks is enough to hear a real difference.",
-    subNone: "A few minutes a day, every day.",
-    lines: ["Clarity", "Confidence", "Calm"],
-    learnable: "All of this is learnable. A few minutes a day is enough.",
-    day0: "Day 0",
-  },
   minutes: { min: "min", aria: "{min} minutes a day, {label}" },
   voiceCheck: {
     title: "Want a free 30-second voice check?",
@@ -688,8 +640,7 @@ export const COPY = {
     timer: "Your personal discount is reserved for",
     expired: "Your discount has expired",
     title: "Your voice plan is ready",
-    recap: { moment: "Moment", profile: "Profile", focus: "Focus", daily: "Daily time" },
-    noMoment: "No deadline · 4-week plan",
+    recap: { profile: "Profile", focus: "Focus", daily: "Daily time" },
     minutes: "{min} min a day",
     choose: "Choose your plan",
     popular: "Most popular",

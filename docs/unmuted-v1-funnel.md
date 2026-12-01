@@ -263,30 +263,6 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Source:** Unmuted v0 screen 29, restyled like Woofz
 - **Hide this screen if `quiet_count` = Never.**
 
-#### 19. Big moment (Q-single)
-
-- **Headline:** "Do you have a big moment coming up?"
-- **Options (7):** A job interview · A presentation · A talk about my job or pay · A hard conversation · A date · A speech at a wedding or party · No, I just want to get better
-- **Data:** `big_moment`
-
-#### 20. When is it? (Q-single; skipped if "No" on screen 19)
-
-- **Headline:** "When is it?"
-- **Sub:** "We'll plan backwards from that day."
-- **Options (5):** This week · In 2 weeks · In a month · Later · Pick a date (opens a date picker)
-- **Data:** `moment_date`
-
-#### 21. Reflection: enough time (R)
-
-- **Visual:** mini calendar from today to the moment's date, with sessions dotted on each day
-- **Headline:** "**{days} days.** That's enough time."
-- **Sub:** "{days} short practices before your {big_moment}. To sound like you, on a good day."
-- **If there's no moment:** "4 weeks is enough to hear a real difference."
-
----
-
-### SECTION 4: YOUR PLAN
-
 #### 22. Target voice (Q-multi, max 2, chips)
 
 - **Headline:** "How do you want to sound?"
@@ -315,7 +291,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 25. Loader with questions (Special)
 
 - **Headline:** "Building your plan…"
-- **Progress (3 lines, filling one by one):** Checking your speaking habits · Picking practice for {main_goal} · Planning around your {big_moment} on {date}
+- **Progress (3 lines, filling one by one):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks
 - **Bottom-sheet questions that pop up mid-load (pick 2–3):**
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No
@@ -378,7 +354,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 0. **Header:** the Unmuted logo, no back button (the paywall is a destination, not a step).
 1. **Timer bar:** "Your personal discount is reserved for 09:59" (counts down). Full window width, pinned to the top edge, and hidden until the visitor starts scrolling.
-2. **Video creative** at the top (`COPY.paywall.video`; a placeholder until the clip exists), then the title and **plan recap:** Moment · Profile · Focus · Daily time
+2. **Video creative** at the top (`COPY.paywall.video`; a placeholder until the clip exists), then the title and **plan recap:** Profile · Focus · Daily time
 3. **"Your plan: <topic>"** (topic from the main goal, e.g. "Public speaking"; "Communication" without one) with three tabs that rotate every 4.5 s until tapped, each with its own animation: **Daily plan** (drills slide in and tick off), **Progress** (weekly bars grow, example numbers), **Community** (a streak board where "You" climbs to #1, example names)
 4. **Plan picker #1** (3 plans; see the prices below)
 5. **CTA #1:** "Get my plan" opens the checkout sheet: Stripe's **Payment Element** (Google Pay / Apple Pay / PayPal / card as an accordion of radio rows, like VocalImage). The final charge is **mocked** until the checkout endpoint exists: details are validated, nothing is charged, and the sheet says so

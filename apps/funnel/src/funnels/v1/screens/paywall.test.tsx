@@ -37,6 +37,12 @@ describe("v1 paywall", () => {
     expect(out.match(/role="tab"/g)).toHaveLength(3);
   });
 
+  it("recaps profile, focus and daily time, with no 'Moment' row (that screen is gone)", () => {
+    const out = html();
+    expect(out).not.toContain(">Moment<");
+    expect(out).toContain(`>${COPY.paywall.recap.daily}<`);
+  });
+
   it("keeps plans, FAQ and the money-back guarantee", () => {
     const out = html();
     expect(out).toContain(COPY.paywall.choose);
