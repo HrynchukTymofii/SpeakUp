@@ -109,6 +109,8 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 
 ### SECTION 1: PROFILE
 
+Screen numbers are stable IDs (other docs and code refer to them); the order below is the live order.
+
 #### 1. Hero + gender (Q-single)
 
 - **Headline:** "You're smarter than you sound."
@@ -126,6 +128,13 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 - **Options (6):** photo cards for 18–24 · 25–34 · 35–44 · 45–54 · 55–64 · 65+ (people of that age and of the chosen gender)
 - **Source:** RiseGuide age cards
 - **Data:** `age_range`
+
+#### 6. Where you feel least confident (Q-multi)
+
+- **Headline:** "When do you feel least confident speaking?"
+- **Sub:** "Pick all that apply"
+- **Options (8):** In meetings · On video calls · Speaking to a group · With my boss · With strangers · When I'm put on the spot · On the phone · In a second language
+- **Data:** `weak_situations[]`
 
 #### 4. Main goal (Q-single)
 
@@ -149,13 +158,6 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 - **Chart:** two lines from Today to In 1 month under "Confidence when you speak": blue→green rising to "With Unmuted daily", grey dipping to "Doing nothing". Lines draw in, end dots and labels pop in after.
 - **Harvard Business Review note:** a short paraphrase shown as a citation (no HBR logo). **Link the exact article before launch.**
 - **Source:** VocalImage "Improve your communication with science" layout
-
-#### 6. Where you feel least confident (Q-multi)
-
-- **Headline:** "When do you feel least confident speaking?"
-- **Sub:** "Pick all that apply"
-- **Options (8):** In meetings · On video calls · Speaking to a group · With my boss · With strangers · When I'm put on the spot · On the phone · In a second language
-- **Data:** `weak_situations[]`
 
 #### 7. Leaders who inspire you (Q-single, photo grid) ⭐ must have
 

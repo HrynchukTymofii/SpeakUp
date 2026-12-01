@@ -185,15 +185,6 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   {
-    id: "goal",
-    section: 1,
-    kind: "single",
-    key: "main_goal",
-    title: "What do you want to sound better at?",
-    opts: GOALS,
-  },
-  { id: "science", section: 1, kind: "screen" },
-  {
     id: "weak",
     section: 1,
     kind: "multi",
@@ -211,6 +202,15 @@ export const SCREENS: ScreenDef[] = [
       { v: "language", t: "In a second language", img: "bubbles-two" },
     ],
   },
+  {
+    id: "goal",
+    section: 1,
+    kind: "single",
+    key: "main_goal",
+    title: "What do you want to sound better at?",
+    opts: GOALS,
+  },
+  { id: "science", section: 1, kind: "screen" },
   {
     id: "leaders",
     section: 1,

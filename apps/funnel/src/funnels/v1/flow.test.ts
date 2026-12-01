@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { SCREEN, SECTIONS } from "./content";
 import { nextId } from "./logic";
+import type { ScreenId } from "./types";
 import { restorable } from "./state";
 
 const off = { voiceCheck: false };
 
 describe("v1 flow", () => {
-  it("goes from age straight to the goal question (no social-proof screen)", () => {
+  it("has no social-proof screen", () => {
     expect(Object.keys(SCREEN)).not.toContain("proof");
-    expect(nextId("age", {}, off)).toBe("goal");
   });
+
+  it("runs age → weak spots → goal → science → leaders", () => {
+    const path = ["age", "weak", "goal", "science", "leaders"];
+    for (let i = 0; i < path.length - 1; i++)
+      expect(nextId(path[i] as ScreenId, {}, off)).toBe(path[i + 1]);
+  });
+
 
   it("names the first chapter Profile", () => {
     expect(SECTIONS[1]).toBe("Profile");
