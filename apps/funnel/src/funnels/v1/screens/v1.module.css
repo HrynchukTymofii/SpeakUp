@@ -1204,3 +1204,29 @@ img.breathe {
     transform: translateX(-16px);
   }
 }
+
+/* ---------- Option rows with corner art (Option.art, e.g. "How would you describe yourself?") ---------- */
+/* Doubled class: beats the shared row padding/height whatever the stylesheet order. */
+.artRow.artRow {
+  --art-h: 76px;
+  position: relative;
+  min-height: var(--art-h);
+  padding-left: calc(var(--art-h) * 1.1 + 12px);
+}
+/* No padding: the picture sits on the row's bottom-left corner and is 10% taller, so its top pokes out. */
+.art {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 110%;
+  aspect-ratio: 1;
+  border-bottom-left-radius: 16px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left bottom;
+}

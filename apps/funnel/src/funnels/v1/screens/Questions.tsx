@@ -167,7 +167,7 @@ export function SingleQ({ st, next }: V1Props) {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                className={cx(ui.row, on && ui.rowOn)}
+                className={cx(ui.row, o.art && v.artRow, on && ui.rowOn)}
                 style={{ animationDelay: `${i * 60}ms` }}
                 onClick={() => {
                   const select = () => setAnswer(k, o.v as never);
@@ -175,10 +175,16 @@ export function SingleQ({ st, next }: V1Props) {
                   else pick(select);
                 }}
               >
-                {o.img && (
-                  <span className={ui.tile} aria-hidden="true">
-                    <Img src={obj(o.img)} />
+                {o.art ? (
+                  <span className={v.art} aria-hidden="true">
+                    <Img src={o.art} />
                   </span>
+                ) : (
+                  o.img && (
+                    <span className={ui.tile} aria-hidden="true">
+                      <Img src={obj(o.img)} />
+                    </span>
+                  )
                 )}
                 <span className={ui.rowLabel}>{o.t}</span>
                 {on && <CheckBadge />}

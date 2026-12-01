@@ -239,9 +239,9 @@ export const SCREENS: ScreenDef[] = [
     key: "personality",
     title: "How would you describe yourself?",
     opts: [
-      { v: "extrovert", t: "Extrovert", img: "megaphone" },
-      { v: "introvert", t: "Introvert", img: "headphones" },
-      { v: "both", t: "A bit of both", img: "bubbles-two" },
+      { v: "extrovert", t: "Extrovert", art: "/img/options/kind/extrovert.webp?v=1" },
+      { v: "introvert", t: "Introvert", art: "/img/options/kind/introvert.webp?v=1" },
+      { v: "both", t: "A bit of both", art: "/img/options/kind/ambivert.webp?v=1" },
     ],
   },
   { id: "personality_fit", section: 1, kind: "screen" },

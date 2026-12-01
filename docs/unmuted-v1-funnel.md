@@ -162,7 +162,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 5a. Personality (Q-single)
 
 - **Headline:** "How would you describe yourself?"
-- **Options (3):** Extrovert (megaphone) · Introvert (headphones) · A bit of both (two speech bubbles)
+- **Options (3):** Extrovert · Introvert · A bit of both, each with an illustrated person (`public/img/options/kind/`) set in the row's bottom-left corner with no padding, 10% taller than the row so the head pokes out above it (`Option.art`)
 - **Data:** `personality`
 - **Source:** VocalImage "What do you consider yourself?"
 

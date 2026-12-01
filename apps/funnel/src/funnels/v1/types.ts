@@ -48,6 +48,8 @@ export interface Option {
   t: string;
   /** Object illustration name in /img/objects (no extension). */
   img?: string;
+  /** Larger picture (a /public path) set in the row's bottom-left corner, poking out above it; replaces `img`. */
+  art?: string;
   /** Bottom sheet that reacts to this answer before moving on (spec rule 9). */
   drawer?: { title: string; body: string; img: string };
 }
