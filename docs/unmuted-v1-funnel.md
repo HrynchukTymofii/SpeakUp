@@ -365,9 +365,9 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 | -------------------------------------- | --------------------- | -------- |
 | Top                                    | `prod_VizTEVyx8fuYzA` | 1 month  |
 | Middle, **Most popular** (preselected) | `prod_VizY9e6j5tRpX5` | 3 months |
-| Bottom, Best value                     | `prod_VizZkTQlMldl9k` | 24 weeks |
+| Bottom, Best value                     | `prod_VizZkTQlMldl9k` | 6 months |
 
-The name is the Price's nickname, else the Product's name; an `intro_coupon` id in the Price's or Product's metadata adds the crossed-out intro price. Without a key (or if Stripe fails) the paywall shows the configured fallback plans in `src/config/funnel.ts`.
+The name is the Price's nickname, else the Product's name; the crossed-out intro price comes from a one-time ("once") coupon restricted to that product in Stripe ("Apply to specific products"), or from a coupon id in the Price's or Product's `intro_coupon` metadata, which wins. Coupons that last "forever" or repeat are ignored, since the card says the price goes back up after the first payment. Without a key (or if Stripe fails) the paywall shows the configured fallback plans in `src/config/funnel.ts`.
 
 - Competitors preselect the middle plan. Test 4-week vs 12-week as the preselected one.
 - **When the timer ends:** prices go up to the full price (as RiseGuide does). This must be real, not fake.
