@@ -106,15 +106,21 @@ export function Science({ st, next }: V1Props) {
   );
 }
 
-/** Reflection after the personality question: an object, a title and a line tailored to the answer. */
+/** Reflection after the personality question: a silent looping video, then a title and line tailored to the answer. */
 export function PersonalityFit({ st, next }: V1Props) {
   const F = COPY.personalityFit[st.answers.personality ?? "both"];
   return (
     <Frame st={st} dark>
-      <figure className={v.speaker} aria-hidden="true">
-        <span className={cx(ui.navyLight, v.speakerLight)} />
-        <Img src={obj(F.img)} className={v.speakerImg} />
-      </figure>
+      <video
+        className={v.fitVideo}
+        src={COPY.personalityFit.video}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+      />
       <h1 className={cx(v.darkTitle, sh.titleAfterFigure)}>{F.title}</h1>
       <p className={cx(v.darkSub, sh.lead)}>{F.body}</p>
       <Continue next={next} onNavy />

@@ -167,7 +167,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 5b. Reflection: personality (R, dark)
 
-- **Visual:** the answer's object on the navy stage
+- **Visual:** silent 10 s looping video (`public/video/personality.mp4`, audio stripped), same for every answer
 - **Text by answer:** Extrovert "People give you energy. Let’s aim it." · Introvert "Many great speakers are introverts." · Both (and fallback) "Welcome to the ambivert team!", each with one line on how the plan adapts
 - **CTA:** Continue
 - **Source:** VocalImage ambivert reflection

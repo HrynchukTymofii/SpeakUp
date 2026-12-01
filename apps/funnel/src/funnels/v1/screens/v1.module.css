@@ -423,6 +423,17 @@ img.breathe {
   }
 }
 
+/* ---------- Personality reflection ---------- */
+.fitVideo {
+  margin-top: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--navy-tile);
+  animation: f-rise 520ms var(--ease) both;
+}
+
 /* ---------- Leader line (dark) ---------- */
 .speaker {
   position: relative;

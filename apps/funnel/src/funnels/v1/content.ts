@@ -468,18 +468,17 @@ export const COPY = {
   },
   /** Reflection after "How would you describe yourself?", one message per answer. */
   personalityFit: {
+    /** Silent 10 s loop shown for every answer (audio stripped; 1280×720). */
+    video: "/video/personality.mp4",
     extrovert: {
-      img: "megaphone",
       title: "People give you energy. Let’s aim it.",
       body: "Extroverts think out loud. We’ll train your pace, pauses and how you land a point, so that energy comes across as confidence.",
     },
     introvert: {
-      img: "headphones",
       title: "Many great speakers are introverts.",
       body: "You think before you speak, and that’s a strength. We’ll build a calm, prepared delivery that doesn’t drain you.",
     },
     both: {
-      img: "bubbles-two",
       title: "Welcome to the ambivert team!",
       body: "Outgoing in some rooms, reserved in others. We’ll shape your training around both sides of you.",
     },
