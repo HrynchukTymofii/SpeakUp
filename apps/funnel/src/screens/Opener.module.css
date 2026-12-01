@@ -35,7 +35,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  animation: f-rise 560ms var(--ease) both;
+  animation: var(--f-rise) 560ms var(--ease) both;
   transition:
     transform 120ms ease-out,
     box-shadow 120ms ease-out,

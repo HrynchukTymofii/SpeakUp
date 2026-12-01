@@ -12,7 +12,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  animation: f-rise 520ms var(--ease) both;
+  animation: var(--f-rise) 520ms var(--ease) both;
   transition: transform 120ms ease-out;
 }
 .timeTile:active {

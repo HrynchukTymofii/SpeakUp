@@ -9,10 +9,10 @@
   position: relative;
 }
 .fwd {
-  animation: f-in-fwd 220ms var(--ease) both;
+  animation: var(--f-in-fwd) 220ms var(--ease) both;
 }
 .back {
-  animation: f-in-back 220ms var(--ease) both;
+  animation: var(--f-in-back) 220ms var(--ease) both;
 }
 
 /* ---------- Header + StageProgress ---------- */
@@ -217,7 +217,7 @@
   border-radius: 9999px;
   border: 2.5px solid rgba(255, 255, 255, 0.35);
   border-top-color: #fff;
-  animation: f-spin 800ms linear infinite;
+  animation: var(--f-spin) 800ms linear infinite;
 }
 .secondary {
   width: 100%;
@@ -297,7 +297,7 @@
     transform 120ms ease-out,
     background-color 120ms ease-out,
     box-shadow 120ms ease-out;
-  animation: f-rise 480ms var(--ease) both;
+  animation: var(--f-rise) 480ms var(--ease) both;
 }
 .row:active {
   transform: scale(0.985);
@@ -423,7 +423,7 @@
   transition:
     transform 120ms ease-out,
     background-color 120ms ease-out;
-  animation: f-rise 420ms var(--ease) both;
+  animation: var(--f-rise) 420ms var(--ease) both;
 }
 .chip:active {
   transform: scale(0.97);
@@ -469,7 +469,7 @@
   position: absolute;
   object-fit: contain;
   object-position: center bottom;
-  animation: f-rise-big 700ms var(--ease) both;
+  animation: var(--f-rise-big) 700ms var(--ease) both;
 }
 
 /* ---------- Sheet ---------- */
@@ -485,7 +485,7 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
-  animation: f-fade 240ms ease-out both;
+  animation: var(--f-fade) 240ms ease-out both;
 }
 .sheet {
   position: relative;
@@ -501,7 +501,7 @@
   padding: 10px 20px calc(24px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
-  animation: f-sheet 380ms var(--ease) both;
+  animation: var(--f-sheet) 380ms var(--ease) both;
   outline: none;
 }
 .grabber {
@@ -524,7 +524,7 @@
   flex: none;
   border-radius: 9999px;
   transform-origin: center;
-  animation: f-open 700ms var(--ease) both;
+  animation: var(--f-open) 700ms var(--ease) both;
 }
 
 /* ---------- Inputs ---------- */

@@ -123,6 +123,24 @@ html[data-resume] #funnel-root {
   visibility: hidden;
 }
 
+/*
+ * Shared keyframes for CSS modules. A module that names `f-rise` directly gets it renamed to its own scope
+ * (ui-module__x__f-rise), which matches nothing; `animation: var(--f-rise) …` resolves to these global ones.
+ * styles/keyframes.test.ts enforces it.
+ */
+:root {
+  --f-fade: f-fade;
+  --f-fill: f-fill;
+  --f-in-back: f-in-back;
+  --f-in-fwd: f-in-fwd;
+  --f-open: f-open;
+  --f-pop: f-pop;
+  --f-rise: f-rise;
+  --f-rise-big: f-rise-big;
+  --f-sheet: f-sheet;
+  --f-spin: f-spin;
+}
+
 @keyframes f-rise {
   from {
     opacity: 0;

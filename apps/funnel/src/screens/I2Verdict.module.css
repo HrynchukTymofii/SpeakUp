@@ -76,7 +76,7 @@
   height: 10px;
   border-radius: 9999px;
   transform-origin: left;
-  animation: f-fill 800ms var(--ease) 200ms both;
+  animation: var(--f-fill) 800ms var(--ease) 200ms both;
 }
 @keyframes winIn {
   0%,

@@ -34,7 +34,7 @@
   line-height: 1.4;
   color: var(--muted);
   transform-origin: left bottom;
-  animation: f-pop 520ms var(--ease) 260ms both;
+  animation: var(--f-pop) 520ms var(--ease) 260ms both;
 }
 .headAfterFriend.headAfterFriend {
   margin-top: 20px;

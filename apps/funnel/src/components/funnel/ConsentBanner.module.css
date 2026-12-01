@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  animation: f-rise 360ms var(--ease) 600ms both;
+  animation: var(--f-rise) 360ms var(--ease) 600ms both;
 }
 .inline {
   margin-top: 16px;
