@@ -182,6 +182,7 @@ export const LEADERS: { v: string; name: string; initials: string; img?: string;
       v: "nadella",
       name: "Satya Nadella",
       initials: "SN",
+      img: "/img/leaders/nadella.webp?v=1",
       line: "Nadella stays calm and clear, even when the news is hard.",
     },
   ];
@@ -249,7 +250,7 @@ export const SCREENS: ScreenDef[] = [
     section: 1,
     kind: "screen",
     key: "role_models",
-    title: "Which of these leaders inspire you?",
+    title: "Which of these leaders inspires you most?",
   },
   { id: "leader_line", section: 1, kind: "screen" },
 

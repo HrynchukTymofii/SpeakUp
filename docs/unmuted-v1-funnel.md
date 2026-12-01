@@ -174,8 +174,8 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 7. Leaders who inspire you (Q-single, photo grid) ⭐ must have
 
-- **Headline:** "Which of these leaders inspire you?" (multi-select)
-- **Options (9), 3×3 round black-and-white photos:** Steve Jobs · Barack Obama · Brené Brown · Kevin Hart · J.K. Rowling · Matthew McConaughey · Tony Robbins · Serena Williams · Satya Nadella. Photos live in `public/img/leaders/` (256px WebP, `?v=` on the path); Nadella shows initials until his photo is supplied.
+- **Headline:** "Which of these leaders inspires you most?" (one pick: tapping a leader selects them and moves on; stored as a one-item `role_models`)
+- **Options (9), 3×3 round black-and-white photos:** Steve Jobs · Barack Obama · Brené Brown · Kevin Hart · J.K. Rowling · Matthew McConaughey · Tony Robbins · Serena Williams · Satya Nadella. Photos live in `public/img/leaders/` (256px WebP, `?v=` on the path); a leader without a file shows initials.
 - **Source:** VocalImage + RiseGuide
 - **Legal note:** using real people's photos and names needs a legal check. The fallback is illustrated portraits or style labels ("The Calm Leader", "The Storyteller").
 - **Data:** `role_models[]`

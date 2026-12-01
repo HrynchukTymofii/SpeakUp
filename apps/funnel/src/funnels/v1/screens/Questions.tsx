@@ -349,28 +349,27 @@ export function ChipsQ({ st, next }: V1Props) {
   );
 }
 
-/** 7 · Which of these leaders inspire you? 3×3 round black-and-white portraits, multi-select. */
+/** 7 · Which of these leaders inspires you most? 3×3 round black-and-white portraits, one pick, moves on. */
 export function Leaders({ st, next }: V1Props) {
-  const cur = st.answers.role_models ?? [];
-  const opts = LEADERS.map((l) => ({ v: l.v, t: l.name }));
+  const pick = usePick(next);
+  const cur = st.answers.role_models?.[0];
   return (
     <Frame st={st}>
       <Title id="leaders" />
       <div className={v.bottom}>
-        <div className={v.leaders} role="group" aria-label={SCREEN.leaders.title}>
+        <div className={v.leaders} role="radiogroup" aria-label={SCREEN.leaders.title}>
           {LEADERS.map((l, i) => {
-            const on = cur.includes(l.v);
+            const on = cur === l.v;
             return (
               <button
                 key={l.v}
                 type="button"
-                role="checkbox"
+                role="radio"
                 aria-checked={on}
                 className={cx(v.leader, on && v.leaderOn)}
                 style={{ animationDelay: `${i * 50}ms` }}
-                onClick={() =>
-                  setAnswer("role_models", toggle(opts, getV1().answers.role_models ?? [], l.v))
-                }
+                // One pick: stored as a one-item list so role_models keeps its shape for screen 8.
+                onClick={() => pick(() => setAnswer("role_models", [l.v]))}
               >
                 <span className={v.leaderPic} aria-hidden="true">
                   {l.img ? (
@@ -388,11 +387,6 @@ export function Leaders({ st, next }: V1Props) {
               </button>
             );
           })}
-        </div>
-        <div className={ui.cta}>
-          <PrimaryButton disabled={!cur.length} onClick={next}>
-            {cur.length ? fill(COPY.continueCount, { n: cur.length }) : COPY.continue}
-          </PrimaryButton>
         </div>
       </div>
     </Frame>
