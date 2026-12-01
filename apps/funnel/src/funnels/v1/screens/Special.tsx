@@ -47,9 +47,8 @@ const MAX_REC_S = 30;
 const REC_WAVE = speechWave(28, 40, 11, 5);
 
 /**
- * 24 · Optional voice check (A/B variant B). Records up to 30 s after the mic prompt; Skip is always visible.
- * Analysis is not connected yet: the recording stays in the browser and is dropped (spec §5 lists the protections the
- * real upload needs: Turnstile, rate limits, signed URLs, a queue).
+ * Out of the funnel (owner, 2026-12-01: a good idea, but most visitors can't record on the spot). Kept for later;
+ * add `voice_check` back to SCREENS / ScreenId / V1App to use it again.
  */
 export function VoiceCheck({ st, next }: V1Props) {
   const V = COPY.voiceCheck;

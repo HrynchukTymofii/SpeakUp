@@ -30,7 +30,6 @@ export type ScreenId =
   | "voice_goal"
   | "minutes"
   | "predict"
-  | "voice_check"
   | "loader"
   | "email"
   | "plan"

@@ -14,7 +14,6 @@ import {
   signals,
   SIGNS_MAX,
   toggle,
-  visible,
 } from "./logic";
 import type { Answers } from "./types";
 
@@ -35,10 +34,9 @@ describe("path", () => {
     expect(nextId("quiet", { quiet_count: "4-10" }, off)).toBe("quiet_cost");
   });
 
-  it("shows the voice check only in variant B", () => {
+  it("never shows the voice check: it's out of the funnel, even in variant B", () => {
     expect(nextId("predict", {}, off)).toBe("loader");
-    expect(nextId("predict", {}, on)).toBe("voice_check");
-    expect(visible("voice_check", {}, off)).toBe(false);
+    expect(nextId("predict", {}, on)).toBe("loader");
   });
 
   it("fills each section from its first to its last visible screen", () => {

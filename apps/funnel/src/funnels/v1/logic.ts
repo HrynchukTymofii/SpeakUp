@@ -27,12 +27,12 @@ export function showsLogo(id: ScreenId): boolean {
   return id === ORDER[0];
 }
 
-export function visible(id: ScreenId, a: Answers, f: Flags): boolean {
+/** Flags are unused since the voice check left the funnel; kept so A/B screens can come back. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function visible(id: ScreenId, a: Answers, flags: Flags): boolean {
   switch (id) {
     case "quiet_cost":
       return a.quiet_count !== "never";
-    case "voice_check":
-      return f.voiceCheck;
     default:
       return true;
   }

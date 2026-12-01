@@ -426,7 +426,6 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   { id: "predict", section: 4, kind: "screen" },
-  { id: "voice_check", section: 4, kind: "screen", key: "voice_check" },
   { id: "loader", section: 4, kind: "screen" },
   { id: "email", section: 4, kind: "screen" },
   { id: "plan", section: 4, kind: "screen" },

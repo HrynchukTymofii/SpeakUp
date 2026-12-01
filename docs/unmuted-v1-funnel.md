@@ -281,16 +281,6 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Note:** "Based on {min} minutes of practice a day."
 - **Source:** VocalImage "We predict you'll"
 
-#### 24. Optional voice check (Special; **A/B test, variant B only**)
-
-- **Headline:** "Want a free 30-second voice check?"
-- **Sub:** "Read one short sentence out loud. We'll measure pace, pauses and filler words."
-- **Buttons:** **Try it (30 sec)** / Skip for now (always visible)
-- **Flow:** mic permission → record (max 30–45 s) → upload in the background, so it never blocks the funnel
-- **Privacy line:** "Your recording is private and deleted if you don't sign up."
-- **Source:** SpeakUp (our differentiator)
-- **Risk:** high effort, so it could drop conversion. That's why it's a variant and is always skippable.
-
 #### 25. Loader with questions (Special)
 
 - **Headline:** "Building your plan…"
@@ -382,7 +372,7 @@ Without a key (or if Stripe fails) the paywall shows the configured fallback pla
 **Solution: email only before the paywall. The account is created after payment.**
 
 - After a Stripe payment succeeds, create the account automatically from the email and send a **magic link**. No password is needed.
-- Protect the voice check (screen 24) without sign-in:
+- If the voice check comes back (screen 24, out of the funnel since 2026-12-01; the component is kept), protect it without sign-in:
   - **Cloudflare Turnstile** (invisible bot check) before the upload
   - **Rate limits** per IP and per device fingerprint (e.g. 3 analyses per day)
   - **Max recording length** of 45 s, and a file-size limit
@@ -465,7 +455,7 @@ Without a key (or if Stripe fails) the paywall shows the configured fallback pla
 
 ## 7. A/B test backlog (in priority order)
 
-1. **Voice check (screen 24):** off vs optional
+1. ~~Voice check (screen 24): off vs optional~~ Decided: off. Most visitors can't record on the spot; the component is kept for later
 2. **Reflections:** static images vs animated / video people
 3. **Preselected plan:** 4-week vs 12-week
 4. **Timer:** real price increase vs no increase

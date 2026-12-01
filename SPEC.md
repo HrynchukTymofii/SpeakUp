@@ -347,7 +347,7 @@ on product pages only. It stays online-only: the worker caches nothing but an of
 ## 12. Not built yet
 
 - **Funnel app wiring (`apps/funnel`, #107):** its services are still mocks. Next: lead + answers through `POST /v1/funnel/sessions`, Stripe checkout through the existing funnel checkout, sign-up + claim in the product app; then its Vercel project, subdomain and the API's `CORS_ORIGINS`; then the Playwright suites from the source repo.
-- **Unmuted v1 funnel (`/v1`, #110) gaps:** checkout is not connected (the paywall CTA opens a notice), the lead is not saved, the voice check records but is not uploaded or analysed, and there is no two-column desktop paywall yet. Placeholders in `[brackets]` (user counts, rating, press, reviews) and the leader portraits need real, cleared content; leader lines need a fact-check.
+- **Unmuted v1 funnel (`/v1`, #110) gaps:** checkout is not connected (the paywall CTA opens a notice), the lead is not saved, the voice check is out of the funnel (component kept, not wired to upload or analysis), and there is no two-column desktop paywall yet. Placeholders in `[brackets]` (user counts, rating, press, reviews) and the leader portraits need real, cleared content; leader lines need a fact-check.
 - **Unmuted v1 integrations (#92, later):**
   - Meta Pixel + Conversions API: one `event_id` for both, `Purchase` from the payment webhook, hashed email and `fbp`/`fbc`.
   - BigQuery as the raw store of every event, answer and payment (dataset `unmuted_funnel`).
