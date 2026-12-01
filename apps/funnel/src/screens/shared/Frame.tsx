@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Header, cx, ui } from "@/components/ui/ui";
-import { SCREENS, STAGES } from "@/content/quiz";
+import { ORDER, SCREENS, STAGES } from "@/content/quiz";
 import { goBack } from "@/lib/nav";
 import { stageFill } from "@/lib/quiz/logic";
 import type { ScreenId } from "@/lib/quiz/types";
@@ -32,6 +32,7 @@ export function Frame({
   return (
     <div className={cx(ui.screen, className)}>
       <Header
+        logo={id === ORDER[0]}
         onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
         stage={NO_PROGRESS.has(id) ? null : { n: stage, label: STAGES[stage] }}
         fill={stageFill(id, st.answers)}

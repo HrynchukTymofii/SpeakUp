@@ -74,6 +74,7 @@ handoff/                HANDOFF.md + the logic prototype the parity test runs (d
 
 - **Quiz logic** is a 1:1 port of the prototype. One intended difference: the prototype crashes when the event is 1–4 days away; here the plan blocks merge.
 - **Saved progress** resumes on reload; it expires after 7 days, and an event date that has passed sends the visitor back to "When is it?".
+- **Header** (both funnels): the Unmuted logo (`public/img/brand/unmuted-logo.webp`) only on a funnel's first screen; later screens show the chapter name centred beside the back arrow. Under it, one rail with a circle at each chapter boundary: passed circles filled, the next one ringed, the rail filling within the chapter.
 - **Navigation**: one history entry per screen, stamped with its step, so Back, Forward and the in-app browsers' own back all work; the loader is skipped on Back.
 - **Consent**: EEA/UK/CH visitors (by device time zone) get a cookie banner on the opener and the paywall. Until they accept, nothing goes to Meta or analytics and no cookies are set; held events are sent on Accept and dropped on Decline.
 - **Measurement**: every screen shown is an analytics event (with step, time on the previous screen, variants, ad context, in-app flag) → drop-off per question. Errors and web vitals go to `services.monitoring`.

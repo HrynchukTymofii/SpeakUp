@@ -1,7 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
-import { Glyph, Icon } from "./Icon";
+import { Icon } from "./Icon";
 import s from "./ui.module.css";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -16,11 +16,14 @@ export function Header({
   onBack,
   stage,
   fill,
+  logo,
 }: {
   onBack?: (() => void) | null;
-  /** Stage label + 4-segment progress. Omit to hide (email, result, plan…). */
+  /** Chapter title (centred) + rail with chapter circles. Omit to hide (email, result, plan…). */
   stage?: { n: 1 | 2 | 3 | 4; label: string } | null;
   fill?: number;
+  /** Brand logo: only on a funnel's first screen, so later screens stay focused on the question. */
+  logo?: boolean;
 }) {
   return (
     <>
@@ -30,33 +33,42 @@ export function Header({
             <Icon name="back" size={24} />
           </button>
         )}
-        <span className={s.wordmark}>
-          <Glyph />
-          Unmuted
-        </span>
+        {logo ? (
+          <Img
+            priority
+            className={s.logo}
+            src="/img/brand/unmuted-logo.webp"
+            alt="Unmuted"
+            width={353}
+            height={72}
+          />
+        ) : (
+          stage && <span className={s.stageTitle}>{stage.label}</span>
+        )}
       </header>
       {stage && (
-        <div className={s.progress}>
-          <span className={s.label}>{stage.label}</span>
-          <div
-            className={s.segs}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={4}
-            aria-valuenow={stage.n - 1 + (fill ?? 0)}
-            aria-valuetext={`Stage ${stage.n} of 4: ${stage.label}`}
-          >
-            {[1, 2, 3, 4].map((i) => (
-              <span key={i} className={s.seg}>
-                <span
-                  className={s.segFill}
-                  style={{
-                    transform: `scaleX(${i < stage.n ? 1 : i > stage.n ? 0 : Math.max(0.06, fill ?? 0)})`,
-                  }}
-                />
-              </span>
-            ))}
-          </div>
+        <div
+          className={s.track}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={4}
+          aria-valuenow={stage.n - 1 + (fill ?? 0)}
+          aria-valuetext={`Stage ${stage.n} of 4: ${stage.label}`}
+        >
+          <span className={s.rail}>
+            <span
+              className={s.railFill}
+              style={{ transform: `scaleX(${(stage.n - 1 + Math.min(1, fill ?? 0)) / 4})` }}
+            />
+          </span>
+          {/* A circle at each chapter boundary: passed ones filled, the one being worked towards ringed. */}
+          {[0, 1, 2, 3, 4].map((k) => (
+            <span
+              key={k}
+              className={cx(s.node, k < stage.n && s.nodeDone, k === stage.n && s.nodeNow)}
+              style={{ left: `${k * 25}%` }}
+            />
+          ))}
         </div>
       )}
     </>

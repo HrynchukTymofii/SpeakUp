@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Header, Img, PrimaryButton, Rich, Sheet, cx, obj, ui } from "@/components/ui/ui";
 import { services } from "@/services";
-import { COPY, SCREEN, SECTIONS } from "../content";
+import { COPY, ORDER, SCREEN, SECTIONS } from "../content";
 import { sectionFill } from "../logic";
 import { goBack, type V1State } from "../state";
 import type { Option, ScreenId } from "../types";
@@ -18,7 +18,7 @@ export interface V1Props {
 const NO_BACK = new Set<ScreenId>(["hero", "loader"]);
 const NO_PROGRESS = new Set<ScreenId>(["email", "profile", "plan", "commit", "paywall"]);
 
-/** Header (back + wordmark) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
+/** Header (back + logo on the first screen) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
 export function Frame({
   st,
   dark,
@@ -35,6 +35,7 @@ export function Frame({
   return (
     <div className={cx(ui.screen, dark && v.dark, className)}>
       <Header
+        logo={id === ORDER[0]}
         onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
         stage={NO_PROGRESS.has(id) ? null : { n: sec, label: SECTIONS[sec] }}
         fill={sectionFill(id, st.answers, st.flags)}
