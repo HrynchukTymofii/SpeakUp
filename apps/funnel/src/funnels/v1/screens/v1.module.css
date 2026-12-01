@@ -54,6 +54,29 @@ img.breathe {
   }
 }
 
+/* ---------- First-screen legal footer ---------- */
+.heroLegal {
+  margin-top: auto;
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+}
+.heroLegal address {
+  font-style: normal;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.heroLegal a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ---------- Age cards (2×2, RiseGuide 2) ---------- */
 .ageGrid {
   margin-top: 24px;

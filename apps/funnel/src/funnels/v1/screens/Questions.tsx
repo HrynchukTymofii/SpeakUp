@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ConsentBanner } from "@/components/funnel/ConsentBanner";
 import { Icon, QuoteMarks } from "@/components/ui/Icon";
 import { CheckBadge, Img, PrimaryButton, Rich, cx, fill, obj, ui } from "@/components/ui/ui";
+import { COMPANY } from "@/content/legal";
 import { MONTHS, addDays, iso, today } from "@/lib/quiz/logic";
 import { services } from "@/services";
 import { COPY, LEADERS, SCREEN, WHEN } from "../content";
@@ -91,10 +92,25 @@ export function Hero({ st, next }: V1Props) {
         ))}
       </div>
       <ConsentBanner placement="inline" />
-      <p className={sh.legal}>
-        {H.legal} <a href="/legal/terms">{COPY.terms}</a> ·{" "}
-        <a href="/legal/privacy">{COPY.privacy}</a>
-      </p>
+      <footer className={v.heroLegal}>
+        <address>
+          {COMPANY.name}
+          <br />
+          {COMPANY.address}
+          <br />
+          <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, "")}`}>{COMPANY.phone}</a> ·{" "}
+          <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
+        </address>
+        <p>{H.legal}</p>
+        <p>
+          {H.links.map((l, i) => (
+            <span key={l.doc}>
+              {i > 0 && " · "}
+              <a href={`/legal/${l.doc}`}>{l.label}</a>
+            </span>
+          ))}
+        </p>
+      </footer>
     </Frame>
   );
 }

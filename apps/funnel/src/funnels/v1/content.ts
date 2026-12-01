@@ -432,6 +432,11 @@ export const COPY = {
     man: { label: "Man", alt: "Portrait of a smiling man" },
     woman: { label: "Woman", alt: "Portrait of a smiling woman" },
     legal: "By continuing you agree to our",
+    links: [
+      { doc: "terms", label: "Terms of Service" },
+      { doc: "privacy", label: "Privacy Policy" },
+      { doc: "cookies", label: "Cookie Policy" },
+    ],
   },
   proof: {
     big: "[N]+ people",
