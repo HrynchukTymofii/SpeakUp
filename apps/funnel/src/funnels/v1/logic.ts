@@ -14,8 +14,8 @@ export const SIGNS_MAX = 28;
 
 /* ---------- Path ---------- */
 
-/** The app's name heads the first screen only; after it the header is just back + progress. */
-export function showsWordmark(id: ScreenId): boolean {
+/** The logo heads the first screen only; after it the header is just back, chapter title and progress. */
+export function showsLogo(id: ScreenId): boolean {
   return id === ORDER[0];
 }
 

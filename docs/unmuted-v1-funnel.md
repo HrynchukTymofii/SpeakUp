@@ -26,7 +26,7 @@
 5. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
 6. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
 7. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.
-8. **Progress bar** split into 4 sections and labelled with the section name. The app's name (wordmark) heads the first screen only, in this funnel and in the quiz at `/` (including its paywall); after it the header is just the back arrow and the progress bar.
+8. **Progress bar** split into 4 sections (one rail, a circle at each section boundary) with the section name centred in the header. The logo heads the first screen only, in this funnel and in the quiz at `/`; after it the header is just the back arrow, the section name and the progress bar.
 9. **Drawers (bottom sheets)** can open after an answer to react to it (from Unmuted v0). Use them on 3–4 emotional questions, not everywhere.
 10. **Desktop layout must work.** On desktop, use a centred card of at most 480 px for the quiz and a two-column paywall. Don't ship Woofz's thin mobile strip.
 11. **Back arrow** on every screen except the first. Answers are kept when going back.

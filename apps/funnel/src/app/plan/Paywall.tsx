@@ -121,10 +121,7 @@ export function Paywall() {
 
   return (
     <div className={cx(ui.screen, p.page)}>
-      <Header
-        onBack={() => (window.history.length > 1 ? router.back() : router.push("/"))}
-        wordmark={false}
-      />
+      <Header onBack={() => (window.history.length > 1 ? router.back() : router.push("/"))} />
 
       <div className={cx(p.offer, offer && p.offerOn)} aria-hidden={!offer}>
         <span>{headline}</span>

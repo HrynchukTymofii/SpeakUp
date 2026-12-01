@@ -38,19 +38,10 @@
 .backBtn:active {
   background: rgba(24, 24, 27, 0.06);
 }
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.progress {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
+.logo {
+  display: block;
+  height: 24px;
+  width: auto;
 }
 .label {
   font-size: 13px;
@@ -60,24 +51,57 @@
   color: var(--muted);
   line-height: 1.4;
 }
-.segs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+/* Chapter title, centred in the header row; clear of the back button on both sides. */
+.stageTitle {
+  max-width: 100%;
+  padding: 0 44px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
-.seg {
-  height: 4px;
+/* One rail with a circle per chapter boundary. Inset by the circle radius so the end circles fit. */
+.track {
+  position: relative;
+  height: 14px;
+  margin: 6px 7px 0;
+  color: inherit; /* ink on light screens, white on navy ones */
+}
+.rail {
+  position: absolute;
+  inset: 5px 0;
   border-radius: 9999px;
   background: var(--line);
   overflow: hidden;
 }
-.segFill {
+.railFill {
   display: block;
-  height: 4px;
-  border-radius: 9999px;
-  background: var(--cobalt);
+  height: 100%;
+  background: currentColor;
   transform-origin: left;
   transition: transform 300ms var(--ease);
+}
+.node {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 9999px;
+  border: 2.5px solid var(--line);
+  background: var(--node-bg, var(--surface));
+  transition:
+    background-color 300ms var(--ease),
+    border-color 300ms var(--ease);
+}
+.nodeDone {
+  border-color: currentColor;
+  background: currentColor;
+}
+.nodeNow {
+  border-color: currentColor;
 }
 
 /* ---------- Type ---------- */

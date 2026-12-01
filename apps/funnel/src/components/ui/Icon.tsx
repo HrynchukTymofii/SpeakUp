@@ -76,24 +76,6 @@ export function Icon({
   );
 }
 
-/** The wordmark glyph: WaveMotif in 5 bars. */
-export function Glyph() {
-  return (
-    <svg
-      width="22"
-      height="16"
-      viewBox="0 0 22 16"
-      fill="none"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M2 8h0.01M6 8h0.01" stroke="#A1A1AA" />
-      <path d="M10 6v4M14 3.5v9M18 1.5v13" stroke="#1F4FD8" />
-    </svg>
-  );
-}
-
 export function QuoteMarks() {
   return (
     <svg width="40" height="30" viewBox="0 0 34 26" fill="#1F4FD8" aria-hidden="true">

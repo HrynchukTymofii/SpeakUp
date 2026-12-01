@@ -4,6 +4,7 @@
 .dark {
   --muted: var(--navy-muted);
   --line: rgba(255, 255, 255, 0.16);
+  --node-bg: var(--navy); /* hollow progress circles */
   background:
     radial-gradient(90% 55% at 50% 0%, rgba(var(--glow-rgb), 0.35), transparent 70%), var(--navy);
   color: #fff;
