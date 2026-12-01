@@ -17,6 +17,11 @@ import {
 } from "../../content/quiz.ts";
 import type { Answers, EventKind, Option, ProfileKey, ScreenId } from "./types.ts";
 
+/** The app's name heads the first screen only; after it the header is just back + progress. */
+export function showsWordmark(id: ScreenId): boolean {
+  return id === ORDER[0];
+}
+
 export const MONTHS = [
   "Jan",
   "Feb",
