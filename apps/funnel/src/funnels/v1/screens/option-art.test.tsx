@@ -43,4 +43,13 @@ describe("personality options with corner art", () => {
     expect(art).toMatch(/bottom: 0/);
     expect(art).toMatch(/height: 110%/);
   });
+
+  it("are big cards with room between them (owner: bigger, more space)", () => {
+    expect(block(".artRow.artRow")).toMatch(/--art-h: 88px/);
+    expect(block(".artList.artList")).toMatch(/gap: 18px/);
+    const out = renderToStaticMarkup(
+      <SingleQ st={{ ...getV1(), cur: "personality" }} next={() => {}} />,
+    );
+    expect(out).toContain(v.artList);
+  });
 });

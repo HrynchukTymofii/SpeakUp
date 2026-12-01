@@ -1207,8 +1207,13 @@ img.breathe {
 
 /* ---------- Option rows with corner art (Option.art, e.g. "How would you describe yourself?") ---------- */
 /* Doubled class: beats the shared row padding/height whatever the stylesheet order. */
+/* Cards with corner art sit further apart, so each picture's head has room above its card. */
+.artList.artList {
+  gap: 18px;
+}
 .artRow.artRow {
-  --art-h: 76px;
+  --art-h: 88px;
+  font-size: 18px;
   position: relative;
   min-height: var(--art-h);
   padding-left: calc(var(--art-h) * 1.1 + 12px);

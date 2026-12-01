@@ -158,7 +158,11 @@ export function SingleQ({ st, next }: V1Props) {
     <Frame st={st}>
       <Title id={st.cur} />
       <div className={v.bottom}>
-        <div className={cx(ui.list, sh.options)} role="radiogroup" aria-label={d.title}>
+        <div
+          className={cx(ui.list, sh.options, d.opts!.some((o) => o.art) && v.artList)}
+          role="radiogroup"
+          aria-label={d.title}
+        >
           {d.opts!.map((o, i) => {
             const on = cur === o.v;
             return (
