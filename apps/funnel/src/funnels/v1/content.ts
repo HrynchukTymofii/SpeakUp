@@ -715,6 +715,15 @@ export const COPY = {
       ["What if it’s not for me?", "Ask for a refund within 30 days of your first payment."],
     ] as [string, string][],
     again: "Start today",
+    payTitle: "Payment method",
+    payCta: "Pay {price}",
+    paying: "Checking…",
+    payError: "Check your payment details and try again.",
+    mockNote:
+      "Test checkout: payment isn’t connected to our server yet, so nothing will be charged.",
+    mockDoneTitle: "Details accepted",
+    mockDoneBody:
+      "Stripe accepted your payment details. The payment server isn’t connected yet, so *{price} was not charged*.",
     checkoutTitle: "Checkout isn’t connected yet",
     checkoutBody:
       "This funnel is in development: Stripe is mocked. You picked the *{plan}* for *{price}*.",

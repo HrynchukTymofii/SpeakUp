@@ -386,14 +386,14 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 2. **Video creative** at the top (`COPY.paywall.video`; a placeholder until the clip exists), then the title and **plan recap:** Moment · Profile · Focus · Daily time
 3. **"Your plan: <topic>"** (topic from the main goal, e.g. "Public speaking"; "Communication" without one) with three tabs that rotate every 4.5 s until tapped, each with its own animation: **Daily plan** (drills slide in and tick off), **Progress** (weekly bars grow, example numbers), **Community** (a streak board where "You" climbs to #1, example names)
 4. **Plan picker #1** (3 plans; see the prices below)
-5. **CTA #1:** "Get my plan", with **Apple Pay / Google Pay** inline (Stripe Payment Request) and card
+5. **CTA #1:** "Get my plan" opens the checkout sheet: Stripe's **Payment Element** (Google Pay / Apple Pay / PayPal / card as an accordion of radio rows, like VocalImage). The final charge is **mocked** until the checkout endpoint exists: details are validated, nothing is charged, and the sheet says so
 6. **Fine print** under the CTA (renewal terms; required)
 7. **Social proof:** rating, user count and 3 reviews. The current reviews are **drafts written for layout**: they show only on local and preview builds (`DEMO_TOOLS`) and never in production until real reviews replace them and `reviewsDraft` is set to false (invented reviews are illegal to publish, FTC 16 CFR 465)
-9. **Science block** (one study line)
-10. **30-day money-back guarantee** (badge)
-11. **FAQ** (accordion, 5–6 questions): How do I get the app? · Is my voice private? · Will it work with my accent? · How much time does it take? · How do I cancel? · What if it's not for me?
-12. **Plan picker #2 + CTA #2** (the second place to pay)
-13. Footer: Terms · Privacy · Subscription terms · Support email · Legal entity (**fill in real values**; v0 still has placeholders)
+8. **Science block** (one study line)
+9. **30-day money-back guarantee** (badge)
+10. **FAQ** (accordion, 5–6 questions): How do I get the app? · Is my voice private? · Will it work with my accent? · How much time does it take? · How do I cancel? · What if it's not for me?
+11. **Plan picker #2 + CTA #2** (the second place to pay)
+12. Footer: Terms · Privacy · Subscription terms · Support email · Legal entity (**fill in real values**; v0 still has placeholders)
 
 **Plans: read from Stripe** (`apps/funnel/src/lib/stripe-plans.ts`; setup in `apps/funnel/README.md`). Current Stripe setup:
 

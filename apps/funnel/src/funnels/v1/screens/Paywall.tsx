@@ -15,8 +15,13 @@ import { timerShown } from "../page";
 import { TIMER_MS, updateV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
 import { goalLabel } from "./Special";
+import { StripePay } from "./StripePay";
+import { publishableKey } from "@/lib/stripe-client";
 import p from "@/app/plan/paywall.module.css";
 import v from "./v1.module.css";
+
+/** Publishable key only (safe in the browser); unset = the checkout sheet explains it isn't connected. */
+const STRIPE_KEY = publishableKey();
 
 /** Spec §4.31: the 4-week plan is "Most popular" and preselected. */
 const POPULAR: PlanId = "w4";
@@ -236,16 +241,11 @@ export function Paywall({ st }: V1Props) {
       </footer>
 
       {checkout && (
-        <Sheet label={P.checkoutTitle} onClose={() => setCheckout(false)}>
-          <h2 className={v.sheetTitle}>{P.checkoutTitle}</h2>
-          <p className={cx(ui.body, v.sheetBody)}>
-            <Rich
-              text={fill(P.checkoutBody, { plan: plan.name, price: money(plan.introAmount) })}
-            />
-          </p>
-          <PrimaryButton autoFocus onClick={() => setCheckout(false)}>
+        <Sheet label={P.payTitle} onClose={() => setCheckout(false)}>
+          <CheckoutBody plan={plan} stripeKey={STRIPE_KEY} email={st.email ?? ""} />
+          <button type="button" className={v.payClose} onClick={() => setCheckout(false)}>
             {P.close}
-          </PrimaryButton>
+          </button>
         </Sheet>
       )}
     </Frame>
@@ -469,5 +469,36 @@ export function PlanShowcase({
         )}
       </div>
     </section>
+  );
+}
+
+/** Checkout sheet body: Stripe's Payment Element when a publishable key is set, otherwise a short note. */
+export function CheckoutBody({
+  plan,
+  stripeKey,
+  email,
+}: {
+  plan: PricePlan;
+  stripeKey: string | undefined;
+  email: string;
+}) {
+  const P = COPY.paywall;
+  if (!stripeKey)
+    return (
+      <>
+        <h2 className={v.sheetTitle}>{P.checkoutTitle}</h2>
+        <p className={cx(ui.body, v.sheetBody)}>
+          <Rich text={fill(P.checkoutBody, { plan: plan.name, price: money(plan.introAmount) })} />
+        </p>
+      </>
+    );
+  return (
+    <>
+      <h2 className={v.sheetTitle}>{P.payTitle}</h2>
+      <p className={cx(ui.small, v.payPlan)}>
+        {plan.name} · <b>{money(plan.introAmount)}</b> {plan.introLabel}
+      </p>
+      <StripePay stripeKey={stripeKey} plan={plan} email={email} />
+    </>
   );
 }

@@ -1136,3 +1136,40 @@ img.breathe {
     opacity: 0.4;
   }
 }
+
+/* ---------- Paywall checkout sheet (Stripe Payment Element) ---------- */
+.payPlan {
+  margin: 4px 0 14px;
+}
+.stripePay {
+  min-height: 220px;
+}
+.payBtn {
+  margin-top: 16px;
+}
+.payErr {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--danger);
+}
+.payNote {
+  margin-top: 10px;
+  text-align: center;
+}
+.payDone {
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--good-tint);
+  color: var(--good-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.payClose {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}

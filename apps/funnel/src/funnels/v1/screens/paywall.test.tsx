@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import p from "@/app/plan/paywall.module.css";
 import { COPY } from "../content";
 import { getV1 } from "../state";
-import { DraftReviews, Paywall } from "./Paywall";
+import { PRICE_SETS } from "@/config/funnel";
+import { CheckoutBody, DraftReviews, Paywall } from "./Paywall";
 
 const html = () =>
   renderToStaticMarkup(
@@ -54,5 +55,23 @@ describe("draft reviews", () => {
   it("render only where demo tools are on (never on production until real reviews replace them)", () => {
     expect(renderToStaticMarkup(<DraftReviews show />)).toContain(COPY.paywall.reviews[0][0]);
     expect(renderToStaticMarkup(<DraftReviews show={false} />)).toBe("");
+  });
+});
+
+describe("checkout sheet", () => {
+  const plan = PRICE_SETS.control[1];
+
+  it("shows the 'not connected' note when there is no publishable key", () => {
+    const out = renderToStaticMarkup(<CheckoutBody plan={plan} stripeKey={undefined} email="" />);
+    expect(out).toContain(COPY.paywall.checkoutTitle);
+    expect(out).not.toContain('data-stripe="payment"');
+  });
+
+  it("mounts Stripe's Payment Element when a publishable key is set", () => {
+    const out = renderToStaticMarkup(
+      <CheckoutBody plan={plan} stripeKey="pk_test_abc" email="a@b.co" />,
+    );
+    expect(out).toContain('data-stripe="payment"');
+    expect(out).toContain(COPY.paywall.payTitle);
   });
 });
