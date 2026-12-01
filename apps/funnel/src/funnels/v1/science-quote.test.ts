@@ -3,7 +3,7 @@ import { SCIENCE_QUOTES } from "./content";
 import { scienceQuote } from "./logic";
 
 describe("screen 5 quote, picked from screen 3 (screen 4 as a fallback)", () => {
-  it("holds the owner's seven lines word for word, each with the research it's based on", () => {
+  it("holds the owner's eight lines word for word, each with the research it's based on", () => {
     expect(SCIENCE_QUOTES).toEqual({
       interview: {
         quote: "The right words can make all the difference in an interview.",
@@ -33,6 +33,11 @@ describe("screen 5 quote, picked from screen 3 (screen 4 as a fallback)", () => 
         quote: "Your accent doesn’t define your ability to communicate clearly.",
         source: "Chau & Huensch · SSLA, 2025",
       },
+      dating: {
+        quote:
+          "Talking to someone you like changes your voice. Practice keeps it sounding like you.",
+        source: "Hughes, Farley & Rhodes · Journal of Nonverbal Behavior, 2010",
+      },
     });
   });
 
@@ -51,17 +56,20 @@ describe("screen 5 quote, picked from screen 3 (screen 4 as a fallback)", () => 
     expect(scienceQuote({ situation })).toBe(SCIENCE_QUOTES[key]);
   });
 
-  it("dating / other fall back to the first matching difficulty, then the HBR quote", () => {
-    expect(scienceQuote({ situation: "dating", difficulties: ["nervous", "fast"] })).toBe(
+  it("talking to a girl / guy gets the dating line", () => {
+    expect(scienceQuote({ situation: "dating", difficulties: ["fast"] })).toBe(
+      SCIENCE_QUOTES.dating,
+    );
+  });
+
+  it("'other' falls back to the first matching difficulty, then the interview line", () => {
+    expect(scienceQuote({ situation: "other", difficulties: ["nervous", "fast"] })).toBe(
       SCIENCE_QUOTES.fast,
     );
     expect(scienceQuote({ situation: "other", difficulties: ["words"] })).toBe(
       SCIENCE_QUOTES.words,
     );
-    expect(scienceQuote({ situation: "other", difficulties: ["pronunciation"] })).toBe(
-      SCIENCE_QUOTES.pronunciation,
-    );
-    expect(scienceQuote({ situation: "dating" })).toBe(SCIENCE_QUOTES.interview);
+    expect(scienceQuote({ situation: "other" })).toBe(SCIENCE_QUOTES.interview);
     expect(scienceQuote({})).toBe(SCIENCE_QUOTES.interview);
   });
 

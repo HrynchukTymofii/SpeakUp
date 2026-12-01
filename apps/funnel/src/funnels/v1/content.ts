@@ -81,6 +81,7 @@ export const PLAN_TOPIC: Record<string, string> = {
  *   meetings       Reitz & Edmondson, HBR 2024: found
  *   words          Burke et al., JML 30 (1991): found
  *   pronunciation  Chau & Huensch, SSLA 47(1) (2025): found
+ *   dating         Hughes, Farley & Rhodes, J Nonverbal Behav 34 (2010), voices change toward an attractive partner: found
  *   small_talk     no 2021 JSPR paper by Sandstrom & Boothby found: UNVERIFIED
  *   presentations  "LeVasseur & Munz · BCCA, 2025" not found anywhere: UNVERIFIED
  */
@@ -112,6 +113,10 @@ export const SCIENCE_QUOTES: Record<string, { quote: string; source: string }> =
   pronunciation: {
     quote: "Your accent doesn’t define your ability to communicate clearly.",
     source: "Chau & Huensch · SSLA, 2025",
+  },
+  dating: {
+    quote: "Talking to someone you like changes your voice. Practice keeps it sounding like you.",
+    source: "Hughes, Farley & Rhodes · Journal of Nonverbal Behavior, 2010",
   },
 };
 

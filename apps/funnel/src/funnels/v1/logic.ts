@@ -237,10 +237,11 @@ const QUOTE_BY_SITUATION: Record<string, string> = {
   new_people: "small_talk",
   casual: "small_talk",
   english: "pronunciation",
+  dating: "dating",
 };
 const QUOTE_BY_DIFFICULTY = ["words", "fast", "pronunciation"];
 
-/** Screen 5's quote: by the situation; for dating / other, by the first matching difficulty; else the HBR line. */
+/** Screen 5's quote: by the situation; for other, by the first matching difficulty; else the HBR line. */
 export function scienceQuote(a: Answers): { quote: string; source: string } {
   const key =
     QUOTE_BY_SITUATION[a.situation ?? ""] ??
