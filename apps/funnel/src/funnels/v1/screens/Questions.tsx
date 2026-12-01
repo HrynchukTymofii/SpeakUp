@@ -204,6 +204,14 @@ export function SingleQ({ st, next }: V1Props) {
 }
 
 /** "Is this you?" quote card + answers (spec screens 9–11). */
+/** Symbol per yes/no answer: agree → check, disagree → cross, anything in between → dash. */
+const YN_ICON: Record<string, "check" | "close" | "minus"> = {
+  yes: "check",
+  me: "check",
+  no: "close",
+  sometimes: "minus",
+};
+
 export function YesNoQ({ st, next }: V1Props) {
   const d = SCREEN[st.cur];
   const k = d.key!;
@@ -233,7 +241,13 @@ export function YesNoQ({ st, next }: V1Props) {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                className={cx(ui.row, ui.rowPlain, v.yesNoBtn, on && ui.rowOn)}
+                className={cx(
+                  ui.row,
+                  ui.rowPlain,
+                  v.yesNoBtn,
+                  v[`yn_${YN_ICON[o.v] ?? "minus"}`],
+                  on && ui.rowOn,
+                )}
                 style={{ animationDelay: `${i * 60}ms` }}
                 onClick={() => {
                   const select = () => setAnswer(k, o.v as never);
@@ -241,6 +255,9 @@ export function YesNoQ({ st, next }: V1Props) {
                   else pick(select);
                 }}
               >
+                <span className={v.ynIcon} data-icon={YN_ICON[o.v] ?? "minus"} aria-hidden="true">
+                  <Icon name={YN_ICON[o.v] ?? "minus"} size={24} stroke={2.8} />
+                </span>
                 <span className={ui.rowLabel}>{o.t}</span>
                 {on && <CheckBadge />}
               </button>

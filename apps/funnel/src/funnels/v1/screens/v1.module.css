@@ -151,11 +151,37 @@ img.breathe {
 }
 /* Doubled class: wins over the shared row styles regardless of stylesheet order. */
 .yesNoBtn.yesNoBtn {
-  min-height: 60px;
-  justify-content: center;
-  text-align: center;
+  min-height: 76px;
+  justify-content: flex-start;
+  gap: 14px;
+  text-align: left;
   font-size: 18px;
   font-weight: 600;
+}
+/* Yes / No side by side: tall tiles, symbol and word centred on one line. */
+.yesNo2 .yesNoBtn.yesNoBtn {
+  min-height: 112px;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.yesNo2 .yesNoBtn .ynIcon + span {
+  flex: none;
+}
+/* The symbol sits inline before the word, no circle behind it. Red cross: the owner's call (design-system red is
+   otherwise for errors / destructive actions). */
+.ynIcon {
+  flex: none;
+  display: inline-flex;
+}
+.yn_check .ynIcon {
+  color: var(--good);
+}
+.yn_close .ynIcon {
+  color: var(--danger);
+}
+.yn_minus .ynIcon {
+  color: var(--cobalt);
 }
 
 /* ---------- Leaders 3×3 (VocalImage 31) ---------- */
