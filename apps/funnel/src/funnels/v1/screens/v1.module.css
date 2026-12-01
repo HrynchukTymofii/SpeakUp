@@ -25,6 +25,10 @@
 :global(html.v1-dark) .dark {
   background: transparent;
 }
+/* The logo's wordmark is dark navy: on a dark screen draw the whole logo white so it stays readable. */
+.dark header img[src*="unmuted-logo"] {
+  filter: brightness(0) invert(1);
+}
 .darkTitle {
   font-size: 28px;
   font-weight: 700;
@@ -508,23 +512,6 @@ img.breathe {
 }
 
 /* ---------- Changing text (dark) ---------- */
-.loopWave {
-  margin-top: 40px;
-  height: 110px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  filter: var(--glow-wave);
-}
-.loopBars > span {
-  animation: pulse 1600ms ease-in-out infinite alternate;
-}
-.loopBars > span:nth-child(2n) {
-  animation-duration: 1200ms;
-}
-.loopBars > span:nth-child(5n) {
-  animation-duration: 900ms;
-}
 .changing {
   margin-top: 36px;
   min-height: 124px;
@@ -540,12 +527,14 @@ img.breathe {
   text-wrap: balance;
 }
 .changingIn {
-  animation: changeIn 520ms var(--ease) both;
+  animation: changeIn 620ms var(--ease) both;
+  transform-origin: left center;
 }
+/* Each line fades in and grows into place (owner: "not only fade in but also increase"). */
 @keyframes changeIn {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: scale(0.85);
     filter: blur(4px);
   }
   to {
@@ -554,6 +543,7 @@ img.breathe {
     filter: none;
   }
 }
+
 .dots {
   margin-top: 18px;
   display: flex;

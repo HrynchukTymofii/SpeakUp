@@ -232,7 +232,6 @@ export function OwnVoice({ st, next }: V1Props) {
   );
 }
 
-const LOOP = speechWave(40, 70, 9, 6);
 const STEP_MS = 1600;
 
 /**
@@ -258,9 +257,6 @@ function ChangingText({
   const done = i >= lines.length - 1;
   return (
     <Frame st={st} dark>
-      <div className={v.loopWave} aria-hidden="true">
-        <Bars heights={LOOP} colors="#9DB8FF" width={4} gap={4} className={v.loopBars} />
-      </div>
       <div className={v.changing} aria-live="polite">
         {reduced ? (
           lines.map((l) => (

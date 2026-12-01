@@ -328,6 +328,8 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
   2. "By {date}: Say it once, be understood."
 - **CTA:** See my plan options
 
+- **Motion:** no graphic on top; each line fades in and grows into place (scale 0.85 → 1). The Wins screen (16) uses the same component. On dark screens the header logo is drawn white (its wordmark is dark navy; a light logo asset would keep the icon's colours)
+
 #### 30. (Optional) Newsletter opt-in as its own screen
 
 - Only if the checkbox on screen 26 under-performs. Default: **off.**
