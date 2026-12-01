@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Header, Img, PrimaryButton, Rich, Sheet, cx, obj, ui } from "@/components/ui/ui";
 import { services } from "@/services";
 import { COPY, SCREEN, SECTIONS } from "../content";
 import { sectionFill, showsWordmark } from "../logic";
+import { paintPage } from "../page";
 import { goBack, type V1State } from "../state";
 import type { Option, ScreenId } from "../types";
 import sh from "@/screens/shared/shared.module.css";
@@ -32,6 +33,12 @@ export function Frame({
 }) {
   const id = st.cur;
   const sec = SCREEN[id].section;
+  // Before paint, so the window and the screen change colour in the same frame.
+  useLayoutEffect(() => {
+    if (!dark) return;
+    paintPage(document, true);
+    return () => paintPage(document, false);
+  }, [dark]);
   return (
     <div className={cx(ui.screen, dark && v.dark, className)}>
       <Header

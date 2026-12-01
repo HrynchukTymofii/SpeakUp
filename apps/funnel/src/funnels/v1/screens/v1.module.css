@@ -8,6 +8,22 @@
     radial-gradient(90% 55% at 50% 0%, rgba(var(--glow-rgb), 0.35), transparent 70%), var(--navy);
   color: #fff;
 }
+/* While a dark screen is shown (page.ts) the window carries the navy and the glow, so the colour
+   runs edge to edge instead of stopping at the column. The glow keeps its size on a phone (90% of the
+   column) and does not stretch across a desktop. */
+:global(html.v1-dark) {
+  background: var(--navy);
+}
+:global(html.v1-dark) body {
+  background:
+    radial-gradient(min(90vw, 387px) 55vh at 50% 0%, rgba(var(--glow-rgb), 0.35), transparent 70%)
+      no-repeat,
+    var(--navy);
+}
+:global(html.v1-dark) :global(.app-column),
+:global(html.v1-dark) .dark {
+  background: transparent;
+}
 .darkTitle {
   font-size: 28px;
   font-weight: 700;
