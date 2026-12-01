@@ -308,8 +308,8 @@ export function Loader({ st, next }: V1Props) {
   );
 }
 
-/** Not dismissible: the loader waits for the answer. */
-function MicroQuestion({
+/** Not dismissible: the loader waits for the answer. Three answers stack in a column; yes / no sit side by side, tall. */
+export function MicroQuestion({
   q,
   options,
   value,
@@ -324,35 +324,60 @@ function MicroQuestion({
   const shown = picked ?? value;
   return (
     <Sheet label={q}>
-      <div className={loaderCss.micro}>
-        <div className={loaderCss.microHead}>
-          <span className={cx(ui.label, ui.cobalt)}>{COPY.loader.quick}</span>
-          <h2 className={loaderCss.microTitle}>{q}</h2>
-        </div>
-        <div
-          className={cx(loaderCss.microGrid, options.length === 2 && loaderCss.microGrid2)}
-          role="radiogroup"
-          aria-label={q}
-        >
-          {options.map((o) => (
-            <button
-              key={o}
-              type="button"
-              role="radio"
-              aria-checked={shown === o}
-              className={cx(loaderCss.microBtn, shown === o && loaderCss.microOn)}
-              onClick={() => {
-                if (picked) return;
-                setPicked(o);
-                onPick(o);
-              }}
-            >
-              {o}
-            </button>
-          ))}
-        </div>
-      </div>
+      <MicroQuestionBody
+        q={q}
+        options={options}
+        shown={shown}
+        onPick={(o) => {
+          if (picked) return;
+          setPicked(o);
+          onPick(o);
+        }}
+      />
     </Sheet>
+  );
+}
+
+/** The sheet's contents (split out so they render without a document). */
+export function MicroQuestionBody({
+  q,
+  options,
+  shown,
+  onPick,
+}: {
+  q: string;
+  options: string[];
+  shown?: string | null;
+  onPick: (v: string) => void;
+}) {
+  return (
+    <div className={loaderCss.micro}>
+      <div className={loaderCss.microHead}>
+        <span className={v.microHint}>{COPY.loader.quick}</span>
+        <h2 className={loaderCss.microTitle}>{q}</h2>
+      </div>
+      <div
+        className={cx(
+          loaderCss.microGrid,
+          options.length === 2 ? cx(loaderCss.microGrid2, v.microBig) : v.microCol,
+        )}
+        role="radiogroup"
+        aria-label={q}
+      >
+        {options.map((o) => (
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={shown === o}
+            className={cx(loaderCss.microBtn, shown === o && loaderCss.microOn)}
+            onClick={() => onPick(o)}
+          >
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

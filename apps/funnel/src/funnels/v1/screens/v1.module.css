@@ -1422,3 +1422,25 @@ img.breathe {
   font-weight: 600;
   line-height: 1.3;
 }
+
+/* ---------- Loader question sheet ---------- */
+/* Small grey hint above the question, in the body font, on one line. */
+.microHint {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
+/* Three answers (e.g. Often / Sometimes / Rarely): a column of full-width rows. Doubled: beats the shared grid. */
+.microCol.microCol {
+  grid-template-columns: 1fr;
+}
+.microCol.microCol > button {
+  height: 56px;
+}
+/* Yes / No: two tall tiles side by side. */
+.microBig.microBig > button {
+  height: 88px;
+  font-size: 19px;
+  font-weight: 700;
+}

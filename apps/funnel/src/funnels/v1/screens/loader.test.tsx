@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { COPY } from "../content";
 import { getV1 } from "../state";
-import { LOADER_ASK_AT, LOADER_STEP_MS, Loader, ReviewMarquee } from "./Special";
+import { LOADER_ASK_AT, LOADER_STEP_MS, Loader, MicroQuestionBody, ReviewMarquee } from "./Special";
+import v from "./v1.module.css";
 
 describe("loader", () => {
   it("runs 40% slower than before (1.3s → 1.82s a step) and asks at 53%", () => {
@@ -30,5 +31,25 @@ describe("review marquee", () => {
 
   it("is hidden where draft reviews must not show (production)", () => {
     expect(renderToStaticMarkup(<ReviewMarquee show={false} />)).toBe("");
+  });
+});
+
+describe("loader question sheet", () => {
+  const render = (options: string[]) =>
+    renderToStaticMarkup(<MicroQuestionBody q="Q?" options={options} onPick={() => {}} />);
+
+  it("stacks three answers in a column (the replay question)", () => {
+    expect(render(["Often", "Sometimes", "Rarely"])).toContain(v.microCol);
+  });
+
+  it("gives yes / no answers taller buttons", () => {
+    const out = render(["Yes", "No"]);
+    expect(out).toContain(v.microBig);
+    expect(out).not.toContain(v.microCol);
+  });
+
+  it("heads the sheet with a small grey hint, not the blue label", () => {
+    const out = render(["Yes", "No"]);
+    expect(out).toContain(`<span class="${v.microHint}">${COPY.loader.quick}</span>`);
   });
 });
