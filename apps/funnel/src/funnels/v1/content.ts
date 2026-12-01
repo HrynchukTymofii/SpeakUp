@@ -105,8 +105,9 @@ export const VOICE_GOAL: Option[] = [
 ];
 
 /**
- * Screen 7 leaders, 3×3. `img` is where a licensed / public-domain portrait goes (spec legal note); until a file is
- * there the tile shows initials. `line` is screen 8's text for the first leader picked: fact-check before launch.
+ * Screen 7 leaders, 3×3, with the owner's portraits (public/img/leaders, 256px; bump ?v= when replacing one).
+ * LEGAL: real people's likeness and names in an ad funnel need clearance before launch (spec legal note); without a
+ * file a tile shows initials. `line` is screen 8's text for the first leader picked: fact-check before launch.
  */
 export const LEADERS: { v: string; name: string; initials: string; img?: string; line: string }[] =
   [
@@ -114,49 +115,57 @@ export const LEADERS: { v: string; name: string; initials: string; img?: string;
       v: "jobs",
       name: "Steve Jobs",
       initials: "SJ",
+      img: "/img/leaders/jobs.webp?v=1",
       line: "Jobs rehearsed for weeks so a few sentences sounded effortless.",
-    },
-    {
-      v: "oprah",
-      name: "Oprah Winfrey",
-      initials: "OW",
-      line: "Oprah slows down on the words that matter.",
     },
     {
       v: "obama",
       name: "Barack Obama",
       initials: "BO",
+      img: "/img/leaders/obama.webp?v=1",
       line: "Obama’s secret? Pauses. He lets the big lines land in silence.",
     },
     {
       v: "brown",
       name: "Brené Brown",
       initials: "BB",
+      img: "/img/leaders/brown.webp?v=1",
       line: "Brené Brown tells it like a story, not a lecture.",
     },
     {
-      v: "mlk",
-      name: "Martin Luther King Jr.",
-      initials: "MLK",
-      line: "King built momentum: short lines, repeated, then a pause.",
+      v: "hart",
+      name: "Kevin Hart",
+      initials: "KH",
+      img: "/img/leaders/hart.webp?v=1",
+      line: "Kevin Hart’s timing does the work: a beat of silence, then the line.",
     },
     {
       v: "rowling",
       name: "J.K. Rowling",
       initials: "JKR",
+      img: "/img/leaders/rowling.webp?v=1",
       line: "Rowling’s best-known speech uses plain words, said slowly.",
     },
     {
-      v: "lincoln",
-      name: "Abraham Lincoln",
-      initials: "AL",
-      line: "Lincoln’s Gettysburg Address took about two minutes. Short wins.",
+      v: "mcconaughey",
+      name: "Matthew McConaughey",
+      initials: "MM",
+      img: "/img/leaders/mcconaughey.webp?v=1",
+      line: "McConaughey slows right down. Unhurried sounds sure of itself.",
     },
     {
       v: "robbins",
       name: "Tony Robbins",
       initials: "TR",
+      img: "/img/leaders/robbins.webp?v=1",
       line: "Robbins changes pace and volume to keep a whole room awake.",
+    },
+    {
+      v: "williams",
+      name: "Serena Williams",
+      initials: "SW",
+      img: "/img/leaders/williams.webp?v=1",
+      line: "Serena speaks like she plays: direct, steady, no wasted words.",
     },
     {
       v: "nadella",
