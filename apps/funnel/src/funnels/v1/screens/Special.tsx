@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { NowGoal } from "@/components/funnel/NowGoal";
 import { EmailField } from "@/components/ui/EmailField";
 import { Icon } from "@/components/ui/Icon";
 import {
@@ -21,29 +20,20 @@ import {
 import { EMAIL_RE, fixEmailTypo, typoFix } from "@/lib/email";
 import { addDays, fmt, iso } from "@/lib/quiz/logic";
 import type { Answers as QuizAnswers } from "@/lib/quiz/types";
-import { useCountUp } from "@/screens/shared/parts";
 import { DEMO_TOOLS } from "@/config/funnel";
 import { services } from "@/services";
+import { ARCHETYPES, COPY, GOAL_PHRASE, MOMENT_PHRASE, VOICE_GOAL, VOICE_NOW } from "../content";
 import {
-  ARCHETYPES,
-  COPY,
-  GOAL_PHRASE,
-  GOAL_READY,
-  MOMENT_PHRASE,
-  VOICE_GOAL,
-  VOICE_NOW,
-} from "../content";
-import {
-  SIGNS_MAX,
   archetype,
   momentDate,
-  planBlocks,
   planDays,
   planEnd,
-  planNumber,
-  signals,
+  planFacts,
+  planWeekBlocks,
+  planWeeks,
 } from "../logic";
 import { setAnswer, updateV1 } from "../state";
+import { GrowthChart } from "./GrowthChart";
 import { Frame, type V1Props } from "./parts";
 import { PORTRAIT } from "./Questions";
 import sh from "@/screens/shared/shared.module.css";
@@ -450,77 +440,6 @@ export function EmailGate({ st, next }: V1Props) {
   );
 }
 
-const BAR_HEIGHTS = Array.from({ length: SIGNS_MAX }, (_, i) =>
-  Math.round(12 + 32 * jit(i, 2, 0.55)),
-);
-
-/** 27 · Profile reveal: dark card with the portrait and the archetype, signs found, habits to change first. Short. */
-export function Profile({ st, next }: V1Props) {
-  const P = COPY.profile;
-  const A = ARCHETYPES[archetype(st.answers)];
-  const n = signals(st.answers);
-  const count = useCountUp(n, 700, 350);
-  return (
-    <Frame st={st}>
-      <span className={cx(ui.label, resultCss.label)}>{P.label}</span>
-      <section className={cx(ui.navy, resultCss.hero)}>
-        <span className={resultCss.glow} aria-hidden="true" />
-        <Img
-          src={PORTRAIT[st.answers.gender ?? "woman"]}
-          className={cx(resultCss.portrait, v.breathe)}
-          priority
-        />
-        <div className={resultCss.heroText}>
-          <span className={resultCss.youre}>{P.youre}</span>
-          <h1 className={resultCss.heroName}>{A.name}</h1>
-          <p className={cx(resultCss.tag, v.profileTag)}>{A.tag}</p>
-        </div>
-      </section>
-
-      <section className={cx(ui.card, resultCss.gapCard)} aria-label="Signs">
-        <p className={resultCss.showed}>
-          <span aria-hidden="true">
-            <Rich text={fill(P.showed, { n: count, max: SIGNS_MAX })} />
-          </span>
-          <span className="sr-only">
-            {fill(P.showed, { n, max: SIGNS_MAX }).replace(/\*/g, "")}
-          </span>
-        </p>
-        <div className={resultCss.gapBars} aria-hidden="true">
-          {BAR_HEIGHTS.map((h, i) => {
-            const on = i < n;
-            return (
-              <span
-                key={i}
-                className={cx(
-                  on && resultCss.gapBarLit,
-                  on ? (i < 7 ? resultCss.barLight : resultCss.barCobalt) : resultCss.barOff,
-                )}
-                style={{ height: h, animationDelay: `${350 + i * 40}ms` }}
-              />
-            );
-          })}
-        </div>
-      </section>
-
-      <h2 className={resultCss.habitsTitle}>{P.habits}</h2>
-      <div className={resultCss.habits}>
-        {A.habits.map((h, i) => (
-          <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
-            <span className={resultCss.habitNum}>{i + 1}</span>
-            {h}
-          </span>
-        ))}
-      </div>
-      {st.answers.voice_check === "done" && <p className={cx(ui.small, sh.lead)}>{P.voiceCheck}</p>}
-
-      <div className={cx(ui.sticky, resultCss.bar)}>
-        <PrimaryButton onClick={next}>{P.cta}</PrimaryButton>
-      </div>
-    </Frame>
-  );
-}
-
 const label = (opts: { v: string; t: string }[], vals: string[] | undefined, fallback: string) =>
   vals?.length ? vals.map((x) => opts.find((o) => o.v === x)?.t ?? x).join(" & ") : fallback;
 
@@ -535,49 +454,86 @@ export const nowLabel = (a: Parameters<typeof planEnd>[0]) =>
 export const goalLabel = (a: Parameters<typeof planEnd>[0]) =>
   label(VOICE_GOAL, a.voice_goal, "Clear");
 
-/** 28 · Plan ready (Woofz 17): creative + plan id, Now → Goal chart, plan list, social proof strip. */
+/**
+ * 28 · Your plan (RiseGuide "plan is ready"): confidence chart (Now → After N weeks), four week cards, the speaking
+ * profile card, a grid of what the visitor told us, and the habits to change first. Replaces the separate profile
+ * screen.
+ */
 export function PlanReady({ st, next }: V1Props) {
   const P = COPY.plan;
   const a = st.answers;
-  const md = momentDate(a);
-  const goal = GOAL_READY[a.situation ?? ""] ?? "Speaking";
-  const blocks = planBlocks(planDays(a));
+  const A = ARCHETYPES[archetype(a)];
+  const weeks = planWeeks(a);
+  const blocks = planWeekBlocks(planDays(a));
+  const facts = planFacts(a);
+  const axis = [...new Set([1, Math.round(weeks / 3), Math.round((2 * weeks) / 3), weeks])]
+    .filter((n) => n >= 1)
+    .map((n) => fill(P.week, { n }));
   return (
     <Frame st={st}>
-      <figure className={v.planHero}>
+      <h1 className={cx(ui.title, ui.balance, v.planReadyTitle)}>{P.title}</h1>
+      <div className={v.planChart}>
+        <GrowthChart
+          tone="plan"
+          caption={P.chartCaption}
+          start={P.now}
+          end={fill(P.after, { n: weeks })}
+          axis={axis}
+        />
+      </div>
+
+      <ol className={v.weekCards} aria-label="Plan">
+        {P.blocks.map((b, i) => (
+          <li key={b} className={cx(ui.card, v.weekCard)} style={{ animationDelay: `${i * 90}ms` }}>
+            <span className={v.weekLabel}>{blocks[i]}</span>
+            <span className={v.weekTitle}>{b}</span>
+            <span className={v.weekNote}>{P.blockNotes[i]}</span>
+            <span className={v.weekBar} aria-hidden="true">
+              <span style={{ width: `${((i + 1) / P.blocks.length) * 100}%` }} />
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <h2 className={v.planH2}>{P.profileTitle}</h2>
+      <section className={cx(ui.navy, resultCss.hero)}>
+        <span className={resultCss.glow} aria-hidden="true" />
         <Img
           src={PORTRAIT[a.gender ?? "woman"]}
-          className={cx(v.planHeroImg, v.breathe)}
+          className={cx(resultCss.portrait, v.breathe)}
           priority
         />
-        <span className={v.planId}>{fill(P.id, { n: planNumber(st.sessionId) })}</span>
-      </figure>
-      <h1 className={planCss.planTitle}>
-        {md ? fill(P.readyBy, { goal, date: fmt(md) }) : fill(P.readyIn, { goal })}
-      </h1>
-      <NowGoal answers={nowGoalAnswers(a)} now={nowLabel(a)} goal={goalLabel(a)} />
-      <section className={cx(ui.card, planCss.blocks)} aria-label="Plan">
-        <ol>
-          {P.blocks.map((b, i) => {
-            const [from, to] = blocks[i];
-            return (
-              <li key={b} className={cx(planCss.block, i === 0 && planCss.blockFirst)}>
-                <span className={planCss.blockNum}>{i + 1}</span>
-                <span className={planCss.blockText}>
-                  <span className={planCss.blockTitle}>{b}</span>
-                  <span className={planCss.blockWhen}>
-                    {from === to ? fill(P.day, { from }) : fill(P.days, { from, to })}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <div className={resultCss.heroText}>
+          <span className={resultCss.youre}>{COPY.profile.youre}</span>
+          <span className={resultCss.heroName}>{A.name}</span>
+          <p className={cx(resultCss.tag, v.profileTag)}>{A.tag}</p>
+        </div>
       </section>
-      <p className={v.proofStrip}>
-        <span>★ {P.rating}</span>
-        <span>{P.same}</span>
-      </p>
+
+      {facts.length > 0 && (
+        <>
+          <h2 className={v.planH2}>{P.factsTitle}</h2>
+          <dl className={v.facts}>
+            {facts.map(([k, val]) => (
+              <div key={k} className={cx(ui.card, v.fact)}>
+                <dt>{k}</dt>
+                <dd>{val}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+
+      <h2 className={v.planH2}>{COPY.profile.habits}</h2>
+      <div className={resultCss.habits}>
+        {A.habits.map((h, i) => (
+          <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
+            <span className={resultCss.habitNum}>{i + 1}</span>
+            {h}
+          </span>
+        ))}
+      </div>
+
       <div className={cx(ui.sticky, planCss.bar)}>
         <PrimaryButton onClick={next}>{P.cta}</PrimaryButton>
       </div>

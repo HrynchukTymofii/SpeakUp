@@ -3,7 +3,15 @@
  * Date helpers are shared with the quiz so both funnels count days the same way.
  */
 import { addDays, iso, today } from "../../lib/quiz/logic.ts";
-import { DATING_OPTION, ORDER, SCIENCE_QUOTES, SCREEN } from "./content.ts";
+import {
+  DATING_OPTION,
+  LEADERS,
+  ORDER,
+  SCIENCE_QUOTES,
+  SCREEN,
+  SITUATIONS,
+  VOICE_GOAL,
+} from "./content.ts";
 import type { Answers, Archetype, Flags, Option, ScreenId } from "./types.ts";
 
 const DAY = 864e5;
@@ -239,4 +247,49 @@ export function scienceQuote(a: Answers): { quote: string; source: string } {
     (a.difficulties ?? []).find((d) => QUOTE_BY_DIFFICULTY.includes(d)) ??
     "interview";
   return SCIENCE_QUOTES[key];
+}
+
+/** The plan's four cards as week ranges: the weeks split as evenly as possible, longer stages first. */
+export function planWeekBlocks(days: number): string[] {
+  const weeks = Math.max(4, Math.round(days / 7));
+  const base = Math.floor(weeks / 4);
+  const extra = weeks % 4;
+  let from = 1;
+  return [0, 1, 2, 3].map((i) => {
+    const to = from + base + (i < extra ? 1 : 0) - 1;
+    const label = from === to ? `Week ${from}` : `Weeks ${from}–${to}`;
+    from = to + 1;
+    return label;
+  });
+}
+
+const optLabel = (id: ScreenId, v: string | undefined) =>
+  SCREEN[id].opts?.find((o) => o.v === v)?.t;
+
+/** What the visitor told us, for the plan screen's grid. Only answered items, in a fixed order. */
+export function planFacts(a: Answers): [string, string][] {
+  const situation =
+    a.situation === "dating" && a.gender
+      ? DATING_OPTION[a.gender].t
+      : SITUATIONS.find((o) => o.v === a.situation)?.t;
+  const hardest = (a.difficulties ?? [])
+    .slice(0, 2)
+    .map((d) => optLabel("difficulties", d))
+    .filter(Boolean)
+    // No-break space before the dot, so a line never starts with "·".
+    .join(" · ");
+  const leader = LEADERS.find((l) => l.v === a.role_models?.[0])?.name;
+  const goal = (a.voice_goal ?? [])
+    .map((g) => VOICE_GOAL.find((o) => o.v === g)?.t)
+    .filter(Boolean)
+    .join(" & ");
+  const facts: [string, string | undefined][] = [
+    ["Situation", situation],
+    ["Hardest part", hardest || undefined],
+    ["Personality", optLabel("personality", a.personality)],
+    ["Inspired by", leader],
+    ["Goal voice", goal || undefined],
+    ["Daily practice", a.minutes_per_day ? `${a.minutes_per_day} min a day` : undefined],
+  ];
+  return facts.filter((f): f is [string, string] => !!f[1]);
 }

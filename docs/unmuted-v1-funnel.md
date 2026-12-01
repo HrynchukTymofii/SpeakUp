@@ -311,28 +311,15 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - No newsletter checkbox; no account, no password
 - **Source:** RiseGuide email screen
 
-#### 27. Profile reveal (R / result)
+#### 28. Your personal plan (Special) ⭐ (merges the old profile reveal)
 
-- **Visual:** dark card with an animated portrait (matching gender) and the archetype name
-- **Headline:** "You're **The Rusher**." (archetypes: The Rusher · The Quiet Expert · The Over-Explainer · The Mumbler · The Monotone)
-- **Sub:** "You have lots to say, but you say it fast."
-- **Block:** "You showed **10 of 28** signs we look for" with a bar
-- **Block:** "Habits to change first: 1. A fast voice · 2. 'Um' and 'like'"
-- **If the voice check was done (variant B):** add 3 real metrics (pace in words per minute, filler words per minute, number of pauses). **Keep it short.** It must not become SpeakUp's long results page.
-
-#### 28. Plan ready (Special) ⭐
-
-- **Layout (like Woofz screen 17):**
-  - Creative at the top (animated person + plan ID, e.g. "Plan #UM-4821")
-  - **Now → Goal chart:** "NOW: {voice_now}" → "GOAL: {voice_goal}" with the date
-  - Plan list:
-    1. Slowing down and pausing (Days 1–3)
-    2. Fewer "ums" (Days 4–6)
-    3. Breathing (Days 7–9)
-    4. Staying clear under pressure (Days 10–13)
-  - Social proof strip: rating + "X people with the same goal"
-- **Headline:** "Presentation-ready by {date}" (or "{goal}-ready in 4 weeks")
-- **CTA:** Get my plan
+- **Headline:** "Your personal Unmuted plan is ready!"
+- **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
+- **Four week cards** (`planWeekBlocks`: the weeks split evenly, e.g. Weeks 1–2 … 7–8): Slowing down and pausing · Fewer "ums" · Breathing · Staying clear under pressure, each with a one-line note and a bar filling a quarter further
+- **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
+- **What you told us** (`planFacts`, answered items only): situation, hardest part, personality, inspired by, goal voice, daily practice
+- **Habits to change first**, then the sticky "Get my plan"
+- **Source:** RiseGuide plan-ready screen
 
 #### 29. Changing-text commitment (R, special)
 
