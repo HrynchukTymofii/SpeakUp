@@ -227,6 +227,12 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 ### SECTION 3: HOW OTHERS HEAR YOU
 
+#### 14a. Native speaker (Q-single)
+
+- **Headline:** "Are you a native English speaker?"
+- **Options (2):** Yes, English is my first language · No, I learned it later
+- **Data:** `native_speaker` (`yes` / `no`); saved only, nothing reads it yet
+
 #### 15. How a friend would describe your voice (Q-multi, max 2, chips)
 
 - **Headline:** "How would a friend describe your voice?"

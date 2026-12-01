@@ -24,6 +24,7 @@ export type ScreenId =
   | "quiet"
   | "quiet_cost"
   // Section 3 · How others hear you
+  | "native"
   | "voice_now"
   | "wins"
   // Section 4 · Your plan
@@ -65,6 +66,8 @@ export interface Answers {
   q_fillers?: string;
   group_style?: string;
   talked_over?: string;
+  /** "yes" / "no": saved only, nothing downstream reads it yet. */
+  native_speaker?: string;
   voice_now?: string[];
   quiet_count?: string;
   big_moment?: string;

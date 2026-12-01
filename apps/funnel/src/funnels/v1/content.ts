@@ -386,6 +386,17 @@ export const SCREENS: ScreenDef[] = [
 
   // ---------- Section 3 · How others hear you ----------
   {
+    id: "native",
+    section: 3,
+    kind: "single",
+    key: "native_speaker",
+    title: "Are you a native English speaker?",
+    opts: [
+      { v: "yes", t: "Yes, English is my first language" },
+      { v: "no", t: "No, I learned it later" },
+    ],
+  },
+  {
     id: "voice_now",
     section: 3,
     kind: "chips",
