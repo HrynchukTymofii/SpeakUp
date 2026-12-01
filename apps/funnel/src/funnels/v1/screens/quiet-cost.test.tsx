@@ -7,7 +7,10 @@ import v from "./v1.module.css";
 
 const html = () =>
   renderToStaticMarkup(
-    <QuietCost st={{ ...getV1(), cur: "quiet_cost", answers: { quiet_count: "4-10" } }} next={() => {}} />,
+    <QuietCost
+      st={{ ...getV1(), cur: "quiet_cost", answers: { quiet_count: "4-10" } }}
+      next={() => {}}
+    />,
   );
 
 describe("cost of staying quiet: picture on top (owner, 1.12.2026)", () => {
