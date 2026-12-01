@@ -520,7 +520,7 @@ export const COPY = {
   },
   /** Reflection after "How would you describe yourself?", one message per answer. */
   personalityFit: {
-    /** Silent 10 s loop shown for every answer (audio stripped; 1280×720). */
+    /** Silent 10 s loop shown for every answer (no audio; 854×480). */
     video: "/video/personality.mp4",
     extrovert: {
       title: "People give you energy. Let’s aim it.",

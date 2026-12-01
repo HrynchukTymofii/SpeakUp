@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
 import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
+import { videos } from "@/lib/preload";
 import { money } from "@/lib/handoff";
 import { services, type PlanId, type PricePlan } from "@/services";
 import { ARCHETYPES, COPY, PLAN_TOPIC } from "../content";
@@ -137,7 +138,7 @@ export function Paywall({ st }: V1Props) {
       {P.video ? (
         <video
           className={v.payVideo}
-          src={P.video}
+          src={videos.src(P.video)}
           autoPlay
           muted
           loop
