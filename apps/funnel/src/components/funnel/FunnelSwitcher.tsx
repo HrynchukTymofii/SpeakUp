@@ -64,6 +64,22 @@ export function FunnelSwitcher() {
               );
             })}
           </ul>
+          <button
+            type="button"
+            className={s.restart}
+            onClick={() => {
+              try {
+                localStorage.removeItem(cur.storageKey);
+              } catch {
+                /* storage blocked: nothing saved to clear */
+              }
+              // Full load: the funnel re-reads its (now empty) saved run.
+              location.assign(cur.href);
+            }}
+          >
+            <Icon name="replay" size={16} stroke={2.2} />
+            Restart {cur.name}
+          </button>
         </nav>
       )}
       <button

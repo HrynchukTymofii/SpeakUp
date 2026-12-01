@@ -11,3 +11,11 @@ describe("funnelAt", () => {
     expect(new Set(FUNNELS.map((f) => f.href)).size).toBe(FUNNELS.length);
   });
 });
+
+describe("v1", () => {
+  it("owns /v1", () => {
+    expect(funnelAt("/v1").id).toBe("v1");
+    expect(funnelAt("/v1/anything").id).toBe("v1");
+    expect(funnelAt("/v10").id).toBe("quiz");
+  });
+});

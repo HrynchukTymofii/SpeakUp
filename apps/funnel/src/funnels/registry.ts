@@ -3,6 +3,9 @@
  * Each funnel owns a path prefix and its own saved state; the first one also owns every path no other funnel claims
  * (its paywall at /plan, /success, the legal pages).
  */
+import { STORAGE_KEY } from "../config/funnel.ts";
+import { V1_STORAGE_KEY } from "./v1/keys.ts";
+
 export interface FunnelEntry {
   id: string;
   name: string;
@@ -10,10 +13,25 @@ export interface FunnelEntry {
   href: string;
   /** One line for the switcher. */
   note: string;
+  /** localStorage key of its saved run: the switcher's "Restart" clears it. */
+  storageKey: string;
 }
 
 export const FUNNELS: FunnelEntry[] = [
-  { id: "quiz", name: "Unmuted quiz", href: "/", note: "The imported quiz (Cobalt Glow)" },
+  {
+    id: "quiz",
+    name: "Unmuted quiz",
+    href: "/",
+    note: "The imported quiz (Cobalt Glow)",
+    storageKey: STORAGE_KEY,
+  },
+  {
+    id: "v1",
+    name: "Unmuted v1",
+    href: "/v1",
+    note: "From unmuted_v1_funnel_spec.md",
+    storageKey: V1_STORAGE_KEY,
+  },
 ];
 
 export function funnelAt(pathname: string): FunnelEntry {
