@@ -408,7 +408,6 @@ export const SCREENS: ScreenDef[] = [
   },
   { id: "voice_perception", section: 3, kind: "screen" },
 
-
   // ---------- Section 4 · Your plan ----------
   {
     id: "voice_goal",
