@@ -1173,3 +1173,34 @@ img.breathe {
   font-weight: 600;
   color: var(--muted);
 }
+
+/* ---------- Screen motion (motion.ts; same feel as the web funnel) ---------- */
+.enterFwd {
+  animation: v1-in-right 320ms ease both;
+}
+.enterBack {
+  animation: v1-in-left 320ms ease both;
+}
+/* Forward only: the current screen fades and drifts left before the next one slides in. */
+.leaving {
+  animation: v1-out 160ms ease-in both;
+  pointer-events: none;
+}
+@keyframes v1-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes v1-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes v1-out {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}

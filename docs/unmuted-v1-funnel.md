@@ -20,16 +20,17 @@
 ## 1. Design rules for every screen
 
 1. **Buttons at the bottom**, inside thumb reach. On every question screen after the first, the options (and their Continue) are pushed to the bottom of the screen, with the title and any picture at the top (as in VocalImage).
-2. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
-3. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
-4. **Animated people instead of static images.** Short loops or Lottie/video of real-looking people, like VocalImage's blue screens. Woofz-level creative quality.
-5. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
-6. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
-7. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.
-8. **Progress bar** split into 4 sections (one rail, a circle at each section boundary) with the section name centred in the header. The logo heads the first screen only, in this funnel and in the quiz at `/`; after it the header is just the back arrow, the section name and the progress bar.
-9. **Drawers (bottom sheets)** can open after an answer to react to it (from Unmuted v0). Use them on 3–4 emotional questions, not everywhere.
-10. **Desktop layout must work.** On desktop, use a centred card of at most 480 px for the quiz and a two-column paywall. Don't ship Woofz's thin mobile strip.
-11. **Back arrow** on every screen except the first. Answers are kept when going back.
+1. **Motion** (`src/funnels/v1/motion.ts`, same feel as the web funnel): a tapped answer stays highlighted 220 ms, the screen fades and drifts out (160 ms), and the next slides in 24 px from the right over 0.32 s (from the left going back). Options fade up one after another. Reduced motion skips the exit and the global rule cuts the rest.
+1. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
+1. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
+1. **Animated people instead of static images.** Short loops or Lottie/video of real-looking people, like VocalImage's blue screens. Woofz-level creative quality.
+1. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
+1. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
+1. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.
+1. **Progress bar** split into 4 sections (one rail, a circle at each section boundary) with the section name centred in the header. The logo heads the first screen only, in this funnel and in the quiz at `/`; after it the header is just the back arrow, the section name and the progress bar.
+1. **Drawers (bottom sheets)** can open after an answer to react to it (from Unmuted v0). Use them on 3–4 emotional questions, not everywhere.
+1. **Desktop layout must work.** On desktop, use a centred card of at most 480 px for the quiz and a two-column paywall. Don't ship Woofz's thin mobile strip.
+1. **Back arrow** on every screen except the first. Answers are kept when going back.
 
 ---
 

@@ -52,7 +52,7 @@ export function Frame({
   );
 }
 
-/** Selected state at once, move on after 280ms; ignores taps while moving. */
+/** Selected state at once, move on after 220ms; ignores taps while moving. */
 export function usePick(next: () => void) {
   const busy = useRef(false);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,7 +62,8 @@ export function usePick(next: () => void) {
     },
     [],
   );
-  return (select: () => void, then: () => void = next, wait = 280) => {
+  // 220ms: long enough to see the pick land before the screen leaves (+ the 160ms exit in V1App).
+  return (select: () => void, then: () => void = next, wait = 220) => {
     if (busy.current) return;
     busy.current = true;
     select();

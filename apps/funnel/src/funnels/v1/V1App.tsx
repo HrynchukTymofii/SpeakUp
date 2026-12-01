@@ -1,10 +1,11 @@
 "use client";
 
+import { prefersReducedMotion } from "@/lib/device";
+import { LEAVE_MS, screenClass } from "./motion";
 import { PRICE_SETS } from "@/config/funnel";
 import type { PricePlan } from "@/services/types";
 import { PlansProvider } from "./plans";
-import { createElement, useEffect, useRef, type ComponentType } from "react";
-import { ui } from "@/components/ui/ui";
+import { createElement, useEffect, useRef, useState, type ComponentType } from "react";
 import { services } from "@/services";
 import { SCREEN } from "./content";
 import { advance, listenV1History, navDirection, useV1 } from "./state";
@@ -84,15 +85,26 @@ export function V1App({ plans }: { plans?: PricePlan[] }) {
     shownAt.current = now;
   }, [st.cur, st.hist.length, st.flags.voiceCheck]);
 
-  const next = () => void advance();
+  // Forward: play the short exit, then advance. Reduced motion skips straight to the next screen.
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => {
+      advance();
+      setLeaving(false);
+    }, LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  const next = () => {
+    if (leaving) return;
+    if (prefersReducedMotion()) advance();
+    else setLeaving(true);
+  };
   const dir = navDirection();
   return (
     <PlansProvider plans={plans ?? PRICE_SETS.control}>
       <div id="funnel-root">
-        <div
-          key={st.cur}
-          className={dir === "back" ? ui.back : st.hist.length ? ui.fwd : undefined}
-        >
+        <div key={st.cur} className={screenClass(dir, st.hist.length, leaving)}>
           {createElement(screenFor(st.cur), { st, next })}
         </div>
       </div>
