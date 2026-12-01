@@ -73,44 +73,44 @@ export const PLAN_TOPIC: Record<string, string> = {
 };
 
 /**
- * Screen 5's quote, chosen by scienceQuote() from screen 3 (screen 4 as a fallback). The owner's quotes, word for word.
- * Checked 2026-12-01 — VERIFY BEFORE LAUNCH where marked:
- *   interview      verified: HBR "The Science of Sounding Smart" (2015) standfirst, read at source
- *   fast           paper found (Guyer et al., J Nonverbal Behav, DOI 10.1007/s10919-024-00477-6); matches its summary
- *   meetings       paper found (Reitz & Edmondson, HBR 2024); exact sentence NOT found
- *   words          paper found (Burke et al., JML 30, 1991); exact phrase NOT found in it
- *   pronunciation  paper found (Chau & Huensch, SSLA 47(1), 2025); exact phrase NOT found
- *   small_talk     no 2021 JSPR paper by Sandstrom & Boothby found; citation UNVERIFIED
- *   presentations  "LeVasseur & Munz · BCCA, 2025" not found anywhere; citation UNVERIFIED
+ * Screen 5's line, chosen by scienceQuote() from screen 3 (screen 4 as a fallback). The lines are OUR copy (the
+ * owner's), not quotes: they render without quotation marks and the source reads "Based on: …", so no researcher is
+ * credited with words they didn't write. Source check (2026-12-01) — VERIFY BEFORE LAUNCH where marked:
+ *   interview      HBR "The Science of Sounding Smart" (2015) by Schroeder & Epley: found
+ *   fast           Guyer et al., J Nonverbal Behav (DOI 10.1007/s10919-024-00477-6): found
+ *   meetings       Reitz & Edmondson, HBR 2024: found
+ *   words          Burke et al., JML 30 (1991): found
+ *   pronunciation  Chau & Huensch, SSLA 47(1) (2025): found
+ *   small_talk     no 2021 JSPR paper by Sandstrom & Boothby found: UNVERIFIED
+ *   presentations  "LeVasseur & Munz · BCCA, 2025" not found anywhere: UNVERIFIED
  */
 export const SCIENCE_QUOTES: Record<string, { quote: string; source: string }> = {
   interview: {
-    quote: "“Your best ally may be your own voice.”",
+    quote: "The right words can make all the difference in an interview.",
     source: "Schroeder & Epley · Harvard, 2015",
   },
   meetings: {
-    quote: "“Speaking up – and being heard – in organizations is critical.”",
+    quote: "Your ideas deserve to be heard clearly in every meeting.",
     source: "Reitz & Edmondson · Harvard, 2024",
   },
   presentations: {
-    quote: "“Evaluations focused much more on speech delivery than on speech content.”",
+    quote: "Great ideas matter. So does how you deliver them.",
     source: "LeVasseur & Munz · BCCA, 2025",
   },
   small_talk: {
-    quote: "“People are often happier when they talk to strangers.”",
+    quote: "Good conversations start with expressing yourself naturally.",
     source: "Sandstrom & Boothby · JSPR, 2021",
   },
   words: {
-    quote: "“Temporarily unable to retrieve a known word.”",
+    quote: "You shouldn’t have to struggle to express what you already know.",
     source: "Burke et al. · JML, 1991",
   },
   fast: {
-    quote:
-      "“Faster vocal speed initially increases perceived source confidence and message processing.”",
+    quote: "Being understood matters just as much as having something to say.",
     source: "Journal of Nonverbal Behavior, 2024",
   },
   pronunciation: {
-    quote: "“Having an accent does not mean being unintelligible.”",
+    quote: "Your accent doesn’t define your ability to communicate clearly.",
     source: "Chau & Huensch · SSLA, 2025",
   },
 };
@@ -529,6 +529,8 @@ export const COPY = {
     /** The short clip at the top (a /public path, e.g. "/video/science.mp4"). null shows the placeholder. */
     video: null as string | null,
     videoPlaceholder: "Short video goes here",
+    /** Before the source: the line is ours, based on that research (not a quote from it). */
+    basedOn: "Based on:",
     chart: {
       aria: "Chart: with daily practice, speaking confidence climbs over a month; without it, it slips.",
       with: "With Unmuted daily",

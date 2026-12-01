@@ -30,11 +30,16 @@ describe("screen 5 · science reflection", () => {
     );
   });
 
-  it("quotes the study that fits screen 3's situation, with its source", () => {
+  it("shows the line that fits screen 3's situation, with the research behind it", () => {
     const q = SCIENCE_QUOTES.meetings;
     const out = html({ situation: "work" });
     expect(out).toMatch(new RegExp(`<h1 class="${v.sciQuote}">${q.quote}</h1>`));
-    expect(out).toContain(`<p class="${v.sciSource}">${text(q.source)}</p>`);
+    // Credited as the research the line is based on, not as words those authors said.
+    expect(out).toMatch(
+      new RegExp(
+        `<p class="${v.sciSource}">${COPY.science.basedOn} (<!-- -->)?${text(q.source)}</p>`,
+      ),
+    );
     expect(out).not.toContain(SCIENCE_QUOTES.interview.quote);
   });
 

@@ -14,7 +14,7 @@ import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-/** 5 · Science reflection (dark): short clip, then a study quote picked from screen 3; Continue pinned. */
+/** 5 · Science reflection (dark): short clip, then a line picked from screen 3 with the research it's based on. */
 export function Science({ st, next }: V1Props) {
   const S = COPY.science;
   const q = scienceQuote(st.answers);
@@ -40,7 +40,9 @@ export function Science({ st, next }: V1Props) {
         </div>
       )}
       <h1 className={v.sciQuote}>{q.quote}</h1>
-      <p className={v.sciSource}>{q.source}</p>
+      <p className={v.sciSource}>
+        {S.basedOn} {q.source}
+      </p>
 
       <div className={cx(ui.sticky, v.sciSticky)}>
         <PrimaryButton onClick={next} onNavy>

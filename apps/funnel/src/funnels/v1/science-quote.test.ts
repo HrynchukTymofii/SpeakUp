@@ -3,38 +3,41 @@ import { SCIENCE_QUOTES } from "./content";
 import { scienceQuote } from "./logic";
 
 describe("screen 5 quote, picked from screen 3 (screen 4 as a fallback)", () => {
-  it("holds the owner's seven quotes word for word", () => {
+  it("holds the owner's seven lines word for word, each with the research it's based on", () => {
     expect(SCIENCE_QUOTES).toEqual({
       interview: {
-        quote: "“Your best ally may be your own voice.”",
+        quote: "The right words can make all the difference in an interview.",
         source: "Schroeder & Epley · Harvard, 2015",
       },
       meetings: {
-        quote: "“Speaking up – and being heard – in organizations is critical.”",
+        quote: "Your ideas deserve to be heard clearly in every meeting.",
         source: "Reitz & Edmondson · Harvard, 2024",
       },
       presentations: {
-        quote: "“Evaluations focused much more on speech delivery than on speech content.”",
+        quote: "Great ideas matter. So does how you deliver them.",
         source: "LeVasseur & Munz · BCCA, 2025",
       },
       small_talk: {
-        quote: "“People are often happier when they talk to strangers.”",
+        quote: "Good conversations start with expressing yourself naturally.",
         source: "Sandstrom & Boothby · JSPR, 2021",
       },
       words: {
-        quote: "“Temporarily unable to retrieve a known word.”",
+        quote: "You shouldn’t have to struggle to express what you already know.",
         source: "Burke et al. · JML, 1991",
       },
       fast: {
-        quote:
-          "“Faster vocal speed initially increases perceived source confidence and message processing.”",
+        quote: "Being understood matters just as much as having something to say.",
         source: "Journal of Nonverbal Behavior, 2024",
       },
       pronunciation: {
-        quote: "“Having an accent does not mean being unintelligible.”",
+        quote: "Your accent doesn’t define your ability to communicate clearly.",
         source: "Chau & Huensch · SSLA, 2025",
       },
     });
+  });
+
+  it("are our own lines, not quotes: no quotation marks around them", () => {
+    for (const { quote } of Object.values(SCIENCE_QUOTES)) expect(quote).not.toMatch(/[“”"]/);
   });
 
   it.each([
