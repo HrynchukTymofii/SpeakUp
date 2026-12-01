@@ -21,11 +21,11 @@ export type ScreenId =
   | "own_voice"
   | "group"
   | "talked_over"
-  | "voice_now"
-  | "wins"
-  // Section 3 · What it costs
   | "quiet"
   | "quiet_cost"
+  // Section 3 · How others hear you
+  | "voice_now"
+  | "wins"
   // Section 4 · Your plan
   | "voice_goal"
   | "minutes"

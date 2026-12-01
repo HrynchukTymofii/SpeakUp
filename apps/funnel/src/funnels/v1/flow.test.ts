@@ -105,8 +105,8 @@ describe("big-moment screens", () => {
       expect(Object.keys(SCREEN)).not.toContain(id);
   });
 
-  it("so the quiet-cost screen leads straight to the voice goal", () => {
-    expect(nextId("quiet_cost", {}, off)).toBe("voice_goal");
+  it("so the last how-others-hear-you screen leads straight to the voice goal", () => {
+    expect(nextId("wins", {}, off)).toBe("voice_goal");
   });
 
   it("and runs saved on those screens start over", () => {

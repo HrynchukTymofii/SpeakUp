@@ -11,7 +11,7 @@
 ## 0. TL;DR
 
 - **Structure:** take VocalImage's. Add RiseGuide's loader questions and email-domain helper, Woofz's creative style and paywall quality, and Unmuted v0's quotes and answer drawers.
-- **Length:** about 30 screens in 4 sections (Profile → How you sound → What it costs → Your plan), then the paywall.
+- **Length:** about 30 screens in 4 sections (Profile → How you sound → How others hear you → Your plan), then the paywall.
 - **No sign-in before the paywall.** Ask for email only. The account is created after payment.
 - **Must connect:** Stripe (payments), Amplitude (product analytics), Meta Pixel + Conversions API (ads), and BigQuery as the raw data store holding every answer and event.
 
@@ -209,6 +209,24 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Drawer after "I stop talking" or "I try, then give up":** "Ouch. That hurts. Good news: holding the floor is a technique. It's in your plan."
 - **Data:** `talked_over`
 
+#### 17. Staying quiet (Q-single)
+
+- **Headline:** "Last month, how many times did you stay quiet when you had something to say?"
+- **Options (4):** Never · 1–3 times · 4–10 times · Too many to count
+- **Data:** `quiet_count` (map to a number: 0 / 2 / 7 / 12)
+
+#### 18. Cost of staying quiet (R, full style change)
+
+- **Visual:** dark navy full screen, a big animated number counting up, and a grid of dots filling in
+- **Headline:** "**{quiet_count × 12}** times a year your best ideas stay in your head."
+- **Sub:** "People don't remember who had the idea. They remember who said it."
+- **Source:** Unmuted v0 screen 29, restyled like Woofz
+- **Hide this screen if `quiet_count` = Never.**
+
+---
+
+### SECTION 3: HOW OTHERS HEAR YOU
+
 #### 15. How a friend would describe your voice (Q-multi, max 2, chips)
 
 - **Headline:** "How would a friend describe your voice?"
@@ -224,24 +242,6 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
   3. "Calm and clear wins the room."
 - **Background:** dark, looping animated sound wave. A visible style change.
 - **CTA appears after the last line.**
-
----
-
-### SECTION 3: WHAT IT COSTS
-
-#### 17. Staying quiet (Q-single)
-
-- **Headline:** "Last month, how many times did you stay quiet when you had something to say?"
-- **Options (4):** Never · 1–3 times · 4–10 times · Too many to count
-- **Data:** `quiet_count` (map to a number: 0 / 2 / 7 / 12)
-
-#### 18. Cost of staying quiet (R, full style change)
-
-- **Visual:** dark navy full screen, a big animated number counting up, and a grid of dots filling in
-- **Headline:** "**{quiet_count × 12}** times a year your best ideas stay in your head."
-- **Sub:** "People don't remember who had the idea. They remember who said it."
-- **Source:** Unmuted v0 screen 29, restyled like Woofz
-- **Hide this screen if `quiet_count` = Never.**
 
 #### 22. Target voice (Q-multi, max 2, chips)
 

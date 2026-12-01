@@ -10,7 +10,7 @@ import type { Archetype, Option, ScreenDef, ScreenId, Section } from "./types.ts
 export const SECTIONS: Record<Section, string> = {
   1: "Profile",
   2: "How you sound",
-  3: "What it costs",
+  3: "How others hear you",
   4: "Your plan",
 };
 
@@ -370,21 +370,8 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   {
-    id: "voice_now",
-    section: 2,
-    kind: "chips",
-    key: "voice_now",
-    title: "How would a friend describe your voice?",
-    sub: "Pick up to 2",
-    opts: VOICE_NOW,
-    max: 2,
-  },
-  { id: "wins", section: 2, kind: "screen" },
-
-  // ---------- Section 3 · What it costs ----------
-  {
     id: "quiet",
-    section: 3,
+    section: 2,
     kind: "single",
     key: "quiet_count",
     title: "Last month, how many times did you stay quiet when you had something to say?",
@@ -395,7 +382,21 @@ export const SCREENS: ScreenDef[] = [
       { v: "lots", t: "Too many to count", img: "gong" },
     ],
   },
-  { id: "quiet_cost", section: 3, kind: "screen" },
+  { id: "quiet_cost", section: 2, kind: "screen" },
+
+  // ---------- Section 3 · How others hear you ----------
+  {
+    id: "voice_now",
+    section: 3,
+    kind: "chips",
+    key: "voice_now",
+    title: "How would a friend describe your voice?",
+    sub: "Pick up to 2",
+    opts: VOICE_NOW,
+    max: 2,
+  },
+  { id: "wins", section: 3, kind: "screen" },
+
 
   // ---------- Section 4 · Your plan ----------
   {
