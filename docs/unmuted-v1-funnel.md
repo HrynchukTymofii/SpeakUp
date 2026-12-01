@@ -358,15 +358,15 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 11. **Plan picker #2 + CTA #2** (the second place to pay)
 12. Footer: Terms · Privacy · Subscription terms · Support email · Legal entity (**fill in real values**; v0 still has placeholders)
 
-**Plans: read from Stripe** (`apps/funnel/src/lib/stripe-plans.ts`; setup in `apps/funnel/README.md`). Current Stripe setup:
+**Plans: read from Stripe** (`apps/funnel/src/lib/stripe-plans.ts`; setup in `apps/funnel/README.md`). Each card is a Stripe Product, shown at its default Price:
 
-| Plan    | Stripe Price (lookup key)         | Intro coupon (once)  | Paywall shows                     | Badge                          |
-| ------- | --------------------------------- | -------------------- | --------------------------------- | ------------------------------ |
-| 1-month | $39.99 / month (`unmuted_1m`)     | $20 off → **$19.99** | ~~$39.99~~ $19.99, then $39.99/mo |                                |
-| 3-month | $79.99 / 3 months (`unmuted_3m`)  | $40 off → **$39.99** | ~~$79.99~~ $39.99, then $79.99    | **Most popular (preselected)** |
-| 6-month | $149.99 / 6 months (`unmuted_6m`) | $60 off → **$89.99** | ~~$149.99~~ $89.99, then $149.99  | Best value                     |
+| Card                                   | Stripe Product        | Plan     |
+| -------------------------------------- | --------------------- | -------- |
+| Top                                    | `prod_VizTEVyx8fuYzA` | 1 month  |
+| Middle, **Most popular** (preselected) | `prod_VizY9e6j5tRpX5` | 3 months |
+| Bottom, Best value                     | `prod_VizZkTQlMldl9k` | 24 weeks |
 
-Without a key (or if Stripe fails) the paywall shows the configured fallback plans in `src/config/funnel.ts`.
+The name is the Price's nickname, else the Product's name; an `intro_coupon` id in the Price's or Product's metadata adds the crossed-out intro price. Without a key (or if Stripe fails) the paywall shows the configured fallback plans in `src/config/funnel.ts`.
 
 - Competitors preselect the middle plan. Test 4-week vs 12-week as the preselected one.
 - **When the timer ends:** prices go up to the full price (as RiseGuide does). This must be real, not fake.

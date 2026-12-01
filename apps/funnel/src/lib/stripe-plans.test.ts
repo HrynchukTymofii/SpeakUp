@@ -1,19 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PRICE_SETS } from "@/config/funnel";
-import { LOOKUP_KEYS, loadStripePlans, stripeKey, toPlans } from "./stripe-plans";
+import { PRODUCT_IDS, loadStripePlans, stripeKey, toPlans } from "./stripe-plans";
 
 const BASE = PRICE_SETS.control;
 
-// The owner's real Stripe setup (Dec 2026): monthly prices, a fixed-amount coupon off the first invoice.
-const price = (key: string, amount: number, count: number, coupon?: string) => ({
-  id: `price_${key}`,
+// Stripe products with their default price expanded (GET /v1/products/:id?expand[]=default_price).
+const product = (
+  id: string,
+  name: string,
+  amount: number,
+  interval: "week" | "month",
+  count: number,
+  c?: { coupon: string; on: "price" | "product" },
+) => ({
+  id,
   active: true,
-  currency: "usd",
-  unit_amount: amount,
-  lookup_key: key,
-  nickname: null,
-  recurring: { interval: "month", interval_count: count },
-  metadata: coupon ? { intro_coupon: coupon } : {},
+  name,
+  metadata: c?.on === "product" ? { intro_coupon: c.coupon } : {},
+  default_price: {
+    id: `price_${id}`,
+    active: true,
+    currency: "usd",
+    unit_amount: amount,
+    lookup_key: null,
+    nickname: null,
+    recurring: { interval, interval_count: count },
+    metadata: c?.on === "price" ? { intro_coupon: c.coupon } : {},
+  },
 });
 const coupon = (id: string, c: { percent_off?: number; amount_off?: number; valid?: boolean }) => ({
   id,
@@ -22,28 +35,32 @@ const coupon = (id: string, c: { percent_off?: number; amount_off?: number; vali
   amount_off: c.amount_off ?? null,
   currency: c.amount_off ? "usd" : null,
 });
-const OWNER_PRICES = [
-  price("unmuted_1m", 3999, 1, "FIRST_MONTH"),
-  price("unmuted_3m", 7999, 3, "FIRST_12W"),
-  price("unmuted_6m", 14999, 6, "FIRST_24W"),
+// The owner's products (Dec 2026): 1 month, 3 months, 24 weeks. Amounts here are examples.
+const OWNER_PRODUCTS = [
+  product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1, { coupon: "FIRST_MONTH", on: "price" }),
+  product(PRODUCT_IDS.w4, "3 months", 7999, "month", 3, { coupon: "FIRST_3M", on: "product" }),
+  product(PRODUCT_IDS.w12, "24 weeks", 14999, "week", 24),
 ];
 const OWNER_COUPONS = [
   coupon("FIRST_MONTH", { amount_off: 2000 }),
-  coupon("FIRST_12W", { amount_off: 4000 }),
-  coupon("FIRST_24W", { amount_off: 6000 }),
+  coupon("FIRST_3M", { amount_off: 4000 }),
 ];
 
 describe("toPlans", () => {
-  it("maps the three paywall slots to the 1-, 3- and 6-month lookup keys", () => {
-    expect(LOOKUP_KEYS).toEqual({ w1: "unmuted_1m", w4: "unmuted_3m", w12: "unmuted_6m" });
+  it("maps the three paywall cards to the owner's Stripe products (no lookup keys in their Stripe)", () => {
+    expect(PRODUCT_IDS).toEqual({
+      w1: "prod_VizTEVyx8fuYzA",
+      w4: "prod_VizY9e6j5tRpX5",
+      w12: "prod_VizZkTQlMldl9k",
+    });
   });
 
-  it("prices each plan from its Stripe Price minus its first-invoice coupon", () => {
-    const [m1, m3, m6] = toPlans(OWNER_PRICES, OWNER_COUPONS, BASE);
+  it("prices each card from its product's default price, minus a coupon on the price or the product", () => {
+    const [m1, m3, w24] = toPlans(OWNER_PRODUCTS, OWNER_COUPONS, BASE);
     expect(m1).toMatchObject({
       id: "w1",
-      stripePriceId: "price_unmuted_1m",
-      name: "1-month plan",
+      stripePriceId: `price_${PRODUCT_IDS.w1}`,
+      name: "1 month",
       strikeAmount: 3999,
       introAmount: 1999,
       introLabel: "for 1 month",
@@ -52,27 +69,33 @@ describe("toPlans", () => {
       currency: "usd",
     });
     expect(m3).toMatchObject({
-      name: "3-month plan",
+      name: "3 months",
       strikeAmount: 7999,
       introAmount: 3999,
       introLabel: "for 3 months",
       renewLabel: "every 3 months",
     });
-    expect(m6).toMatchObject({
-      name: "6-month plan",
-      strikeAmount: 14999,
-      introAmount: 8999,
-      renewAmount: 14999,
-      renewLabel: "every 6 months",
+    expect(w24).toMatchObject({
+      name: "24 weeks",
+      strikeAmount: null,
+      introAmount: 14999,
+      introLabel: "for 24 weeks",
+      renewLabel: "every 24 weeks",
       bestValue: true,
     });
-    // $89.99 over ~182.6 days
-    expect(m6.perDay).toBe(49);
+    // $149.99 over 168 days
+    expect(w24.perDay).toBe(89);
+  });
+
+  it("prefers the price's nickname over the product name", () => {
+    const p = product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1);
+    p.default_price.nickname = "Monthly" as unknown as null;
+    expect(toPlans([p], [], BASE)[0].name).toBe("Monthly");
   });
 
   it("handles a percent-off coupon", () => {
     const [m1] = toPlans(
-      [price("unmuted_1m", 3999, 1, "HALF")],
+      [product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1, { coupon: "HALF", on: "price" })],
       [coupon("HALF", { percent_off: 50 })],
       BASE,
     );
@@ -82,7 +105,10 @@ describe("toPlans", () => {
 
   it("shows the full price with no strike when the coupon is missing or no longer valid", () => {
     const plans = toPlans(
-      [price("unmuted_3m", 7999, 3, "GONE"), price("unmuted_6m", 14999, 6, "OLD")],
+      [
+        product(PRODUCT_IDS.w4, "3 months", 7999, "month", 3, { coupon: "GONE", on: "price" }),
+        product(PRODUCT_IDS.w12, "24 weeks", 14999, "week", 24, { coupon: "OLD", on: "product" }),
+      ],
       [coupon("OLD", { amount_off: 6000, valid: false })],
       BASE,
     );
@@ -90,8 +116,14 @@ describe("toPlans", () => {
       expect(p).toMatchObject({ introAmount: p.renewAmount, strikeAmount: null });
   });
 
-  it("keeps the configured plan when Stripe has no price for it", () => {
+  it("keeps a card's configured plan when its product is missing, archived or has no usable price", () => {
     expect(toPlans([], [], BASE)).toEqual(BASE);
+    const archived = { ...product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1), active: false };
+    const oneOff = product(PRODUCT_IDS.w4, "3 months", 7999, "month", 3) as Record<string, unknown>;
+    oneOff.default_price = { ...(oneOff.default_price as object), recurring: null };
+    const euro = product(PRODUCT_IDS.w12, "24 weeks", 14999, "week", 24);
+    euro.default_price.currency = "eur";
+    expect(toPlans([archived, oneOff, euro], [], BASE)).toEqual(BASE);
   });
 });
 
@@ -108,21 +140,37 @@ describe("loadStripePlans", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("reads prices by lookup key, then their coupons, with the secret key server-side", async () => {
+  it("reads each product with its default price, then the coupons, with the secret key server-side", async () => {
     const f = vi.fn(async (url: string) => {
-      const body = url.includes("/v1/prices")
-        ? { data: OWNER_PRICES }
-        : OWNER_COUPONS.find((c) => url.endsWith(`/v1/coupons/${c.id}`));
-      return new Response(JSON.stringify(body), { status: 200 });
+      const body =
+        OWNER_PRODUCTS.find((p) => url.includes(`/v1/products/${p.id}?expand[]=default_price`)) ??
+        OWNER_COUPONS.find((c) => url.endsWith(`/v1/coupons/${c.id}`));
+      return new Response(JSON.stringify(body), { status: body ? 200 : 404 });
     });
     vi.stubGlobal("fetch", f);
     const plans = await loadStripePlans("rk_test_123", BASE);
-    expect(plans.map((p) => p.introAmount)).toEqual([1999, 3999, 8999]);
-    const [pricesUrl, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    for (const key of Object.values(LOOKUP_KEYS))
-      expect(pricesUrl).toContain(`lookup_keys[]=${key}`);
+    expect(plans.map((p) => p.introAmount)).toEqual([1999, 3999, 14999]);
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer rk_test_123");
-    expect(f).toHaveBeenCalledTimes(4);
+    expect(f).toHaveBeenCalledTimes(5);
+  });
+
+  it("falls back only the card whose product fails; the others still come from Stripe", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes(PRODUCT_IDS.w4)) return new Response("{}", { status: 404 });
+        const body =
+          OWNER_PRODUCTS.find((p) => url.includes(`/v1/products/${p.id}`)) ??
+          OWNER_COUPONS.find((c) => url.endsWith(`/v1/coupons/${c.id}`));
+        return new Response(JSON.stringify(body));
+      }),
+    );
+    const plans = await loadStripePlans("rk_test_123", BASE);
+    expect(plans[0].name).toBe("1 month");
+    expect(plans[1]).toEqual(BASE[1]);
+    expect(plans[2].name).toBe("24 weeks");
   });
 
   it("falls back to the configured plans when Stripe errors or returns something unexpected", async () => {
@@ -134,7 +182,7 @@ describe("loadStripePlans", () => {
     expect(await loadStripePlans("rk_test_123", BASE)).toEqual(BASE);
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response('{"data":[{"id":1}]}')),
+      vi.fn(async () => new Response('{"id":1}')),
     );
     expect(await loadStripePlans("rk_test_123", BASE)).toEqual(BASE);
   });

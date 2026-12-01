@@ -1,20 +1,24 @@
 /**
- * Paywall plans from Stripe (server only: it uses the secret key). Read-only: Prices and Coupons, nothing else.
+ * Paywall plans from Stripe (server only: it uses the secret key). Read-only: Products, Prices and Coupons.
  *
- * Stripe setup: one recurring Price per paywall slot, found by its lookup key (LOOKUP_KEYS); its intro discount is a
- * Coupon whose id sits in the Price's metadata as `intro_coupon` (duration "once" = off the first invoice only).
- * The paywall then shows: crossed-out = price, today = price − coupon, renews at the price.
+ * Stripe setup: one Product per paywall card (PRODUCT_IDS), charged at the Product's default Price, which must be
+ * recurring and in USD. Its intro discount is a Coupon whose id sits in the Price's or the Product's metadata as
+ * `intro_coupon` (duration "once" = off the first invoice only). The paywall then shows: crossed-out = price,
+ * today = price − coupon, renews at the price. The card's name is the Price's nickname, else the Product's name.
  *
- * Anything missing or unexpected falls back to the configured plan, so the paywall always renders.
+ * Anything missing or unexpected falls back to that card's configured plan, so the paywall always renders.
  */
 import { z } from "zod";
 import type { PlanId, PricePlan } from "@/services/types";
 
-/** Paywall slot → Stripe lookup key. The slot ids are internal (short, middle, long); names come from Stripe. */
-export const LOOKUP_KEYS: Record<PlanId, string> = {
-  w1: "unmuted_1m",
-  w4: "unmuted_3m",
-  w12: "unmuted_6m",
+/**
+ * Paywall card → Stripe Product (the owner's, Dec 2026). The slot ids are internal (short, middle, long); names
+ * and periods come from Stripe. Product ids differ between Stripe's test and live mode: they must match the key.
+ */
+export const PRODUCT_IDS: Record<PlanId, string> = {
+  w1: "prod_VizTEVyx8fuYzA", // 1 month
+  w4: "prod_VizY9e6j5tRpX5", // 3 months
+  w12: "prod_VizZkTQlMldl9k", // 24 weeks
 };
 
 const DAYS: Record<string, number> = { day: 1, week: 7, month: 365.25 / 12, year: 365.25 };
@@ -32,6 +36,14 @@ const Price = z.object({
   }),
   metadata: z.record(z.string(), z.string()),
 });
+const Product = z.object({
+  id: z.string(),
+  active: z.boolean(),
+  name: z.string(),
+  metadata: z.record(z.string(), z.string()),
+  // Expanded; anything that isn't a usable recurring USD price drops that card back to its configured plan.
+  default_price: z.unknown(),
+});
 const Coupon = z.object({
   id: z.string(),
   valid: z.boolean(),
@@ -41,6 +53,7 @@ const Coupon = z.object({
 });
 type Price = z.infer<typeof Price>;
 type Coupon = z.infer<typeof Coupon>;
+type Product = z.infer<typeof Product>;
 
 function period(interval: string, n: number): string {
   if (interval === "day" && n === 7) return "7 days";
@@ -55,23 +68,39 @@ function discount(amount: number, c: Coupon | undefined): number {
   return 0;
 }
 
-/** Pure: Stripe Prices + Coupons → paywall plans, slot by slot, keeping the configured plan where Stripe has none. */
-export function toPlans(prices: unknown[], coupons: unknown[], base: PricePlan[]): PricePlan[] {
-  const ps = prices.map((p) => Price.parse(p));
+/** The coupon id for a product's intro discount: on its price first, else on the product. */
+function introCoupon(p: Product, price: Price): string | undefined {
+  return price.metadata.intro_coupon ?? p.metadata.intro_coupon;
+}
+
+/** A product's default price, if it is one the paywall can show (active, recurring, USD). */
+function defaultPrice(p: Product): Price | undefined {
+  const r = Price.safeParse(p.default_price);
+  return r.success && r.data.active ? r.data : undefined;
+}
+
+/** Pure: Stripe Products (default price expanded) + Coupons → paywall plans, card by card, keeping the configured
+ * plan where Stripe has nothing usable. */
+export function toPlans(products: unknown[], coupons: unknown[], base: PricePlan[]): PricePlan[] {
+  const ps = products.flatMap((p) => {
+    const r = Product.safeParse(p);
+    return r.success ? [r.data] : [];
+  });
   const cs = coupons.map((c) => Coupon.parse(c));
   return base.map((plan) => {
-    const p = ps.find((x) => x.active && x.lookup_key === LOOKUP_KEYS[plan.id]);
-    if (!p) return plan;
+    const prod = ps.find((x) => x.active && x.id === PRODUCT_IDS[plan.id]);
+    const p = prod && defaultPrice(prod);
+    if (!prod || !p) return plan;
     const { interval, interval_count: n } = p.recurring;
     const off = discount(
       p.unit_amount,
-      cs.find((c) => c.id === p.metadata.intro_coupon),
+      cs.find((c) => c.id === introCoupon(prod, p)),
     );
     const intro = p.unit_amount - off;
     return {
       ...plan,
       stripePriceId: p.id,
-      name: p.nickname ?? `${n}-${interval} plan`,
+      name: p.nickname ?? prod.name,
       introAmount: intro,
       introLabel: `for ${period(interval, n)}`,
       strikeAmount: off > 0 ? p.unit_amount : null,
@@ -102,17 +131,36 @@ export async function loadStripePlans(
 ): Promise<PricePlan[]> {
   if (!key) return base;
   try {
-    const q = Object.values(LOOKUP_KEYS)
-      .map((k) => `lookup_keys[]=${encodeURIComponent(k)}`)
-      .join("&");
-    const list = z
-      .object({ data: z.array(z.unknown()) })
-      .parse(await get(`/prices?active=true&limit=10&${q}`, key));
-    const prices = list.data.map((p) => Price.parse(p));
-    const ids = [...new Set(prices.map((p) => p.metadata.intro_coupon).filter(Boolean))];
+    // One product per card; a product that fails only drops its own card back to the configured plan.
+    const products = (
+      await Promise.all(
+        base.map((plan) =>
+          get(
+            `/products/${encodeURIComponent(PRODUCT_IDS[plan.id])}?expand[]=default_price`,
+            key,
+          ).catch((e: unknown) => {
+            console.error("[stripe-plans] product", PRODUCT_IDS[plan.id], e);
+            return null;
+          }),
+        ),
+      )
+    ).flatMap((p) => {
+      const r = Product.safeParse(p);
+      if (p && !r.success) console.error("[stripe-plans] unexpected product", r.error.message);
+      return r.success ? [r.data] : [];
+    });
+    const ids = [
+      ...new Set(
+        products.flatMap((p) => {
+          const price = defaultPrice(p);
+          const id = price && introCoupon(p, price);
+          return id ? [id] : [];
+        }),
+      ),
+    ];
     const coupons = await Promise.all(
       ids.map((id) =>
-        get(`/coupons/${encodeURIComponent(id!)}`, key).catch((e: unknown) => {
+        get(`/coupons/${encodeURIComponent(id)}`, key).catch((e: unknown) => {
           // A missing coupon only drops that plan's discount; the price still shows.
           console.error("[stripe-plans] coupon", id, e);
           return null;
@@ -120,7 +168,7 @@ export async function loadStripePlans(
       ),
     );
     return toPlans(
-      prices,
+      products,
       coupons.filter((c) => c !== null),
       base,
     );
