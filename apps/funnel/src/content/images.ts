@@ -3,8 +3,8 @@ import { optsOf } from "./quiz.ts";
 import type { Answers, Gender, Goal, ScreenId } from "../lib/quiz/types.ts";
 
 export const PORTRAIT: Record<Gender, string> = {
-  man: "/img/people/p-man-mid.webp",
-  woman: "/img/people/p-woman-blonde-mid.webp",
+  man: "/img/people/p-man-mid.webp?v=2",
+  woman: "/img/people/p-woman-blonde-mid.webp?v=2",
 };
 
 /** "You" portrait. No neutral portrait exists: default to the woman (HANDOFF). */
@@ -111,7 +111,7 @@ export function imagesFor(id: ScreenId, a: Answers): string[] {
     case "I5":
       return [o("hourglass"), o("megaphone"), o("trophy")];
     case "Q13":
-      return ["/img/people/p-woman-young.webp"];
+      return ["/img/people/p-woman-young.webp?v=2"];
     case "I6":
       return [o("larynx"), o("mouth-waves"), o("ear-waves")];
     case "I8": {

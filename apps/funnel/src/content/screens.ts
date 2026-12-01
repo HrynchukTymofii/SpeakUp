@@ -39,7 +39,7 @@ export const MULTI = {
 };
 
 export const FRIEND = {
-  portrait: "/img/people/p-woman-young.webp",
+  portrait: "/img/people/p-woman-young.webp?v=2",
   alt: "A smiling friend with wavy brown hair",
   says: "“If I had to describe how you sound, I’d say *{words}*”",
   empty: "…",
