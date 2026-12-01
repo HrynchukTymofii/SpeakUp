@@ -217,7 +217,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 18. Cost of staying quiet (R, full style change)
 
-- **Visual:** dark navy full screen, a big animated number counting up, and a grid of dots filling in
+- **Visual:** dark navy full screen with a picture on top (`COPY.quietCost.art`: the meeting scene for now, a short looping clip may replace it), then a big animated number counting up and a grid of dots filling in
 - **Headline:** "**{quiet_count × 12}** times a year your best ideas stay in your head."
 - **Sub:** "People don't remember who had the idea. They remember who said it."
 - **Source:** Unmuted v0 screen 29, restyled like Woofz

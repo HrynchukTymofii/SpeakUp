@@ -534,8 +534,15 @@ img.breathe {
 }
 
 /* ---------- Cost of staying quiet (dark) ---------- */
+/* Picture on top (owner); capped so the count, dots and line still fit a phone screen. */
+.costArt {
+  margin: 12px auto 0;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+}
 .costTop {
-  margin-top: 36px;
+  margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -549,7 +556,7 @@ img.breathe {
   font-variant-numeric: tabular-nums;
 }
 .dotGrid {
-  margin-top: 24px;
+  margin-top: 18px;
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
   gap: 6px;

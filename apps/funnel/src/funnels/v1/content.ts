@@ -582,6 +582,8 @@ export const COPY = {
     source: "Based on: Rousey & Holzman · JPSP, 1967",
   },
   quietCost: {
+    /** Picture on top (a /public path): the meeting scene for now; the owner may swap in a short looping clip. */
+    art: "/img/scenes/meeting-neg.webp",
     title: "times a year your best ideas stay in your head.",
     sub: "People don’t remember who had the idea. They remember who said it.",
   },

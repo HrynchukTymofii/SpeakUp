@@ -317,6 +317,7 @@ export function QuietCost({ st, next }: V1Props) {
   const dots = Math.min(total, 144);
   return (
     <Frame st={st} dark>
+      <Img src={COPY.quietCost.art} className={v.costArt} priority />
       <div className={v.costTop}>
         <span className={v.costNum} aria-hidden="true">
           {n}
