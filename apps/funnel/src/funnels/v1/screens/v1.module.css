@@ -77,6 +77,12 @@ img.breathe {
   text-underline-offset: 2px;
 }
 
+/* Question screens: the options (and their Continue) sit at the bottom, in thumb reach.
+   Inside this block the CTA's own margin-top: auto no longer applies, so it hugs the options. */
+.bottom {
+  margin-top: auto;
+}
+
 /* ---------- Age cards (2×2, RiseGuide 2) ---------- */
 .ageGrid {
   margin-top: 24px;

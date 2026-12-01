@@ -19,7 +19,7 @@
 
 ## 1. Design rules for every screen
 
-1. **Buttons at the bottom**, inside thumb reach. Options and CTAs sit in the lower half of the screen (as in VocalImage).
+1. **Buttons at the bottom**, inside thumb reach. On every question screen after the first, the options (and their Continue) are pushed to the bottom of the screen, with the title and any picture at the top (as in VocalImage).
 2. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
 3. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
 4. **Animated people instead of static images.** Short loops or Lottie/video of real-looking people, like VocalImage's blue screens. Woofz-level creative quality.
