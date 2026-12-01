@@ -30,6 +30,15 @@ export const SITUATIONS: Option[] = [
   { v: "other", t: "Other situations", img: "bubble-dots" },
 ];
 
+/**
+ * Screen 3's dating option, by the gender picked on screen 1 (optionsFor places it): men see it right under the job
+ * interview, where it's most painful for them; women see it just before "Other situations".
+ */
+export const DATING_OPTION: Record<"man" | "woman", Option> = {
+  man: { v: "dating", t: "Talking to a girl", img: "bubble-heart" },
+  woman: { v: "dating", t: "Talking to a guy", img: "bubble-heart" },
+};
+
 /** situation as it reads inside a sentence ("Picking practice for {goal}"). */
 export const GOAL_PHRASE: Record<string, string> = {
   work: "meetings & calls",
@@ -38,6 +47,7 @@ export const GOAL_PHRASE: Record<string, string> = {
   new_people: "meeting new people",
   casual: "everyday conversations",
   english: "clear English",
+  dating: "dates",
 };
 
 /** Headline on the plan: "{x}-ready by {date}". */
@@ -48,6 +58,7 @@ export const GOAL_READY: Record<string, string> = {
   new_people: "Conversation",
   casual: "Conversation",
   english: "Call",
+  dating: "Date",
 };
 
 /** situation as the paywall's plan topic ("Your plan: Public speaking"); "other" or none reads "Communication". */
@@ -58,6 +69,7 @@ export const PLAN_TOPIC: Record<string, string> = {
   new_people: "First impressions",
   casual: "Everyday conversations",
   english: "Clear English",
+  dating: "Dating",
 };
 
 export const MOMENTS: Option[] = [

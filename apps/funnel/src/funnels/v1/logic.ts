@@ -3,7 +3,7 @@
  * Date helpers are shared with the quiz so both funnels count days the same way.
  */
 import { addDays, iso, today } from "../../lib/quiz/logic.ts";
-import { ORDER, SCREEN } from "./content.ts";
+import { DATING_OPTION, ORDER, SCREEN } from "./content.ts";
 import type { Answers, Archetype, Flags, Option, ScreenId } from "./types.ts";
 
 const DAY = 864e5;
@@ -208,4 +208,12 @@ export function toggle(opts: Option[], cur: string[], v: string, max?: number): 
   if (max && arr.length >= max) arr.shift();
   arr.push(v);
   return arr;
+}
+
+/** A screen's options for this visitor: screen 3 adds the dating option for the chosen gender. */
+export function optionsFor(id: ScreenId, a: Answers): Option[] {
+  const opts = SCREEN[id].opts ?? [];
+  if (id !== "situation" || !a.gender) return opts;
+  const at = a.gender === "man" ? opts.findIndex((o) => o.v === "interview") + 1 : opts.length - 1;
+  return [...opts.slice(0, at), DATING_OPTION[a.gender], ...opts.slice(at)];
 }

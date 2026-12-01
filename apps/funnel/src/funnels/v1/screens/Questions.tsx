@@ -8,7 +8,7 @@ import { COMPANY } from "@/content/legal";
 import { MONTHS, addDays, iso, today } from "@/lib/quiz/logic";
 import { services } from "@/services";
 import { COPY, LEADERS, SCREEN, WHEN } from "../content";
-import { toggle } from "../logic";
+import { optionsFor, toggle } from "../logic";
 import { getV1, setAnswer } from "../state";
 import type { Answers, Gender, Option } from "../types";
 import { Drawer, Frame, Title, usePick, type V1Props } from "./parts";
@@ -154,16 +154,17 @@ export function SingleQ({ st, next }: V1Props) {
   const pick = usePick(next);
   const [drawer, setDrawer] = useState<Option | null>(null);
   const cur = single(st.answers, k);
+  const opts = optionsFor(st.cur, st.answers);
   return (
     <Frame st={st}>
       <Title id={st.cur} />
       <div className={v.bottom}>
         <div
-          className={cx(ui.list, sh.options, d.opts!.some((o) => o.art) && v.artList)}
+          className={cx(ui.list, sh.options, opts.some((o) => o.art) && v.artList)}
           role="radiogroup"
           aria-label={d.title}
         >
-          {d.opts!.map((o, i) => {
+          {opts.map((o, i) => {
             const on = cur === o.v;
             return (
               <button

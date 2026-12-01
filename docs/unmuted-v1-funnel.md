@@ -134,7 +134,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 3. Last difficult situation (Q-single)
 
 - **Headline (one heading, title size):** "Think about the last time speaking didn't go as you wanted." in grey, then "What was the situation?" in black (`ScreenDef.lead`)
-- **Options (7):** At work or in a meeting · During a presentation · In a job interview · Talking to someone new · In a casual conversation · Speaking English · Other situations
+- **Options (7 + 1 by gender):** At work or in a meeting · During a presentation · In a job interview · Talking to someone new · In a casual conversation · Speaking English · Other situations. Plus a dating option from screen 1's answer (`optionsFor`): men see "Talking to a girl" right under the job interview; women see "Talking to a guy" just before "Other situations". Both store `dating` ("Your plan: Dating")
 - **Data:** `situation`. It names the plan ("Your plan: Meetings & calls" on the paywall; "Other" reads "Communication") and fills the loader and plan-ready lines
 
 #### 4. What was difficult (Q-multi)
