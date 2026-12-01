@@ -4,10 +4,11 @@
   align-items: flex-end;
   gap: 12px;
 }
+/* Box in the photo's 684×724 proportions; the photo covers it (no backdrop strip). */
 .friendPic {
   position: relative;
-  width: 104px;
-  height: 116px;
+  width: 88px;
+  height: 93px;
   flex: none;
   border-radius: 22px;
   overflow: hidden;
@@ -15,10 +16,11 @@
 }
 .friendPic img {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 104px;
-  height: auto;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
 }
 .friendSays {
   margin-bottom: 18px;
