@@ -496,7 +496,7 @@ export const COPY = {
   },
   science: {
     /** The short clip at the top (a /public path, e.g. "/video/science.mp4"). null shows the placeholder. */
-    video: null as string | null,
+    video: "/video/science.mp4",
     videoPlaceholder: "Short video goes here",
     /** Before the source: the line is ours, based on that research (not a quote from it). */
     basedOn: "Based on:",
@@ -540,7 +540,7 @@ export const COPY = {
   leaderLine: {
     title: "To become your best, you have to learn from the best",
     /** The clip under the title (a /public path). null shows the placeholder. */
-    video: null as string | null,
+    video: "/video/leader.mp4",
     videoPlaceholder: "Video goes here",
     body: "Your plan is built on the habits of great speakers like *{name}*.",
     fallback: "Great speakers aren’t born. They practise a few habits on purpose.",

@@ -148,7 +148,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 5. Reflection: science (R, dark)
 
 - **Layout:** dark navy reflection; the page scrolls and Continue is pinned to the bottom.
-- **Video (top, 4:3, full width):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
+- **Video (top, 4:3, full width):** a short muted looping clip, `public/video/science.mp4` (`COPY.science.video`; set it to `null` to show the placeholder).
 - **Line (headline) + "Based on: <source>", picked from screen 3** (`scienceQuote`; lines in `SCIENCE_QUOTES`): meetings ← work, presentations ← presentation, job interviews ← interview, small talk ← someone new / casual, pronunciation ← English, dating ← talking to a girl / guy ("Talking to someone you like changes your voice…", based on Hughes, Farley & Rhodes 2010). "Other" uses the first matching difficulty from screen 4 (finding words, too fast, pronunciation), else the interview line. The lines are **our copy, not quotes**: no quotation marks, and the source reads "Based on:", so no researcher is credited with words they didn't write. Two of the cited sources could not be found (noted in `content.ts`); **verify before launch**.
 - **Chart:** taken off this screen, kept as `ConfidenceChart` to go right before the paywall.
 - **Source:** VocalImage "Improve your communication with science" layout
@@ -261,7 +261,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 22b. Reflection: learn from the best (R)
 
 - **Headline:** "To become your best, you have to learn from the best"
-- **Video** under the title (`COPY.leaderLine.video`; a placeholder until the clip exists)
+- **Video** under the title: `public/video/leader.mp4` (`COPY.leaderLine.video`), muted and looping
 - **Text:** "Your plan is built on the habits of great speakers like **{leader}**." followed by that leader's line (fallback without a pick)
 - **Source:** RiseGuide "learn from the best"
 

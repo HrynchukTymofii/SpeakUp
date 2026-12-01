@@ -21,13 +21,13 @@ describe("screen 5 · science reflection", () => {
     expect(out).toMatch(new RegExp(`class="[^"]*${v.sciSticky}[^"]*"><button`));
   });
 
-  it("shows the video (placeholder until a clip is set), then the quote", () => {
-    expect(COPY.science.video).toBeNull();
+  it("plays the science clip, then the quote", () => {
+    expect(COPY.science.video).toBe("/video/science.mp4");
     const out = html({ situation: "interview" });
-    expect(out.indexOf('data-video="placeholder"')).toBeGreaterThan(-1);
-    expect(out.indexOf('data-video="placeholder"')).toBeLessThan(
-      out.indexOf(SCIENCE_QUOTES.interview.quote),
-    );
+    expect(out).not.toContain('data-video="placeholder"');
+    const clip = out.indexOf(`<video class="${v.sciVideo}" src="/video/science.mp4"`);
+    expect(clip).toBeGreaterThan(-1);
+    expect(clip).toBeLessThan(out.indexOf(SCIENCE_QUOTES.interview.quote));
   });
 
   it("shows the line that fits screen 3's situation, with the research behind it", () => {
