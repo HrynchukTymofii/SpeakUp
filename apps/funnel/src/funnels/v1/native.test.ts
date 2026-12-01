@@ -7,7 +7,7 @@ const off = { voiceCheck: false };
 describe("native speaker question", () => {
   it("comes after the quiet screens and before the friend question", () => {
     expect(nextId("quiet_cost", {}, off)).toBe("native");
-    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("native");
+    expect(nextId("quiet_never", {}, off)).toBe("native");
     expect(nextId("native", {}, off)).toBe("voice_now");
   });
 

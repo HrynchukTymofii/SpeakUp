@@ -337,3 +337,18 @@ export function QuietCost({ st, next }: V1Props) {
     </Frame>
   );
 }
+
+/** 18b · After "Never" stays quiet, in place of the cost screen: the owner's picture and a word of praise. */
+export function QuietNever({ st, next }: V1Props) {
+  const N = COPY.quietNever;
+  return (
+    <Frame st={st} dark>
+      <Img src={N.art} className={v.costArt} priority />
+      <div className={v.perceiveText}>
+        <h1 className={v.darkTitle}>{N.title}</h1>
+        <p className={v.darkSub}>{N.sub}</p>
+      </div>
+      <Continue next={next} onNavy />
+    </Frame>
+  );
+}

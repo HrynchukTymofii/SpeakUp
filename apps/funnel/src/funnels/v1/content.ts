@@ -383,6 +383,7 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   { id: "quiet_cost", section: 2, kind: "screen" },
+  { id: "quiet_never", section: 2, kind: "screen" },
 
   // ---------- Section 3 · How others hear you ----------
   {
@@ -586,6 +587,13 @@ export const COPY = {
     art: "/img/scenes/quiet-ideas.webp?v=1",
     title: "times a year your best ideas stay in your head.",
     sub: "People don’t remember who had the idea. They remember who said it.",
+  },
+  /** In place of quietCost after "Never": praise, then on. */
+  quietNever: {
+    /** The owner's picture: a man in a hoodie, arms crossed, smiling (560px WebP; bump ?v= when replacing). */
+    art: "/img/scenes/quiet-never.webp?v=1",
+    title: "Impressive",
+    sub: "You speak up when it counts. Your plan makes sure you’re heard clearly every time.",
   },
   minutes: { min: "min", aria: "{min} minutes a day, {label}" },
   voiceCheck: {

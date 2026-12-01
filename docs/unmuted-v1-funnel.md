@@ -221,7 +221,14 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Headline:** "**{quiet_count × 12}** times a year your best ideas stay in your head."
 - **Sub:** "People don't remember who had the idea. They remember who said it."
 - **Source:** Unmuted v0 screen 29, restyled like Woofz
-- **Hide this screen if `quiet_count` = Never.**
+- **Hide this screen if `quiet_count` = Never;** screen 18b shows instead.
+
+#### 18b. Never stays quiet (R, dark)
+
+- **Shown only if `quiet_count` = Never**, in place of screen 18
+- **Picture:** the owner's illustration of a man in a hoodie, arms crossed, smiling (`COPY.quietNever.art`)
+- **Headline:** "Impressive"
+- **Text:** "You speak up when it counts. Your plan makes sure you're heard clearly every time."
 
 ---
 

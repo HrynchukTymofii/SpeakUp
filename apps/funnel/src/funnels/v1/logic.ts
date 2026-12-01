@@ -33,6 +33,8 @@ export function visible(id: ScreenId, a: Answers, flags: Flags): boolean {
   switch (id) {
     case "quiet_cost":
       return a.quiet_count !== "never";
+    case "quiet_never":
+      return a.quiet_count === "never";
     default:
       return true;
   }

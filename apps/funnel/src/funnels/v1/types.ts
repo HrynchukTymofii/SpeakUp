@@ -23,6 +23,7 @@ export type ScreenId =
   | "talked_over"
   | "quiet"
   | "quiet_cost"
+  | "quiet_never"
   // Section 3 · How others hear you
   | "native"
   | "voice_now"

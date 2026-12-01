@@ -16,6 +16,7 @@ import {
   OwnVoice,
   PersonalityFit,
   QuietCost,
+  QuietNever,
   Science,
   VoicePerception,
 } from "./screens/Reflections";
@@ -36,6 +37,7 @@ const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   own_voice: OwnVoice,
   voice_perception: VoicePerception,
   quiet_cost: QuietCost,
+  quiet_never: QuietNever,
   minutes: Minutes,
   loader: Loader,
   email: EmailGate,
