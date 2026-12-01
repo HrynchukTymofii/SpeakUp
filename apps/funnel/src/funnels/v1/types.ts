@@ -99,6 +99,8 @@ export interface ScreenDef {
   opts?: Option[];
   /** Max picks (chips). */
   max?: number;
+  /** yesno only: ask the title as a plain question instead of the "Is this you?" quote card. */
+  plain?: boolean;
 }
 
 /** Things that are not answers but change the path (A/B variants). */

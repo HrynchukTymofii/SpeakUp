@@ -227,10 +227,10 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 ### SECTION 3: HOW OTHERS HEAR YOU
 
-#### 14a. Native speaker (Q-single)
+#### 14a. Native speaker (Q-yesno, plain)
 
-- **Headline:** "Are you a native English speaker?"
-- **Options (2):** Yes · No
+- **Headline:** "Are you a native English speaker?" as a normal question heading, not an "Is this you?" quote card
+- **Options (2):** Yes · No, the side-by-side tiles with the check and cross icons used on the other yes / no screens
 - **Data:** `native_speaker` (`yes` / `no`); saved only, nothing reads it yet
 
 #### 15. How a friend would describe your voice (Q-multi, max 2, chips)

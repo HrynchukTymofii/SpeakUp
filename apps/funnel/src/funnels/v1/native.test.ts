@@ -13,7 +13,7 @@ describe("native speaker question", () => {
 
   it("is a two-answer question saved as native_speaker", () => {
     const d = SCREEN.native;
-    expect(d.kind).toBe("single");
+    expect(d.kind).toBe("yesno");
     expect(d.key).toBe("native_speaker");
     expect(d.title).toBe("Are you a native English speaker?");
     expect(d.opts!.map((o) => o.v)).toEqual(["yes", "no"]);

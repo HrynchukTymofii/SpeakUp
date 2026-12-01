@@ -218,18 +218,24 @@ export function YesNoQ({ st, next }: V1Props) {
   const cur = single(st.answers, k);
   return (
     <Frame st={st}>
-      <span className={statement.isYou}>Is this you?</span>
-      <div className={statement.quoteWrap}>
-        <blockquote className={statement.quote}>
-          <QuoteMarks />
-          <p>{d.title}</p>
-        </blockquote>
-      </div>
+      {d.plain ? (
+        <Title id={st.cur} />
+      ) : (
+        <>
+          <span className={statement.isYou}>Is this you?</span>
+          <div className={statement.quoteWrap}>
+            <blockquote className={statement.quote}>
+              <QuoteMarks />
+              <p>{d.title}</p>
+            </blockquote>
+          </div>
+        </>
+      )}
       <div className={v.bottom}>
         <div
           className={cx(v.yesNo, d.opts!.length === 2 && v.yesNo2, sh.options)}
           role="radiogroup"
-          aria-label="Is this you?"
+          aria-label={d.plain ? d.title : "Is this you?"}
         >
           {d.opts!.map((o, i) => {
             const on = cur === o.v;
