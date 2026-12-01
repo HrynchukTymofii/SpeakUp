@@ -176,7 +176,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  animation: f-fade 240ms ease-out;
+  animation: var(--f-fade) 240ms ease-out;
 }
 .successDot {
   width: 56px;
@@ -187,7 +187,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: f-pop 500ms var(--ease) both;
+  animation: var(--f-pop) 500ms var(--ease) both;
 }
 .test {
   padding: 10px 12px;

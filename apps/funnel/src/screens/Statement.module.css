@@ -20,7 +20,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: f-rise 520ms var(--ease) both;
+  animation: var(--f-rise) 520ms var(--ease) both;
 }
 .quote p {
   margin-top: 4px;
@@ -43,5 +43,5 @@
   font-weight: 500;
   display: flex;
   align-items: center;
-  animation: f-pop 520ms var(--ease) 300ms both;
+  animation: var(--f-pop) 520ms var(--ease) 300ms both;
 }

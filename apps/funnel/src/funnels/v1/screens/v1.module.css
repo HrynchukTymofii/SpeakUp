@@ -25,6 +25,10 @@
 :global(html.v1-dark) .dark {
   background: transparent;
 }
+/* The logo's wordmark is dark navy: on a dark screen draw the whole logo white so it stays readable. */
+.dark header img[src*="unmuted-logo"] {
+  filter: brightness(0) invert(1);
+}
 .darkTitle {
   font-size: 28px;
   font-weight: 700;
@@ -54,6 +58,35 @@ img.breathe {
   }
 }
 
+/* ---------- First-screen legal footer ---------- */
+.heroLegal {
+  margin-top: auto;
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+}
+.heroLegal address {
+  font-style: normal;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.heroLegal a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Question screens: the options (and their Continue) sit at the bottom, in thumb reach.
+   Inside this block the CTA's own margin-top: auto no longer applies, so it hugs the options. */
+.bottom {
+  margin-top: auto;
+}
+
 /* ---------- Age cards (2×2, RiseGuide 2) ---------- */
 .ageGrid {
   margin-top: 24px;
@@ -69,7 +102,7 @@ img.breathe {
   box-shadow: inset 0 0 0 1px var(--line);
   display: flex;
   flex-direction: column;
-  animation: f-rise 520ms var(--ease) both;
+  animation: var(--f-rise) 520ms var(--ease) both;
   transition: transform 120ms ease-out;
 }
 .ageCard:active {
@@ -122,11 +155,37 @@ img.breathe {
 }
 /* Doubled class: wins over the shared row styles regardless of stylesheet order. */
 .yesNoBtn.yesNoBtn {
-  min-height: 60px;
-  justify-content: center;
-  text-align: center;
+  min-height: 76px;
+  justify-content: flex-start;
+  gap: 14px;
+  text-align: left;
   font-size: 18px;
   font-weight: 600;
+}
+/* Yes / No side by side: tall tiles, symbol and word centred on one line. */
+.yesNo2 .yesNoBtn.yesNoBtn {
+  min-height: 112px;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+.yesNo2 .yesNoBtn .ynIcon + span {
+  flex: none;
+}
+/* The symbol sits inline before the word, no circle behind it. Red cross: the owner's call (design-system red is
+   otherwise for errors / destructive actions). */
+.ynIcon {
+  flex: none;
+  display: inline-flex;
+}
+.yn_check .ynIcon {
+  color: var(--good);
+}
+.yn_close .ynIcon {
+  color: var(--danger);
+}
+.yn_minus .ynIcon {
+  color: var(--cobalt);
 }
 
 /* ---------- Leaders 3×3 (VocalImage 31) ---------- */
@@ -141,7 +200,7 @@ img.breathe {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  animation: f-rise 480ms var(--ease) both;
+  animation: var(--f-rise) 480ms var(--ease) both;
 }
 .leaderPic {
   position: relative;
@@ -192,171 +251,198 @@ img.breathe {
   text-align: center;
 }
 
-/* ---------- Social proof (VocalImage 34) ---------- */
-.proofTop {
-  margin-top: 36px;
-  text-align: center;
+/* ---------- Science reflection (screen 4): dark, scrolls, Continue pinned to the bottom ---------- */
+.sciVideo {
+  margin-top: 14px;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--navy-tile);
+  animation: var(--f-rise) 520ms var(--ease) both;
 }
-.proofBig {
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  color: var(--cobalt);
-}
-.proofUnder {
-  margin-top: 6px;
-  font-size: 19px;
-  font-weight: 600;
-}
-.proofQuote {
-  margin-top: 28px;
-  padding: 22px;
+.sciVideoEmpty {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  animation: f-rise 520ms var(--ease) 120ms both;
-}
-.proofQuote blockquote {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.proofQuote figcaption {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.featured {
-  margin-top: 28px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: center;
-}
-.logos {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.logo {
-  height: 48px;
-  border-radius: 12px;
-  outline: 1.5px dashed var(--border);
-  outline-offset: -1.5px;
-  display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  gap: 8px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--navy-muted);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
-
-/* ---------- Science split ---------- */
-.split {
+.sciPlay {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--cobalt-bright);
+  color: var(--navy-text);
+}
+/* The HBR quote is the headline: bigger than body text, highlighted words in light blue. */
+.sciQuote {
   margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.splitCard {
-  height: 190px;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  display: grid;
-  grid-template-columns: 1fr 14px;
-  grid-template-rows: auto 1fr auto;
-  column-gap: 10px;
-  row-gap: 10px;
-}
-.splitHeard {
-  background: var(--cobalt-tint);
-  box-shadow: inset 0 0 0 1.5px var(--cobalt);
-}
-.splitLabel {
-  grid-column: 1 / -1;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.splitHeard .splitLabel {
-  color: var(--cobalt);
-}
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding-top: 6px;
-}
-.page i {
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--line);
-}
-.heardWave {
-  display: flex;
-  align-items: center;
-}
-.meter {
-  grid-column: 2;
-  grid-row: 2 / 4;
-  width: 14px;
-  border-radius: 9999px;
-  background: var(--chip);
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-}
-.meterFill {
-  width: 100%;
-  border-radius: 9999px;
-  background: var(--check-ring);
-  transform-origin: bottom;
-  animation: grow 900ms var(--ease) 300ms both;
-}
-.meterHigh {
-  background: var(--cobalt);
-}
-.meterLabel {
-  grid-column: 1;
-  font-size: 12px;
+  font-size: 31px; /* 40% over the original 22px, at the owner's request */
   font-weight: 600;
-  color: var(--muted);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  /* Rich's highlighted words use --cobalt, too dark on navy. */
+  --cobalt: var(--navy-icon);
 }
-@keyframes grow {
-  from {
-    transform: scaleY(0);
-  }
+/* Doubled class: beats ui.sticky's light background whatever the stylesheet order. Navy fades in
+   above the button so scrolled content slides under it. */
+.sciSticky.sciSticky {
+  background: linear-gradient(transparent, var(--navy) 18px);
+  box-shadow: none;
+  padding-top: 24px;
+}
+.sciSource {
+  margin-top: 6px;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--navy-muted);
 }
 .source {
   margin-top: 8px;
 }
-.upChart {
-  margin-top: 18px;
-  padding: 14px 16px 12px;
+.sciChart {
+  margin-top: 14px;
+  padding: 12px 14px 10px;
+  border-radius: var(--r-card);
+  background: var(--navy-tile);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: none;
 }
-.upLine {
+.sciPlot {
+  position: relative;
+  padding-top: 20px;
+}
+.sciPlot svg {
+  display: block;
+  overflow: visible;
+}
+.sciGrid {
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+}
+.sciBase {
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 1.5;
+}
+.sciStem {
+  stroke: var(--navy-icon);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  opacity: 0.6;
+}
+.sciStemEnd {
+  stroke: var(--good-on-stage);
+  animation: sciFade 400ms var(--ease) 1300ms both;
+}
+.sciArea {
+  animation: sciFade 700ms var(--ease) 1100ms both;
+}
+.sciLine {
   fill: none;
-  stroke: var(--cobalt);
-  stroke-width: 3;
+  stroke-width: 5;
   stroke-linecap: round;
   stroke-dasharray: 1;
   animation: draw 1100ms var(--ease) 300ms both;
 }
-.upDot {
-  animation: f-pop 500ms var(--ease) 1300ms both;
-  transform-origin: 292px 8px;
+.sciLineUp {
+  animation-delay: 450ms;
+}
+.sciStart {
+  fill: var(--navy-icon);
+  stroke: var(--navy);
+  stroke-width: 3;
+}
+.sciEnd {
+  stroke: var(--navy);
+  stroke-width: 3;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: var(--f-pop) 450ms var(--ease) both;
+}
+.sciEndUp {
+  fill: var(--good-on-stage);
+  animation-delay: 1500ms;
+}
+.sciEndDown {
+  fill: var(--navy-muted);
+  animation-delay: 1300ms;
+}
+/* Bubble labels sit over the SVG; positions are the end points as % of the 320×172 viewBox. */
+.sciTag {
+  position: absolute;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--navy);
+  animation: sciFade 400ms var(--ease) both;
+}
+.sciTag::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border: 6px solid transparent;
+}
+.sciTagUp {
+  right: -4px;
+  top: calc(20px + 40 / 172 * (100% - 20px) - 42px);
+  background: var(--good-on-stage);
+  animation-delay: 1600ms;
+}
+.sciTagUp::after {
+  right: 14px;
+  border-top-color: var(--good-on-stage);
+}
+.sciTagDown {
+  left: calc(206 / 320 * 100%);
+  top: calc(20px + 148 / 172 * (100% - 20px) - 42px);
+  transform: translateX(-50%);
+  background: var(--navy-muted);
+  animation-delay: 1400ms;
+}
+.sciTagDown::after {
+  left: calc(50% - 6px);
+  border-top-color: var(--navy-muted);
+}
+.sciAxis,
+.upAxis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sciAxis span:first-child {
+  color: var(--navy-icon);
+}
+.sciAxis span:last-child {
+  color: var(--good-on-stage);
+}
+.upAxis {
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+@keyframes sciFade {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes draw {
   from {
@@ -366,12 +452,16 @@ img.breathe {
     stroke-dashoffset: 0;
   }
 }
-.upAxis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
+
+/* ---------- Personality reflection ---------- */
+.fitVideo {
+  margin-top: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--navy-tile);
+  animation: var(--f-rise) 520ms var(--ease) both;
 }
 
 /* ---------- Leader line (dark) ---------- */
@@ -398,7 +488,7 @@ img.breathe {
   width: 140px;
   height: 140px;
   object-fit: contain;
-  animation: f-rise-big 700ms var(--ease) both;
+  animation: var(--f-rise-big) 700ms var(--ease) both;
 }
 .pulse {
   position: relative;
@@ -422,23 +512,6 @@ img.breathe {
 }
 
 /* ---------- Changing text (dark) ---------- */
-.loopWave {
-  margin-top: 40px;
-  height: 110px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  filter: var(--glow-wave);
-}
-.loopBars > span {
-  animation: pulse 1600ms ease-in-out infinite alternate;
-}
-.loopBars > span:nth-child(2n) {
-  animation-duration: 1200ms;
-}
-.loopBars > span:nth-child(5n) {
-  animation-duration: 900ms;
-}
 .changing {
   margin-top: 36px;
   min-height: 124px;
@@ -454,12 +527,14 @@ img.breathe {
   text-wrap: balance;
 }
 .changingIn {
-  animation: changeIn 520ms var(--ease) both;
+  animation: changeIn 620ms var(--ease) both;
+  transform-origin: left center;
 }
+/* Each line fades in and grows into place (owner: "not only fade in but also increase"). */
 @keyframes changeIn {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: scale(0.85);
     filter: blur(4px);
   }
   to {
@@ -468,6 +543,7 @@ img.breathe {
     filter: none;
   }
 }
+
 .dots {
   margin-top: 18px;
   display: flex;
@@ -526,7 +602,7 @@ img.breathe {
   aspect-ratio: 1;
   border-radius: 9999px;
   background: var(--wave-loud);
-  animation: f-pop 420ms var(--ease) both;
+  animation: var(--f-pop) 420ms var(--ease) both;
 }
 
 /* ---------- Enough time: skills chart ---------- */
@@ -563,7 +639,7 @@ img.breathe {
   display: flex;
   align-items: center;
   color: #fff;
-  animation: f-pop 420ms var(--ease) 1200ms both;
+  animation: var(--f-pop) 420ms var(--ease) 1200ms both;
 }
 .tag0 {
   background: var(--cobalt);
@@ -661,62 +737,42 @@ img.breathe {
 }
 
 /* ---------- Email gate ---------- */
-.readyBadge {
-  align-self: flex-start;
-  margin-top: 20px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 9999px;
-  background: var(--good-tint);
-  color: var(--good-ink);
-  font-size: 13px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 .emailTitle {
-  margin-top: 14px;
+  margin-top: 28px;
+  text-align: center;
 }
+.blueText {
+  color: var(--cobalt);
+}
+/* The form fills the screen so its CTA block can sit at the bottom. */
+.emailForm.emailForm {
+  flex: 1;
+}
+.emailCta.emailCta {
+  padding-top: 24px;
+}
+.emailLegal.emailLegal {
+  margin-top: 8px;
+  padding-top: 0;
+}
+/* "Make sure your email is valid" (RiseGuide): soft blue box, a big gift, BONUS in blue. */
 .bonus {
-  padding: 12px 14px;
+  margin-top: 8px;
+  padding: 14px 16px;
   border-radius: 14px;
-  background: var(--work-tint);
-  color: var(--work-ink);
+  background: var(--cobalt-tint);
+  color: var(--ink);
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.4;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 .bonusIcon {
-  width: 36px;
-  height: 36px;
   flex: none;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.7);
   display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.check {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.check input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-}
-.check input:focus-visible + span {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 2px;
+  color: var(--cobalt);
 }
 
 /* ---------- Plan ready ---------- */
@@ -819,7 +875,7 @@ img.breathe {
   width: auto;
 }
 .drillIn {
-  animation: f-rise 520ms var(--ease) both;
+  animation: var(--f-rise) 520ms var(--ease) both;
 }
 .sheetTitle {
   margin-top: 18px;
@@ -836,4 +892,673 @@ img.breathe {
 .profileTag.profileTag {
   max-width: 58%;
   position: relative;
+}
+
+/* ---------- Paywall: video on top and the "Your plan" tabs ---------- */
+.payVideo {
+  margin-top: 12px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--chip);
+  animation: var(--f-rise) 520ms var(--ease) both;
+}
+.payVideoEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.plan {
+  margin-top: 20px;
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.planTitle {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.planTitle span {
+  color: var(--cobalt);
+}
+.planSub {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.planTabs {
+  margin-top: 4px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.planTab {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cobalt);
+  background: var(--cobalt-tint);
+  transition:
+    background-color var(--t-tap) ease-out,
+    color var(--t-tap) ease-out;
+}
+.planTabOn {
+  background: var(--cobalt);
+  color: var(--surface);
+}
+.planPanel {
+  margin-top: 6px;
+  width: 100%;
+  min-height: 236px;
+  display: flex;
+  align-items: stretch;
+  animation: sciFade 300ms var(--ease) both;
+}
+.planPanel > * {
+  width: 100%;
+}
+.planPanel figcaption {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Daily plan: drills slide in, then tick off one by one. */
+.daily {
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--navy);
+  color: var(--navy-text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+.dailyHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--navy-muted);
+}
+.dailyHead b {
+  color: var(--navy-text);
+  font-size: 16px;
+}
+.drillRow {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--navy-tile);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  animation: var(--f-rise) 420ms var(--ease) both;
+}
+.drillCheck {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--good-on-stage);
+  color: var(--navy);
+  animation: var(--f-pop) 380ms var(--ease) both;
+}
+.dailyStart {
+  margin-top: 2px;
+  min-height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--cobalt-bright);
+}
+
+/* Progress: weekly bars grow in turn, the last one in green. */
+.progress {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bars {
+  height: 190px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.barCol {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.barCol b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  animation: sciFade 300ms var(--ease) both;
+}
+.barCol small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.bar {
+  width: 100%;
+  max-height: 140px;
+  border-radius: 10px 10px 4px 4px;
+  background: var(--cobalt-tint);
+  transform-origin: bottom;
+  animation: grow 700ms var(--ease) both;
+}
+.barLast {
+  background: var(--good);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Community: the board fills in and "You" climbs to the top. */
+.board {
+  margin: 0;
+}
+.board ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.boardRow {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--chip);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  text-align: left;
+  animation: var(--f-rise) 380ms var(--ease) both;
+}
+.boardYou {
+  background: var(--cobalt-tint);
+  box-shadow: inset 0 0 0 1.5px var(--cobalt);
+  animation: climb 900ms var(--ease) both;
+}
+.boardRank {
+  width: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.boardYou .boardRank {
+  color: var(--cobalt);
+}
+.boardName {
+  flex: 1;
+  font-weight: 600;
+}
+.boardScore {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes climb {
+  from {
+    transform: translateY(162px);
+    opacity: 0.4;
+  }
+}
+
+/* ---------- Paywall checkout sheet (Stripe Payment Element) ---------- */
+.payPlan {
+  margin: 4px 0 14px;
+}
+.stripePay {
+  min-height: 220px;
+}
+.payBtn {
+  margin-top: 16px;
+}
+.payErr {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--danger);
+}
+.payNote {
+  margin-top: 10px;
+  text-align: center;
+}
+.payDone {
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--good-tint);
+  color: var(--good-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.payClose {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ---------- Screen motion (motion.ts; same feel as the web funnel) ---------- */
+.enterFwd {
+  animation: v1-in-right 320ms ease both;
+}
+.enterBack {
+  animation: v1-in-left 320ms ease both;
+}
+/* Forward only: the current screen fades and drifts left before the next one slides in. */
+.leaving {
+  animation: v1-out 160ms ease-in both;
+  pointer-events: none;
+}
+@keyframes v1-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes v1-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes v1-out {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+/* ---------- Option rows with corner art (Option.art, e.g. "How would you describe yourself?") ---------- */
+/* Doubled class: beats the shared row padding/height whatever the stylesheet order. */
+/* Cards with corner art sit further apart, so each picture's head has room above its card. */
+.artList.artList {
+  gap: 18px;
+}
+.artRow.artRow {
+  --art-h: 88px;
+  font-size: 18px;
+  position: relative;
+  min-height: var(--art-h);
+  padding-left: calc(var(--art-h) * 1.1 + 12px);
+}
+/* No padding: the picture sits on the row's bottom-left corner and is 10% taller, so its top pokes out. */
+.art {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 110%;
+  aspect-ratio: 1;
+  border-bottom-left-radius: 16px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+/* ---------- Headline lead-in (ScreenDef.lead): grey, same size, before the question in black ---------- */
+.titleLead {
+  font: inherit;
+  color: var(--muted);
+}
+
+/* ---------- Option icons straight on the card (no tinted tile) ---------- */
+/* !important: the shared .rowOn .tile rule repaints the tile when selected, at equal specificity. */
+.bareTile.bareTile {
+  background: none !important;
+}
+.bareTile.bareTile img {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- Prediction (after minutes) ---------- */
+.predictTitle {
+  margin-top: 24px;
+  text-align: center;
+}
+.predictSub {
+  margin-top: 10px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--cobalt);
+  text-wrap: balance;
+}
+.predictChart {
+  margin-top: 22px;
+}
+.predictNote {
+  margin-top: 14px;
+  text-align: center;
+}
+
+/* ---------- Learn from the best (after leaders) ---------- */
+.bestTitle {
+  margin-top: 22px;
+  text-align: center;
+}
+.bestVideo {
+  margin-top: 18px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--chip);
+  animation: var(--f-rise) 520ms var(--ease) both;
+}
+.bestBody {
+  margin-top: 18px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---------- Loader: steps appear in turn; reviews marquee ---------- */
+.stepIn {
+  animation: var(--f-rise) 420ms var(--ease) both;
+}
+.marquee {
+  margin: 16px -20px 0;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, var(--ink) 8%, var(--ink) 92%, transparent);
+}
+.marqueeTrack {
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  padding: 4px 20px;
+  animation: marquee 36s linear infinite;
+}
+.marqueeCard {
+  margin: 0;
+  width: 240px;
+  flex: none;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.marqueeCard blockquote {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.marqueeCard figcaption {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marqueeTrack {
+    animation: none;
+  }
+}
+
+/* ---------- Personal plan (28) ---------- */
+.planReadyTitle {
+  margin-top: 22px;
+  text-align: center;
+}
+.planChart {
+  margin-top: 18px;
+}
+.planH2 {
+  margin-top: 28px;
+  margin-bottom: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.weekCards {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.weekCard {
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  animation: var(--f-rise) 480ms var(--ease) both;
+}
+.weekLabel {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cobalt);
+}
+.weekTitle {
+  font-size: 17px;
+  font-weight: 700;
+}
+.weekNote {
+  font-size: 14px;
+  color: var(--muted);
+}
+/* Each card's bar fills a quarter further, in the chart's amber → green. */
+.weekBar {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--chip);
+  overflow: hidden;
+}
+.weekBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--chart-amber), var(--good));
+}
+/* "What you told us": one card split into cells (2 per row) by hairlines, habits as the last full row. */
+.factsCard {
+  padding: 0;
+  overflow: hidden;
+}
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fact {
+  min-height: 92px;
+  margin: 0;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  box-shadow:
+    inset -1px 0 0 var(--line),
+    inset 0 -1px 0 var(--line);
+}
+.fact:nth-child(2n) {
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.factText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fact dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.fact dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* Visual to the left of the text: a line icon, an object, the leader's photo or the personality illustration. */
+.factVisual {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--cobalt);
+}
+.factImg,
+.factArt {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.factPhoto {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.factHabits {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.factHabitsLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Loader question sheet ---------- */
+/* Small grey hint above the question, in the body font, on one line. */
+.microHint {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
+/* Three answers (e.g. Often / Sometimes / Rarely): a column of full-width rows. Doubled: beats the shared grid. */
+.microCol.microCol {
+  grid-template-columns: 1fr;
+}
+.microCol.microCol > button {
+  height: 56px;
+}
+/* Yes / No: two tall tiles side by side. */
+.microBig.microBig > button {
+  height: 88px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* ---------- Commitment (29): slides land from in front of the viewer ---------- */
+.landing {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-bottom: 60px;
+}
+.landLine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.landLead {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--navy-muted);
+}
+.landMain {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--navy-text);
+}
+.landAccent {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--navy-icon);
+}
+/* Big and clear → normal size, fully visible. */
+.landIn {
+  animation: land 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* Then it grows past you and vanishes, fast. */
+.landOut {
+  animation: landOut 350ms ease-in both;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes landOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+    filter: blur(4px);
+  }
 }

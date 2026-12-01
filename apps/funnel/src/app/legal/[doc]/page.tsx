@@ -1,13 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { LEGAL_DOCS as DOCS } from "@/content/legal";
 import s from "./legal.module.css";
-
-/** Placeholder legal pages (HANDOFF "decide before build" #2). Replace with the real documents before launch. */
-const DOCS: Record<string, string> = {
-  terms: "Terms of Use",
-  privacy: "Privacy Policy",
-  subscription: "Subscription Terms",
-};
 
 export function generateStaticParams() {
   return Object.keys(DOCS).map((doc) => ({ doc }));

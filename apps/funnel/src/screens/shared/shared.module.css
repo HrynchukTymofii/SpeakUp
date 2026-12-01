@@ -25,7 +25,7 @@
   width: 150px;
   height: 150px;
   object-fit: contain;
-  animation: f-pop 560ms var(--ease) 200ms both;
+  animation: var(--f-pop) 560ms var(--ease) 200ms both;
 }
 .sheetTitle {
   margin-top: 20px;
@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: f-pop 560ms var(--ease) 420ms both;
+  animation: var(--f-pop) 560ms var(--ease) 420ms both;
 }
 .badge img {
   width: 46px;

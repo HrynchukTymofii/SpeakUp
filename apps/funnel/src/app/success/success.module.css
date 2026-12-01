@@ -120,7 +120,7 @@
   width: 76px;
   height: 76px;
   object-fit: contain;
-  animation: f-pop 600ms var(--ease) both;
+  animation: var(--f-pop) 600ms var(--ease) both;
 }
 .title {
   margin-top: 20px;

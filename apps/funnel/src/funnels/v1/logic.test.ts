@@ -14,7 +14,6 @@ import {
   signals,
   SIGNS_MAX,
   toggle,
-  visible,
 } from "./logic";
 import type { Answers } from "./types";
 
@@ -31,24 +30,18 @@ describe("path", () => {
   });
 
   it("hides the cost screen when the visitor never stays quiet", () => {
-    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("moment");
+    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("voice_goal");
     expect(nextId("quiet", { quiet_count: "4-10" }, off)).toBe("quiet_cost");
   });
 
-  it("skips 'When is it?' without a big moment", () => {
-    expect(nextId("moment", { big_moment: "none" }, off)).toBe("enough_time");
-    expect(nextId("moment", { big_moment: "date" }, off)).toBe("when");
-  });
-
-  it("shows the voice check only in variant B", () => {
-    expect(nextId("minutes", {}, off)).toBe("loader");
-    expect(nextId("minutes", {}, on)).toBe("voice_check");
-    expect(visible("voice_check", {}, off)).toBe(false);
+  it("never shows the voice check: it's out of the funnel, even in variant B", () => {
+    expect(nextId("predict", {}, off)).toBe("loader");
+    expect(nextId("predict", {}, on)).toBe("loader");
   });
 
   it("fills each section from its first to its last visible screen", () => {
     expect(sectionFill("hero", {}, off)).toBe(0);
-    expect(sectionFill("leader_line", {}, off)).toBe(1);
+    expect(sectionFill("personality_fit", {}, off)).toBe(1);
     expect(sectionFill("q_write", {}, off)).toBe(0);
   });
 });
@@ -74,8 +67,8 @@ describe("dates", () => {
     expect(planEnd(a, NOW).getDate()).toBe(15);
   });
 
-  it("falls back to a 4-week plan", () => {
-    expect(planEnd({}, NOW).getTime()).toBe(new Date(2026, 11, 29, 12).getTime());
+  it("falls back to an 8-week plan (10 minutes a day)", () => {
+    expect(planEnd({}, NOW).getTime()).toBe(new Date(2027, 0, 26, 12).getTime());
   });
 
   it("puts the first commitment 9 days before the end, or halfway on short plans", () => {
@@ -136,10 +129,16 @@ describe("profile", () => {
 
   it("counts signs, capped", () => {
     expect(signals({})).toBe(0);
-    expect(signals({ q_repeat: "yes", q_fillers: "yes", weak_situations: ["phone", "boss"] })).toBe(
+    expect(signals({ q_repeat: "yes", q_fillers: "yes", difficulties: ["fast", "nervous"] })).toBe(
       4,
     );
-    expect(signals({ weak_situations: Array(40).fill("x") })).toBe(SIGNS_MAX);
+    expect(signals({ difficulties: Array(40).fill("x") })).toBe(SIGNS_MAX);
+  });
+
+  it("reads the difficulties into the profile", () => {
+    expect(archetype({ difficulties: ["fast"] })).toBe("rusher");
+    expect(archetype({ difficulties: ["pronunciation"] })).toBe("mumbler");
+    expect(archetype({ situation: "english" })).toBe("mumbler");
   });
 });
 

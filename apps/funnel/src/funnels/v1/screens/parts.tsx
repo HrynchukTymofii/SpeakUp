@@ -16,8 +16,8 @@ export interface V1Props {
   next: () => void;
 }
 
-const NO_BACK = new Set<ScreenId>(["hero", "loader"]);
-const NO_PROGRESS = new Set<ScreenId>(["email", "profile", "plan", "commit", "paywall"]);
+const NO_BACK = new Set<ScreenId>(["hero", "loader", "paywall"]);
+const NO_PROGRESS = new Set<ScreenId>(["email", "plan", "commit", "paywall"]);
 
 /** Header (back + logo on the first screen) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
 export function Frame({
@@ -45,14 +45,15 @@ export function Frame({
         onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
         stage={NO_PROGRESS.has(id) ? null : { n: sec, label: SECTIONS[sec] }}
         fill={sectionFill(id, st.answers, st.flags)}
-        logo={showsLogo(id)}
+        // The logo heads the first screen and every screen without a chapter header (email onwards).
+        logo={showsLogo(id) || NO_PROGRESS.has(id)}
       />
       {children}
     </div>
   );
 }
 
-/** Selected state at once, move on after 280ms; ignores taps while moving. */
+/** Selected state at once, move on after 220ms; ignores taps while moving. */
 export function usePick(next: () => void) {
   const busy = useRef(false);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,7 +63,8 @@ export function usePick(next: () => void) {
     },
     [],
   );
-  return (select: () => void, then: () => void = next, wait = 280) => {
+  // 220ms: long enough to see the pick land before the screen leaves (+ the 160ms exit in V1App).
+  return (select: () => void, then: () => void = next, wait = 220) => {
     if (busy.current) return;
     busy.current = true;
     select();
@@ -76,6 +78,12 @@ export function usePick(next: () => void) {
 /** Title with the screen's sub line when it has one. */
 export function Title({ id, children }: { id: ScreenId; children?: ReactNode }) {
   const d = SCREEN[id];
+  if (d.lead)
+    return (
+      <h1 className={cx(ui.title, ui.q, ui.balance)}>
+        <span className={v.titleLead}>{d.lead}</span> {children ?? d.title}
+      </h1>
+    );
   if (!d.sub) return <h1 className={cx(ui.title, ui.q, ui.balance)}>{children ?? d.title}</h1>;
   return (
     <div className={ui.head}>

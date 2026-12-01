@@ -7,10 +7,11 @@ export type ScreenId =
   // Section 1 · You
   | "hero"
   | "age"
-  | "proof"
-  | "goal"
+  | "situation"
+  | "difficulties"
   | "science"
-  | "weak"
+  | "personality"
+  | "personality_fit"
   | "leaders"
   | "leader_line"
   // Section 2 · How you sound
@@ -25,16 +26,12 @@ export type ScreenId =
   // Section 3 · What it costs
   | "quiet"
   | "quiet_cost"
-  | "moment"
-  | "when"
-  | "enough_time"
   // Section 4 · Your plan
   | "voice_goal"
   | "minutes"
-  | "voice_check"
+  | "predict"
   | "loader"
   | "email"
-  | "profile"
   | "plan"
   | "commit"
   | "paywall";
@@ -47,6 +44,8 @@ export interface Option {
   t: string;
   /** Object illustration name in /img/objects (no extension). */
   img?: string;
+  /** Larger picture (a /public path) set in the row's bottom-left corner, poking out above it; replaces `img`. */
+  art?: string;
   /** Bottom sheet that reacts to this answer before moving on (spec rule 9). */
   drawer?: { title: string; body: string; img: string };
 }
@@ -55,8 +54,11 @@ export interface Option {
 export interface Answers {
   gender?: Gender;
   age_range?: string;
-  main_goal?: string;
-  weak_situations?: string[];
+  /** Screen 3: the last time speaking didn't go well (SITUATIONS). */
+  situation?: string;
+  /** Screen 4: what was hard then. */
+  difficulties?: string[];
+  personality?: "extrovert" | "introvert" | "both";
   role_models?: string[];
   q_write_vs_talk?: string;
   q_repeat?: string;
@@ -88,6 +90,8 @@ export interface ScreenDef {
   /** Where a question's answer is stored. */
   key?: AnswerKey;
   title?: string;
+  /** Grey lead-in shown before the title, in the same heading and size. */
+  lead?: string;
   sub?: string;
   opts?: Option[];
   /** Max picks (chips). */

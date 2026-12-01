@@ -1,54 +1,45 @@
 "use client";
 
-import { createElement, useEffect, useRef, type ComponentType } from "react";
-import { ui } from "@/components/ui/ui";
+import { prefersReducedMotion } from "@/lib/device";
+import { LEAVE_MS, screenClass } from "./motion";
+import { PRICE_SETS } from "@/config/funnel";
+import type { PricePlan } from "@/services/types";
+import { PlansProvider } from "./plans";
+import { createElement, useEffect, useRef, useState, type ComponentType } from "react";
 import { services } from "@/services";
 import { SCREEN } from "./content";
 import { advance, listenV1History, navDirection, useV1 } from "./state";
 import type { ScreenId } from "./types";
 import {
   Commit,
-  EnoughTime,
   LeaderLine,
   OwnVoice,
-  Proof,
+  PersonalityFit,
   QuietCost,
   Science,
   Wins,
 } from "./screens/Reflections";
 import { Paywall } from "./screens/Paywall";
 import type { V1Props } from "./screens/parts";
-import {
-  Age,
-  ChipsQ,
-  Hero,
-  Leaders,
-  Minutes,
-  MultiQ,
-  SingleQ,
-  When,
-  YesNoQ,
-} from "./screens/Questions";
-import { EmailGate, Loader, PlanReady, Profile, VoiceCheck } from "./screens/Special";
+import { Age, ChipsQ, Hero, Leaders, Minutes, MultiQ, SingleQ, YesNoQ } from "./screens/Questions";
+import { EmailGate, Loader, PlanReady } from "./screens/Special";
+import { Predict } from "./screens/Predict";
 
 /** Screens with their own component; questions render from their kind. */
 const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   hero: Hero,
   age: Age,
-  proof: Proof,
   science: Science,
+  personality_fit: PersonalityFit,
   leaders: Leaders,
   leader_line: LeaderLine,
   own_voice: OwnVoice,
   wins: Wins,
   quiet_cost: QuietCost,
-  when: When,
-  enough_time: EnoughTime,
   minutes: Minutes,
-  voice_check: VoiceCheck,
   loader: Loader,
   email: EmailGate,
-  profile: Profile,
+  predict: Predict,
   plan: PlanReady,
   commit: Commit,
   paywall: Paywall,
@@ -62,7 +53,7 @@ function screenFor(id: ScreenId): ComponentType<V1Props> {
 }
 
 /** Unmuted v1 funnel (unmuted_v1_funnel_spec.md): one screen at a time from its own store, no route changes. */
-export function V1App() {
+export function V1App({ plans }: { plans?: PricePlan[] }) {
   const st = useV1();
   const shownAt = useRef(0);
 
@@ -81,13 +72,29 @@ export function V1App() {
     shownAt.current = now;
   }, [st.cur, st.hist.length, st.flags.voiceCheck]);
 
-  const next = () => void advance();
+  // Forward: play the short exit, then advance. Reduced motion skips straight to the next screen.
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => {
+      advance();
+      setLeaving(false);
+    }, LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
+  const next = () => {
+    if (leaving) return;
+    if (prefersReducedMotion()) advance();
+    else setLeaving(true);
+  };
   const dir = navDirection();
   return (
-    <div id="funnel-root">
-      <div key={st.cur} className={dir === "back" ? ui.back : st.hist.length ? ui.fwd : undefined}>
-        {createElement(screenFor(st.cur), { st, next })}
+    <PlansProvider plans={plans ?? PRICE_SETS.control}>
+      <div id="funnel-root">
+        <div key={st.cur} className={screenClass(dir, st.hist.length, leaving)}>
+          {createElement(screenFor(st.cur), { st, next })}
+        </div>
       </div>
-    </div>
+    </PlansProvider>
   );
 }

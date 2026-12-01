@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { PlanId } from "@/services/types";
+import { SCREEN } from "./content";
 import { V1_STORAGE_KEY } from "./keys";
 import { nextId } from "./logic";
 import type { Answers, Flags, ScreenId } from "./types";
@@ -73,6 +74,11 @@ function fresh(): V1State {
   };
 }
 
+/** Saved progress is only resumed if every screen in it still exists (screens get removed between releases). */
+export function restorable(s: { cur: string; hist: readonly string[] }): boolean {
+  return [s.cur, ...s.hist].every((id) => id in SCREEN);
+}
+
 const SERVER = fresh();
 let state: V1State = SERVER;
 let loaded = false;
@@ -96,7 +102,11 @@ function load(): V1State {
   try {
     const raw = storage()?.getItem(V1_STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as V1State) : null;
-    if (parsed?.version === 1 && Date.now() - parsed.updatedAt < RESUME_TTL_DAYS * 864e5)
+    if (
+      parsed?.version === 1 &&
+      Date.now() - parsed.updatedAt < RESUME_TTL_DAYS * 864e5 &&
+      restorable(parsed)
+    )
       s = parsed;
   } catch {
     /* corrupted: start fresh */

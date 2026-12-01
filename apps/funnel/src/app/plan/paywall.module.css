@@ -241,7 +241,7 @@
   font-size: 15px;
   line-height: 1.5;
   color: var(--muted);
-  animation: f-fade 200ms ease-out;
+  animation: var(--f-fade) 200ms ease-out;
 }
 
 .footer {

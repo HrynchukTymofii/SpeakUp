@@ -23,7 +23,7 @@
     inset 0 -2px 0 var(--cobalt),
     0 18px 30px -18px rgba(15, 27, 61, 0.45);
   padding: 4px 2px 6px;
-  animation: f-fade 140ms ease-out both;
+  animation: var(--f-fade) 140ms ease-out both;
 }
 .list[hidden] {
   display: none;

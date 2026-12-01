@@ -3,7 +3,15 @@
  * Date helpers are shared with the quiz so both funnels count days the same way.
  */
 import { addDays, iso, today } from "../../lib/quiz/logic.ts";
-import { ORDER, SCREEN } from "./content.ts";
+import {
+  DATING_OPTION,
+  LEADERS,
+  ORDER,
+  SCIENCE_QUOTES,
+  SCREEN,
+  SITUATIONS,
+  VOICE_GOAL,
+} from "./content.ts";
 import type { Answers, Archetype, Flags, Option, ScreenId } from "./types.ts";
 
 const DAY = 864e5;
@@ -19,14 +27,12 @@ export function showsLogo(id: ScreenId): boolean {
   return id === ORDER[0];
 }
 
-export function visible(id: ScreenId, a: Answers, f: Flags): boolean {
+/** Flags are unused since the voice check left the funnel; kept so A/B screens can come back. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function visible(id: ScreenId, a: Answers, flags: Flags): boolean {
   switch (id) {
     case "quiet_cost":
       return a.quiet_count !== "never";
-    case "when":
-      return a.big_moment !== "none";
-    case "voice_check":
-      return f.voiceCheck;
     default:
       return true;
   }
@@ -75,13 +81,19 @@ export function daysLeft(a: Answers, now = new Date()): number | null {
   return d ? Math.max(1, Math.round((d.getTime() - today(now).getTime()) / DAY)) : null;
 }
 
-/** The plan ends on the moment, or after 4 weeks. */
+/** Plan length by daily practice: more minutes a day, sooner there. No answer reads as 10 minutes (8 weeks). */
+const WEEKS_BY_MINUTES: Record<string, number> = { "5": 12, "10": 8, "15": 6, "20": 4 };
+export function planWeeks(a: Answers): number {
+  return WEEKS_BY_MINUTES[a.minutes_per_day ?? ""] ?? 8;
+}
+
+/** The plan ends on the moment if there is one, else after planWeeks. */
 export function planEnd(a: Answers, now = new Date()): Date {
-  return momentDate(a, now) ?? addDays(today(now), DEFAULT_PLAN_DAYS);
+  return momentDate(a, now) ?? addDays(today(now), planWeeks(a) * 7);
 }
 
 export function planDays(a: Answers, now = new Date()): number {
-  return daysLeft(a, now) ?? DEFAULT_PLAN_DAYS;
+  return daysLeft(a, now) ?? planWeeks(a) * 7;
 }
 
 /** Screen 29: "By {early}: …", "By {end}: …". Early is 9 days before the end, or halfway on short plans. */
@@ -157,7 +169,13 @@ export function archetype(a: Answers): Archetype {
   if (a.talked_over === "louder") add("rusher", 1);
   if (a.quiet_count === "4-10") add("quiet_expert", 1);
   if (a.quiet_count === "lots") add("quiet_expert", 2);
-  if (a.weak_situations?.includes("language")) add("mumbler", 1);
+  if (a.situation === "english") add("mumbler", 1);
+  for (const d of a.difficulties ?? []) {
+    if (d === "fast") add("rusher", 1);
+    if (d === "nervous") add("quiet_expert", 1);
+    if (d === "pronunciation" || d === "fluent") add("mumbler", 1);
+    if (d === "clearly" || d === "train") add("over_explainer", 1);
+  }
   for (const v of a.voice_goal ?? []) {
     if (v === "interesting" || v === "convincing") add("monotone", 1);
     if (v === "calm" || v === "relaxed") add("rusher", 1);
@@ -173,7 +191,7 @@ const QUIET_SIGNS: Record<string, number> = { "1-3": 1, "4-10": 2, lots: 3 };
 /** "You showed n of 28 signs we look for": one per answer that points at a habit to train. */
 export function signals(a: Answers): number {
   const n =
-    (a.weak_situations?.length ?? 0) +
+    (a.difficulties?.length ?? 0) +
     (a.q_write_vs_talk === "me" ? 1 : 0) +
     (a.q_repeat === "yes" ? 1 : 0) +
     (a.q_fillers === "yes" ? 1 : 0) +
@@ -202,4 +220,103 @@ export function toggle(opts: Option[], cur: string[], v: string, max?: number): 
   if (max && arr.length >= max) arr.shift();
   arr.push(v);
   return arr;
+}
+
+/** A screen's options for this visitor: screen 3 adds the dating option for the chosen gender. */
+export function optionsFor(id: ScreenId, a: Answers): Option[] {
+  const opts = SCREEN[id].opts ?? [];
+  if (id !== "situation" || !a.gender) return opts;
+  const at = a.gender === "man" ? opts.findIndex((o) => o.v === "interview") + 1 : opts.length - 1;
+  return [...opts.slice(0, at), DATING_OPTION[a.gender], ...opts.slice(at)];
+}
+
+const QUOTE_BY_SITUATION: Record<string, string> = {
+  work: "meetings",
+  presentation: "presentations",
+  interview: "interview",
+  new_people: "small_talk",
+  casual: "small_talk",
+  english: "pronunciation",
+};
+const QUOTE_BY_DIFFICULTY = ["words", "fast", "pronunciation"];
+
+/** Screen 5's quote: by the situation; for dating / other, by the first matching difficulty; else the HBR line. */
+export function scienceQuote(a: Answers): { quote: string; source: string } {
+  const key =
+    QUOTE_BY_SITUATION[a.situation ?? ""] ??
+    (a.difficulties ?? []).find((d) => QUOTE_BY_DIFFICULTY.includes(d)) ??
+    "interview";
+  return SCIENCE_QUOTES[key];
+}
+
+/** The plan's four cards as week ranges: the weeks split as evenly as possible, longer stages first. */
+export function planWeekBlocks(days: number): string[] {
+  const weeks = Math.max(4, Math.round(days / 7));
+  const base = Math.floor(weeks / 4);
+  const extra = weeks % 4;
+  let from = 1;
+  return [0, 1, 2, 3].map((i) => {
+    const to = from + base + (i < extra ? 1 : 0) - 1;
+    const label = from === to ? `Week ${from}` : `Weeks ${from}–${to}`;
+    from = to + 1;
+    return label;
+  });
+}
+
+const optLabel = (id: ScreenId, v: string | undefined) =>
+  SCREEN[id].opts?.find((o) => o.v === v)?.t;
+
+/** One cell of the plan's "What you told us" card, with a corner visual: an object, an illustration, a photo or an icon. */
+export interface PlanFact {
+  label: string;
+  value: string;
+  img?: string;
+  art?: string;
+  photo?: string;
+  icon?: "stutter" | "trendUp" | "clock";
+}
+
+/** What the visitor told us, for the plan screen's card. Only answered items, in a fixed order. */
+export function planFacts(a: Answers): PlanFact[] {
+  const sit =
+    a.situation === "dating" && a.gender
+      ? DATING_OPTION[a.gender]
+      : SITUATIONS.find((o) => o.v === a.situation);
+  const hardest = (a.difficulties ?? [])
+    .slice(0, 2)
+    .map((d) => optLabel("difficulties", d))
+    .filter(Boolean)
+    // No-break space before the dot, so a line never starts with "·".
+    .join("\u00a0\u00b7 ");
+  const leader = LEADERS.find((l) => l.v === a.role_models?.[0]);
+  const personality = SCREEN.personality.opts?.find((o) => o.v === a.personality);
+  const goal = (a.voice_goal ?? [])
+    .map((g) => VOICE_GOAL.find((o) => o.v === g)?.t)
+    .filter(Boolean)
+    .join(" & ");
+  const facts: (PlanFact | false)[] = [
+    !!sit && {
+      label: "Situation",
+      value: sit.t,
+      ...(sit.img && { img: `/img/objects/${sit.img}.webp` }),
+    },
+    !!hardest && { label: "Hardest part", value: hardest, icon: "stutter" },
+    !!personality && {
+      label: "Personality",
+      value: personality.t,
+      ...(personality.art && { art: personality.art }),
+    },
+    !!leader && {
+      label: "Inspired by",
+      value: leader.name,
+      ...(leader.img && { photo: leader.img }),
+    },
+    !!goal && { label: "Goal voice", value: goal, icon: "trendUp" },
+    !!a.minutes_per_day && {
+      label: "Daily practice",
+      value: `${a.minutes_per_day} min a day`,
+      icon: "clock",
+    },
+  ];
+  return facts.filter((f): f is PlanFact => !!f);
 }

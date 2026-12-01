@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { NowGoal } from "@/components/funnel/NowGoal";
 import { EmailField } from "@/components/ui/EmailField";
 import { Icon } from "@/components/ui/Icon";
 import {
@@ -21,28 +20,20 @@ import {
 import { EMAIL_RE, fixEmailTypo, typoFix } from "@/lib/email";
 import { addDays, fmt, iso } from "@/lib/quiz/logic";
 import type { Answers as QuizAnswers } from "@/lib/quiz/types";
-import { useCountUp } from "@/screens/shared/parts";
+import { DEMO_TOOLS } from "@/config/funnel";
 import { services } from "@/services";
+import { ARCHETYPES, COPY, GOAL_PHRASE, MOMENT_PHRASE, VOICE_GOAL, VOICE_NOW } from "../content";
 import {
-  ARCHETYPES,
-  COPY,
-  GOAL_PHRASE,
-  GOAL_READY,
-  MOMENT_PHRASE,
-  VOICE_GOAL,
-  VOICE_NOW,
-} from "../content";
-import {
-  SIGNS_MAX,
   archetype,
   momentDate,
-  planBlocks,
   planDays,
   planEnd,
-  planNumber,
-  signals,
+  planFacts,
+  planWeekBlocks,
+  planWeeks,
 } from "../logic";
 import { setAnswer, updateV1 } from "../state";
+import { GrowthChart } from "./GrowthChart";
 import { Frame, type V1Props } from "./parts";
 import { PORTRAIT } from "./Questions";
 import sh from "@/screens/shared/shared.module.css";
@@ -56,9 +47,8 @@ const MAX_REC_S = 30;
 const REC_WAVE = speechWave(28, 40, 11, 5);
 
 /**
- * 24 · Optional voice check (A/B variant B). Records up to 30 s after the mic prompt; Skip is always visible.
- * Analysis is not connected yet: the recording stays in the browser and is dropped (spec §5 lists the protections the
- * real upload needs: Turnstile, rate limits, signed URLs, a queue).
+ * Out of the funnel (owner, 2026-12-01: a good idea, but most visitors can't record on the spot). Kept for later;
+ * add `voice_check` back to SCREENS / ScreenId / V1App to use it again.
  */
 export function VoiceCheck({ st, next }: V1Props) {
   const V = COPY.voiceCheck;
@@ -177,7 +167,9 @@ export function VoiceCheck({ st, next }: V1Props) {
   );
 }
 
-const STEP_MS = 1300;
+/** One loader step (40% slower than the original 1.3s); each step stops at LOADER_ASK_AT for its question. */
+export const LOADER_STEP_MS = 1820;
+export const LOADER_ASK_AT = 0.53;
 const BARS = 52;
 
 /** 25 · Building your plan: 3 steps fill one by one, a quick question pops up after each, then the email gate. */
@@ -187,44 +179,49 @@ export function Loader({ st, next }: V1Props) {
   const md = momentDate(a);
   const steps = [
     L.steps[0],
-    fill(L.steps[1], { goal: GOAL_PHRASE[a.main_goal ?? ""] ?? "you" }),
+    fill(L.steps[1], { goal: GOAL_PHRASE[a.situation ?? ""] ?? "you" }),
     md
       ? fill(L.steps[2], { moment: MOMENT_PHRASE[a.big_moment ?? ""] ?? "moment", date: fmt(md) })
       : L.stepNoMoment,
   ];
-  // phase: 0 step 1 · 1 question · 2 step 2 · 3 question · 4 step 3 · 5 question · 6 done
-  const [phase, setPhase] = useState(0);
+  // Each step runs to LOADER_ASK_AT, asks its question, then runs on to 100%. Steps appear one at a time.
+  const [step, setStep] = useState(0);
   const [p, setP] = useState(0);
+  const [asking, setAsking] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const nextRef = useRef(next);
   useEffect(() => {
     nextRef.current = next;
   });
 
   useEffect(() => {
-    if (phase === 6) {
+    if (step >= steps.length) {
       const t = setTimeout(() => nextRef.current(), 600);
       return () => clearTimeout(t);
     }
-    if (phase % 2 === 1) return;
-    const start = performance.now();
+    if (asking) return;
+    const target = L.questions[step] && !answered ? LOADER_ASK_AT : 1;
+    // Resume from where the step paused (the question), not from 0.
+    const start = performance.now() - (answered ? LOADER_ASK_AT : 0) * LOADER_STEP_MS;
     const iv = setInterval(() => {
-      const val = Math.min(1, (performance.now() - start) / STEP_MS);
+      const val = Math.min(target, (performance.now() - start) / LOADER_STEP_MS);
       setP(val);
-      if (val >= 1) {
+      if (val >= target) {
         clearInterval(iv);
-        setP(0);
-        setPhase((ph) => ph + 1);
+        if (target < 1) setAsking(true);
+        else {
+          setP(0);
+          setAnswered(false);
+          setStep((s) => s + 1);
+        }
       }
     }, 40);
     return () => clearInterval(iv);
-  }, [phase]);
+  }, [step, asking, answered, steps.length, L.questions]);
 
-  const running = phase % 2 === 0 && phase < 6;
-  const doneSteps = Math.ceil(phase / 2);
-  const pctOf = (i: number) =>
-    i < doneSteps ? 100 : i === doneSteps && running ? Math.round(p * 100) : 0;
-  const overall = (Math.min(doneSteps, 3) + (running ? p : 0)) / 3;
-  const q = phase % 2 === 1 ? L.questions[(phase - 1) / 2] : null;
+  const pctOf = (i: number) => (i < step ? 100 : i === step ? Math.round(p * 100) : 0);
+  const overall = (Math.min(step, steps.length) + (step < steps.length ? p : 0)) / steps.length;
+  const q = asking ? L.questions[step] : null;
 
   return (
     <Frame st={st}>
@@ -247,7 +244,7 @@ export function Loader({ st, next }: V1Props) {
         </span>
       </div>
       <ol className={loaderCss.steps} aria-live="polite">
-        {steps.map((label, i) => {
+        {steps.slice(0, Math.min(step + 1, steps.length)).map((label, i) => {
           const pct = pctOf(i);
           const done = pct >= 100;
           const active = pct > 0 && !done;
@@ -256,6 +253,7 @@ export function Loader({ st, next }: V1Props) {
               key={i}
               className={cx(
                 loaderCss.step,
+                v.stepIn,
                 pct === 0 && loaderCss.waiting,
                 active && loaderCss.active,
                 done && loaderCss.done,
@@ -288,24 +286,21 @@ export function Loader({ st, next }: V1Props) {
           </p>
           <span className={ui.small}>{L.researchSource}</span>
         </section>
-        <figure className={cx(ui.card, v.review)}>
-          <span className={v.stars} aria-hidden="true">
-            ★★★★★
-          </span>
-          <blockquote>{L.review}</blockquote>
-          <figcaption>{L.reviewer}</figcaption>
-        </figure>
       </div>
+      <ReviewMarquee show={DEMO_TOOLS || !COPY.paywall.reviewsDraft} />
 
       {q && (
         <MicroQuestion
-          key={phase}
+          key={step}
           q={q.q}
           options={[...q.options]}
           value={a[q.key]}
           onPick={(val) => {
             setAnswer(q.key, val);
-            setTimeout(() => setPhase((ph) => ph + 1), 220);
+            setTimeout(() => {
+              setAnswered(true);
+              setAsking(false);
+            }, 220);
           }}
         />
       )}
@@ -313,8 +308,8 @@ export function Loader({ st, next }: V1Props) {
   );
 }
 
-/** Not dismissible: the loader waits for the answer. */
-function MicroQuestion({
+/** Not dismissible: the loader waits for the answer. Three answers stack in a column; yes / no sit side by side, tall. */
+export function MicroQuestion({
   q,
   options,
   value,
@@ -329,46 +324,70 @@ function MicroQuestion({
   const shown = picked ?? value;
   return (
     <Sheet label={q}>
-      <div className={loaderCss.micro}>
-        <div className={loaderCss.microHead}>
-          <span className={cx(ui.label, ui.cobalt)}>{COPY.loader.quick}</span>
-          <h2 className={loaderCss.microTitle}>{q}</h2>
-        </div>
-        <div
-          className={cx(loaderCss.microGrid, options.length === 2 && loaderCss.microGrid2)}
-          role="radiogroup"
-          aria-label={q}
-        >
-          {options.map((o) => (
-            <button
-              key={o}
-              type="button"
-              role="radio"
-              aria-checked={shown === o}
-              className={cx(loaderCss.microBtn, shown === o && loaderCss.microOn)}
-              onClick={() => {
-                if (picked) return;
-                setPicked(o);
-                onPick(o);
-              }}
-            >
-              {o}
-            </button>
-          ))}
-        </div>
-      </div>
+      <MicroQuestionBody
+        q={q}
+        options={options}
+        shown={shown}
+        onPick={(o) => {
+          if (picked) return;
+          setPicked(o);
+          onPick(o);
+        }}
+      />
     </Sheet>
   );
 }
 
+/** The sheet's contents (split out so they render without a document). */
+export function MicroQuestionBody({
+  q,
+  options,
+  shown,
+  onPick,
+}: {
+  q: string;
+  options: string[];
+  shown?: string | null;
+  onPick: (v: string) => void;
+}) {
+  return (
+    <div className={loaderCss.micro}>
+      <div className={loaderCss.microHead}>
+        <span className={v.microHint}>{COPY.loader.quick}</span>
+        <h2 className={loaderCss.microTitle}>{q}</h2>
+      </div>
+      <div
+        className={cx(
+          loaderCss.microGrid,
+          options.length === 2 ? cx(loaderCss.microGrid2, v.microBig) : v.microCol,
+        )}
+        role="radiogroup"
+        aria-label={q}
+      >
+        {options.map((o) => (
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={shown === o}
+            className={cx(loaderCss.microBtn, shown === o && loaderCss.microOn)}
+            onClick={() => onPick(o)}
+          >
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * 26 · Email gate: one input with the domain dropdown, privacy line, bonus banner, weekly-tip checkbox. Typos are
- * fixed on submit. No password, no sign-in. The lead isn't sent anywhere yet (services are mocked for v1).
+ * 26 · Email gate (RiseGuide): one input with the domain dropdown, privacy line and bonus box; the button sits at
+ * the bottom. Typos are fixed on submit. No password, no sign-in. The lead isn't sent anywhere yet (services are mocked for v1).
  */
 export function EmailGate({ st, next }: V1Props) {
   const E = COPY.email;
   const [email, setEmail] = useState(st.email ?? "");
-  const [tips, setTips] = useState(st.marketing);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -379,20 +398,18 @@ export function EmailGate({ st, next }: V1Props) {
     const val = fixEmailTypo(email.trim().toLowerCase());
     if (!EMAIL_RE.test(val)) return setError(E.invalid);
     setBusy(true);
-    updateV1((s) => ({ ...s, email: val, marketing: tips }));
-    services.tracking.event("v1_email_submitted", { domain: val.split("@")[1], opt_in: tips });
+    updateV1((s) => ({ ...s, email: val }));
+    services.tracking.event("v1_email_submitted", { domain: val.split("@")[1] });
     inputRef.current?.blur();
     next();
   };
 
   return (
     <Frame st={st}>
-      <span className={v.readyBadge}>
-        <Icon name="check" size={14} stroke={3} />
-        {fill(COPY.plan.id, { n: planNumber(st.sessionId) })}
-      </span>
-      <h1 className={cx(ui.title, ui.balance, v.emailTitle)}>{E.title}</h1>
-      <form onSubmit={submit} noValidate className={emailCss.form}>
+      <h1 className={cx(ui.title, ui.balance, v.emailTitle)}>
+        {E.title} <span className={v.blueText}>{E.titleBlue}</span>
+      </h1>
+      <form onSubmit={submit} noValidate className={cx(emailCss.form, v.emailForm)}>
         <EmailField
           ref={inputRef}
           label={E.label}
@@ -430,95 +447,19 @@ export function EmailGate({ st, next }: V1Props) {
         </p>
         <p className={v.bonus}>
           <span className={v.bonusIcon}>
-            <Icon name="gift" size={20} stroke={2} />
+            <Icon name="gift" size={34} stroke={1.8} />
           </span>
           <span>
             <Rich text={E.bonus} />
           </span>
         </p>
-        <label className={v.check}>
-          <input type="checkbox" checked={tips} onChange={(e) => setTips(e.target.checked)} />
-          <span className={cx(ui.box, tips && ui.boxOn)} aria-hidden="true">
-            {tips && <Icon name="check" size={14} stroke={3.2} />}
-          </span>
-          {E.tips}
-        </label>
-        <PrimaryButton type="submit" busy={busy} disabled={busy} className={emailCss.submit}>
-          {busy ? E.saving : E.cta}
-        </PrimaryButton>
+        <div className={cx(ui.cta, v.emailCta)}>
+          <PrimaryButton type="submit" busy={busy} disabled={busy}>
+            {busy ? E.saving : E.cta}
+          </PrimaryButton>
+          <p className={cx(sh.legal, v.emailLegal)}>{E.noSpam}</p>
+        </div>
       </form>
-      <p className={sh.legal}>{E.noSpam}</p>
-    </Frame>
-  );
-}
-
-const BAR_HEIGHTS = Array.from({ length: SIGNS_MAX }, (_, i) =>
-  Math.round(12 + 32 * jit(i, 2, 0.55)),
-);
-
-/** 27 · Profile reveal: dark card with the portrait and the archetype, signs found, habits to change first. Short. */
-export function Profile({ st, next }: V1Props) {
-  const P = COPY.profile;
-  const A = ARCHETYPES[archetype(st.answers)];
-  const n = signals(st.answers);
-  const count = useCountUp(n, 700, 350);
-  return (
-    <Frame st={st}>
-      <span className={cx(ui.label, resultCss.label)}>{P.label}</span>
-      <section className={cx(ui.navy, resultCss.hero)}>
-        <span className={resultCss.glow} aria-hidden="true" />
-        <Img
-          src={PORTRAIT[st.answers.gender ?? "woman"]}
-          className={cx(resultCss.portrait, v.breathe)}
-          priority
-        />
-        <div className={resultCss.heroText}>
-          <span className={resultCss.youre}>{P.youre}</span>
-          <h1 className={resultCss.heroName}>{A.name}</h1>
-          <p className={cx(resultCss.tag, v.profileTag)}>{A.tag}</p>
-        </div>
-      </section>
-
-      <section className={cx(ui.card, resultCss.gapCard)} aria-label="Signs">
-        <p className={resultCss.showed}>
-          <span aria-hidden="true">
-            <Rich text={fill(P.showed, { n: count, max: SIGNS_MAX })} />
-          </span>
-          <span className="sr-only">
-            {fill(P.showed, { n, max: SIGNS_MAX }).replace(/\*/g, "")}
-          </span>
-        </p>
-        <div className={resultCss.gapBars} aria-hidden="true">
-          {BAR_HEIGHTS.map((h, i) => {
-            const on = i < n;
-            return (
-              <span
-                key={i}
-                className={cx(
-                  on && resultCss.gapBarLit,
-                  on ? (i < 7 ? resultCss.barLight : resultCss.barCobalt) : resultCss.barOff,
-                )}
-                style={{ height: h, animationDelay: `${350 + i * 40}ms` }}
-              />
-            );
-          })}
-        </div>
-      </section>
-
-      <h2 className={resultCss.habitsTitle}>{P.habits}</h2>
-      <div className={resultCss.habits}>
-        {A.habits.map((h, i) => (
-          <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
-            <span className={resultCss.habitNum}>{i + 1}</span>
-            {h}
-          </span>
-        ))}
-      </div>
-      {st.answers.voice_check === "done" && <p className={cx(ui.small, sh.lead)}>{P.voiceCheck}</p>}
-
-      <div className={cx(ui.sticky, resultCss.bar)}>
-        <PrimaryButton onClick={next}>{P.cta}</PrimaryButton>
-      </div>
     </Frame>
   );
 }
@@ -537,52 +478,129 @@ export const nowLabel = (a: Parameters<typeof planEnd>[0]) =>
 export const goalLabel = (a: Parameters<typeof planEnd>[0]) =>
   label(VOICE_GOAL, a.voice_goal, "Clear");
 
-/** 28 · Plan ready (Woofz 17): creative + plan id, Now → Goal chart, plan list, social proof strip. */
+/**
+ * 28 · Your plan (RiseGuide "plan is ready"): confidence chart (Now → After N weeks), four week cards, the speaking
+ * profile card, a grid of what the visitor told us, and the habits to change first. Replaces the separate profile
+ * screen.
+ */
 export function PlanReady({ st, next }: V1Props) {
   const P = COPY.plan;
   const a = st.answers;
-  const md = momentDate(a);
-  const goal = GOAL_READY[a.main_goal ?? ""] ?? "Speaking";
-  const blocks = planBlocks(planDays(a));
+  const A = ARCHETYPES[archetype(a)];
+  const weeks = planWeeks(a);
+  const blocks = planWeekBlocks(planDays(a));
+  const facts = planFacts(a);
+  const axis = [...new Set([1, Math.round(weeks / 3), Math.round((2 * weeks) / 3), weeks])]
+    .filter((n) => n >= 1)
+    .map((n) => fill(P.week, { n }));
   return (
     <Frame st={st}>
-      <figure className={v.planHero}>
+      <h1 className={cx(ui.title, ui.balance, v.planReadyTitle)}>{P.title}</h1>
+      <div className={v.planChart}>
+        <GrowthChart
+          tone="plan"
+          caption={P.chartCaption}
+          start={P.now}
+          end={fill(P.after, { n: weeks })}
+          axis={axis}
+        />
+      </div>
+
+      <ol className={v.weekCards} aria-label="Plan">
+        {P.blocks.map((b, i) => (
+          <li key={b} className={cx(ui.card, v.weekCard)} style={{ animationDelay: `${i * 90}ms` }}>
+            <span className={v.weekLabel}>{blocks[i]}</span>
+            <span className={v.weekTitle}>{b}</span>
+            <span className={v.weekNote}>{P.blockNotes[i]}</span>
+            <span className={v.weekBar} aria-hidden="true">
+              <span style={{ width: `${((i + 1) / P.blocks.length) * 100}%` }} />
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      <h2 className={v.planH2}>{P.profileTitle}</h2>
+      <section className={cx(ui.navy, resultCss.hero)}>
+        <span className={resultCss.glow} aria-hidden="true" />
         <Img
           src={PORTRAIT[a.gender ?? "woman"]}
-          className={cx(v.planHeroImg, v.breathe)}
+          className={cx(resultCss.portrait, v.breathe)}
           priority
         />
-        <span className={v.planId}>{fill(P.id, { n: planNumber(st.sessionId) })}</span>
-      </figure>
-      <h1 className={planCss.planTitle}>
-        {md ? fill(P.readyBy, { goal, date: fmt(md) }) : fill(P.readyIn, { goal })}
-      </h1>
-      <NowGoal answers={nowGoalAnswers(a)} now={nowLabel(a)} goal={goalLabel(a)} />
-      <section className={cx(ui.card, planCss.blocks)} aria-label="Plan">
-        <ol>
-          {P.blocks.map((b, i) => {
-            const [from, to] = blocks[i];
-            return (
-              <li key={b} className={cx(planCss.block, i === 0 && planCss.blockFirst)}>
-                <span className={planCss.blockNum}>{i + 1}</span>
-                <span className={planCss.blockText}>
-                  <span className={planCss.blockTitle}>{b}</span>
-                  <span className={planCss.blockWhen}>
-                    {from === to ? fill(P.day, { from }) : fill(P.days, { from, to })}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <div className={resultCss.heroText}>
+          <span className={resultCss.youre}>{COPY.profile.youre}</span>
+          <span className={resultCss.heroName}>{A.name}</span>
+          <p className={cx(resultCss.tag, v.profileTag)}>{A.tag}</p>
+        </div>
       </section>
-      <p className={v.proofStrip}>
-        <span>★ {P.rating}</span>
-        <span>{P.same}</span>
-      </p>
+
+      <h2 className={v.planH2}>{P.factsTitle}</h2>
+      <section className={cx(ui.card, v.factsCard)} aria-label={P.factsTitle}>
+        <dl className={v.facts}>
+          {facts.map((f) => (
+            <div key={f.label} className={v.fact}>
+              <span className={v.factVisual} aria-hidden="true">
+                {f.art ? (
+                  <Img src={f.art} className={v.factArt} />
+                ) : f.photo ? (
+                  <Img src={f.photo} className={v.factPhoto} />
+                ) : f.img ? (
+                  <Img src={f.img} className={v.factImg} />
+                ) : f.icon ? (
+                  <Icon name={f.icon} size={26} stroke={2} />
+                ) : null}
+              </span>
+              <span className={v.factText}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </span>
+            </div>
+          ))}
+        </dl>
+        <div className={v.factHabits}>
+          <span className={v.factHabitsLabel}>{COPY.profile.habits}</span>
+          <div className={resultCss.habits}>
+            {A.habits.map((h, i) => (
+              <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
+                <span className={resultCss.habitNum}>{i + 1}</span>
+                {h}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <div className={cx(ui.sticky, planCss.bar)}>
         <PrimaryButton onClick={next}>{P.cta}</PrimaryButton>
       </div>
     </Frame>
+  );
+}
+
+/**
+ * Reviews scrolling sideways in a loop (the list is rendered twice and slid by half). The reviews are DRAFTS, so like
+ * the paywall's they only render where `show` is true (DEMO_TOOLS) until real ones replace them.
+ */
+export function ReviewMarquee({ show }: { show: boolean }) {
+  if (!show) return null;
+  const items = [...COPY.loader.reviews, ...COPY.loader.reviews];
+  return (
+    <div className={v.marquee} aria-label="Reviews">
+      <div className={v.marqueeTrack}>
+        {items.map(([text, who], i) => (
+          <figure
+            key={i}
+            className={cx(ui.card, v.marqueeCard)}
+            aria-hidden={i >= COPY.loader.reviews.length}
+          >
+            <span className={v.stars} aria-hidden="true">
+              ★★★★★
+            </span>
+            <blockquote>{text}</blockquote>
+            <figcaption>{who}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -1,120 +1,179 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
 import { prefersReducedMotion } from "@/lib/device";
-import { MONTHS_LONG, addDays, fmt, today } from "@/lib/quiz/logic";
+import { MONTHS_LONG } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
-import { COPY, LEADERS, MOMENT_PHRASE } from "../content";
-import { commitDates, daysLeft, momentDate, planDays, quietPerYear } from "../logic";
+import { COPY, LEADERS } from "../content";
+import { commitDates, quietPerYear, scienceQuote } from "../logic";
+import type { Answers } from "../types";
 import { Continue, Frame, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
-import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-/** 3 · Social proof (VocalImage 34 layout). Numbers, quote and press are placeholders until they're real. */
-export function Proof({ st, next }: V1Props) {
-  const P = COPY.proof;
-  return (
-    <Frame st={st}>
-      <div className={v.proofTop}>
-        <h1 className={v.proofBig}>{P.big}</h1>
-        <p className={v.proofUnder}>{P.under}</p>
-      </div>
-      <figure className={cx(ui.card, v.proofQuote)}>
-        <blockquote>{P.quote}</blockquote>
-        <figcaption>{P.outlet}</figcaption>
-      </figure>
-      <p className={v.featured}>{P.featured}</p>
-      <div className={v.logos}>
-        {P.logos.map((l, i) => (
-          <span key={i} className={v.logo}>
-            {l}
-          </span>
-        ))}
-      </div>
-      <Continue next={next} />
-    </Frame>
-  );
-}
-
-const READ_LINES = [92, 78, 88, 64, 84, 52];
-const HEARD = speechWave(18, 44, 6, 4);
-
-/** 5 · Same words, different result: "read it" vs "heard it", and a line going up over a month. */
+/** 5 · Science reflection (dark): short clip, then a line picked from screen 3 with the research it's based on. */
 export function Science({ st, next }: V1Props) {
   const S = COPY.science;
+  const q = scienceQuote(st.answers);
   return (
-    <Frame st={st}>
-      <figure className={v.split} role="img" aria-label={S.body.replace(/\*/g, "")}>
-        <div className={v.splitCard}>
-          <span className={v.splitLabel}>{S.read}</span>
-          <span className={v.page} aria-hidden="true">
-            {READ_LINES.map((w, i) => (
-              <i key={i} style={{ width: `${w}%` }} />
-            ))}
+    <Frame st={st} dark>
+      {S.video ? (
+        <video
+          className={v.sciVideo}
+          src={S.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+        />
+      ) : (
+        <div className={cx(v.sciVideo, v.sciVideoEmpty)} data-video="placeholder">
+          <span className={v.sciPlay}>
+            <Icon name="play" size={22} stroke={2.2} />
           </span>
-          <span className={v.meter}>
-            <span className={v.meterFill} style={{ height: "42%" }} />
-          </span>
-          <span className={v.meterLabel}>{S.smart}</span>
+          {S.videoPlaceholder}
         </div>
-        <div className={cx(v.splitCard, v.splitHeard)}>
-          <span className={v.splitLabel}>{S.heard}</span>
-          <span className={v.heardWave}>
-            <Bars heights={HEARD} colors="#1F4FD8" delay={200} />
-          </span>
-          <span className={v.meter}>
-            <span className={cx(v.meterFill, v.meterHigh)} style={{ height: "86%" }} />
-          </span>
-          <span className={v.meterLabel}>{S.smart}</span>
-        </div>
-      </figure>
-      <h1 className={cx(ui.title, sh.titleAfterFigure)}>{S.title}</h1>
-      <p className={cx(ui.body, sh.lead)}>
-        <Rich text={S.body} />
+      )}
+      <h1 className={v.sciQuote}>{q.quote}</h1>
+      <p className={v.sciSource}>
+        {S.basedOn} {q.source}
       </p>
-      <p className={cx(ui.small, v.source)}>{S.source}</p>
-      <div className={cx(ui.card, v.upChart)} aria-label={S.chart}>
-        <span className={ui.label}>{S.chart}</span>
-        <svg viewBox="0 0 300 70" width="100%" height="70" aria-hidden="true">
-          <path
-            className={v.upLine}
-            d="M8 60 C 90 58, 160 46, 210 30 S 280 10, 292 8"
-            pathLength={1}
-          />
-          <circle cx="8" cy="60" r="5" fill="#A1A1AA" />
-          <circle className={v.upDot} cx="292" cy="8" r="6" fill="#1F4FD8" />
-        </svg>
-        <span className={v.upAxis}>
-          <span>{S.today}</span>
-          <span>{S.month}</span>
-        </span>
+
+      <div className={cx(ui.sticky, v.sciSticky)}>
+        <PrimaryButton onClick={next} onNavy>
+          {COPY.continue}
+        </PrimaryButton>
       </div>
-      <Continue next={next} />
     </Frame>
   );
 }
 
-const PULSE = speechWave(26, 46, 2, 5);
-
-/** 8 · A line about the first leader picked, with a speaking silhouette and a pulsing wave. */
-export function LeaderLine({ st, next }: V1Props) {
-  const first = LEADERS.find((l) => l.v === st.answers.role_models?.[0]);
+/** Reflection after the personality question: a silent looping video, then a title and line tailored to the answer. */
+export function PersonalityFit({ st, next }: V1Props) {
+  const F = COPY.personalityFit[st.answers.personality ?? "both"];
   return (
     <Frame st={st} dark>
-      <figure className={v.speaker} aria-hidden="true">
-        <span className={cx(ui.navyLight, v.speakerLight)} />
-        <Img src={obj("profile-speaking")} className={v.speakerImg} />
-        <Bars heights={PULSE} colors="#9DB8FF" className={v.pulse} />
-      </figure>
-      <h1 className={cx(v.darkTitle, sh.titleAfterFigure)}>
-        {first?.line ?? COPY.leaderLine.fallback}
-      </h1>
-      <p className={cx(v.darkSub, sh.lead)}>{COPY.leaderLine.sub}</p>
+      <video
+        className={v.fitVideo}
+        src={COPY.personalityFit.video}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+      />
+      <h1 className={cx(v.darkTitle, sh.titleAfterFigure)}>{F.title}</h1>
+      <p className={cx(v.darkSub, sh.lead)}>{F.body}</p>
       <Continue next={next} onNavy />
+    </Frame>
+  );
+}
+
+/**
+ * Two-line confidence chart (with Unmuted daily vs doing nothing), drawn for the navy reflection style. Off screen 5
+ * for now; the owner wants it back right before the paywall.
+ */
+export function ConfidenceChart() {
+  const C = COPY.science.chart;
+  const g = useId();
+  return (
+    <figure className={cx(ui.card, v.sciChart)} role="img" aria-label={C.aria}>
+      <div className={v.sciPlot}>
+        <svg viewBox="0 0 320 172" width="100%" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${g}up`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="var(--navy-icon)" />
+              <stop offset="1" stopColor="var(--good-on-stage)" />
+            </linearGradient>
+            <linearGradient id={`${g}down`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="var(--navy-icon)" />
+              <stop offset="1" stopColor="var(--navy-muted)" />
+            </linearGradient>
+            <linearGradient id={`${g}fill`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--good-on-stage)" stopOpacity="0.22" />
+              <stop offset="1" stopColor="var(--good-on-stage)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[30, 64, 98, 132].map((y) => (
+            <line key={y} className={v.sciGrid} x1="0" x2="320" y1={y} y2={y} />
+          ))}
+          <line className={v.sciBase} x1="0" x2="320" y1="166" y2="166" />
+          <line className={v.sciStem} x1="28" x2="28" y1="120" y2="166" />
+          <line className={cx(v.sciStem, v.sciStemEnd)} x1="288" x2="288" y1="40" y2="166" />
+          <path
+            className={v.sciArea}
+            d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40 L 288 166 L 28 166 Z"
+            fill={`url(#${g}fill)`}
+          />
+          <path
+            className={v.sciLine}
+            d="M28 120 C 90 122, 140 146, 206 148"
+            stroke={`url(#${g}down)`}
+            pathLength={1}
+          />
+          <path
+            className={cx(v.sciLine, v.sciLineUp)}
+            d="M28 120 C 72 118, 92 80, 150 84 S 236 76, 288 40"
+            stroke={`url(#${g}up)`}
+            pathLength={1}
+          />
+          <circle className={v.sciStart} cx="28" cy="120" r="8" />
+          <circle className={cx(v.sciEnd, v.sciEndDown)} cx="206" cy="148" r="7" />
+          <circle className={cx(v.sciEnd, v.sciEndUp)} cx="288" cy="40" r="9" />
+        </svg>
+        <span className={cx(v.sciTag, v.sciTagUp)}>{C.with}</span>
+        <span className={cx(v.sciTag, v.sciTagDown)}>{C.without}</span>
+      </div>
+      <div className={v.sciAxis}>
+        <span>{C.today}</span>
+        <span>{C.month}</span>
+      </div>
+    </figure>
+  );
+}
+
+/** 22b · Learn from the best (RiseGuide): title, a short clip, then the habit of the leader they picked. */
+export function LeaderLine({ st, next }: V1Props) {
+  const L = COPY.leaderLine;
+  const first = LEADERS.find((l) => l.v === st.answers.role_models?.[0]);
+  return (
+    <Frame st={st}>
+      <h1 className={cx(ui.title, ui.balance, v.bestTitle)}>{L.title}</h1>
+      {L.video ? (
+        <video
+          className={v.bestVideo}
+          src={L.video}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+        />
+      ) : (
+        <div className={cx(v.bestVideo, v.payVideoEmpty)} data-video="placeholder">
+          <span className={v.sciPlay}>
+            <Icon name="play" size={22} stroke={2.2} />
+          </span>
+          {L.videoPlaceholder}
+        </div>
+      )}
+      <p className={cx(ui.body, v.bestBody)}>
+        {first ? (
+          <>
+            <Rich text={fill(L.body, { name: first.name })} /> {first.line}
+          </>
+        ) : (
+          L.fallback
+        )}
+      </p>
+      <Continue next={next} />
     </Frame>
   );
 }
@@ -174,7 +233,6 @@ export function OwnVoice({ st, next }: V1Props) {
   );
 }
 
-const LOOP = speechWave(40, 70, 9, 6);
 const STEP_MS = 1600;
 
 /**
@@ -200,9 +258,6 @@ function ChangingText({
   const done = i >= lines.length - 1;
   return (
     <Frame st={st} dark>
-      <div className={v.loopWave} aria-hidden="true">
-        <Bars heights={LOOP} colors="#9DB8FF" width={4} gap={4} className={v.loopBars} />
-      </div>
       <div className={v.changing} aria-live="polite">
         {reduced ? (
           lines.map((l) => (
@@ -234,10 +289,61 @@ export function Wins(p: V1Props) {
   return <ChangingText {...p} lines={COPY.wins} cta={COPY.continue} />;
 }
 
-export function Commit(p: V1Props) {
-  const { early, end } = commitDates(p.st.answers);
-  const lines = COPY.commit.lines.map((l) => fill(l, { early: fmt(early), date: fmt(end) }));
-  return <ChangingText {...p} lines={lines} cta={COPY.commit.cta} />;
+/** Screen 29's slides with the visitor's dates ("By January 17"). */
+export function commitSlides(a: Answers, now = new Date()) {
+  const { early, end } = commitDates(a, now);
+  const long = (d: Date) => `${MONTHS_LONG[d.getMonth()]} ${d.getDate()}`;
+  return COPY.commit.slides.map((s) => ({
+    ...s,
+    lead: fill(s.lead, { early: long(early), date: long(end) }),
+  }));
+}
+
+/** Blank first; each slide lands (big + clear → normal), holds, then grows and fades out fast. */
+export const COMMIT_TIMING = { blank: 500, land: 700, hold: 1500, leave: 350, last: 1000 };
+
+/**
+ * 29 · Commitment (owner's spec): a blank navy screen, then three slides that land from "in front of" the viewer:
+ * each starts big and transparent and shrinks into place, holds, then grows and fades out fast before the next.
+ * One second after "Let's go!" the paywall opens on its own. No button, no dots.
+ */
+export function Commit({ st, next }: V1Props) {
+  const slides = commitSlides(st.answers);
+  const T = COMMIT_TIMING;
+  // -1 = blank screen; then the index of the slide on screen.
+  const [i, setI] = useState(-1);
+  const [leaving, setLeaving] = useState(false);
+  const nextRef = useRef(next);
+  useEffect(() => {
+    nextRef.current = next;
+  });
+  useEffect(() => {
+    const last = i === slides.length - 1;
+    let t: ReturnType<typeof setTimeout>;
+    if (i < 0) t = setTimeout(() => setI(0), T.blank);
+    else if (last) t = setTimeout(() => nextRef.current(), T.land + T.last);
+    else if (!leaving) t = setTimeout(() => setLeaving(true), T.land + T.hold);
+    else
+      t = setTimeout(() => {
+        setLeaving(false);
+        setI((n) => n + 1);
+      }, T.leave);
+    return () => clearTimeout(t);
+  }, [i, leaving, slides.length, T]);
+  const s = slides[i];
+  return (
+    <Frame st={st} dark>
+      <div className={v.landing} aria-live="polite">
+        {s && (
+          <p key={i} className={cx(v.landLine, leaving ? v.landOut : v.landIn)}>
+            {s.lead && <span className={v.landLead}>{s.lead}</span>}
+            <span className={v.landMain}>{s.main}</span>
+            {s.accent && <span className={v.landAccent}>{s.accent}</span>}
+          </p>
+        )}
+      </div>
+    </Frame>
+  );
 }
 
 /** 18 · Cost of staying quiet: dark full screen, a number counting up and a grid of dots filling in. */
@@ -263,135 +369,6 @@ export function QuietCost({ st, next }: V1Props) {
       </div>
       <p className={cx(v.darkSub, sh.lead)}>{COPY.quietCost.sub}</p>
       <Continue next={next} onNavy />
-    </Frame>
-  );
-}
-
-type Kind = "today" | "session" | "event" | "past" | "after";
-
-/** Calendar from Monday of this week to the moment (≤ 6 weeks shown), or a 28-day strip without one. */
-function calendar(end: Date | null, days: number) {
-  const t = today();
-  if (end) {
-    const start = addDays(t, -((t.getDay() + 6) % 7));
-    const shownEnd = days > 41 ? addDays(start, 41) : addDays(end, 6 - ((end.getDay() + 6) % 7));
-    const cells: { key: string; n: number; kind: Kind; delay: number }[] = [];
-    for (let c = start; c <= shownEnd; c = addDays(c, 1)) {
-      const diff = Math.round((c.getTime() - t.getTime()) / 864e5);
-      const kind: Kind =
-        diff < 0
-          ? "past"
-          : diff === 0
-            ? "today"
-            : diff < days
-              ? "session"
-              : diff === days
-                ? "event"
-                : "after";
-      cells.push({
-        key: c.toISOString(),
-        n: c.getDate(),
-        kind,
-        delay: Math.max(0, diff) * Math.min(50, 800 / days),
-      });
-    }
-    const month =
-      t.getMonth() === end.getMonth()
-        ? MONTHS_LONG[t.getMonth()]
-        : `${MONTHS_LONG[t.getMonth()]} – ${MONTHS_LONG[end.getMonth()]}`;
-    return { cells, month };
-  }
-  const cells = Array.from({ length: 28 }, (_, i) => ({
-    key: String(i),
-    n: i + 1,
-    kind: (i === 0 ? "today" : i === 27 ? "event" : "session") as Kind,
-    delay: (i + 1) * 28,
-  }));
-  return { cells, month: "Your first 4 weeks" };
-}
-
-/** 21 · Enough time: calendar with a practice on each day, then three skills rising to the moment. */
-export function EnoughTime({ st, next }: V1Props) {
-  const E = COPY.enoughTime;
-  const end = momentDate(st.answers);
-  const days = daysLeft(st.answers);
-  const total = planDays(st.answers);
-  const { cells, month } = calendar(end, total);
-  const moment = MOMENT_PHRASE[st.answers.big_moment ?? ""] ?? "";
-  return (
-    <Frame st={st}>
-      <figure className={cal.cal} aria-hidden="true">
-        <div className={cal.calHead}>
-          <span className={cal.month}>{month}</span>
-          <span className={cal.range}>{end ? fmt(end) : ""}</span>
-        </div>
-        <div className={cx(cal.calGrid, cells.length > 28 && cal.calDense)}>
-          {["M", "T", "W", "T", "F", "S", "S"].map((w, i) => (
-            <span key={i} className={cal.wd}>
-              {w}
-            </span>
-          ))}
-          {cells.map((c) => (
-            <span
-              key={c.key}
-              className={cx(
-                cal.cell,
-                c.kind === "today" && cal.cellToday,
-                c.kind === "session" && cal.cellSession,
-                c.kind === "event" && cal.cellEvent,
-              )}
-            >
-              {c.n}
-              {c.kind === "today" && <i className={cal.dotToday} />}
-              {c.kind === "session" && (
-                <i
-                  className={cx(cal.tick, cal.dotSession)}
-                  style={{ animationDelay: `${c.delay}ms` }}
-                />
-              )}
-              {c.kind === "event" && <i className={cx(cal.evGlow, cal.dotEvent)} />}
-            </span>
-          ))}
-        </div>
-      </figure>
-      <h1 className={cx(ui.title, ui.balance, sh.titleAfterCard)}>
-        {days ? <Rich text={fill(E.title, { days })} /> : E.titleNone}
-      </h1>
-      <p className={cx(ui.body, sh.lead)}>{days ? fill(E.sub, { days, moment }) : E.subNone}</p>
-      <div className={cx(ui.card, v.skills)}>
-        <svg viewBox="0 0 300 110" width="100%" height="110" role="img" aria-label={E.learnable}>
-          {[
-            ["M8 96 C 90 92, 170 60, 252 22", "#1F4FD8"],
-            ["M8 100 C 90 98, 170 74, 252 46", "#16A34A"],
-            ["M8 104 C 90 102, 170 88, 252 70", "#E0A526"],
-          ].map(([d, c], i) => (
-            <path
-              key={i}
-              className={v.skillLine}
-              d={d}
-              stroke={c}
-              pathLength={1}
-              style={{ animationDelay: `${200 + i * 180}ms` }}
-            />
-          ))}
-        </svg>
-        <span className={v.skillTags}>
-          {E.lines.map((l, i) => (
-            <span key={l} className={v[`tag${i}`]}>
-              {l}
-            </span>
-          ))}
-        </span>
-        <span className={v.upAxis}>
-          <span>{E.day0}</span>
-          <span>{end ? fmt(end) : fmt(addDays(today(), 28))}</span>
-        </span>
-      </div>
-      <p className={cx(ui.small, v.source)}>
-        <Icon name="check" size={14} stroke={2.6} style={{ display: "inline", marginRight: 6 }} />
-        {E.learnable}
-      </p>
-      <Continue next={next} />
     </Frame>
   );
 }

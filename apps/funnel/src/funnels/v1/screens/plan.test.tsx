@@ -1,0 +1,105 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ARCHETYPES, COPY } from "../content";
+import { archetype, planFacts, planWeekBlocks } from "../logic";
+import { getV1 } from "../state";
+import type { Answers } from "../types";
+import { PlanReady } from "./Special";
+import v from "./v1.module.css";
+
+const ANSWERS: Answers = {
+  gender: "man",
+  situation: "work",
+  difficulties: ["fast", "nervous", "words"],
+  personality: "both",
+  role_models: ["jobs"],
+  voice_goal: ["calm", "clear"],
+  minutes_per_day: "10",
+};
+const html = (answers: Answers = ANSWERS) =>
+  renderToStaticMarkup(<PlanReady st={{ ...getV1(), cur: "plan", answers }} next={() => {}} />);
+
+describe("personal plan screen", () => {
+  it("opens with the title, then the confidence chart: Now → After 8 weeks", () => {
+    const out = html();
+    const P = COPY.plan;
+    const at = [P.title, P.chartCaption, ">Now<", ">After 8 weeks<", ">Week 1<", ">Week 8<"].map(
+      (t) => out.indexOf(t),
+    );
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at[0]).toBeLessThan(at[1]);
+  });
+
+  it("splits the plan into four week cards", () => {
+    expect(planWeekBlocks(56)).toEqual(["Weeks 1–2", "Weeks 3–4", "Weeks 5–6", "Weeks 7–8"]);
+    expect(planWeekBlocks(28)).toEqual(["Week 1", "Week 2", "Week 3", "Week 4"]);
+    const out = html();
+    for (const b of COPY.plan.blocks) expect(out).toContain(b.replace(/“|”/g, (q) => q));
+  });
+
+  it("then shows the profile card and one card of what the visitor told us, each with a corner visual", () => {
+    const out = html();
+    expect(out).toContain(ARCHETYPES[archetype(ANSWERS)].name);
+    expect(planFacts(ANSWERS)).toEqual([
+      {
+        label: "Situation",
+        value: "At work or in a meeting",
+        img: "/img/objects/laptop-call.webp",
+      },
+      { label: "Hardest part", value: "Speaking too fast · Feeling nervous", icon: "stutter" },
+      { label: "Personality", value: "A bit of both", art: "/img/options/kind/ambivert.webp?v=1" },
+      { label: "Inspired by", value: "Steve Jobs", photo: "/img/leaders/jobs.webp?v=1" },
+      { label: "Goal voice", value: "Calm & Clear", icon: "trendUp" },
+      { label: "Daily practice", value: "10 min a day", icon: "clock" },
+    ]);
+    // One card, not six: the facts are cells of a single grid.
+    expect(out.match(new RegExp(`class="[^"]*${v.factsCard}`, "g"))).toHaveLength(1);
+    for (const f of planFacts(ANSWERS)) {
+      expect(out).toContain(`>${f.label}<`);
+      expect(out).toContain(`>${f.value.replace(/&/g, "&amp;")}<`);
+    }
+    expect(out).toContain('src="/img/options/kind/ambivert.webp?v=1"');
+    expect(out).toContain('src="/img/leaders/jobs.webp?v=1"');
+  });
+
+  it("puts the habits to change first as the card's last row", () => {
+    const out = html();
+    const card = out.slice(out.indexOf(v.factsCard));
+    expect(card.indexOf(COPY.profile.habits)).toBeGreaterThan(card.indexOf("Daily practice"));
+    for (const h of ARCHETYPES[archetype(ANSWERS)].habits)
+      expect(card).toContain(h.replace(/“|”/g, (q) => q));
+  });
+
+  it("only lists what was answered", () => {
+    expect(planFacts({ minutes_per_day: "5" })).toEqual([
+      { label: "Daily practice", value: "5 min a day", icon: "clock" },
+    ]);
+  });
+
+  it("drops the placeholder rating strip", () => {
+    expect(html()).not.toContain("[4.7]");
+  });
+});
+
+describe("What you told us: visuals on the left", () => {
+  const css = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
+  const block = (sel: string) => {
+    const at = css.indexOf(`\n${sel} {`);
+    return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+  };
+
+  it("puts each cell's visual before its text, in a left column", () => {
+    const out = html();
+    const cell = out.slice(out.indexOf(">Personality<") - 400, out.indexOf(">A bit of both<"));
+    expect(cell.indexOf("ambivert.webp")).toBeLessThan(cell.indexOf(">Personality<"));
+    expect(block(".fact")).toMatch(/flex-direction: row/);
+  });
+
+  it("shows the leader as a big rounded square, not a circle", () => {
+    const photo = block(".factPhoto");
+    expect(photo).not.toMatch(/9999px/);
+    expect(photo).toMatch(/width: 44px/);
+  });
+});
