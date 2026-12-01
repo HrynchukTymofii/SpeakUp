@@ -53,10 +53,6 @@ img.breathe {
     transform: translateX(var(--tx, 0)) scale(1.025);
   }
 }
-/* The opener's portrait is centred with translateX(-50%): keep it while breathing. */
-.breathe img {
-  --tx: -50%;
-}
 
 /* ---------- Age cards (2×2, RiseGuide 2) ---------- */
 .ageGrid {
@@ -90,12 +86,11 @@ img.breathe {
 }
 .ageMedia img {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 150px;
-  max-width: none;
-  height: auto;
-  transform: translateX(-50%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
 }
 .ageBar {
   height: 50px;
