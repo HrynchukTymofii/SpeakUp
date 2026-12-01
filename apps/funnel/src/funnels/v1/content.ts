@@ -176,6 +176,7 @@ export const SCREENS: ScreenDef[] = [
     kind: "screen",
     key: "age_range",
     title: "How old are you?",
+    sub: "This makes your assessment more accurate.",
     opts: [
       { v: "18-34", t: "18–34" },
       { v: "35-44", t: "35–44" },

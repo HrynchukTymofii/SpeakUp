@@ -122,6 +122,7 @@ Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (m
 #### 2. Age (Q-single)
 
 - **Headline:** "How old are you?"
+- **Sub (one line):** "This makes your assessment more accurate."
 - **Options (6):** photo cards for 18–24 · 25–34 · 35–44 · 45–54 · 55–64 · 65+ (people of that age and of the chosen gender)
 - **Source:** RiseGuide age cards
 - **Data:** `age_range`

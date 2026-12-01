@@ -28,4 +28,9 @@ describe("v1 question screens", () => {
     expect(out).toMatch(new RegExp(`class="${v.bottom}"><div[^>]*role="(radio)?group"`));
   });
 
+  it("age has a one-line subtitle on why we ask", () => {
+    expect(SCREEN.age.sub).toBe("This makes your assessment more accurate.");
+    // 15px Inter on a 375 px screen (335 px of text width) fits about 42 characters.
+    expect(SCREEN.age.sub!.length).toBeLessThanOrEqual(42);
+  });
 });
