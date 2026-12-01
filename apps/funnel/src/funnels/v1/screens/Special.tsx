@@ -534,29 +534,39 @@ export function PlanReady({ st, next }: V1Props) {
         </div>
       </section>
 
-      {facts.length > 0 && (
-        <>
-          <h2 className={v.planH2}>{P.factsTitle}</h2>
-          <dl className={v.facts}>
-            {facts.map(([k, val]) => (
-              <div key={k} className={cx(ui.card, v.fact)}>
-                <dt>{k}</dt>
-                <dd>{val}</dd>
-              </div>
+      <h2 className={v.planH2}>{P.factsTitle}</h2>
+      <section className={cx(ui.card, v.factsCard)} aria-label={P.factsTitle}>
+        <dl className={v.facts}>
+          {facts.map((f) => (
+            <div key={f.label} className={v.fact}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+              {f.art ? (
+                <Img src={f.art} className={v.factArt} />
+              ) : f.photo ? (
+                <Img src={f.photo} className={v.factPhoto} />
+              ) : f.img ? (
+                <Img src={f.img} className={v.factImg} />
+              ) : f.icon ? (
+                <span className={v.factIcon} aria-hidden="true">
+                  <Icon name={f.icon} size={20} stroke={2} />
+                </span>
+              ) : null}
+            </div>
+          ))}
+        </dl>
+        <div className={v.factHabits}>
+          <span className={v.factHabitsLabel}>{COPY.profile.habits}</span>
+          <div className={resultCss.habits}>
+            {A.habits.map((h, i) => (
+              <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
+                <span className={resultCss.habitNum}>{i + 1}</span>
+                {h}
+              </span>
             ))}
-          </dl>
-        </>
-      )}
-
-      <h2 className={v.planH2}>{COPY.profile.habits}</h2>
-      <div className={resultCss.habits}>
-        {A.habits.map((h, i) => (
-          <span key={h} className={cx(sh.habitChip, resultCss.habit)}>
-            <span className={resultCss.habitNum}>{i + 1}</span>
-            {h}
-          </span>
-        ))}
-      </div>
+          </div>
+        </div>
+      </section>
 
       <div className={cx(ui.sticky, planCss.bar)}>
         <PrimaryButton onClick={next}>{P.cta}</PrimaryButton>

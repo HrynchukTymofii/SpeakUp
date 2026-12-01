@@ -266,30 +266,57 @@ export function planWeekBlocks(days: number): string[] {
 const optLabel = (id: ScreenId, v: string | undefined) =>
   SCREEN[id].opts?.find((o) => o.v === v)?.t;
 
-/** What the visitor told us, for the plan screen's grid. Only answered items, in a fixed order. */
-export function planFacts(a: Answers): [string, string][] {
-  const situation =
+/** One cell of the plan's "What you told us" card, with a corner visual: an object, an illustration, a photo or an icon. */
+export interface PlanFact {
+  label: string;
+  value: string;
+  img?: string;
+  art?: string;
+  photo?: string;
+  icon?: "stutter" | "trendUp" | "clock";
+}
+
+/** What the visitor told us, for the plan screen's card. Only answered items, in a fixed order. */
+export function planFacts(a: Answers): PlanFact[] {
+  const sit =
     a.situation === "dating" && a.gender
-      ? DATING_OPTION[a.gender].t
-      : SITUATIONS.find((o) => o.v === a.situation)?.t;
+      ? DATING_OPTION[a.gender]
+      : SITUATIONS.find((o) => o.v === a.situation);
   const hardest = (a.difficulties ?? [])
     .slice(0, 2)
     .map((d) => optLabel("difficulties", d))
     .filter(Boolean)
     // No-break space before the dot, so a line never starts with "·".
-    .join(" · ");
-  const leader = LEADERS.find((l) => l.v === a.role_models?.[0])?.name;
+    .join("\u00a0\u00b7 ");
+  const leader = LEADERS.find((l) => l.v === a.role_models?.[0]);
+  const personality = SCREEN.personality.opts?.find((o) => o.v === a.personality);
   const goal = (a.voice_goal ?? [])
     .map((g) => VOICE_GOAL.find((o) => o.v === g)?.t)
     .filter(Boolean)
     .join(" & ");
-  const facts: [string, string | undefined][] = [
-    ["Situation", situation],
-    ["Hardest part", hardest || undefined],
-    ["Personality", optLabel("personality", a.personality)],
-    ["Inspired by", leader],
-    ["Goal voice", goal || undefined],
-    ["Daily practice", a.minutes_per_day ? `${a.minutes_per_day} min a day` : undefined],
+  const facts: (PlanFact | false)[] = [
+    !!sit && {
+      label: "Situation",
+      value: sit.t,
+      ...(sit.img && { img: `/img/objects/${sit.img}.webp` }),
+    },
+    !!hardest && { label: "Hardest part", value: hardest, icon: "stutter" },
+    !!personality && {
+      label: "Personality",
+      value: personality.t,
+      ...(personality.art && { art: personality.art }),
+    },
+    !!leader && {
+      label: "Inspired by",
+      value: leader.name,
+      ...(leader.img && { photo: leader.img }),
+    },
+    !!goal && { label: "Goal voice", value: goal, icon: "trendUp" },
+    !!a.minutes_per_day && {
+      label: "Daily practice",
+      value: `${a.minutes_per_day} min a day`,
+      icon: "clock",
+    },
   ];
-  return facts.filter((f): f is [string, string] => !!f[1]);
+  return facts.filter((f): f is PlanFact => !!f);
 }

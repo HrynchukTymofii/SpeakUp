@@ -5,6 +5,7 @@ import { archetype, planFacts, planWeekBlocks } from "../logic";
 import { getV1 } from "../state";
 import type { Answers } from "../types";
 import { PlanReady } from "./Special";
+import v from "./v1.module.css";
 
 const ANSWERS: Answers = {
   gender: "man",
@@ -36,25 +37,43 @@ describe("personal plan screen", () => {
     for (const b of COPY.plan.blocks) expect(out).toContain(b.replace(/“|”/g, (q) => q));
   });
 
-  it("then shows the profile card and a grid of what the visitor told us", () => {
+  it("then shows the profile card and one card of what the visitor told us, each with a corner visual", () => {
     const out = html();
     expect(out).toContain(ARCHETYPES[archetype(ANSWERS)].name);
     expect(planFacts(ANSWERS)).toEqual([
-      ["Situation", "At work or in a meeting"],
-      ["Hardest part", "Speaking too fast · Feeling nervous"],
-      ["Personality", "A bit of both"],
-      ["Inspired by", "Steve Jobs"],
-      ["Goal voice", "Calm & Clear"],
-      ["Daily practice", "10 min a day"],
+      {
+        label: "Situation",
+        value: "At work or in a meeting",
+        img: "/img/objects/laptop-call.webp",
+      },
+      { label: "Hardest part", value: "Speaking too fast · Feeling nervous", icon: "stutter" },
+      { label: "Personality", value: "A bit of both", art: "/img/options/kind/ambivert.webp?v=1" },
+      { label: "Inspired by", value: "Steve Jobs", photo: "/img/leaders/jobs.webp?v=1" },
+      { label: "Goal voice", value: "Calm & Clear", icon: "trendUp" },
+      { label: "Daily practice", value: "10 min a day", icon: "clock" },
     ]);
-    for (const [k, val] of planFacts(ANSWERS)) {
-      expect(out).toContain(`>${k}<`);
-      expect(out).toContain(`>${val.replace(/&/g, "&amp;")}<`);
+    // One card, not six: the facts are cells of a single grid.
+    expect(out.match(new RegExp(`class="[^"]*${v.factsCard}`, "g"))).toHaveLength(1);
+    for (const f of planFacts(ANSWERS)) {
+      expect(out).toContain(`>${f.label}<`);
+      expect(out).toContain(`>${f.value.replace(/&/g, "&amp;")}<`);
     }
+    expect(out).toContain('src="/img/options/kind/ambivert.webp?v=1"');
+    expect(out).toContain('src="/img/leaders/jobs.webp?v=1"');
+  });
+
+  it("puts the habits to change first as the card's last row", () => {
+    const out = html();
+    const card = out.slice(out.indexOf(v.factsCard));
+    expect(card.indexOf(COPY.profile.habits)).toBeGreaterThan(card.indexOf("Daily practice"));
+    for (const h of ARCHETYPES[archetype(ANSWERS)].habits)
+      expect(card).toContain(h.replace(/“|”/g, (q) => q));
   });
 
   it("only lists what was answered", () => {
-    expect(planFacts({ minutes_per_day: "5" })).toEqual([["Daily practice", "5 min a day"]]);
+    expect(planFacts({ minutes_per_day: "5" })).toEqual([
+      { label: "Daily practice", value: "5 min a day", icon: "clock" },
+    ]);
   });
 
   it("drops the placeholder rating strip", () => {

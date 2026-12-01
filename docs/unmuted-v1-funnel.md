@@ -307,8 +307,8 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
 - **Four week cards** (`planWeekBlocks`: the weeks split evenly, e.g. Weeks 1–2 … 7–8): Slowing down and pausing · Fewer "ums" · Breathing · Staying clear under pressure, each with a one-line note and a bar filling a quarter further
 - **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
-- **What you told us** (`planFacts`, answered items only): situation, hardest part, personality, inspired by, goal voice, daily practice
-- **Habits to change first**, then the sticky "Get my plan"
+- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a corner visual: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), inspired by (the leader's photo), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row
+- Then the sticky "Get my plan"
 - **Source:** RiseGuide plan-ready screen
 
 #### 29. Changing-text commitment (R, special)
