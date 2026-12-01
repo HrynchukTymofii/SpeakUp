@@ -30,7 +30,7 @@ describe("path", () => {
   });
 
   it("hides the cost screen when the visitor never stays quiet", () => {
-    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("voice_goal");
+    expect(nextId("quiet", { quiet_count: "never" }, off)).toBe("quiet_never");
     expect(nextId("quiet", { quiet_count: "4-10" }, off)).toBe("quiet_cost");
   });
 

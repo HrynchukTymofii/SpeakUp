@@ -10,7 +10,7 @@ import type { Archetype, Option, ScreenDef, ScreenId, Section } from "./types.ts
 export const SECTIONS: Record<Section, string> = {
   1: "Profile",
   2: "How you sound",
-  3: "What it costs",
+  3: "How others hear you",
   4: "Your plan",
 };
 
@@ -81,6 +81,7 @@ export const PLAN_TOPIC: Record<string, string> = {
  *   meetings       Reitz & Edmondson, HBR 2024: found
  *   words          Burke et al., JML 30 (1991): found
  *   pronunciation  Chau & Huensch, SSLA 47(1) (2025): found
+ *   dating         Hughes, Farley & Rhodes, J Nonverbal Behav 34 (2010), voices change toward an attractive partner: found
  *   small_talk     no 2021 JSPR paper by Sandstrom & Boothby found: UNVERIFIED
  *   presentations  "LeVasseur & Munz · BCCA, 2025" not found anywhere: UNVERIFIED
  */
@@ -112,6 +113,10 @@ export const SCIENCE_QUOTES: Record<string, { quote: string; source: string }> =
   pronunciation: {
     quote: "Your accent doesn’t define your ability to communicate clearly.",
     source: "Chau & Huensch · SSLA, 2025",
+  },
+  dating: {
+    quote: "Talking to someone you like changes your voice. Practice keeps it sounding like you.",
+    source: "Hughes, Farley & Rhodes · Journal of Nonverbal Behavior, 2010",
   },
 };
 
@@ -365,21 +370,8 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   {
-    id: "voice_now",
-    section: 2,
-    kind: "chips",
-    key: "voice_now",
-    title: "How would a friend describe your voice?",
-    sub: "Pick up to 2",
-    opts: VOICE_NOW,
-    max: 2,
-  },
-  { id: "wins", section: 2, kind: "screen" },
-
-  // ---------- Section 3 · What it costs ----------
-  {
     id: "quiet",
-    section: 3,
+    section: 2,
     kind: "single",
     key: "quiet_count",
     title: "Last month, how many times did you stay quiet when you had something to say?",
@@ -390,7 +382,30 @@ export const SCREENS: ScreenDef[] = [
       { v: "lots", t: "Too many to count", img: "gong" },
     ],
   },
-  { id: "quiet_cost", section: 3, kind: "screen" },
+  { id: "quiet_cost", section: 2, kind: "screen" },
+  { id: "quiet_never", section: 2, kind: "screen" },
+
+  // ---------- Section 3 · How others hear you ----------
+  {
+    id: "native",
+    section: 3,
+    kind: "yesno",
+    plain: true,
+    key: "native_speaker",
+    title: "Are you a native English speaker?",
+    opts: yesNo,
+  },
+  {
+    id: "voice_now",
+    section: 3,
+    kind: "chips",
+    key: "voice_now",
+    title: "How would a friend describe your voice?",
+    sub: "Pick up to 2",
+    opts: VOICE_NOW,
+    max: 2,
+  },
+  { id: "voice_perception", section: 3, kind: "screen" },
 
   // ---------- Section 4 · Your plan ----------
   {
@@ -491,7 +506,7 @@ export const COPY = {
   },
   science: {
     /** The short clip at the top (a /public path, e.g. "/video/science.mp4"). null shows the placeholder. */
-    video: null as string | null,
+    video: "/video/science.mp4",
     videoPlaceholder: "Short video goes here",
     /** Before the source: the line is ours, based on that research (not a quote from it). */
     basedOn: "Based on:",
@@ -535,7 +550,7 @@ export const COPY = {
   leaderLine: {
     title: "To become your best, you have to learn from the best",
     /** The clip under the title (a /public path). null shows the placeholder. */
-    video: null as string | null,
+    video: "/video/leader.mp4",
     videoPlaceholder: "Video goes here",
     body: "Your plan is built on the habits of great speakers like *{name}*.",
     fallback: "Great speakers aren’t born. They practise a few habits on purpose.",
@@ -553,10 +568,32 @@ export const COPY = {
     empty: "…",
     alt: "A friend thinking about how you sound",
   },
-  wins: ["Louder wins the moment.", "Faster sounds nervous.", "Calm and clear wins the room."],
+  /**
+   * After the friend question (owner's ref: VocalImage's "people describe their voice wrongly"). Source check
+   * (2026-12-01): Wikipedia's "Voice confrontation" states "In a 1967 study, only 38% of people were able to identify
+   * recordings of their own voice within 5 seconds", citing Rousey & Holzman, "Recognition of one's own voice",
+   * J Pers Soc Psychol 6(4), 464–466 (1967). The paper itself was not read: VERIFY BEFORE LAUNCH.
+   */
+  voicePerception: {
+    /** The owner's illustration (Firefly, 560px WebP; bump ?v= when replacing it). */
+    art: "/img/scenes/voice-mic.webp?v=1",
+    /** The study's 38% who did recognise themselves, said the other way round. */
+    title: "62% of people don’t recognise their own recorded voice right away",
+    body: "It’s called voice confrontation: the voice you hear in your head isn’t the one others hear. Unmuted lets you hear yourself the way they do.",
+    source: "Based on: Rousey & Holzman · JPSP, 1967",
+  },
   quietCost: {
+    /** The owner's picture on top: a man thinking under a cloud of ideas (560px WebP; bump ?v= when replacing). */
+    art: "/img/scenes/quiet-ideas.webp?v=1",
     title: "times a year your best ideas stay in your head.",
     sub: "People don’t remember who had the idea. They remember who said it.",
+  },
+  /** In place of quietCost after "Never": praise, then on. */
+  quietNever: {
+    /** The owner's picture: a man in a hoodie, arms crossed, smiling (560px WebP; bump ?v= when replacing). */
+    art: "/img/scenes/quiet-never.webp?v=1",
+    title: "Impressive",
+    sub: "You speak up when it counts. Your plan makes sure you’re heard clearly every time.",
   },
   minutes: { min: "min", aria: "{min} minutes a day, {label}" },
   voiceCheck: {
@@ -593,10 +630,8 @@ export const COPY = {
       },
       { key: "l_practice", q: "Do you practice speaking out loud now?", options: ["Yes", "No"] },
     ] as const,
-    researchLabel: "From the research",
-    research:
-      "Listeners judge confidence from *how* you speak within seconds, before they weigh *what* you say.",
-    researchSource: "[Source to confirm before launch]",
+    /** Over the review marquee. The Trustpilot name/logo goes here only once the reviews really come from there. */
+    reviewsTitle: "What people say after a few weeks",
     /** DRAFT reviews (see COPY.paywall.reviewsDraft): shown on local / previews only until real ones replace them. */
     reviews: [
       ["Ten minutes a day and my team stopped talking over me in stand-ups.", "@sarah.k"],

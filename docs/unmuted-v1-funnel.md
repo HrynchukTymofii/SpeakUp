@@ -11,7 +11,7 @@
 ## 0. TL;DR
 
 - **Structure:** take VocalImage's. Add RiseGuide's loader questions and email-domain helper, Woofz's creative style and paywall quality, and Unmuted v0's quotes and answer drawers.
-- **Length:** about 30 screens in 4 sections (Profile → How you sound → What it costs → Your plan), then the paywall.
+- **Length:** about 30 screens in 4 sections (Profile → How you sound → How others hear you → Your plan), then the paywall.
 - **No sign-in before the paywall.** Ask for email only. The account is created after payment.
 - **Must connect:** Stripe (payments), Amplitude (product analytics), Meta Pixel + Conversions API (ads), and BigQuery as the raw data store holding every answer and event.
 
@@ -148,8 +148,8 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 5. Reflection: science (R, dark)
 
 - **Layout:** dark navy reflection; the page scrolls and Continue is pinned to the bottom.
-- **Video (top, 4:3, full width):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
-- **Line (headline) + "Based on: <source>", picked from screen 3** (`scienceQuote`; lines in `SCIENCE_QUOTES`): meetings ← work, presentations ← presentation, job interviews ← interview, small talk ← someone new / casual, pronunciation ← English. Dating and "Other" use the first matching difficulty from screen 4 (finding words, too fast, pronunciation), else the interview line. The lines are **our copy, not quotes**: no quotation marks, and the source reads "Based on:", so no researcher is credited with words they didn't write. Two of the cited sources could not be found (noted in `content.ts`); **verify before launch**.
+- **Video (top, 4:3, full width):** a short muted looping clip, `public/video/science.mp4` (`COPY.science.video`; set it to `null` to show the placeholder).
+- **Line (headline) + "Based on: <source>", picked from screen 3** (`scienceQuote`; lines in `SCIENCE_QUOTES`): meetings ← work, presentations ← presentation, job interviews ← interview, small talk ← someone new / casual, pronunciation ← English, dating ← talking to a girl / guy ("Talking to someone you like changes your voice…", based on Hughes, Farley & Rhodes 2010). "Other" uses the first matching difficulty from screen 4 (finding words, too fast, pronunciation), else the interview line. The lines are **our copy, not quotes**: no quotation marks, and the source reads "Based on:", so no researcher is credited with words they didn't write. Two of the cited sources could not be found (noted in `content.ts`); **verify before launch**.
 - **Chart:** taken off this screen, kept as `ConfidenceChart` to go right before the paywall.
 - **Source:** VocalImage "Improve your communication with science" layout
 
@@ -209,26 +209,6 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Drawer after "I stop talking" or "I try, then give up":** "Ouch. That hurts. Good news: holding the floor is a technique. It's in your plan."
 - **Data:** `talked_over`
 
-#### 15. How a friend would describe your voice (Q-multi, max 2, chips)
-
-- **Headline:** "How would a friend describe your voice?"
-- **Sub:** "Pick up to 2"
-- **Options (8 chips):** Quiet · Fast · Flat · Soft · Nervous · Clear · Warm · Loud
-- **Data:** `voice_now[]` (used as "NOW" on the plan chart)
-
-#### 16. Changing-text animation (R, special)
-
-- **One screen** whose headline changes every ~1.5 s with a smooth animation (as in VocalImage 18 and Woofz 24–27):
-  1. "Louder wins the moment."
-  2. "Faster sounds nervous."
-  3. "Calm and clear wins the room."
-- **Background:** dark, looping animated sound wave. A visible style change.
-- **CTA appears after the last line.**
-
----
-
-### SECTION 3: WHAT IT COSTS
-
 #### 17. Staying quiet (Q-single)
 
 - **Headline:** "Last month, how many times did you stay quiet when you had something to say?"
@@ -237,11 +217,43 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 18. Cost of staying quiet (R, full style change)
 
-- **Visual:** dark navy full screen, a big animated number counting up, and a grid of dots filling in
+- **Visual:** dark navy full screen with a picture on top (`COPY.quietCost.art`: the owner's man thinking under a cloud of ideas), then a big animated number counting up and a grid of dots filling in
 - **Headline:** "**{quiet_count × 12}** times a year your best ideas stay in your head."
 - **Sub:** "People don't remember who had the idea. They remember who said it."
 - **Source:** Unmuted v0 screen 29, restyled like Woofz
-- **Hide this screen if `quiet_count` = Never.**
+- **Hide this screen if `quiet_count` = Never;** screen 18b shows instead.
+
+#### 18b. Never stays quiet (R, dark)
+
+- **Shown only if `quiet_count` = Never**, in place of screen 18
+- **Picture:** the owner's illustration of a man in a hoodie, arms crossed, smiling (`COPY.quietNever.art`)
+- **Headline:** "Impressive"
+- **Text:** "You speak up when it counts. Your plan makes sure you're heard clearly every time."
+
+---
+
+### SECTION 3: HOW OTHERS HEAR YOU
+
+#### 14a. Native speaker (Q-yesno, plain)
+
+- **Headline:** "Are you a native English speaker?" as a normal question heading, not an "Is this you?" quote card
+- **Options (2):** Yes · No, the side-by-side tiles with the check and cross icons used on the other yes / no screens
+- **Data:** `native_speaker` (`yes` / `no`); saved only, nothing reads it yet
+
+#### 15. How a friend would describe your voice (Q-multi, max 2, chips)
+
+- **Headline:** "How would a friend describe your voice?"
+- **Sub:** "Pick up to 2"
+- **Options (8 chips):** Quiet · Fast · Flat · Soft · Nervous · Clear · Warm · Loud
+- **Data:** `voice_now[]` (used as "NOW" on the plan chart)
+
+#### 16. You don't hear your own voice (R, dark)
+
+- **Layout (owner's ref: VocalImage's voice-confrontation screen):** a picture on top, then centred text, Continue at the bottom, on the navy full-colour background
+- **Picture:** the owner's illustration of a woman speaking into a studio mic (`public/img/scenes/voice-mic.webp`, `COPY.voicePerception.art`)
+- **Headline:** "62% of people don't recognise their own recorded voice right away"
+- **Text:** "It's called voice confrontation: the voice you hear in your head isn't the one others hear. Unmuted lets you hear yourself the way they do."
+- **Source:** "Based on: Rousey & Holzman · JPSP, 1967" (the study found 38% identified their own recording within 5 seconds, so 62% didn't; via Wikipedia, **verify against the paper before launch**)
 
 #### 22. Target voice (Q-multi, max 2, chips)
 
@@ -261,7 +273,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 22b. Reflection: learn from the best (R)
 
 - **Headline:** "To become your best, you have to learn from the best"
-- **Video** under the title (`COPY.leaderLine.video`; a placeholder until the clip exists)
+- **Video** under the title: `public/video/leader.mp4` (`COPY.leaderLine.video`), muted and looping
 - **Text:** "Your plan is built on the habits of great speakers like **{leader}**." followed by that leader's line (fallback without a pick)
 - **Source:** RiseGuide "learn from the best"
 
@@ -289,7 +301,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No
   - "Do you practice speaking out loud now?" Yes / No
-- **Also shows:** a "From the research" card and a marquee of reviews. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them
+- **Also shows (bottom):** "What people say after a few weeks" over a marquee of review cards, each with five stars in green squares (review-site look). No research card. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them; the Trustpilot name or logo goes on only once the reviews really come from Trustpilot
 - **Source:** RiseGuide + SpeakUp loader questions. Fixes VocalImage 35.
 
 #### 26. Email gate (Special) ⭐
@@ -307,7 +319,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
 - **Four week cards** (`planWeekBlocks`: the weeks split evenly, e.g. Weeks 1–2 … 7–8): Slowing down and pausing · Fewer "ums" · Breathing · Staying clear under pressure, each with a one-line note and a bar filling a quarter further
 - **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
-- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), inspired by (the leader's photo, rounded square), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row
+- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), inspired by (the leader's photo, rounded square), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row: outline pills (border, no fill) with their number badges
 - Then the sticky "Get my plan"
 - **Source:** RiseGuide plan-ready screen
 

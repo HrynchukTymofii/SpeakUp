@@ -53,3 +53,18 @@ describe("loader question sheet", () => {
     expect(out).toContain(`<span class="${v.microHint}">${COPY.loader.quick}</span>`);
   });
 });
+
+describe("loader: reviews instead of the research card (owner, 1.12.2026)", () => {
+  it("drops the 'From the research' card", () => {
+    const out = renderToStaticMarkup(<Loader st={{ ...getV1(), cur: "loader" }} next={() => {}} />);
+    expect(out).not.toContain("From the research");
+    expect("research" in COPY.loader).toBe(false);
+  });
+
+  it("gives each review five star boxes and a heading over the marquee", () => {
+    const out = renderToStaticMarkup(<ReviewMarquee show />);
+    expect(out).toContain(COPY.loader.reviewsTitle);
+    const cards = COPY.loader.reviews.length * 2;
+    expect(out.split(`class="${v.starBox}"`).length - 1).toBe(cards * 5);
+  });
+});

@@ -17,8 +17,9 @@ describe("learn-from-the-best reflection (after leaders)", () => {
     const jobs = LEADERS.find((l) => l.v === "jobs")!;
     const out = html({ role_models: ["jobs"] });
     expect(out).not.toContain(v.dark);
-    expect(L.video).toBeNull();
-    const at = [L.title, 'data-video="placeholder"', jobs.name, jobs.line].map((t) =>
+    expect(L.video).toBe("/video/leader.mp4");
+    expect(out).not.toContain('data-video="placeholder"');
+    const at = [L.title, `src="${L.video}"`, jobs.name, jobs.line].map((t) =>
       out.indexOf(t.replace(/’/g, "’")),
     );
     expect(at.every((i) => i >= 0)).toBe(true);

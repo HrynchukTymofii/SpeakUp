@@ -102,4 +102,13 @@ describe("What you told us: visuals on the left", () => {
     expect(photo).not.toMatch(/9999px/);
     expect(photo).toMatch(/width: 44px/);
   });
+
+  it("draws the habit pills as outlines with their number badges, no fill", () => {
+    const out = html();
+    const card = out.slice(out.indexOf(v.factsCard));
+    expect(card.match(new RegExp(`class="[^"]*${v.habitOutline}`, "g"))).toHaveLength(2);
+    const pill = block(".habitOutline.habitOutline");
+    expect(pill).toMatch(/background: none/);
+    expect(pill).toMatch(/border: 1\.5px solid var\(--work-border\)/);
+  });
 });

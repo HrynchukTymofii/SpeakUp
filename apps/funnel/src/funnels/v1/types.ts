@@ -21,11 +21,13 @@ export type ScreenId =
   | "own_voice"
   | "group"
   | "talked_over"
-  | "voice_now"
-  | "wins"
-  // Section 3 · What it costs
   | "quiet"
   | "quiet_cost"
+  | "quiet_never"
+  // Section 3 · How others hear you
+  | "native"
+  | "voice_now"
+  | "voice_perception"
   // Section 4 · Your plan
   | "voice_goal"
   | "minutes"
@@ -65,6 +67,8 @@ export interface Answers {
   q_fillers?: string;
   group_style?: string;
   talked_over?: string;
+  /** "yes" / "no": saved only, nothing downstream reads it yet. */
+  native_speaker?: string;
   voice_now?: string[];
   quiet_count?: string;
   big_moment?: string;
@@ -96,6 +100,8 @@ export interface ScreenDef {
   opts?: Option[];
   /** Max picks (chips). */
   max?: number;
+  /** yesno only: ask the title as a plain question instead of the "Is this you?" quote card. */
+  plain?: boolean;
 }
 
 /** Things that are not answers but change the path (A/B variants). */

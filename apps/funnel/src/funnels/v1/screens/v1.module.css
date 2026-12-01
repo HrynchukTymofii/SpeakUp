@@ -511,75 +511,38 @@ img.breathe {
   }
 }
 
-/* ---------- Changing text (dark) ---------- */
-.changing {
-  margin-top: 36px;
-  min-height: 124px;
+/* ---------- "You don't hear your own voice" (dark) ---------- */
+/* Picture on top, centred text under it, Continue pinned low (as in the owner's reference). */
+.perceiveArt {
+  margin: 20px auto 0;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.perceiveImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.perceiveText {
+  margin-top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-.changingLine {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-.changingIn {
-  animation: changeIn 620ms var(--ease) both;
-  transform-origin: left center;
-}
-/* Each line fades in and grows into place (owner: "not only fade in but also increase"). */
-@keyframes changeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-.dots {
-  margin-top: 18px;
-  display: flex;
-  gap: 6px;
-}
-.dot {
-  width: 22px;
-  height: 4px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.2);
-  transition: background-color 300ms ease-out;
-}
-.dotOn {
-  background: var(--wave-loud);
-}
-.lateCta {
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(10px);
-  transition:
-    opacity 300ms ease-out,
-    transform 300ms var(--ease),
-    visibility 0s 300ms;
-}
-.lateCtaOn {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition:
-    opacity 300ms ease-out,
-    transform 300ms var(--ease);
+  gap: 12px;
+  text-align: center;
 }
 
 /* ---------- Cost of staying quiet (dark) ---------- */
+/* Picture on top (owner); capped so the count, dots and line still fit a phone screen. */
+.costArt {
+  margin: 12px auto 0;
+  width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+}
 .costTop {
-  margin-top: 36px;
+  margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -593,7 +556,7 @@ img.breathe {
   font-variant-numeric: tabular-nums;
 }
 .dotGrid {
-  margin-top: 24px;
+  margin-top: 18px;
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
   gap: 6px;
@@ -1295,7 +1258,7 @@ img.breathe {
   animation: var(--f-rise) 420ms var(--ease) both;
 }
 .marquee {
-  margin: 16px -20px 0;
+  margin: 10px -20px 0;
   overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, var(--ink) 8%, var(--ink) 92%, transparent);
 }
@@ -1320,6 +1283,27 @@ img.breathe {
   font-size: 15px;
   line-height: 1.4;
   font-weight: 500;
+}
+/* Review-site look: each star in its own green square. */
+.starBoxes {
+  display: flex;
+  gap: 3px;
+}
+.starBox {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--good);
+  color: var(--surface);
+  font-size: 13px;
+  line-height: 1;
+}
+.marqueeTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
 }
 .marqueeCard figcaption {
   font-size: 13px;
@@ -1473,6 +1457,15 @@ img.breathe {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
+}
+/* Habits to change first: outline pills on the white card. Doubled: beats the shared chip's fill. The number
+   badge keeps its shape but takes the tint, since its white fill would vanish without the pill's. */
+.habitOutline.habitOutline {
+  background: none;
+  border: 1.5px solid var(--work-border);
+}
+.habitOutline.habitOutline > span {
+  background: var(--work-tint);
 }
 
 /* ---------- Loader question sheet ---------- */
