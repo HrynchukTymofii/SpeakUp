@@ -149,14 +149,14 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
   7. Speaking English clearly
 - **Data:** `main_goal` (drives copy everywhere after this)
 
-#### 5. Reflection: science (R)
+#### 5. Reflection: science (R, dark)
 
+- **Layout:** dark navy reflection, exactly one viewport tall with Continue always on screen (no scroll down to 375×667); the video shrinks to make room.
 - **Video (top):** a short muted looping clip. Set `COPY.science.video` to its `/public` path; until then a placeholder shows.
 - **Headline:** "Same words. Different result."
-- **Text:** "In a study, people who _heard_ a pitch rated the speaker as smarter than people who _read_ the same words."
-- **Source line:** "Schroeder & Epley, Psychological Science, 2015"
-- **Chart:** two lines from Today to In 1 month under "Confidence when you speak": blue→green rising to "With Unmuted daily", grey dipping to "Doing nothing". Lines draw in, end dots and labels pop in after.
-- **Harvard Business Review note:** a short paraphrase shown as a citation (no HBR logo). **Link the exact article before launch.**
+- **Text:** "People who _heard_ a pitch rated the speaker as smarter than people who _read_ the same words."
+- **Source line:** "“The Science of Sounding Smart”, Harvard Business Review, 2015" (the study's author, Juliana Schroeder, writing on Schroeder & Epley, Psychological Science, 2015)
+- **Chart:** two lines from Today to In 1 month: rising to "With Unmuted daily", dipping to "Doing nothing". Lines draw in, end dots and labels appear after.
 - **Source:** VocalImage "Improve your communication with science" layout
 
 #### 5a. Personality (Q-single)

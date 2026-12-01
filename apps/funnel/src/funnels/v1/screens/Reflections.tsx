@@ -14,13 +14,13 @@ import cal from "@/screens/I10Days.module.css";
 import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
-/** 4 · Science reflection: short clip, the pitch study, a two-line confidence chart, and an HBR note. */
+/** 4 · Science reflection (dark, one viewport): short clip, the HBR pitch finding, a two-line confidence chart. */
 export function Science({ st, next }: V1Props) {
   const S = COPY.science;
   const C = S.chart;
   const g = useId();
   return (
-    <Frame st={st}>
+    <Frame st={st} dark className={v.sciScreen}>
       {S.video ? (
         <video
           className={v.sciVideo}
@@ -40,27 +40,27 @@ export function Science({ st, next }: V1Props) {
           {S.videoPlaceholder}
         </div>
       )}
-      <h1 className={cx(ui.title, v.sciTitle)}>{S.title}</h1>
-      <p className={cx(ui.body, sh.lead)}>
+      <h1 className={cx(v.darkTitle, v.sciTitle)}>{S.title}</h1>
+      <p className={cx(v.darkSub, v.sciBody)}>
         <Rich text={S.body} />
       </p>
-      <p className={cx(ui.small, v.source)}>{S.source}</p>
+      <p className={v.sciSource}>{S.source}</p>
 
       <figure className={cx(ui.card, v.sciChart)} role="img" aria-label={C.aria}>
         <div className={v.sciPlot}>
           <svg viewBox="0 0 320 172" width="100%" aria-hidden="true">
             <defs>
               <linearGradient id={`${g}up`} x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0" stopColor="var(--cobalt)" />
-                <stop offset="1" stopColor="var(--good)" />
+                <stop offset="0" stopColor="var(--navy-icon)" />
+                <stop offset="1" stopColor="var(--good-on-stage)" />
               </linearGradient>
               <linearGradient id={`${g}down`} x1="0" x2="1" y1="0" y2="0">
-                <stop offset="0" stopColor="var(--cobalt)" />
-                <stop offset="1" stopColor="var(--subtle)" />
+                <stop offset="0" stopColor="var(--navy-icon)" />
+                <stop offset="1" stopColor="var(--navy-muted)" />
               </linearGradient>
               <linearGradient id={`${g}fill`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor="var(--good)" stopOpacity="0.18" />
-                <stop offset="1" stopColor="var(--good)" stopOpacity="0" />
+                <stop offset="0" stopColor="var(--good-on-stage)" stopOpacity="0.22" />
+                <stop offset="1" stopColor="var(--good-on-stage)" stopOpacity="0" />
               </linearGradient>
             </defs>
             {[30, 64, 98, 132].map((y) => (
@@ -97,14 +97,8 @@ export function Science({ st, next }: V1Props) {
           <span>{C.today}</span>
           <span>{C.month}</span>
         </div>
-        <figcaption className={v.sciCaption}>{C.caption}</figcaption>
       </figure>
-
-      <aside className={v.sciHbr}>
-        <b>{S.hbr.name}</b>
-        <p>{S.hbr.text}</p>
-      </aside>
-      <Continue next={next} />
+      <Continue next={next} onNavy />
     </Frame>
   );
 }
