@@ -29,10 +29,10 @@ export type ScreenId =
   // Section 4 · Your plan
   | "voice_goal"
   | "minutes"
+  | "predict"
   | "voice_check"
   | "loader"
   | "email"
-  | "profile"
   | "plan"
   | "commit"
   | "paywall";

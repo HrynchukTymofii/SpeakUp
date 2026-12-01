@@ -17,7 +17,7 @@ export interface V1Props {
 }
 
 const NO_BACK = new Set<ScreenId>(["hero", "loader", "paywall"]);
-const NO_PROGRESS = new Set<ScreenId>(["email", "profile", "plan", "commit", "paywall"]);
+const NO_PROGRESS = new Set<ScreenId>(["email", "plan", "commit", "paywall"]);
 
 /** Header (back + logo on the first screen) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
 export function Frame({

@@ -167,26 +167,6 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **CTA:** Continue
 - **Source:** VocalImage ambivert reflection
 
-#### 7. Leaders who inspire you (Q-single, photo grid) ⭐ must have
-
-- **Headline:** "Which of these leaders inspires you most?" (one pick: tapping a leader selects them and moves on; stored as a one-item `role_models`)
-- **Options (9), 3×3 round black-and-white photos:** Steve Jobs · Barack Obama · Brené Brown · Kevin Hart · J.K. Rowling · Matthew McConaughey · Tony Robbins · Serena Williams · Satya Nadella. Photos live in `public/img/leaders/` (256px WebP, `?v=` on the path); a leader without a file shows initials.
-- **Source:** VocalImage + RiseGuide
-- **Legal note:** using real people's photos and names needs a legal check. The fallback is illustrated portraits or style labels ("The Calm Leader", "The Storyteller").
-- **Data:** `role_models[]`
-
-#### 8. Reflection tied to the leader (R, dynamic)
-
-- **Visual:** animated speaker silhouette with a pulsing sound wave
-- **Text (examples by `role_model`):**
-  - Obama: "Obama's secret? Pauses. He pauses almost twice as often as the average speaker."
-  - Jobs: "Jobs rehearsed for weeks so 3 sentences sounded effortless."
-  - Oprah: "Oprah slows down on the words that matter."
-- **Sub:** "We'll build that habit into your plan."
-- **Note:** fact-check every claim before launch.
-
----
-
 ### SECTION 2: HOW YOU SOUND
 
 #### 9. "Is this you?" quote 1 (Q-yesno + drawer)
@@ -270,6 +250,26 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Options (11 chips):** Calm · Clear · Confident · Warm · Convincing · Strong · Friendly · Relaxed · Smart · Interesting · Natural
 - **Data:** `voice_goal[]` (used as "GOAL" on the plan chart)
 
+#### 22a. Leaders who inspire you (Q-single, photo grid) ⭐ must have
+
+- **Headline:** "Which of these leaders inspires you most?" (one pick: tapping a leader selects them and moves on; stored as a one-item `role_models`)
+- **Options (9), 3×3 round black-and-white photos:** Steve Jobs · Barack Obama · Brené Brown · Kevin Hart · J.K. Rowling · Matthew McConaughey · Tony Robbins · Serena Williams · Satya Nadella. Photos live in `public/img/leaders/` (256px WebP, `?v=` on the path); a leader without a file shows initials.
+- **Source:** VocalImage + RiseGuide
+- **Legal note:** using real people's photos and names needs a legal check. The fallback is illustrated portraits or style labels ("The Calm Leader", "The Storyteller").
+- **Data:** `role_models[]`
+
+#### 22b. Reflection tied to the leader (R, dynamic)
+
+- **Visual:** animated speaker silhouette with a pulsing sound wave
+- **Text (examples by `role_model`):**
+  - Obama: "Obama's secret? Pauses. He pauses almost twice as often as the average speaker."
+  - Jobs: "Jobs rehearsed for weeks so 3 sentences sounded effortless."
+  - Oprah: "Oprah slows down on the words that matter."
+- **Sub:** "We'll build that habit into your plan."
+- **Note:** fact-check every claim before launch.
+
+---
+
 #### 23. Time per day (Q-single, cards)
 
 - **Headline:** "How much time can you practice each day?"
@@ -277,6 +277,14 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 - **Options (4 cards with dials):** 5 min (Easy) · 10 min (Normal) · 15 min (Serious) · 20 min (Intense)
 - **Source:** Unmuted v0 screen 34
 - **Data:** `minutes_per_day`
+
+#### 23a. Prediction (R): "We predict you'll"
+
+- **Headline:** "We predict you'll", then in blue "Speak clearly and confidently by {date} with the Unmuted plan"
+- **Chart:** `GrowthChart` (blue → gold): "Now" at Today, "New skill" at the plan length
+- **Plan length from minutes a day** (`planWeeks`): 5 → 12 weeks, 10 → 8, 15 → 6, 20 → 4 (no answer: 8). The plan, commitment dates and paywall all use it
+- **Note:** "Based on {min} minutes of practice a day."
+- **Source:** VocalImage "We predict you'll"
 
 #### 24. Optional voice check (Special; **A/B test, variant B only**)
 

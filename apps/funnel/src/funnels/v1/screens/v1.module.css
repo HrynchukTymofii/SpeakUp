@@ -1277,3 +1277,25 @@ img.breathe {
   width: 44px;
   height: 44px;
 }
+
+/* ---------- Prediction (after minutes) ---------- */
+.predictTitle {
+  margin-top: 24px;
+  text-align: center;
+}
+.predictSub {
+  margin-top: 10px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--cobalt);
+  text-wrap: balance;
+}
+.predictChart {
+  margin-top: 22px;
+}
+.predictNote {
+  margin-top: 14px;
+  text-align: center;
+}

@@ -39,6 +39,10 @@
   --ref: #a1a1aa; /* reference waveform on light */
 
   /* ---------- Colour: feedback (never red on the user's voice) ---------- */
+  /* Growth charts (v1 prediction + plan): gold finish, amber middle; gold-ink is gold text on light (≥4.5:1). */
+  --chart-gold: #e0a526;
+  --chart-amber: #f2c230;
+  --chart-gold-ink: #8a5d00;
   --good: #15803d;
   --good-tint: #e7f5ec;
   --good-ink: #166534;

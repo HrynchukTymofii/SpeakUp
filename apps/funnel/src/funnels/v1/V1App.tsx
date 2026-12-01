@@ -22,7 +22,8 @@ import {
 import { Paywall } from "./screens/Paywall";
 import type { V1Props } from "./screens/parts";
 import { Age, ChipsQ, Hero, Leaders, Minutes, MultiQ, SingleQ, YesNoQ } from "./screens/Questions";
-import { EmailGate, Loader, PlanReady, Profile, VoiceCheck } from "./screens/Special";
+import { EmailGate, Loader, PlanReady, VoiceCheck } from "./screens/Special";
+import { Predict } from "./screens/Predict";
 
 /** Screens with their own component; questions render from their kind. */
 const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
@@ -39,7 +40,7 @@ const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   voice_check: VoiceCheck,
   loader: Loader,
   email: EmailGate,
-  profile: Profile,
+  predict: Predict,
   plan: PlanReady,
   commit: Commit,
   paywall: Paywall,

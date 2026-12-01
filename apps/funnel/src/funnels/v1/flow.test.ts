@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GOAL_PHRASE, GOAL_READY, PLAN_TOPIC, SCREEN, SECTIONS } from "./content";
-import { nextId } from "./logic";
+import { nextId, planDays, planWeeks } from "./logic";
 import type { ScreenId } from "./types";
 import { restorable } from "./state";
 
@@ -11,7 +11,7 @@ describe("v1 flow", () => {
     expect(Object.keys(SCREEN)).not.toContain("proof");
   });
 
-  it("runs age → situation → difficulties → science → personality → its reflection → leaders", () => {
+  it("runs age → situation → difficulties → science → personality → its reflection → how you sound", () => {
     const path = [
       "age",
       "situation",
@@ -19,7 +19,7 @@ describe("v1 flow", () => {
       "science",
       "personality",
       "personality_fit",
-      "leaders",
+      "q_write",
     ];
     for (let i = 0; i < path.length - 1; i++)
       expect(nextId(path[i] as ScreenId, {}, off)).toBe(path[i + 1]);
@@ -111,5 +111,49 @@ describe("big-moment screens", () => {
 
   it("and runs saved on those screens start over", () => {
     expect(restorable({ cur: "when", hist: ["hero", "age"] })).toBe(false);
+  });
+});
+
+describe("end of the funnel (owner's order, 2026-12-01)", () => {
+  it("runs voice goal → leaders → learn-from-the-best → minutes → prediction → loader → email → plan → commit → paywall", () => {
+    const path = [
+      "voice_goal",
+      "leaders",
+      "leader_line",
+      "minutes",
+      "predict",
+      "loader",
+      "email",
+      "plan",
+      "commit",
+      "paywall",
+    ];
+    for (let i = 0; i < path.length - 1; i++)
+      expect(nextId(path[i] as ScreenId, {}, off)).toBe(path[i + 1]);
+  });
+
+  it("drops the separate profile screen (it lives on the plan screen now)", () => {
+    expect(Object.keys(SCREEN)).not.toContain("profile");
+  });
+
+  it("puts leaders in the 'Your plan' chapter", () => {
+    expect(SCREEN.leaders.section).toBe(4);
+    expect(SCREEN.leader_line.section).toBe(4);
+  });
+});
+
+describe("plan length follows daily minutes", () => {
+  it.each([
+    ["5", 12],
+    ["10", 8],
+    ["15", 6],
+    ["20", 4],
+  ])("%s min a day → %i weeks", (minutes_per_day, weeks) => {
+    expect(planWeeks({ minutes_per_day })).toBe(weeks);
+    expect(planDays({ minutes_per_day })).toBe(weeks * 7);
+  });
+
+  it("defaults to 8 weeks without an answer", () => {
+    expect(planWeeks({})).toBe(8);
   });
 });

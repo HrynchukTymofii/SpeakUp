@@ -73,13 +73,19 @@ export function daysLeft(a: Answers, now = new Date()): number | null {
   return d ? Math.max(1, Math.round((d.getTime() - today(now).getTime()) / DAY)) : null;
 }
 
-/** The plan ends on the moment, or after 4 weeks. */
+/** Plan length by daily practice: more minutes a day, sooner there. No answer reads as 10 minutes (8 weeks). */
+const WEEKS_BY_MINUTES: Record<string, number> = { "5": 12, "10": 8, "15": 6, "20": 4 };
+export function planWeeks(a: Answers): number {
+  return WEEKS_BY_MINUTES[a.minutes_per_day ?? ""] ?? 8;
+}
+
+/** The plan ends on the moment if there is one, else after planWeeks. */
 export function planEnd(a: Answers, now = new Date()): Date {
-  return momentDate(a, now) ?? addDays(today(now), DEFAULT_PLAN_DAYS);
+  return momentDate(a, now) ?? addDays(today(now), planWeeks(a) * 7);
 }
 
 export function planDays(a: Answers, now = new Date()): number {
-  return daysLeft(a, now) ?? DEFAULT_PLAN_DAYS;
+  return daysLeft(a, now) ?? planWeeks(a) * 7;
 }
 
 /** Screen 29: "By {early}: …", "By {end}: …". Early is 9 days before the end, or halfway on short plans. */

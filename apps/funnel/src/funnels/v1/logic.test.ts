@@ -36,14 +36,14 @@ describe("path", () => {
   });
 
   it("shows the voice check only in variant B", () => {
-    expect(nextId("minutes", {}, off)).toBe("loader");
-    expect(nextId("minutes", {}, on)).toBe("voice_check");
+    expect(nextId("predict", {}, off)).toBe("loader");
+    expect(nextId("predict", {}, on)).toBe("voice_check");
     expect(visible("voice_check", {}, off)).toBe(false);
   });
 
   it("fills each section from its first to its last visible screen", () => {
     expect(sectionFill("hero", {}, off)).toBe(0);
-    expect(sectionFill("leader_line", {}, off)).toBe(1);
+    expect(sectionFill("personality_fit", {}, off)).toBe(1);
     expect(sectionFill("q_write", {}, off)).toBe(0);
   });
 });
@@ -69,8 +69,8 @@ describe("dates", () => {
     expect(planEnd(a, NOW).getDate()).toBe(15);
   });
 
-  it("falls back to a 4-week plan", () => {
-    expect(planEnd({}, NOW).getTime()).toBe(new Date(2026, 11, 29, 12).getTime());
+  it("falls back to an 8-week plan (10 minutes a day)", () => {
+    expect(planEnd({}, NOW).getTime()).toBe(new Date(2027, 0, 26, 12).getTime());
   });
 
   it("puts the first commitment 9 days before the end, or halfway on short plans", () => {

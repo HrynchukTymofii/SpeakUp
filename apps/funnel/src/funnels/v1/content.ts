@@ -281,14 +281,6 @@ export const SCREENS: ScreenDef[] = [
     ],
   },
   { id: "personality_fit", section: 1, kind: "screen" },
-  {
-    id: "leaders",
-    section: 1,
-    kind: "screen",
-    key: "role_models",
-    title: "Which of these leaders inspires you most?",
-  },
-  { id: "leader_line", section: 1, kind: "screen" },
 
   // ---------- Section 2 · How you sound ----------
   {
@@ -412,6 +404,14 @@ export const SCREENS: ScreenDef[] = [
     max: 2,
   },
   {
+    id: "leaders",
+    section: 4,
+    kind: "screen",
+    key: "role_models",
+    title: "Which of these leaders inspires you most?",
+  },
+  { id: "leader_line", section: 4, kind: "screen" },
+  {
     id: "minutes",
     section: 4,
     kind: "screen",
@@ -425,10 +425,10 @@ export const SCREENS: ScreenDef[] = [
       { v: "20", t: "Intense" },
     ],
   },
+  { id: "predict", section: 4, kind: "screen" },
   { id: "voice_check", section: 4, kind: "screen", key: "voice_check" },
   { id: "loader", section: 4, kind: "screen" },
   { id: "email", section: 4, kind: "screen" },
-  { id: "profile", section: 4, kind: "screen" },
   { id: "plan", section: 4, kind: "screen" },
   { id: "commit", section: 4, kind: "screen" },
   { id: "paywall", section: 4, kind: "screen" },
@@ -523,6 +523,15 @@ export const COPY = {
   },
   leaders: {
     none: "Pick at least one",
+  },
+  predict: {
+    title: "We predict you’ll",
+    sub: "Speak clearly and confidently by {date} with the Unmuted plan",
+    start: "Now",
+    end: "New skill",
+    today: "Today",
+    weeks: "{n} weeks",
+    caption: "Based on {min} minutes of practice a day.",
   },
   leaderLine: {
     fallback: "Great speakers aren’t born. They practise a few habits on purpose.",
