@@ -735,10 +735,20 @@ img.breathe {
 }
 .planHeroImg {
   position: absolute;
-  right: 18px;
+  right: 0;
   bottom: 0;
   width: 150px;
   height: auto;
+  /* Photos have their own backdrop: fade the left and top edges into the card so text beside them
+     stays on the card colour, and the photo has no hard box edge. */
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 35%),
+    linear-gradient(to bottom, transparent, #000 18%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 35%),
+    linear-gradient(to bottom, transparent, #000 18%);
+  mask-composite: intersect;
 }
 .planId {
   position: absolute;
