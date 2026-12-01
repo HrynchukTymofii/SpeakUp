@@ -45,7 +45,8 @@ export function Frame({
         onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
         stage={NO_PROGRESS.has(id) ? null : { n: sec, label: SECTIONS[sec] }}
         fill={sectionFill(id, st.answers, st.flags)}
-        logo={showsLogo(id) || id === "paywall"}
+        // The logo heads the first screen and every screen without a chapter header (email onwards).
+        logo={showsLogo(id) || NO_PROGRESS.has(id)}
       />
       {children}
     </div>

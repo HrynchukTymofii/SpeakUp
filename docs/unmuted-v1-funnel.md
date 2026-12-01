@@ -353,7 +353,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 **Structure, top to bottom:**
 
-0. **Header:** the Unmuted logo, no back button (the paywall is a destination, not a step).
+0. **Header:** the Unmuted logo, no back button (the paywall is a destination, not a step). The logo also heads every other screen without a chapter header: email, plan, commitment.
 1. **Timer bar:** "Your personal discount is reserved for 09:59" (counts down). Full window width, pinned to the top edge, and hidden until the visitor starts scrolling.
 2. **Video creative** at the top (`COPY.paywall.video`; a placeholder until the clip exists), then the title and **plan recap:** Profile · Focus · Daily time
 3. **"Your plan: <topic>"** (topic from the main goal, e.g. "Public speaking"; "Communication" without one) with three tabs that rotate every 4.5 s until tapped, each with its own animation: **Daily plan** (drills slide in and tick off), **Progress** (weekly bars grow, example numbers), **Community** (a streak board where "You" climbs to #1, example names)
