@@ -539,19 +539,21 @@ export function PlanReady({ st, next }: V1Props) {
         <dl className={v.facts}>
           {facts.map((f) => (
             <div key={f.label} className={v.fact}>
-              <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
-              {f.art ? (
-                <Img src={f.art} className={v.factArt} />
-              ) : f.photo ? (
-                <Img src={f.photo} className={v.factPhoto} />
-              ) : f.img ? (
-                <Img src={f.img} className={v.factImg} />
-              ) : f.icon ? (
-                <span className={v.factIcon} aria-hidden="true">
-                  <Icon name={f.icon} size={20} stroke={2} />
-                </span>
-              ) : null}
+              <span className={v.factVisual} aria-hidden="true">
+                {f.art ? (
+                  <Img src={f.art} className={v.factArt} />
+                ) : f.photo ? (
+                  <Img src={f.photo} className={v.factPhoto} />
+                ) : f.img ? (
+                  <Img src={f.img} className={v.factImg} />
+                ) : f.icon ? (
+                  <Icon name={f.icon} size={26} stroke={2} />
+                ) : null}
+              </span>
+              <span className={v.factText}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </span>
             </div>
           ))}
         </dl>

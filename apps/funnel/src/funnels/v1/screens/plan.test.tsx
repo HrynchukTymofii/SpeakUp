@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ARCHETYPES, COPY } from "../content";
@@ -78,5 +80,26 @@ describe("personal plan screen", () => {
 
   it("drops the placeholder rating strip", () => {
     expect(html()).not.toContain("[4.7]");
+  });
+});
+
+describe("What you told us: visuals on the left", () => {
+  const css = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
+  const block = (sel: string) => {
+    const at = css.indexOf(`\n${sel} {`);
+    return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+  };
+
+  it("puts each cell's visual before its text, in a left column", () => {
+    const out = html();
+    const cell = out.slice(out.indexOf(">Personality<") - 400, out.indexOf(">A bit of both<"));
+    expect(cell.indexOf("ambivert.webp")).toBeLessThan(cell.indexOf(">Personality<"));
+    expect(block(".fact")).toMatch(/flex-direction: row/);
+  });
+
+  it("shows the leader as a big rounded square, not a circle", () => {
+    const photo = block(".factPhoto");
+    expect(photo).not.toMatch(/9999px/);
+    expect(photo).toMatch(/width: 44px/);
   });
 });
