@@ -21,16 +21,7 @@ import {
 } from "./screens/Reflections";
 import { Paywall } from "./screens/Paywall";
 import type { V1Props } from "./screens/parts";
-import {
-  Age,
-  ChipsQ,
-  Hero,
-  Leaders,
-  Minutes,
-  MultiQ,
-  SingleQ,
-  YesNoQ,
-} from "./screens/Questions";
+import { Age, ChipsQ, Hero, Leaders, Minutes, MultiQ, SingleQ, YesNoQ } from "./screens/Questions";
 import { EmailGate, Loader, PlanReady, Profile, VoiceCheck } from "./screens/Special";
 
 /** Screens with their own component; questions render from their kind. */
