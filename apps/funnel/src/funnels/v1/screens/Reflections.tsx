@@ -241,7 +241,7 @@ export function VoicePerception({ st, next }: V1Props) {
   return (
     <Frame st={st} dark>
       <div className={v.perceiveArt} data-art="voice">
-        <Img src={P.art ?? obj(P.artFallback)} className={v.perceiveImg} priority />
+        <Img src={P.art} className={v.perceiveImg} priority />
       </div>
       <div className={v.perceiveText}>
         <h1 className={v.darkTitle}>{P.title}</h1>

@@ -243,10 +243,10 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 #### 16. You don't hear your own voice (R, dark)
 
 - **Layout (owner's ref: VocalImage's voice-confrontation screen):** a picture on top, then centred text, Continue at the bottom, on the navy full-colour background
-- **Picture:** `COPY.voicePerception.art`; until the owner adds the illustration, the studio-mic object stands in
-- **Headline:** "Only 38% of people recognise their own recorded voice right away"
+- **Picture:** the owner's illustration of a woman speaking into a studio mic (`public/img/scenes/voice-mic.webp`, `COPY.voicePerception.art`)
+- **Headline:** "62% of people don't recognise their own recorded voice right away"
 - **Text:** "It's called voice confrontation: the voice you hear in your head isn't the one others hear. Unmuted lets you hear yourself the way they do."
-- **Source:** "Based on: Rousey & Holzman · JPSP, 1967" (the 38% within 5 seconds figure, via Wikipedia; **verify against the paper before launch**)
+- **Source:** "Based on: Rousey & Holzman · JPSP, 1967" (the study found 38% identified their own recording within 5 seconds, so 62% didn't; via Wikipedia, **verify against the paper before launch**)
 
 #### 22. Target voice (Q-multi, max 2, chips)
 

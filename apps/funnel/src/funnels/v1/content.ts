@@ -576,10 +576,10 @@ export const COPY = {
    * J Pers Soc Psychol 6(4), 464–466 (1967). The paper itself was not read: VERIFY BEFORE LAUNCH.
    */
   voicePerception: {
-    /** The illustration (a /public path). null shows the studio mic object until the owner adds the art. */
-    art: null as string | null,
-    artFallback: "mic-studio",
-    title: "Only 38% of people recognise their own recorded voice right away",
+    /** The owner's illustration (Firefly, 560px WebP; bump ?v= when replacing it). */
+    art: "/img/scenes/voice-mic.webp?v=1",
+    /** The study's 38% who did recognise themselves, said the other way round. */
+    title: "62% of people don’t recognise their own recorded voice right away",
     body: "It’s called voice confrontation: the voice you hear in your head isn’t the one others hear. Unmuted lets you hear yourself the way they do.",
     source: "Based on: Rousey & Holzman · JPSP, 1967",
   },

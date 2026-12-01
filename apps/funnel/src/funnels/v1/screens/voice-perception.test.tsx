@@ -30,13 +30,16 @@ describe("'you don't hear your own voice' screen (after the friend question)", (
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
-  it("states the stat the way the research found it, with the paper behind it", () => {
-    expect(COPY.voicePerception.title).toMatch(/38%/);
+  it("leads with the 62% who don't recognise their voice (100% − the study's 38%), with the paper behind it", () => {
+    expect(COPY.voicePerception.title).toBe(
+      "62% of people don’t recognise their own recorded voice right away",
+    );
     expect(COPY.voicePerception.source).toBe("Based on: Rousey & Holzman · JPSP, 1967");
   });
 
-  it("shows a stand-in object until the illustration is added", () => {
-    expect(COPY.voicePerception.art).toBeNull();
-    expect(html()).toContain("/img/objects/mic-studio");
+  it("shows the owner's illustration: a woman speaking into a studio mic", () => {
+    expect(COPY.voicePerception.art).toBe("/img/scenes/voice-mic.webp?v=1");
+    expect(html()).toContain('src="/img/scenes/voice-mic.webp?v=1"');
+    expect(html()).not.toContain("/img/objects/mic-studio");
   });
 });
