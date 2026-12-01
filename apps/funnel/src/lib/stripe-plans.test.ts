@@ -28,12 +28,24 @@ const product = (
     metadata: c?.on === "price" ? { intro_coupon: c.coupon } : {},
   },
 });
-const coupon = (id: string, c: { percent_off?: number; amount_off?: number; valid?: boolean }) => ({
+const coupon = (
+  id: string,
+  c: {
+    percent_off?: number;
+    amount_off?: number;
+    valid?: boolean;
+    duration?: "once" | "repeating" | "forever";
+    products?: string[];
+  },
+) => ({
   id,
   valid: c.valid ?? true,
+  duration: c.duration ?? "once",
   percent_off: c.percent_off ?? null,
   amount_off: c.amount_off ?? null,
   currency: c.amount_off ? "usd" : null,
+  // Stripe's "Apply to specific products" (only present when the list is fetched with expand[]=data.applies_to).
+  ...(c.products ? { applies_to: { products: c.products } } : {}),
 });
 // The owner's products (Dec 2026): 1 month, 3 months, 24 weeks. Amounts here are examples.
 const OWNER_PRODUCTS = [
@@ -93,6 +105,52 @@ describe("toPlans", () => {
     expect(toPlans([p], [], BASE)[0].name).toBe("Monthly");
   });
 
+  it("uses a one-time coupon restricted to the card's product (Stripe's 'Apply to specific products')", () => {
+    const plans = toPlans(
+      [
+        product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1),
+        product(PRODUCT_IDS.w4, "3 months", 7999, "month", 3),
+        product(PRODUCT_IDS.w12, "6 months", 14999, "month", 6),
+      ],
+      [
+        coupon("M1", { amount_off: 2000, products: [PRODUCT_IDS.w1] }),
+        coupon("M3", { amount_off: 4000, products: [PRODUCT_IDS.w4] }),
+        coupon("M6", { amount_off: 6000, products: [PRODUCT_IDS.w12] }),
+      ],
+      BASE,
+    );
+    expect(plans.map((p) => [p.strikeAmount, p.introAmount])).toEqual([
+      [3999, 1999],
+      [7999, 3999],
+      [14999, 8999],
+    ]);
+  });
+
+  it("ignores product coupons that aren't one-time or no longer valid, or that apply to everything", () => {
+    const [m1] = toPlans(
+      [product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1)],
+      [
+        coupon("FOREVER", { amount_off: 1000, duration: "forever", products: [PRODUCT_IDS.w1] }),
+        coupon("EXPIRED", { amount_off: 1000, valid: false, products: [PRODUCT_IDS.w1] }),
+        coupon("SITEWIDE", { amount_off: 1000 }),
+      ],
+      BASE,
+    );
+    expect(m1).toMatchObject({ introAmount: 3999, strikeAmount: null });
+  });
+
+  it("lets an intro_coupon in the metadata win over a product coupon", () => {
+    const [m1] = toPlans(
+      [product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1, { coupon: "META", on: "product" })],
+      [
+        coupon("AUTO", { amount_off: 1000, products: [PRODUCT_IDS.w1] }),
+        coupon("META", { amount_off: 2000 }),
+      ],
+      BASE,
+    );
+    expect(m1.introAmount).toBe(1999);
+  });
+
   it("handles a percent-off coupon", () => {
     const [m1] = toPlans(
       [product(PRODUCT_IDS.w1, "1 month", 3999, "month", 1, { coupon: "HALF", on: "price" })],
@@ -144,7 +202,7 @@ describe("loadStripePlans", () => {
     const f = vi.fn(async (url: string) => {
       const body =
         OWNER_PRODUCTS.find((p) => url.includes(`/v1/products/${p.id}?expand[]=default_price`)) ??
-        OWNER_COUPONS.find((c) => url.endsWith(`/v1/coupons/${c.id}`));
+        (url.includes("/v1/coupons?") ? { data: OWNER_COUPONS } : undefined);
       return new Response(JSON.stringify(body), { status: body ? 200 : 404 });
     });
     vi.stubGlobal("fetch", f);
@@ -152,7 +210,9 @@ describe("loadStripePlans", () => {
     expect(plans.map((p) => p.introAmount)).toEqual([1999, 3999, 14999]);
     const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer rk_test_123");
-    expect(f).toHaveBeenCalledTimes(5);
+    // Three products, then one list of coupons with the products each applies to.
+    expect(f).toHaveBeenCalledTimes(4);
+    expect(String(f.mock.calls[3][0])).toContain("/v1/coupons?limit=100&expand[]=data.applies_to");
   });
 
   it("falls back only the card whose product fails; the others still come from Stripe", async () => {
@@ -163,7 +223,7 @@ describe("loadStripePlans", () => {
         if (url.includes(PRODUCT_IDS.w4)) return new Response("{}", { status: 404 });
         const body =
           OWNER_PRODUCTS.find((p) => url.includes(`/v1/products/${p.id}`)) ??
-          OWNER_COUPONS.find((c) => url.endsWith(`/v1/coupons/${c.id}`));
+          (url.includes("/v1/coupons?") ? { data: OWNER_COUPONS } : undefined);
         return new Response(JSON.stringify(body));
       }),
     );
