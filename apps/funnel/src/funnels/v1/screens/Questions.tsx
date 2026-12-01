@@ -185,7 +185,7 @@ export function SingleQ({ st, next }: V1Props) {
                   </span>
                 ) : (
                   o.img && (
-                    <span className={ui.tile} aria-hidden="true">
+                    <span className={cx(ui.tile, v.bareTile)} aria-hidden="true">
                       <Img src={obj(o.img)} />
                     </span>
                   )
@@ -277,7 +277,7 @@ export function MultiQ({ st, next }: V1Props) {
                 onClick={() => set(o.v)}
               >
                 {o.img && (
-                  <span className={ui.tile} aria-hidden="true">
+                  <span className={cx(ui.tile, v.bareTile)} aria-hidden="true">
                     <Img src={obj(o.img)} />
                   </span>
                 )}

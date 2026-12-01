@@ -1235,3 +1235,19 @@ img.breathe {
   object-fit: contain;
   object-position: left bottom;
 }
+
+/* ---------- Headline lead-in (ScreenDef.lead): grey, same size, before the question in black ---------- */
+.titleLead {
+  font: inherit;
+  color: var(--muted);
+}
+
+/* ---------- Option icons straight on the card (no tinted tile) ---------- */
+/* !important: the shared .rowOn .tile rule repaints the tile when selected, at equal specificity. */
+.bareTile.bareTile {
+  background: none !important;
+}
+.bareTile.bareTile img {
+  width: 44px;
+  height: 44px;
+}

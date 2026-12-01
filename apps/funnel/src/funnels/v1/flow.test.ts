@@ -53,7 +53,7 @@ describe("screens 3–4: last difficult situation, then what was hard", () => {
   it("asks for the situation as one pick", () => {
     const d = SCREEN.situation;
     expect(d).toMatchObject({ kind: "single", key: "situation", title: "What was the situation?" });
-    expect(d.sub).toBe("Think about the last time speaking didn’t go as you wanted.");
+    expect(d.lead).toBe("Think about the last time speaking didn’t go as you wanted.");
     expect(d.opts!.map((o) => o.t)).toEqual([
       "At work or in a meeting",
       "During a presentation",

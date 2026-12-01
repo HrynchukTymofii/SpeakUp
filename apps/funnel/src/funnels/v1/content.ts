@@ -208,8 +208,8 @@ export const SCREENS: ScreenDef[] = [
     section: 1,
     kind: "single",
     key: "situation",
+    lead: "Think about the last time speaking didn’t go as you wanted.",
     title: "What was the situation?",
-    sub: "Think about the last time speaking didn’t go as you wanted.",
     opts: SITUATIONS,
   },
   {

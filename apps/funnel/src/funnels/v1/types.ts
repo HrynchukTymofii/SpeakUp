@@ -94,6 +94,8 @@ export interface ScreenDef {
   /** Where a question's answer is stored. */
   key?: AnswerKey;
   title?: string;
+  /** Grey lead-in shown before the title, in the same heading and size. */
+  lead?: string;
   sub?: string;
   opts?: Option[];
   /** Max picks (chips). */

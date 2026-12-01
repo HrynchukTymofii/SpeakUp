@@ -77,6 +77,12 @@ export function usePick(next: () => void) {
 /** Title with the screen's sub line when it has one. */
 export function Title({ id, children }: { id: ScreenId; children?: ReactNode }) {
   const d = SCREEN[id];
+  if (d.lead)
+    return (
+      <h1 className={cx(ui.title, ui.q, ui.balance)}>
+        <span className={v.titleLead}>{d.lead}</span> {children ?? d.title}
+      </h1>
+    );
   if (!d.sub) return <h1 className={cx(ui.title, ui.q, ui.balance)}>{children ?? d.title}</h1>;
   return (
     <div className={ui.head}>

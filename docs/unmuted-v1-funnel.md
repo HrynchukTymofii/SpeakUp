@@ -20,6 +20,7 @@
 ## 1. Design rules for every screen
 
 1. **Buttons at the bottom**, inside thumb reach. On every question screen after the first, the options (and their Continue) are pushed to the bottom of the screen, with the title and any picture at the top (as in VocalImage).
+1. **Option icons sit straight on the card**, with no tinted tile behind them (one-pick and multi-pick lists).
 1. **Motion** (`src/funnels/v1/motion.ts`, same feel as the web funnel): a tapped answer stays highlighted 220 ms, the screen fades and drifts out (160 ms), and the next slides in 24 px from the right over 0.32 s (from the left going back). Options fade up one after another. Reduced motion skips the exit and the global rule cuts the rest.
 1. **Short text.** Headlines of 12 words or fewer, at most one supporting line. Authority lines are one sentence ("Harvard study: …").
 1. **Reflection screens must look different from question screens.** Use a full-colour background that fills the whole window (not just the centred column), animated people or a looping video, and big type. Never reuse the question layout (SpeakUp's mistake).
@@ -132,8 +133,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 #### 3. Last difficult situation (Q-single)
 
-- **Headline:** "What was the situation?"
-- **Sub:** "Think about the last time speaking didn't go as you wanted."
+- **Headline (one heading, title size):** "Think about the last time speaking didn't go as you wanted." in grey, then "What was the situation?" in black (`ScreenDef.lead`)
 - **Options (7):** At work or in a meeting · During a presentation · In a job interview · Talking to someone new · In a casual conversation · Speaking English · Other situations
 - **Data:** `situation`. It names the plan ("Your plan: Meetings & calls" on the paywall; "Other" reads "Communication") and fills the loader and plan-ready lines
 
