@@ -1,0 +1,103 @@
+/** Unmuted v1 funnel (unmuted_v1_funnel_spec.md) domain types. Pure TypeScript: no React, no DOM. */
+
+export type Section = 1 | 2 | 3 | 4;
+export type Gender = "man" | "woman";
+
+export type ScreenId =
+  // Section 1 · You
+  | "hero"
+  | "age"
+  | "proof"
+  | "goal"
+  | "science"
+  | "weak"
+  | "leaders"
+  | "leader_line"
+  // Section 2 · How you sound
+  | "q_write"
+  | "q_repeat"
+  | "q_fillers"
+  | "own_voice"
+  | "group"
+  | "talked_over"
+  | "voice_now"
+  | "wins"
+  // Section 3 · What it costs
+  | "quiet"
+  | "quiet_cost"
+  | "moment"
+  | "when"
+  | "enough_time"
+  // Section 4 · Your plan
+  | "voice_goal"
+  | "minutes"
+  | "voice_check"
+  | "loader"
+  | "email"
+  | "profile"
+  | "plan"
+  | "commit"
+  | "paywall";
+
+/** How a screen renders. Questions render from their options; the rest have their own component. */
+export type Kind = "single" | "multi" | "chips" | "yesno" | "screen";
+
+export interface Option {
+  v: string;
+  t: string;
+  /** Object illustration name in /img/objects (no extension). */
+  img?: string;
+  /** Bottom sheet that reacts to this answer before moving on (spec rule 9). */
+  drawer?: { title: string; body: string; img: string };
+}
+
+/** Every answer, keyed by the spec's data names (they become analytics user properties as they are). */
+export interface Answers {
+  gender?: Gender;
+  age_range?: string;
+  main_goal?: string;
+  weak_situations?: string[];
+  role_models?: string[];
+  q_write_vs_talk?: string;
+  q_repeat?: string;
+  q_fillers?: string;
+  group_style?: string;
+  talked_over?: string;
+  voice_now?: string[];
+  quiet_count?: string;
+  big_moment?: string;
+  /** Quick pick on "When is it?" ("week", "2weeks"…, or "date" for the date picker). */
+  moment_when?: string;
+  /** ISO yyyy-mm-dd. */
+  moment_date?: string;
+  voice_goal?: string[];
+  minutes_per_day?: string;
+  voice_check?: "done" | "skipped";
+  /** Loader questions. */
+  l_replay?: string;
+  l_warmup?: string;
+  l_practice?: string;
+}
+
+export type AnswerKey = keyof Answers;
+
+export interface ScreenDef {
+  id: ScreenId;
+  section: Section;
+  kind: Kind;
+  /** Where a question's answer is stored. */
+  key?: AnswerKey;
+  title?: string;
+  sub?: string;
+  opts?: Option[];
+  /** Max picks (chips). */
+  max?: number;
+}
+
+/** Things that are not answers but change the path (A/B variants). */
+export interface Flags {
+  /** Screen 24, the optional voice check: variant B only. */
+  voiceCheck: boolean;
+}
+
+export type Archetype = "rusher" | "quiet_expert" | "over_explainer" | "mumbler" | "monotone";

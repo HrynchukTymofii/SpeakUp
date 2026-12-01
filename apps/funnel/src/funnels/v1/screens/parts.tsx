@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { Header, Img, PrimaryButton, Rich, Sheet, cx, obj, ui } from "@/components/ui/ui";
+import { services } from "@/services";
+import { COPY, SCREEN, SECTIONS } from "../content";
+import { sectionFill } from "../logic";
+import { goBack, type V1State } from "../state";
+import type { Option, ScreenId } from "../types";
+import sh from "@/screens/shared/shared.module.css";
+import v from "./v1.module.css";
+
+export interface V1Props {
+  st: V1State;
+  next: () => void;
+}
+
+const NO_BACK = new Set<ScreenId>(["hero", "loader"]);
+const NO_PROGRESS = new Set<ScreenId>(["email", "profile", "plan", "commit", "paywall"]);
+
+/** Header (back + wordmark) and the 4-section progress bar. `dark` = full-colour reflection screens (spec rule 3). */
+export function Frame({
+  st,
+  dark,
+  className,
+  children,
+}: {
+  st: V1State;
+  dark?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = st.cur;
+  const sec = SCREEN[id].section;
+  return (
+    <div className={cx(ui.screen, dark && v.dark, className)}>
+      <Header
+        onBack={NO_BACK.has(id) || !st.hist.length ? null : goBack}
+        stage={NO_PROGRESS.has(id) ? null : { n: sec, label: SECTIONS[sec] }}
+        fill={sectionFill(id, st.answers, st.flags)}
+      />
+      {children}
+    </div>
+  );
+}
+
+/** Selected state at once, move on after 280ms; ignores taps while moving. */
+export function usePick(next: () => void) {
+  const busy = useRef(false);
+  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (t.current) clearTimeout(t.current);
+    },
+    [],
+  );
+  return (select: () => void, then: () => void = next, wait = 280) => {
+    if (busy.current) return;
+    busy.current = true;
+    select();
+    t.current = setTimeout(() => {
+      busy.current = false;
+      then();
+    }, wait);
+  };
+}
+
+/** Title with the screen's sub line when it has one. */
+export function Title({ id, children }: { id: ScreenId; children?: ReactNode }) {
+  const d = SCREEN[id];
+  if (!d.sub) return <h1 className={cx(ui.title, ui.q, ui.balance)}>{children ?? d.title}</h1>;
+  return (
+    <div className={ui.head}>
+      <h1 className={cx(ui.title, ui.balance)}>{children ?? d.title}</h1>
+      <p className={ui.sub}>{d.sub}</p>
+    </div>
+  );
+}
+
+export function Continue({
+  next,
+  label = COPY.continue,
+  onNavy,
+}: {
+  next: () => void;
+  label?: string;
+  onNavy?: boolean;
+}) {
+  return (
+    <div className={ui.cta}>
+      <PrimaryButton onClick={next} onNavy={onNavy}>
+        {label}
+      </PrimaryButton>
+    </div>
+  );
+}
+
+/** The bottom sheet some answers open before moving on (spec rule 9). */
+export function Drawer({ o, onContinue }: { o: Option; onContinue: () => void }) {
+  const d = o.drawer!;
+  useEffect(() => services.tracking.event("v1_drawer_shown", { title: d.title }), [d.title]);
+  return (
+    <Sheet label={d.title}>
+      <figure className={cx(ui.scene, sh.sheetFig, sh.sheetObj)}>
+        <Img src={obj(d.img)} />
+      </figure>
+      <h2 className={sh.sheetTitle}>{d.title}</h2>
+      <p className={cx(ui.body, sh.sheetBody)}>
+        <Rich text={d.body} />
+      </p>
+      <PrimaryButton className={sh.sheetCta} onClick={onContinue} autoFocus>
+        {COPY.continue}
+      </PrimaryButton>
+    </Sheet>
+  );
+}

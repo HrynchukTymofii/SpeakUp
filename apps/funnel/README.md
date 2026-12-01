@@ -33,6 +33,8 @@ from the source repo were not imported; they come back with the launch phase.
 ## Try it
 
 - `/` — the quiz. Ad hooks: `/?ctx=work|interview|presentation|english`.
+- `/v1` — the Unmuted v1 funnel from `unmuted_v1_funnel_spec.md` (4 sections, ~30 screens, its own paywall). Force the voice-check A/B variant with `/v1?voice_check=on|off`.
+- **Funnel switcher** — the dark tab on the right edge (dev and preview only, like the debug panel) lists every funnel in `src/funnels/registry.ts`, switches between them and restarts the current one.
 - `/?debug=1` — QA panel: answers, scores, profile, Sound Gap, plan, experiments, consent, and every call the mocks made (Pixel, CAPI, Stripe, API, analytics, monitoring). Jump to any screen; restart.
 - `/?v=default_plan:w4` — force an experiment variant (docs/EXPERIMENTS.md).
 - `/plan` — paywall + checkout (needs a finished quiz). Test cards are one tap in the sheet.
@@ -61,6 +63,9 @@ src/
     experiments.ts      sticky variant assignment
     attribution.ts      fbclid → _fbc, _fbp, UTM
   services/             contracts, registry (index.ts), mocks, Meta Pixel adapter, tracking facade
+  funnels/              registry.ts (the funnels the switcher lists) + one folder per extra funnel
+    v1/                 Unmuted v1: content.ts (all copy), logic.ts (path, dates, profile; tested), state.ts (own
+                        store + history), screens/ (reuses the quiz's components, CSS modules and pictures)
 docs/                   DEVICE-TESTING.md, EXPERIMENTS.md, LAUNCH-CHECKLIST.md
 handoff/                HANDOFF.md + the logic prototype the parity test runs (design screenshots stay in the source repo)
 ```
@@ -72,6 +77,7 @@ handoff/                HANDOFF.md + the logic prototype the parity test runs (d
 - **Navigation**: one history entry per screen, stamped with its step, so Back, Forward and the in-app browsers' own back all work; the loader is skipped on Back.
 - **Consent**: EEA/UK/CH visitors (by device time zone) get a cookie banner on the opener and the paywall. Until they accept, nothing goes to Meta or analytics and no cookies are set; held events are sent on Accept and dropped on Decline.
 - **Measurement**: every screen shown is an analytics event (with step, time on the previous screen, variants, ad context, in-app flag) → drop-off per question. Errors and web vitals go to `services.monitoring`.
+- **Email step** (both funnels): suggestions show as a dropdown under the field (typed text + `@` + common domain, filtered after `@`), from `src/lib/email.ts`; typos get a "Did you mean" fix (v1 also fixes them on submit).
 - **Q16 "I stutter or stammer"** (design only) is stored as `Q16_stutter` and continues; not scored. Decide what it should trigger.
 
 Launch: **[docs/LAUNCH-CHECKLIST.md](docs/LAUNCH-CHECKLIST.md)**.

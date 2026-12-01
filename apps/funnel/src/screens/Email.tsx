@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { EmailField } from "@/components/ui/EmailField";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, cx, fill, obj, ui } from "@/components/ui/ui";
 import { youPortrait } from "@/content/images";
 import { COMMON, EMAIL } from "@/content/screens";
+import { EMAIL_RE, typoFix } from "@/lib/email";
 import { ranking } from "@/lib/quiz/logic";
 import { getState, update } from "@/lib/store";
 import { services } from "@/services";
@@ -12,22 +14,14 @@ import { Frame, visited, type ScreenProps } from "./shared/Frame";
 import sh from "./shared/shared.module.css";
 import x from "./Email.module.css";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-/** EMAIL · Gate before the result: blurred result card, domain chips, typo fix, lead saved before moving on. */
+/** EMAIL · Gate before the result: blurred result card, domain dropdown, typo fix, lead saved before moving on. */
 export function Email({ st, next }: ScreenProps) {
   const [email, setEmail] = useState(st.email ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [local, domain = ""] = email.split("@");
-  const fix = EMAIL.typos[domain.toLowerCase()];
-
-  const addDomain = (d: string) => {
-    setEmail(`${local.trim()}@${d}`);
-    setError(null);
-    inputRef.current?.focus();
-  };
+  const local = email.split("@")[0];
+  const fix = typoFix(email);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -88,29 +82,18 @@ export function Email({ st, next }: ScreenProps) {
       </div>
 
       <form onSubmit={submit} noValidate className={x.form}>
-        <label className={ui.field}>
-          <span className={ui.fieldLabel}>{EMAIL.label}</span>
-          <input
-            ref={inputRef}
-            className={cx(ui.input, error && ui.inputError)}
-            type="email"
-            name="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="go"
-            placeholder={EMAIL.placeholder}
-            value={email}
-            aria-invalid={!!error}
-            aria-describedby={error ? "email-error" : undefined}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (error) setError(null);
-            }}
-          />
-        </label>
+        <EmailField
+          ref={inputRef}
+          label={EMAIL.label}
+          placeholder={EMAIL.placeholder}
+          value={email}
+          invalid={!!error}
+          describedBy={error ? "email-error" : undefined}
+          onChange={(v) => {
+            setEmail(v);
+            if (error) setError(null);
+          }}
+        />
         {error && (
           <p id="email-error" role="alert" className={ui.error}>
             <span className={ui.lineIcon}>
@@ -119,7 +102,7 @@ export function Email({ st, next }: ScreenProps) {
             {error}
           </p>
         )}
-        {fix ? (
+        {fix && (
           <button
             type="button"
             className={cx(x.domain, x.fix)}
@@ -127,22 +110,6 @@ export function Email({ st, next }: ScreenProps) {
           >
             <Rich text={fill(EMAIL.didYouMean, { domain: fix })} />
           </button>
-        ) : (
-          !domain.includes(".") && (
-            <div className={x.domains} aria-label="Email domains">
-              {EMAIL.domains.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={x.domain}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={() => addDomain(d)}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-          )
         )}
         <p className={x.privacy}>
           <span className={ui.noShrink}>

@@ -243,23 +243,6 @@ export const EMAIL = {
   didYouMean: "Did you mean *{domain}*?",
   legal: "By continuing you agree to the",
   and: "and",
-  domains: ["gmail.com", "icloud.com", "outlook.com", "yahoo.com"],
-  /** Common domain typos → fix offered under the field. */
-  typos: {
-    "gmial.com": "gmail.com",
-    "gmai.com": "gmail.com",
-    "gmail.co": "gmail.com",
-    "gamil.com": "gmail.com",
-    "gnail.com": "gmail.com",
-    "gmail.con": "gmail.com",
-    "icloud.co": "icloud.com",
-    "iclod.com": "icloud.com",
-    "hotmial.com": "hotmail.com",
-    "hotmail.co": "hotmail.com",
-    "outlok.com": "outlook.com",
-    "yahoo.co": "yahoo.com",
-    "yaho.com": "yahoo.com",
-  } as Record<string, string>,
 };
 
 export const TIPS = {

@@ -1,0 +1,200 @@
+/**
+ * Unmuted v1 funnel logic: path, skips, dates, profile, plan. Pure: no React, no DOM, relative imports only.
+ * Date helpers are shared with the quiz so both funnels count days the same way.
+ */
+import { addDays, iso, today } from "../../lib/quiz/logic.ts";
+import { ORDER, SCREEN } from "./content.ts";
+import type { Answers, Archetype, Flags, Option, ScreenId } from "./types.ts";
+
+const DAY = 864e5;
+/** Plan length without a big moment. */
+export const DEFAULT_PLAN_DAYS = 28;
+/** "You showed n of 28 signs" (screen 27). */
+export const SIGNS_MAX = 28;
+
+/* ---------- Path ---------- */
+
+export function visible(id: ScreenId, a: Answers, f: Flags): boolean {
+  switch (id) {
+    case "quiet_cost":
+      return a.quiet_count !== "never";
+    case "when":
+      return a.big_moment !== "none";
+    case "voice_check":
+      return f.voiceCheck;
+    default:
+      return true;
+  }
+}
+
+/** The next screen to show, or null after the last one. */
+export function nextId(id: ScreenId, a: Answers, f: Flags): ScreenId | null {
+  for (let i = ORDER.indexOf(id) + 1; i < ORDER.length; i++) {
+    if (visible(ORDER[i], a, f)) return ORDER[i];
+  }
+  return null;
+}
+
+/** How far into its section a screen is (0…1), for the 4-part progress bar. */
+export function sectionFill(id: ScreenId, a: Answers, f: Flags): number {
+  const sec = SCREEN[id].section;
+  const list = ORDER.filter((x) => SCREEN[x].section === sec && visible(x, a, f));
+  const i = list.indexOf(id);
+  return list.length < 2 || i < 0 ? 0 : i / (list.length - 1);
+}
+
+/* ---------- What it costs ---------- */
+
+const QUIET_PER_MONTH: Record<string, number> = { never: 0, "1-3": 2, "4-10": 7, lots: 12 };
+
+export function quietPerYear(a: Answers): number {
+  return (QUIET_PER_MONTH[a.quiet_count ?? ""] ?? 0) * 12;
+}
+
+/* ---------- Dates ---------- */
+
+export function parseIso(s: string): Date {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
+/** The big moment's date, or null without one. */
+export function momentDate(a: Answers, now = new Date()): Date | null {
+  if (!a.big_moment || a.big_moment === "none" || !a.moment_date) return null;
+  const d = parseIso(a.moment_date);
+  return d > today(now) ? d : null;
+}
+
+export function daysLeft(a: Answers, now = new Date()): number | null {
+  const d = momentDate(a, now);
+  return d ? Math.max(1, Math.round((d.getTime() - today(now).getTime()) / DAY)) : null;
+}
+
+/** The plan ends on the moment, or after 4 weeks. */
+export function planEnd(a: Answers, now = new Date()): Date {
+  return momentDate(a, now) ?? addDays(today(now), DEFAULT_PLAN_DAYS);
+}
+
+export function planDays(a: Answers, now = new Date()): number {
+  return daysLeft(a, now) ?? DEFAULT_PLAN_DAYS;
+}
+
+/** Screen 29: "By {early}: …", "By {end}: …". Early is 9 days before the end, or halfway on short plans. */
+export function commitDates(a: Answers, now = new Date()): { early: Date; end: Date } {
+  const end = planEnd(a, now);
+  const days = planDays(a, now);
+  const early = days > 10 ? addDays(end, -9) : addDays(today(now), Math.floor(days / 2));
+  return { early, end };
+}
+
+export const isoToday = (now = new Date()) => iso(today(now));
+
+/* ---------- Plan ---------- */
+
+/**
+ * Day ranges for the 4 plan blocks. The spec's example is a 13-day plan (1–3, 4–6, 7–9, 10–13); longer or shorter
+ * plans scale the same split. Short plans may share days but never go backwards.
+ */
+export function planBlocks(days: number): [number, number][] {
+  const d = Math.max(1, days);
+  const out: [number, number][] = [];
+  let prev = 0;
+  [3, 6, 9, 13].forEach((share, i) => {
+    const end = i === 3 ? d : Math.min(d, Math.max(prev + 1, Math.round((share * d) / 13)));
+    const from = Math.min(prev + 1, end);
+    out.push([from, end]);
+    prev = end;
+  });
+  return out;
+}
+
+/* ---------- Profile ---------- */
+
+const ORDERED: Archetype[] = ["rusher", "quiet_expert", "over_explainer", "mumbler", "monotone"];
+
+/** Screen 27 archetype: points from the answers that point at each habit. Ties go to the earlier archetype. */
+export function archetype(a: Answers): Archetype {
+  const s: Record<Archetype, number> = {
+    rusher: 0,
+    quiet_expert: 0,
+    over_explainer: 0,
+    mumbler: 0,
+    monotone: 0,
+  };
+  const add = (k: Archetype, n: number) => (s[k] += n);
+  for (const v of a.voice_now ?? []) {
+    if (v === "fast") add("rusher", 2);
+    if (v === "nervous") add("rusher", 1);
+    if (v === "quiet") {
+      add("quiet_expert", 2);
+      add("mumbler", 1);
+    }
+    if (v === "soft") add("mumbler", 2);
+    if (v === "flat") add("monotone", 3);
+    if (v === "loud") add("over_explainer", 1);
+  }
+  if (a.q_fillers === "yes") {
+    add("rusher", 1);
+    add("over_explainer", 1);
+  }
+  if (a.q_repeat === "yes") add("mumbler", 2);
+  if (a.q_write_vs_talk === "me") {
+    add("quiet_expert", 1);
+    add("over_explainer", 1);
+  }
+  if (a.q_write_vs_talk === "sometimes") add("over_explainer", 1);
+  if (a.group_style === "talk") {
+    add("over_explainer", 2);
+    add("rusher", 1);
+  }
+  if (a.group_style === "listen") add("quiet_expert", 2);
+  if (a.talked_over === "stop" || a.talked_over === "give") add("quiet_expert", 2);
+  if (a.talked_over === "louder") add("rusher", 1);
+  if (a.quiet_count === "4-10") add("quiet_expert", 1);
+  if (a.quiet_count === "lots") add("quiet_expert", 2);
+  if (a.weak_situations?.includes("language")) add("mumbler", 1);
+  for (const v of a.voice_goal ?? []) {
+    if (v === "interesting" || v === "convincing") add("monotone", 1);
+    if (v === "calm" || v === "relaxed") add("rusher", 1);
+    if (v === "strong" || v === "confident") add("quiet_expert", 1);
+    if (v === "clear") add("mumbler", 1);
+  }
+  return ORDERED.reduce((best, k) => (s[k] > s[best] ? k : best), ORDERED[0]);
+}
+
+const WEAK_VOICE = new Set(["quiet", "fast", "flat", "soft", "nervous"]);
+const QUIET_SIGNS: Record<string, number> = { "1-3": 1, "4-10": 2, lots: 3 };
+
+/** "You showed n of 28 signs we look for": one per answer that points at a habit to train. */
+export function signals(a: Answers): number {
+  const n =
+    (a.weak_situations?.length ?? 0) +
+    (a.q_write_vs_talk === "me" ? 1 : 0) +
+    (a.q_repeat === "yes" ? 1 : 0) +
+    (a.q_fillers === "yes" ? 1 : 0) +
+    (["stop", "give", "louder"].includes(a.talked_over ?? "") ? 1 : 0) +
+    (a.voice_now ?? []).filter((v) => WEAK_VOICE.has(v)).length +
+    (QUIET_SIGNS[a.quiet_count ?? ""] ?? 0) +
+    (a.group_style === "listen" ? 1 : 0) +
+    (a.l_replay === "Often" ? 1 : 0);
+  return Math.min(SIGNS_MAX, n);
+}
+
+/** A stable 4-digit plan number for this visitor ("Plan #UM-4821"). */
+export function planNumber(sessionId: string): number {
+  let h = 0;
+  for (let i = 0; i < sessionId.length; i++) h = (h * 31 + sessionId.charCodeAt(i)) >>> 0;
+  return 1000 + (h % 9000);
+}
+
+/* ---------- Answers ---------- */
+
+/** Multi-select toggle; with a max, the oldest pick drops. */
+export function toggle(opts: Option[], cur: string[], v: string, max?: number): string[] {
+  if (cur.includes(v)) return cur.filter((x) => x !== v);
+  if (!opts.some((o) => o.v === v)) return cur;
+  const arr = cur.slice();
+  if (max && arr.length >= max) arr.shift();
+  arr.push(v);
+  return arr;
+}

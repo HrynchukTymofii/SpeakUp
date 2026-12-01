@@ -39,11 +39,6 @@
   align-items: center;
   gap: 6px;
 }
-.domains {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .domain {
   height: 36px;
   padding: 0 14px;
