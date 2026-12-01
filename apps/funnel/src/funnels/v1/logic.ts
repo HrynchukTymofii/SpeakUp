@@ -14,6 +14,11 @@ export const SIGNS_MAX = 28;
 
 /* ---------- Path ---------- */
 
+/** The logo heads the first screen only; after it the header is just back, chapter title and progress. */
+export function showsLogo(id: ScreenId): boolean {
+  return id === ORDER[0];
+}
+
 export function visible(id: ScreenId, a: Answers, f: Flags): boolean {
   switch (id) {
     case "quiet_cost":
