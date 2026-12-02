@@ -44,11 +44,15 @@ describe("loader questions (jsdom)", () => {
     vi.useRealTimers();
   });
 
-  // In short slices, so React re-runs the loader's effects (a new step's timer) between them, as a browser would.
+  // In slices, so React re-runs the loader's effects (a new step's timer) between them, as a browser
+  // would. 200 ms is five of the loader's 40 ms ticks per act(): a step's end can wait up to one
+  // slice for the next step's timer, which the waits below leave room for, and the whole run takes
+  // ~90 act() calls instead of ~440 (CI timed out at 40 ms slices).
+  const SLICE_MS = 200;
   const advance = (ms: number) => {
-    for (let left = ms; left > 0; left -= 40)
+    for (let left = ms; left > 0; left -= SLICE_MS)
       act(() => {
-        vi.advanceTimersByTime(Math.min(40, left));
+        vi.advanceTimersByTime(Math.min(SLICE_MS, left));
       });
   };
 
