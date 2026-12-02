@@ -65,13 +65,17 @@ export function BlockInspector({
   };
   const hasErrors = (at: BlockPath) => {
     if (!variantAt) return draft.errorsIn(blockErrorPath(at)).length > 0;
-    const id = blockAt(content.blocks, at)?.id;
-    return id !== undefined && draft.errorsIn(`${variantAt}.blocks.${id}`).length > 0;
+    // A variation's changes are keyed by block id, so a row or stack is marked for its blocks' too.
+    const block = blockAt(content.blocks, at);
+    return (
+      block !== undefined &&
+      [...idsOf([block])].some((id) => draft.errorsIn(`${variantAt}.blocks.${id}`).length > 0)
+    );
   };
   // Errors no block or screen field shows: too many blocks or questions, and the like.
   const screenErrors = variantAt
     ? draft.errorsIn(variantAt, [
-        ...[...blockIdsOf(node)].map((id) => `${variantAt}.blocks.${id}`),
+        ...[...idsOf(node.content.blocks)].map((id) => `${variantAt}.blocks.${id}`),
         `${variantAt}.screen.background`,
       ])
     : draft.errorsIn("content", [
@@ -149,15 +153,16 @@ export function BlockInspector({
   );
 }
 
-function blockIdsOf(node: BlockScreenNode): Set<string> {
+/** The ids of these blocks and of every block inside them. */
+function idsOf(blocks: BlockScreenNode["content"]["blocks"]): Set<string> {
   const ids = new Set<string>();
-  const visit = (blocks: BlockScreenNode["content"]["blocks"]) => {
-    for (const block of blocks) {
+  const visit = (inner: BlockScreenNode["content"]["blocks"]) => {
+    for (const block of inner) {
       ids.add(block.id);
       if (isContainerBlock(block)) visit(block.blocks);
     }
   };
-  visit(node.content.blocks);
+  visit(blocks);
   return ids;
 }
 
@@ -198,7 +203,11 @@ function ScreenFields({
       <SelectInput
         label="Background"
         value={background ?? ""}
-        options={[{ value: "", label: "Theme background" }, ...COLORS]}
+        options={[
+          // A variation without its own background shows the screen's.
+          { value: "", label: variant ? "Same as the screen" : "Theme background" },
+          ...COLORS,
+        ]}
         onChange={(next) => {
           const token = COLORS.find((c) => c.value === next)?.value as
             BlockScreenNode["content"]["background"] | undefined;

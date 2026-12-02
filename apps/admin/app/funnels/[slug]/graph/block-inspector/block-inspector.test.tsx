@@ -47,10 +47,10 @@ function setup(selectedId: string, definition: FunnelDefinitionV2 = blockFunnel(
 }
 
 /** One variation of `hello` in the inspector, as the screen pop-up's variation tab shows it. */
-function setupVariation(variantId: string) {
+function setupVariation(variantId: string, definition: FunnelDefinitionV2 = blockFunnel()) {
   const onChange = vi.fn<(def: FunnelDefinitionV2) => void>();
   function Host() {
-    const [def, setDef] = useState(blockFunnel());
+    const [def, setDef] = useState(definition);
     const change = (next: FunnelDefinitionV2) => {
       setDef(next);
       onChange(next);
@@ -314,6 +314,28 @@ describe("BlockInspector: a variation", () => {
     expect(text).toHaveValue("");
     expect(text).toHaveAttribute("placeholder", "Speak up *today*");
     expect(text).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("marks a row or stack whose blocks have a problem in the variation", () => {
+    const def = blockFunnel();
+    const hello = def.nodes.hello;
+    if (hello?.template !== "blocks") throw new Error("hello");
+    const [title, ...rest] = hello.content.blocks;
+    if (!title) throw new Error("title");
+    hello.content.blocks = [{ type: "stack", id: "card", blocks: [title] }, ...rest];
+    // The variation's heading is too long: a problem inside the card.
+    hello.variants = [
+      { id: "default", default: true, content: {} },
+      { id: "warm", content: { blocks: { title: { text: "x".repeat(400) } } } },
+    ];
+    setupVariation("warm", def);
+    expect(blockButton(/^Stack/)).toHaveTextContent("Has a problem");
+  });
+
+  it("offers the screen's own background as the empty choice", () => {
+    setupVariation("warm");
+    const background = screen.getByRole("combobox", { name: "Background" });
+    expect(within(background).getByRole("option", { name: "Same as the screen" })).toHaveValue("");
   });
 
   it("changes the screen's background in the variation only", async () => {

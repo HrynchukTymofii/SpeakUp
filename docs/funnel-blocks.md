@@ -387,7 +387,7 @@ works with block screens as follows:
     that can't be done is off and says why: 40 blocks a screen (a new row or stack brings a text
     block inside it, so it counts 2), 6 in a row, 12 in a stack, rows and stacks 2 deep, 5
     questions a screen, the last block of a screen or of a row. A block with a problem is marked
-    "Has a problem" in the tree.
+    "Has a problem" in the tree, and so is the row or stack it is in (in a variation too).
   - **Fields** per block type; tokens are selects (palette colour, size, weight, align, corners,
     icon), images and videos use the editor's media picker (or a path on the site), and lengths
     are whole px in the schema's range: margin per side takes px or **auto** (and so does a
@@ -396,15 +396,15 @@ works with block screens as follows:
     answer** is a switch: on a single choice it is `routeByAnswer`, on a multiple choice one rule
     per option; either way the new exits lead where Continue led, and switched off, Continue
     leads where the first exit did. Switched while the screen has a problem, the rewiring waits
-    and happens with the first edit that makes the screen valid. A custom block picks its component and edits its props as
-    JSON, checked against the component's schema.
+    and happens with the first edit that makes the screen valid. A custom block picks its
+    component and edits its props as JSON, checked against the component's schema.
   - **Errors** from `BlockScreenNodeSchema` (and the email-gate rules) show on the field at their
     path; those no field shows are listed with the block or under the tree.
   - **Variations:** a variation's tab shows the same inspector, where only what the variation may
     change is editable (heading and text copy and colour, image, video, button label, options'
-    labels, hints and pictures, the screen's background); edits go into
-    `variants[].content.blocks[blockId]` (or `screen.background`), and clearing one goes back to
-    the screen's. The inspector's list of what may change is a copy of the schema's, which a test
+    labels, hints and pictures, the screen's background, whose empty choice is "Same as the
+    screen"); edits go into `variants[].content.blocks[blockId]` (or `screen.background`), and
+    clearing one goes back to the screen's. The inspector's list of what may change is a copy of the schema's, which a test
     checks against the schema for every field its block change has, so a new one fails the test.
   - **Edit as JSON** stays for what the forms don't reach: route rules naming several options,
     reactions, date picks, savesTo, block ids.
