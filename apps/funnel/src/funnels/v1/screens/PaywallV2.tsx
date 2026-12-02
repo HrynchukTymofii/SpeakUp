@@ -208,6 +208,33 @@ function Heading({ text, as: Tag = "h2" }: { text: [string, string]; as?: "h2" }
   );
 }
 
+/**
+ * Where the header sits in the page, for the full-width band behind the column: top and height, and its left edge so
+ * the band's dot grid lines up with the header's. Measured after layout, again on resize and once the screen's
+ * slide-in has settled (the measure includes transforms).
+ */
+function useHeroBand(ref: React.RefObject<HTMLElement | null>) {
+  const [band, setBand] = useState<{ top: number; left: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setBand({ top: r.top + window.scrollY, left: r.left + window.scrollX, height: r.height });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    const settled = setTimeout(measure, 700);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      clearTimeout(settled);
+    };
+  }, [ref]);
+  return band;
+}
+
 /** Header: logo, the hanging intro-offer tag, a headline that rolls through a few lines, the subline. */
 function Hero({ look }: { look: PaywallLook }) {
   const [i, setI] = useState(0);
@@ -230,8 +257,19 @@ function Hero({ look }: { look: PaywallLook }) {
     return () => clearTimeout(t);
   }, [i]);
   const lines = [...PW2.phrases, PW2.phrases[0]];
+  const ref = useRef<HTMLElement>(null);
+  const band = useHeroBand(ref);
   return (
-    <header className={s.hero}>
+    <header className={s.hero} ref={ref}>
+      {band &&
+        createPortal(
+          <div
+            className={s.heroBand}
+            aria-hidden="true"
+            style={{ top: band.top, height: band.height, backgroundPosition: `${band.left}px 0` }}
+          />,
+          document.body,
+        )}
       <span className={s.snow} aria-hidden="true">
         {Array.from({ length: 14 }, (_, k) => (
           <i

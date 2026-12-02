@@ -87,14 +87,27 @@
 .hero {
   position: relative;
   overflow: hidden;
-  /* Wide screens: the band's colour runs to the window's edges (a shadow adds no scroll width), cut to its height. */
-  box-shadow: 0 0 0 100vmax var(--pw-main);
-  clip-path: inset(0 -100vmax);
   padding: 28px 24px 40px;
   background-color: var(--pw-main);
   background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
   background-size: 16px 16px;
   color: #fff;
+}
+/* Wide screens: the header's colour and dots continue to the window's edges on a band behind the column (in <body>,
+   exactly as wide as the page, so nothing scrolls sideways). Hero sets its top, height and dot offset to match. */
+.heroBand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--pw-main);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+/* The band sits behind <body>; while it is there, body lets the root's background (the same colour) show instead. */
+:global(body):has(> .heroBand) {
+  background: transparent;
 }
 .f .hero {
   padding-bottom: 64px;
@@ -273,6 +286,10 @@
 }
 .f .plansTop {
   margin-top: -36px;
+  /* A dark lift where the sheet rises over the header, so it doesn't merge with a header of its own colour. */
+  box-shadow:
+    0 -4px 16px rgba(0, 0, 0, 0.2),
+    0 14px 34px rgba(0, 0, 0, 0.12);
   animation: pw-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
 }
 .f .plansAgain {
@@ -731,6 +748,10 @@
   position: relative;
   overflow: hidden;
   width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   padding: 19px;
   border-radius: var(--r-btn);
   background: var(--pw-main);
@@ -1143,6 +1164,16 @@
   letter-spacing: 2px;
   line-height: 1.2;
 }
+/* Board F: raised gold stars, a darker edge stacked under each and a soft shadow, so they don't read flat. */
+.f .stars {
+  color: #ffc21a;
+  font-size: 20px;
+  letter-spacing: 1px;
+  text-shadow:
+    0 1px 0 #e09400,
+    0 2px 0 #c27c00,
+    0 4px 6px rgba(194, 124, 0, 0.45);
+}
 .reviewH {
   margin: 16px 0 0;
   padding: 20px 22px;
@@ -1372,13 +1403,6 @@
 }
 .footer a {
   color: var(--pw-main);
-}
-
-/* Past the phone column the header is a solid band: its dots can't follow the band's shadow out to the edges. */
-@media (min-width: 431px) {
-  .hero {
-    background-image: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -200,7 +200,6 @@ describe("new paywall on a wide screen (owner: backgrounds run to the window's e
     return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
   };
   it.each([
-    [".hero", "var(--pw-main)"],
     [".h .plans", "var(--surface)"],
     [".g .plansAgain", "var(--pw-tint)"],
   ])("%s paints its background full width, clipped to its own height", (sel, colour) => {
@@ -209,7 +208,34 @@ describe("new paywall on a wide screen (owner: backgrounds run to the window's e
     expect(r).toContain("clip-path: inset(0 -100vmax)");
   });
 
-  it("drops the header's dots past the phone column, so they don't end in a seam", () => {
-    expect(css).toMatch(/@media \(min-width: 431px\) \{\s*\.hero \{\s*background-image: none;/);
+  it("runs the header's colour and dot grid to the window's edges, without sideways scroll", () => {
+    // A band behind the column, exactly as wide as the page (left/right 0), with the header's colour and dots.
+    const band = rule(".heroBand");
+    expect(band).toContain("position: absolute");
+    expect(band).toContain("left: 0");
+    expect(band).toContain("right: 0");
+    expect(band).toContain("background-color: var(--pw-main)");
+    expect(band).toMatch(/background-image: radial-gradient\(/);
+    // The header keeps its own dots in the column; nothing stretches past the page or clips the root.
+    expect(rule(".hero")).toMatch(/background-image: radial-gradient\(/);
+    expect(css).not.toContain("100vmax var(--pw-main)");
+    expect(css).not.toContain("overflow-x: clip");
+    // The band sits behind <body>; body's own background (the same colour as the root's) would hide it.
+    expect(css).toMatch(/:global\(body\):has\(> \.heroBand\) \{\s*background: transparent;/);
+    expect(css).not.toContain("@media (min-width: 431px)");
+  });
+
+  it("centres the main button's label in every layout", () => {
+    const r = rule(".cta");
+    expect(r).toContain("justify-content: center");
+    expect(r).toContain("text-align: center");
+  });
+
+  it("gives F's review stars a raised, 3D look (board F)", () => {
+    expect(rule(".f .stars")).toMatch(/text-shadow:[^;]*0 1px 0[^;]*0 2px 0[^;]*0 4px 6px/s);
+  });
+
+  it("lifts F's plan sheet off the header with a dark shadow", () => {
+    expect(rule(".f .plansTop")).toMatch(/box-shadow:[^;]*rgba\(0, 0, 0, 0\.(1[5-9]|[2-9])/s);
   });
 });
