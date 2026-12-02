@@ -1,0 +1,68 @@
+/* Both choices equally easy to tap (required for valid consent). */
+.banner {
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: var(--f-rise) 360ms var(--ease) 600ms both;
+}
+.inline {
+  margin-top: 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* Centred by margins, not translateX: .banner's f-rise animation owns transform and would undo it. */
+.floating {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + var(--safe-bottom));
+  margin-inline: auto;
+  max-width: calc(var(--col-max) - 20px);
+  z-index: 45;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 16px 40px -16px rgba(15, 27, 61, 0.45);
+}
+/* Room at the end of the page so the floating card never hides the footer. */
+.spacer {
+  height: calc(160px + var(--safe-bottom));
+}
+.text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.text a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.accept,
+.decline {
+  height: 44px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  transition: transform 120ms ease-out;
+}
+.accept:active,
+.decline:active {
+  transform: scale(0.98);
+}
+.accept {
+  background: var(--ink);
+  color: #fff;
+}
+.decline {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+  color: var(--ink);
+}
