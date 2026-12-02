@@ -512,8 +512,9 @@ and its options' labels.
   the funnel first stops), unsaved, selects it and says "Save, then publish." (it never publishes
   by itself); **Publish anyway** publishes, and those paths end at `/install?from=funnel`, then
   the app, on the free plan. A funnel with block screens is then asked once more: "Block funnels
-  don't play at /f yet.", saying "/f/<slug> will show a 404 (main shows the bundled funnel)
-  until block funnels are served." with the funnel's real slug (publishing keeps the version
+  don't play at /f yet.", saying "/f/<slug> will show a 404 until block funnels are served." with
+  the funnel's real slug, or, for `main`, "/f/main keeps showing the bundled funnel until block
+  funnels are served." (publishing keeps the version
   ready for the block funnel app), with **Cancel** (focused first)
   and **Publish anyway**. An email gate (a template one, or a block screen with a required email input)
   counts as the sign-up screen: the account is made after payment. **Discard changes** (asks first) drops the draft; **Undo unsaved

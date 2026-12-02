@@ -68,13 +68,15 @@ function Harness({
   definition,
   onPublish,
   onAddPaywall = () => {},
+  slug = "spring",
 }: {
   definition: FunnelDefinitionV2;
   onPublish: () => void;
   onAddPaywall?: () => void;
+  slug?: string;
 }) {
   const { requestPublish, dialog } = usePublishGate({
-    slug: "spring",
+    slug,
     definition,
     onPublish,
     onAddPaywall,
@@ -176,15 +178,23 @@ describe("usePublishGate: block funnels", () => {
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
     const dialog = screen.getByRole("dialog", { name: BLOCKS_WARNING });
     // It says what visitors get meanwhile, at this funnel's own address.
-    expect(dialog).toHaveTextContent(
-      "/f/spring will show a 404 (main shows the bundled funnel) until block funnels are served.",
-    );
+    expect(dialog).toHaveTextContent("/f/spring will show a 404 until block funnels are served.");
     // The safe choice has the focus.
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(onPublish).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Publish anyway" }));
     expect(onPublish).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("says /f/main keeps the bundled funnel, not a 404, for main", async () => {
+    render(<Harness definition={unmutedV1()} onPublish={vi.fn()} slug="main" />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = screen.getByRole("dialog", { name: BLOCKS_WARNING });
+    expect(dialog).toHaveTextContent(
+      "/f/main keeps showing the bundled funnel until block funnels are served.",
+    );
+    expect(dialog).not.toHaveTextContent("404");
   });
 
   it("Cancel doesn't publish", async () => {

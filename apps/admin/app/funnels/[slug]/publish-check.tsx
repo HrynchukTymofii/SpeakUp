@@ -166,7 +166,12 @@ export function usePublishGate({
         open
         onClose={dismiss("blocks")}
         title="Block funnels don't play at /f yet."
-        description={`This funnel has block screens. /f/${slug} will show a 404 (main shows the bundled funnel) until block funnels are served. Publishing now keeps this version ready for it.`}
+        // Web serves its bundled funnel at /f/main whatever is published; any other slug is a 404.
+        description={`This funnel has block screens. ${
+          slug === "main"
+            ? "/f/main keeps showing the bundled funnel"
+            : `/f/${slug} will show a 404`
+        } until block funnels are served. Publishing now keeps this version ready for it.`}
         mascot="thinking"
         initialFocusRef={cancel}
       >
