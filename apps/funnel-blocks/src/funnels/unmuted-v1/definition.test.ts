@@ -11,7 +11,7 @@ import {
 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { systemScreens } from "@/system";
-import { COMMIT_SLIDES, OWN_KEYS, UNMUTED_V1, V1_SCREENS } from "./definition";
+import { COMMIT_SLIDES, OWN_KEYS, SECTIONS, UNMUTED_V1, V1_SCREENS } from "./definition";
 import { UNMUTED_THEME } from "./theme";
 
 /** apps/funnel/src/funnels/v1/types.ts ScreenId, as of this port (that app isn't imported). */
@@ -94,6 +94,24 @@ describe("Unmuted v1 as a block definition", () => {
     const { bigMoment, momentDate, replay, warmup, practice, ...read } = UNMUTED_KEYS;
     void [bigMoment, momentDate, replay, warmup, practice];
     for (const key of Object.values(read)) expect(asked, key).toContain(key);
+  });
+
+  it("puts each screen in v1's chapter; email, plan and commit under the logo, outside them", () => {
+    const chapter = (v1: string) => {
+      const at = V1_SCREEN_IDS.indexOf(v1);
+      if (["email", "plan", "commit"].includes(v1)) return undefined;
+      if (at <= V1_SCREEN_IDS.indexOf("personality_fit")) return SECTIONS.profile;
+      if (at <= V1_SCREEN_IDS.indexOf("leader_line")) return SECTIONS.plan;
+      if (at <= V1_SCREEN_IDS.indexOf("quiet_never")) return SECTIONS.sound;
+      if (at <= V1_SCREEN_IDS.indexOf("voice_perception")) return SECTIONS.heard;
+      return SECTIONS.plan;
+    };
+    for (const [v1, ids] of Object.entries(V1_SCREENS)) {
+      for (const id of ids) {
+        const node = UNMUTED_V1.nodes[id];
+        expect(node && "section" in node ? node.section : undefined, id).toBe(chapter(v1));
+      }
+    }
   });
 
   it("keeps v1's commit slides", () => {

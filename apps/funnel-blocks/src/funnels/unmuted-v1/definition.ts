@@ -94,13 +94,15 @@ const opt = (value: string, label: string, extra: Json = {}) => ({
   label,
   ...extra,
 });
-const screen = (section: string, blocks: Json[], extra: Json = {}) => ({
+/** A screen in a chapter (its name and the rail head it); `undefined`: outside, under the logo. */
+const screen = (section: string | undefined, blocks: Json[], extra: Json = {}) => ({
   template: "blocks",
-  section,
+  ...(section && { section }),
   content: { blocks, ...extra },
 });
 /** A dark ("navy") reflection screen. */
-const dark = (section: string, blocks: Json[]) => screen(section, blocks, { background: "dark" });
+const dark = (section: string | undefined, blocks: Json[]) =>
+  screen(section, blocks, { background: "dark" });
 /** The title and grey sub line of a question (v1 Title). */
 const title = (titleText: string, sub?: string) => [
   heading("title", titleText),
@@ -566,15 +568,17 @@ const nodes = {
     },
     heading("title", "62% of people don’t recognise their own recorded voice right away", {
       color: "darkText",
+      align: "center",
     }),
     text(
       "body",
       "It’s called voice confrontation: the voice you hear in your head isn’t the one others hear. Unmuted lets you hear yourself the way they do.",
-      { color: "darkMutedText" },
+      { color: "darkMutedText", align: "center" },
     ),
     text("source", "Based on: Rousey & Holzman · JPSP, 1967", {
       style: "small",
       color: "darkMutedText",
+      align: "center",
     }),
     CONTINUE,
   ]),
@@ -615,9 +619,13 @@ const nodes = {
 
   "leader-line": {
     ...screen(SECTIONS.plan, [
-      heading("title", "To become your best, you have to learn from the best"),
+      heading("title", "To become your best, you have to learn from the best", {
+        align: "center",
+      }),
       { type: "video", id: "clip", src: "/video/leader.mp4", alt: "" },
-      text("body", "Great speakers aren’t born. They practise a few habits on purpose."),
+      text("body", "Great speakers aren’t born. They practise a few habits on purpose.", {
+        align: "center",
+      }),
       CONTINUE,
     ]),
     variants: [
@@ -651,7 +659,7 @@ const nodes = {
   ]),
 
   predict: screen(SECTIONS.plan, [
-    heading("title", "We predict you’ll"),
+    heading("title", "We predict you’ll", { align: "center" }),
     {
       type: "custom",
       id: "prediction",
@@ -707,7 +715,8 @@ const nodes = {
     },
   },
 
-  email: screen(SECTIONS.plan, [
+  // Email, plan and commit sit outside the chapters, under the logo (v1 NO_PROGRESS).
+  email: screen(undefined, [
     heading("title", "Enter your email to receive your personal *Unmuted plan*"),
     {
       type: "input",
@@ -741,13 +750,13 @@ const nodes = {
     }),
   ]),
 
-  plan: screen(SECTIONS.plan, [
+  plan: screen(undefined, [
     heading("title", "Your personal Unmuted plan is ready!"),
     { type: "custom", id: "summary", component: "plan_summary", props: { goalKey: K.voiceGoal } },
     { ...CONTINUE, label: "Get my plan", margin: { top: 24 } },
   ]),
 
-  commit: dark(SECTIONS.plan, [
+  commit: dark(undefined, [
     { type: "custom", id: "slides", component: "commit_slides", props: { slides: COMMIT_SLIDES } },
   ]),
 
