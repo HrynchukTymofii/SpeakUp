@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  blockContrastIssues,
   isBlockScreen,
   missingScreens,
+  type BlockContrastIssue,
   type FunnelDefinitionV2,
   type MissingScreen,
 } from "@speakup/shared";
@@ -51,13 +53,22 @@ export function MissingScreens({ definition }: { definition: FunnelDefinitionV2 
 const hasBlockScreens = (definition: FunnelDefinitionV2) =>
   Object.values(definition.nodes).some((node) => isBlockScreen(node));
 
-/** What the gate is asking about: a missing screen, or that block funnels don't play at /f yet. */
-type Asking = MissingScreen | { type: "blocks" };
+/**
+ * What the gate is asking about: a missing screen, text too faint to read, or that block funnels
+ * don't play at /f yet.
+ */
+type Asking =
+  MissingScreen | { type: "contrast"; issues: BlockContrastIssue[] } | { type: "blocks" };
+
+/** How many hard-to-read places the dialog lists; the rest are counted. */
+const CONTRAST_LISTED = 5;
 
 /**
  * Publish, checked first for the screens every path of the funnel should reach (missingScreens):
  * without a sign-up screen, or with paths that miss it, it explains why it can't publish (the API
- * refuses it too); without a paywall it offers to add one before publishing. A funnel with block
+ * refuses it too); with text on a block screen under 4.5:1 contrast (blockContrastIssues) it lists
+ * where and doesn't publish (the API answers 422); without a paywall it offers to add one before
+ * publishing. A funnel with block
  * screens is then warned that it doesn't play at /f yet (web answers 404 there, or the bundled
  * funnel for main; the block funnel app serves block funnels later), and published only if the
  * admin goes on. Otherwise it publishes. Render `dialog` anywhere in the editor.
@@ -94,7 +105,9 @@ export function usePublishGate({
     const missing = missingScreens(definition);
     const signUp = missing.find(({ type }) => type === "auth_gate");
     const paywall = missing.find(({ type }) => type === "paywall");
+    const contrast = blockContrastIssues(definition);
     if (signUp) setAsking(signUp);
+    else if (contrast.length > 0) setAsking({ type: "contrast", issues: contrast });
     else if (paywall) setAsking(paywall);
     else publishOrWarn();
   };
@@ -116,6 +129,30 @@ export function usePublishGate({
         }
         mascot="thinking"
       >
+        <button type="button" className="btn btn-primary" onClick={close}>
+          Got it
+        </button>
+      </Dialog>
+    ) : asking?.type === "contrast" ? (
+      <Dialog
+        key="contrast"
+        open
+        onClose={dismiss("contrast")}
+        title="Some text is hard to read"
+        description="Every text needs at least 4.5:1 contrast on what it sits on before publishing. Change these colours (or the background) first:"
+        mascot="thinking"
+      >
+        <ul className="flex flex-col gap-2 text-sm">
+          {asking.issues.slice(0, CONTRAST_LISTED).map(({ path, message }) => (
+            <li key={path.join("/")} className="flex flex-col gap-0.5">
+              <span className="font-bold">Screen &ldquo;{String(path[1])}&rdquo;</span>
+              <span className="text-muted">{message}</span>
+            </li>
+          ))}
+          {asking.issues.length > CONTRAST_LISTED && (
+            <li className="text-muted">And {asking.issues.length - CONTRAST_LISTED} more.</li>
+          )}
+        </ul>
         <button type="button" className="btn btn-primary" onClick={close}>
           Got it
         </button>

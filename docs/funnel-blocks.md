@@ -369,7 +369,8 @@ works with block screens as follows; the block inspector and the theme editor co
 - **Labels.** A block screen without a name is called by its first heading, without its `**bold**`
   and `*accent*` marks (`blockScreenTitle`); the screen library's API sends that `label` and the
   funnel's `theme` with each screen.
-- **Publishing** warns "Block funnels don't play at /f yet." before it publishes a funnel with
+- **Publishing** refuses text that fails block contrast ("Some text is hard to read", listing
+  where), then warns "Block funnels don't play at /f yet." before it publishes a funnel with
   block screens (web's `/f/<slug>` is a 404 for it until phase 4).
 - **Test run.** The saved draft plays in the renderer's `Player`, in memory, once it passes the
   publish rules; template screens are system screens with a button per exit, and each split takes
