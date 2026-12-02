@@ -255,6 +255,8 @@ export function BlockScreen({
       <div
         className={cx(s.screen, isDarkTone(content.background) && s.onDark)}
         data-node-id={nodeId}
+        // The app may paint the window around the column to match (CSS :has on data-tone).
+        data-tone={isDarkTone(content.background) ? "dark" : "light"}
         style={{
           ...toneVars(content.background),
           backgroundColor: colorVar(content.background ?? "background"),

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { BlockScreenContentSchema } from "@speakup/shared";
-import { render, screen } from "@testing-library/react";
+import { cleanup as cleanupScreen, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BlockScreen, type BlockScreenProps } from "./BlockScreen";
 
@@ -136,5 +136,15 @@ describe("block screen layout", () => {
     expect(screen.getByText("Logo")).toBeInTheDocument();
     expect(screen.queryByText("Profile")).not.toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  });
+
+  it("marks a dark screen's tone, so the app can paint the window around the column", () => {
+    const { container } = draw([], {
+      content: BlockScreenContentSchema.parse({ blocks: [text("t", "Hi")], background: "dark" }),
+    });
+    expect(container.querySelector("[data-node-id]")).toHaveAttribute("data-tone", "dark");
+    cleanupScreen();
+    const light = draw([text("t", "Hi")]);
+    expect(light.container.querySelector("[data-node-id]")).toHaveAttribute("data-tone", "light");
   });
 });
