@@ -192,11 +192,13 @@ model FunnelVersion {
 model FunnelPresence {
   funnelId    String
   funnel      Funnel   @relation(fields: [funnelId], references: [id], onDelete: Cascade)
-  clerkUserId String // never sent to the client
-  displayName String // Clerk first name or username at join time, never the email
+  // The admin key: a Clerk user id (Clerk admins) or the email (admin app login). Never sent to
+  // the client. The column keeps its old name, so the rename needs no migration.
+  adminKey    String   @map("clerkUserId")
+  displayName String // Clerk first name or username, or the email's local part; never the email
   lastSeenAt  DateTime
 
-  @@id([funnelId, clerkUserId])
+  @@id([funnelId, adminKey])
   @@index([lastSeenAt]) // lazy delete of expired rows
 }
 
@@ -290,7 +292,7 @@ model FunnelAsset {
   name        String // the file name the admin picked, for the media picker
   width       Int?
   height      Int?
-  createdBy   String // Clerk user id of the admin who uploaded it
+  createdBy   String // admin key of the uploader: Clerk user id or admin email
   createdAt   DateTime          @default(now())
 
   @@index([status, kind, createdAt]) // the media picker: ready assets of a kind, newest first

@@ -113,7 +113,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
       const { clerkUserId } = currentUser(request);
       const now = new Date();
       const freshSince = new Date(now.getTime() - FUNNEL_PRESENCE_TTL_MS);
-      const key = { funnelId: id, clerkUserId };
+      const key = { funnelId: id, adminKey: clerkUserId };
 
       await presenceWrite(async () => {
         // A fresh row already has the name: touch it, and skip the Clerk call.
@@ -123,7 +123,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
         });
         if (count === 0) {
           const row = { displayName: await displayName(clerkUserId, request.log), lastSeenAt: now };
-          const where = { funnelId_clerkUserId: key };
+          const where = { funnelId_adminKey: key };
           try {
             await db.funnelPresence.upsert({ where, create: { ...key, ...row }, update: row });
           } catch (err) {
@@ -146,7 +146,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
       const id = await funnelId(request.params.slug);
       const { clerkUserId } = currentUser(request);
       await presenceWrite(() =>
-        db.funnelPresence.deleteMany({ where: { funnelId: id, clerkUserId } }),
+        db.funnelPresence.deleteMany({ where: { funnelId: id, adminKey: clerkUserId } }),
       );
       return reply.code(204).send();
     },
@@ -161,7 +161,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
       try {
         rows = await db.funnelPresence.findMany({
           where: { lastSeenAt: { gte: new Date(Date.now() - FUNNEL_PRESENCE_TTL_MS) } },
-          select: { clerkUserId: true, displayName: true, funnel: { select: { slug: true } } },
+          select: { adminKey: true, displayName: true, funnel: { select: { slug: true } } },
         });
       } catch (err) {
         if (!isMissingTable(err)) throw err;
@@ -174,7 +174,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
       const bySlug = new Map<string, { name: string; isYou: boolean }[]>();
       for (const row of rows) {
         const editors = bySlug.get(row.funnel.slug) ?? [];
-        editors.push({ name: row.displayName, isYou: row.clerkUserId === caller });
+        editors.push({ name: row.displayName, isYou: row.adminKey === caller });
         bySlug.set(row.funnel.slug, editors);
       }
       const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);

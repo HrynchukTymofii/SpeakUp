@@ -571,7 +571,7 @@ export class FakeDb {
   /** Who has which funnel open in the editor (FunnelPresence rows). */
   funnelPresences: {
     funnelId: string;
-    clerkUserId: string;
+    adminKey: string;
     displayName: string;
     lastSeenAt: Date;
   }[] = [];
@@ -591,9 +591,9 @@ export class FakeDb {
     }
   }
 
-  private findPresence(key: { funnelId: string; clerkUserId: string }) {
+  private findPresence(key: { funnelId: string; adminKey: string }) {
     return this.funnelPresences.find(
-      (row) => row.funnelId === key.funnelId && row.clerkUserId === key.clerkUserId,
+      (row) => row.funnelId === key.funnelId && row.adminKey === key.adminKey,
     );
   }
 
@@ -603,7 +603,7 @@ export class FakeDb {
       where,
       data,
     }: {
-      where: { funnelId: string; clerkUserId: string; lastSeenAt: { gte: Date } };
+      where: { funnelId: string; adminKey: string; lastSeenAt: { gte: Date } };
       data: { lastSeenAt: Date };
     }) => {
       this.presenceGuard();
@@ -613,7 +613,7 @@ export class FakeDb {
       return { count: 1 };
     },
     upsert: async (args: {
-      where: { funnelId_clerkUserId: { funnelId: string; clerkUserId: string } };
+      where: { funnelId_adminKey: { funnelId: string; adminKey: string } };
       create: FakeDb["funnelPresences"][number];
       update: { displayName: string; lastSeenAt: Date };
     }) => {
@@ -623,7 +623,7 @@ export class FakeDb {
         this.funnelPresences.push({ ...args.create, lastSeenAt: new Date(0) });
         throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
       }
-      const existing = this.findPresence(args.where.funnelId_clerkUserId);
+      const existing = this.findPresence(args.where.funnelId_adminKey);
       if (existing) Object.assign(existing, args.update);
       else this.funnelPresences.push({ ...args.create });
     },
@@ -631,23 +631,23 @@ export class FakeDb {
       where,
       data,
     }: {
-      where: { funnelId_clerkUserId: { funnelId: string; clerkUserId: string } };
+      where: { funnelId_adminKey: { funnelId: string; adminKey: string } };
       data: { displayName: string; lastSeenAt: Date };
     }) => {
       this.presenceGuard();
-      const row = this.findPresence(where.funnelId_clerkUserId);
+      const row = this.findPresence(where.funnelId_adminKey);
       if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
       Object.assign(row, data);
     },
     deleteMany: async ({
       where,
     }: {
-      where: { funnelId?: string; clerkUserId?: string; lastSeenAt?: { lt: Date } };
+      where: { funnelId?: string; adminKey?: string; lastSeenAt?: { lt: Date } };
     }) => {
       this.presenceGuard();
       const doomed = (row: FakeDb["funnelPresences"][number]) =>
         (where.funnelId === undefined || row.funnelId === where.funnelId) &&
-        (where.clerkUserId === undefined || row.clerkUserId === where.clerkUserId) &&
+        (where.adminKey === undefined || row.adminKey === where.adminKey) &&
         (where.lastSeenAt === undefined || row.lastSeenAt < where.lastSeenAt.lt);
       const before = this.funnelPresences.length;
       this.funnelPresences = this.funnelPresences.filter((row) => !doomed(row));
@@ -662,7 +662,7 @@ export class FakeDb {
           const funnel = this.funnels.find((f) => this.funnelRow(f).id === row.funnelId);
           if (!funnel) throw new Error("presence row references a missing funnel");
           return {
-            clerkUserId: row.clerkUserId,
+            adminKey: row.adminKey,
             displayName: row.displayName,
             funnel: { slug: funnel.slug },
           };

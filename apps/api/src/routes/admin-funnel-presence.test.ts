@@ -149,10 +149,10 @@ describe("PUT /v1/admin/funnels/:slug/presence (heartbeat)", () => {
 
     vi.setSystemTime(Date.now() + FUNNEL_PRESENCE_TTL_MS + 1);
     expect((await list(TIM)).json()).toEqual({ funnels: [] });
-    expect(db.funnelPresences.map((row) => row.clerkUserId)).toEqual(["user_ana"]);
+    expect(db.funnelPresences.map((row) => row.adminKey)).toEqual(["user_ana"]);
 
     await heartbeat(TIM);
-    expect(db.funnelPresences.map((row) => row.clerkUserId)).toEqual(["user_tim"]);
+    expect(db.funnelPresences.map((row) => row.adminKey)).toEqual(["user_tim"]);
   });
 
   it("looks the Clerk name up once while the entry stays fresh, again once it expired", async () => {
