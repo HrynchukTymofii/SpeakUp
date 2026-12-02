@@ -192,7 +192,9 @@ Each takes small, strict props. Adding one is a code change, never data:
 - An exit button's exit is not `next`, `else` or one of the routing block's exits.
 - A screen with a **required** email input (the email gate, below) may only be left by its `next`
   button: exit buttons, a `progress` with `advanceWhenDone` and custom blocks that can move on
-  (anything outside `CUSTOM_BLOCKS_THAT_STAY`, today `commit_slides`) are refused there.
+  (anything outside `CUSTOM_BLOCKS_THAT_STAY`, today `commit_slides`) are refused there. The
+  player backs this up: a submit (the `next` button, a finished progress, a custom block's `next`)
+  is ignored while an input on the screen isn't valid.
 
 ## Answers, exits and variants
 

@@ -357,7 +357,8 @@ export function blockScreenSkippedExit(content: BlockScreenContent): string | un
  * Only a required one counts: the renderer lets a visitor pass an optional input empty, and the
  * gate stands in for sign-up, so a path through it must always leave an email behind. That holds
  * because nothing else on such a screen may leave it (BlockScreenContentSchema refuses exit
- * buttons, self-advancing progress and custom blocks that move on there).
+ * buttons, self-advancing progress and custom blocks that move on there) and the renderer ignores
+ * a submit while the email isn't valid.
  */
 export function blockScreenAsksEmail(content: BlockScreenContent): boolean {
   let asks = false;

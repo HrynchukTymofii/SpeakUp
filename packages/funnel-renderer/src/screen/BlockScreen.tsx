@@ -4,6 +4,7 @@ import {
   type BlockScreenContent,
   type FunnelAnswerValue,
   type FunnelSessionAnswers,
+  type InputBlock,
 } from "@speakup/shared";
 import {
   useCallback,
@@ -68,6 +69,32 @@ export interface BlockScreenProps {
   logo?: ReactNode;
 }
 
+/** Whether an input block holds what it needs: a valid email, a required text typed. */
+function inputComplete(block: InputBlock, answers: FunnelSessionAnswers, email: string): boolean {
+  if (block.kind === "email") {
+    const typed = email.trim();
+    return block.required || typed !== "" ? EMAIL_PATTERN.test(typed) : true;
+  }
+  if (!block.required || !block.question) return true;
+  const answer = Object.hasOwn(answers, block.question.key)
+    ? answers[block.question.key]
+    : undefined;
+  return typeof answer === "string" && answer.trim() !== "";
+}
+
+/** Whether every input on the screen holds what it needs (what any submit needs). */
+function inputsComplete(
+  content: BlockScreenContent,
+  answers: FunnelSessionAnswers,
+  email: string,
+): boolean {
+  let complete = true;
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "input") complete &&= inputComplete(block, answers, email);
+  });
+  return complete;
+}
+
 /** Whether every answer the screen asks for is there (what a `next` button needs). */
 export function screenComplete(
   content: BlockScreenContent,
@@ -87,13 +114,7 @@ export function screenComplete(
       complete &&= option !== undefined;
       if (option?.pickDate) complete &&= typeof has(`${block.question.key}-date`) === "string";
     } else if (block.type === "input") {
-      if (block.kind === "email") {
-        const typed = email.trim();
-        if (block.required || typed !== "") complete &&= EMAIL_PATTERN.test(typed);
-      } else if (block.required && block.question) {
-        const answer = has(block.question.key);
-        complete &&= typeof answer === "string" && answer.trim() !== "";
-      }
+      complete &&= inputComplete(block, answers, email);
     } else if (block.type === "custom" && block.component === "minutes_dials") {
       const props = CUSTOM_BLOCKS.minutes_dials.safeParse(block.props);
       if (props.success) complete &&= has(props.data.question.key) !== undefined;
@@ -245,12 +266,17 @@ export function BlockScreen({
   const [email, setEmail] = useState("");
   const [reaction, setReaction] = useState<Reaction | undefined>();
   const canSubmit = screenComplete(content, answers, email);
+  const inputsDone = inputsComplete(content, answers, email);
   const title = firstHeading(content);
 
-  const submit = useCallback(
-    () => onSubmit(email.trim() === "" ? {} : { email: email.trim() }),
-    [onSubmit, email],
-  );
+  // Every way of submitting (the next button, a progress that moves on, a custom block's next)
+  // goes through here, so a screen whose inputs aren't valid can't be left this way: on the email
+  // gate that would leave without the email. Only the inputs are checked: a pick that leaves on
+  // its own submits before its answer is back in `answers`. Exit buttons don't submit.
+  const submit = useCallback(() => {
+    if (!inputsDone) return;
+    onSubmit(email.trim() === "" ? {} : { email: email.trim() });
+  }, [onSubmit, email, inputsDone]);
   const leave = useCallback((exit: string) => onSubmit({ exit }), [onSubmit]);
 
   const context = useMemo<BlockContextValue>(
