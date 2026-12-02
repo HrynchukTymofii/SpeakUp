@@ -146,7 +146,10 @@ describe("ThemeEditor", () => {
     });
   });
 
-  it("labels every field and reaches each one with Tab", async () => {
+  // Tabbing through ~60 stops is slow under jsdom when the whole suite runs in parallel, so it
+  // stops once every field was reached and gets more time than the default 5 s.
+  it("labels every field and reaches each one with Tab", { timeout: 15_000 }, async () => {
+    const user = userEvent.setup();
     renderPanel();
     const panel = screen.getByRole("complementary", { name: "Theme" });
     const fields = (["textbox", "combobox", "spinbutton"] as const).flatMap((role) =>
@@ -158,8 +161,9 @@ describe("ThemeEditor", () => {
     // From the close button, Tab walks through the fields in order, skipping nothing.
     screen.getByRole("button", { name: "Close the theme" }).focus();
     const reached = new Set<Element>();
-    for (let i = 0; i < 60; i += 1) {
-      await userEvent.tab();
+    const missing = () => fields.filter((field) => !reached.has(field));
+    for (let i = 0; i < 60 && missing().length > 0; i += 1) {
+      await user.tab();
       if (document.activeElement) reached.add(document.activeElement);
     }
     for (const field of fields) expect(reached.has(field)).toBe(true);
