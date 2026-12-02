@@ -20,10 +20,13 @@ export function StripePay({
   stripeKey,
   plan,
   email,
+  track = trackV1,
 }: {
   stripeKey: string;
   plan: PricePlan;
   email: string;
+  /** Sends the sheet's analytics events; a funnel with its own store (v3) passes its own, so they carry its tag. */
+  track?: typeof trackV1;
 }) {
   // Stripe's iframes can't read CSS variables, so the tokens are resolved here, in the browser.
   const options = useMemo(
@@ -34,14 +37,22 @@ export function StripePay({
     <div data-stripe="payment" className={v.stripePay}>
       {options && (
         <Elements stripe={getStripe(stripeKey)} options={options}>
-          <PayForm plan={plan} email={email} />
+          <PayForm plan={plan} email={email} track={track} />
         </Elements>
       )}
     </div>
   );
 }
 
-function PayForm({ plan, email }: { plan: PricePlan; email: string }) {
+function PayForm({
+  plan,
+  email,
+  track,
+}: {
+  plan: PricePlan;
+  email: string;
+  track: typeof trackV1;
+}) {
   const P = COPY.paywall;
   const stripe = useStripe();
   const elements = useElements();
@@ -60,7 +71,7 @@ function PayForm({ plan, email }: { plan: PricePlan; email: string }) {
       return;
     }
     // MOCK TO BE REPLACED: POST /api/billing/checkout, then stripe.confirmPayment({ elements, clientSecret }).
-    trackV1("v1_checkout_details_ok", { plan: plan.id, mocked: true });
+    track("v1_checkout_details_ok", { plan: plan.id, mocked: true });
     setBusy(false);
     setDone(true);
   };
