@@ -155,11 +155,7 @@ function LoadError({ error, retry }: { error: Error; retry: () => void }) {
           Try again
         </button>
       )}
-      {status === 403 ? (
-        <BackLink href="/app">Back to the app</BackLink>
-      ) : (
-        <BackLink href="/funnels">All funnels</BackLink>
-      )}
+      <BackLink href="/funnels">All funnels</BackLink>
     </div>
   );
 }

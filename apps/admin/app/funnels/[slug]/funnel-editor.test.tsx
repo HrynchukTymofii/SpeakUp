@@ -837,6 +837,9 @@ describe("FunnelEditor", () => {
     api.getAdminFunnel.mockRejectedValue(new ApiClientError(403, "FORBIDDEN", "Admins only"));
     const { unmount } = renderEditor();
     expect(await screen.findByRole("heading", { name: "This page is for admins" })).toBeVisible();
+    // Back to the funnels list: this app has no /app to go back to.
+    expect(screen.getByRole("link", { name: /All funnels/ })).toHaveAttribute("href", "/funnels");
+    expect(screen.queryByRole("link", { name: /Back to the app/ })).toBeNull();
     unmount();
 
     api.getAdminFunnel.mockRejectedValue(new ApiClientError(404, "NOT_FOUND", "Funnel not found"));
@@ -844,6 +847,7 @@ describe("FunnelEditor", () => {
     expect(
       await screen.findByRole("heading", { name: "There’s no funnel at this link" }),
     ).toBeVisible();
+    expect(screen.getByRole("link", { name: /All funnels/ })).toHaveAttribute("href", "/funnels");
   });
 
   it("saving doesn't send a leave: the editor stays open for other admins", async () => {

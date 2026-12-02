@@ -189,7 +189,9 @@ describe("FunnelsView", () => {
     renderView({ appRetry: true });
 
     expect(await screen.findByRole("heading", { name: "This page is for admins" })).toBeVisible();
-    expect(screen.getByRole("link", { name: /Back to the app/ })).toHaveAttribute("href", "/app");
+    // The list is this app's home: no back link, but a way to sign in as someone else.
+    expect(screen.queryByRole("link", { name: /Back to the app/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     // A 403 won't change by asking again.
     expect(api.getAdminFunnels).toHaveBeenCalledTimes(1);
   });

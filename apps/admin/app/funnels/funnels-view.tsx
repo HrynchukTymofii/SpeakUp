@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AdminHeader } from "@/components/admin-header";
-import { BackLink } from "@/components/back-link";
+import { SignOutButton } from "@/components/sign-out-button";
 import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { ApiClientError } from "@/lib/api";
@@ -77,7 +77,8 @@ export function FunnelsView() {
             </h1>
             <p className="mt-2 text-muted">Your account doesn’t have access to the funnels.</p>
           </div>
-          <BackLink href="/app">Back to the app</BackLink>
+          {/* The list is this app's home: nothing to go back to, but another account to try. */}
+          <SignOutButton />
         </div>
       );
     }
