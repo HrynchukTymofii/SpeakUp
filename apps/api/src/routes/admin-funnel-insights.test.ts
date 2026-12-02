@@ -128,8 +128,22 @@ describe("GET /v1/admin/funnels/:slug/insights", () => {
   it("per split branch: visitors, sign-ups (claimed) and purchases (a Pro subscription)", async () => {
     const { db, insights } = await setup();
     db.users.push(
-      { id: "u_paid", clerkUserId: "c1", email: null, onboarding: null, createdAt: new Date() },
-      { id: "u_free", clerkUserId: "c2", email: null, onboarding: null, createdAt: new Date() },
+      {
+        id: "u_paid",
+        clerkUserId: "c1",
+        email: null,
+        onboarding: null,
+        dailyGoalMinutes: null,
+        createdAt: new Date(),
+      },
+      {
+        id: "u_free",
+        clerkUserId: "c2",
+        email: null,
+        onboarding: null,
+        dailyGoalMinutes: null,
+        createdAt: new Date(),
+      },
     );
     db.makePro("u_paid");
     walk(db, ["pain", "test", "a"], { userId: "u_paid" });

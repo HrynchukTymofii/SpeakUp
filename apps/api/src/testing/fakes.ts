@@ -163,6 +163,7 @@ export class FakeDb {
         clerkUserId: args.create.clerkUserId,
         email: args.create.email,
         onboarding: null,
+        dailyGoalMinutes: null,
         createdAt: new Date("2026-01-01T00:00:00Z"),
       };
       this.users.push(user);
