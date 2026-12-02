@@ -29,5 +29,4 @@ export const LOADER_QUESTIONS = LOADER_COPY.questions;
 
 export { PlansProvider, usePlans } from "./plans";
 export { trackInitiateCheckout, trackLead } from "./pixel";
-export { KEYS as SYSTEM_ANSWER_KEYS } from "./logic";
 export { GrowthChart } from "./GrowthChart";

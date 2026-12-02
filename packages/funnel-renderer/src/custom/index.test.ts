@@ -1,5 +1,6 @@
 import { CUSTOM_BLOCKS, type FunnelAnswerValue } from "@speakup/shared";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import * as custom from "./index";
 import {
   customBlocks,
   type CustomBlockComponents,
@@ -25,5 +26,18 @@ describe("custom block contract", () => {
       (key: string, value: FunnelAnswerValue | undefined) => void
     >();
     expectTypeOf<SystemScreenProps["next"]>().toEqualTypeOf<(exit?: string) => void>();
+  });
+
+  it("shares the Unmuted answer keys and profile logic with the app's system screens", () => {
+    // One source of truth: the loader and paywall read the same keys the custom blocks do.
+    expect(custom.UNMUTED_KEYS).toMatchObject({
+      bigMoment: "big-moment",
+      momentDate: "moment-date",
+      replay: "l-replay",
+      warmup: "l-warmup",
+      practice: "l-practice",
+    });
+    const answers = custom.readAnswers({ [custom.UNMUTED_KEYS.voiceNow]: ["flat"] });
+    expect(custom.archetype(answers)).toBe("monotone");
   });
 });

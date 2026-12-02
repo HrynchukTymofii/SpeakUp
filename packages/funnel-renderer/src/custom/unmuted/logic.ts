@@ -39,6 +39,13 @@ export interface UnmutedAnswers {
   voiceGoal?: string[];
   /** Minutes of practice a day, as digits ("10"). */
   minutes?: string;
+  /** The big moment and its date (YYYY-MM-DD): read by the app's loader; no v1 screen asks them now. */
+  bigMoment?: string;
+  momentDate?: string;
+  /** The loader's own questions (asked by the app's loader screen). */
+  replay?: string;
+  warmup?: string;
+  practice?: string;
 }
 export type UnmutedField = keyof UnmutedAnswers;
 export type UnmutedKeys = Record<UnmutedField, string>;
@@ -46,7 +53,9 @@ export type UnmutedKeys = Record<UnmutedField, string>;
 /**
  * The question key each answer is stored under in the Unmuted block definition: v2's keys
  * (funnel-unmuted.ts) where it asks the same question, else v1's name in kebab case. A block whose
- * props name a key (`from`, `answer`, `minutesKey`, `goalKey`) reads that key instead.
+ * props name a key (`from`, `answer`, `minutesKey`, `goalKey`) reads that key instead. The one
+ * source of truth for these keys: the app's system screens (loader, paywall) and the Unmuted block
+ * definition import them from here, so a key can't differ between what asks and what reads.
  */
 export const UNMUTED_KEYS: UnmutedKeys = {
   gender: "gender",
@@ -63,6 +72,11 @@ export const UNMUTED_KEYS: UnmutedKeys = {
   voiceNow: "voice-now",
   voiceGoal: "voice-goal",
   minutes: "minutes",
+  bigMoment: "big-moment",
+  momentDate: "moment-date",
+  replay: "l-replay",
+  warmup: "l-warmup",
+  practice: "l-practice",
 };
 
 const LIST_FIELDS = new Set<UnmutedField>(["difficulties", "voiceNow", "voiceGoal"]);

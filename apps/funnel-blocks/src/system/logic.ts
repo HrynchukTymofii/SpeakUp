@@ -1,29 +1,23 @@
 /**
  * What the loader and the paywall work out from the visitor's answers. Ported from
  * apps/funnel/src/funnels/v1/logic.ts and page.ts, reading the block definition's answer keys
- * (kebab-case: question keys must match /^[a-z0-9-]+$/) instead of v1's state. Pure: no React, no DOM.
+ * (UNMUTED_KEYS) instead of v1's state. Pure: no React, no DOM.
  */
+import {
+  archetype as unmutedArchetype,
+  readAnswers,
+  UNMUTED_KEYS,
+} from "@speakup/funnel-renderer/custom";
 import type { FunnelSessionAnswers } from "@speakup/shared";
 import { fill } from "@/components/ui/Rich";
 import type { PricePlan } from "@/services/types";
 import { GOAL_PHRASE, LOADER_COPY, MOMENT_PHRASE, VOICE_GOAL, type Archetype } from "./copy";
 
-/** The answer keys these screens read. The Unmuted v1 block definition asks its questions under them. */
-export const KEYS = {
-  situation: "situation",
-  bigMoment: "big-moment",
-  momentDate: "moment-date",
-  minutes: "minutes-per-day",
-  voiceNow: "voice-now",
-  voiceGoal: "voice-goal",
-  fillers: "q-fillers",
-  repeat: "q-repeat",
-  writeVsTalk: "q-write-vs-talk",
-  groupStyle: "group-style",
-  talkedOver: "talked-over",
-  quietCount: "quiet-count",
-  difficulties: "difficulties",
-} as const;
+/**
+ * The answer keys these screens read: the renderer's UNMUTED_KEYS, the same keys its custom blocks
+ * read and the Unmuted v1 block definition asks its questions under (one source of truth).
+ */
+export const KEYS = UNMUTED_KEYS;
 
 type Answers = FunnelSessionAnswers;
 
@@ -85,66 +79,9 @@ export function loaderSteps(a: Answers, now = new Date()): string[] {
 
 /* ---------- Profile ---------- */
 
-const ORDERED: Archetype[] = ["rusher", "quiet_expert", "over_explainer", "mumbler", "monotone"];
-
-/** The plan's archetype: points from the answers that point at each habit. Ties go to the earlier one. */
+/** The plan's archetype: the renderer's scoring (the plan screen names the same one). */
 export function archetype(a: Answers): Archetype {
-  const s: Record<Archetype, number> = {
-    rusher: 0,
-    quiet_expert: 0,
-    over_explainer: 0,
-    mumbler: 0,
-    monotone: 0,
-  };
-  const add = (k: Archetype, n: number) => (s[k] += n);
-  for (const v of many(a, KEYS.voiceNow)) {
-    if (v === "fast") add("rusher", 2);
-    if (v === "nervous") add("rusher", 1);
-    if (v === "quiet") {
-      add("quiet_expert", 2);
-      add("mumbler", 1);
-    }
-    if (v === "soft") add("mumbler", 2);
-    if (v === "flat") add("monotone", 3);
-    if (v === "loud") add("over_explainer", 1);
-  }
-  if (one(a, KEYS.fillers) === "yes") {
-    add("rusher", 1);
-    add("over_explainer", 1);
-  }
-  if (one(a, KEYS.repeat) === "yes") add("mumbler", 2);
-  const writeVsTalk = one(a, KEYS.writeVsTalk);
-  if (writeVsTalk === "me") {
-    add("quiet_expert", 1);
-    add("over_explainer", 1);
-  }
-  if (writeVsTalk === "sometimes") add("over_explainer", 1);
-  const group = one(a, KEYS.groupStyle);
-  if (group === "talk") {
-    add("over_explainer", 2);
-    add("rusher", 1);
-  }
-  if (group === "listen") add("quiet_expert", 2);
-  const talkedOver = one(a, KEYS.talkedOver);
-  if (talkedOver === "stop" || talkedOver === "give") add("quiet_expert", 2);
-  if (talkedOver === "louder") add("rusher", 1);
-  const quiet = one(a, KEYS.quietCount);
-  if (quiet === "4-10") add("quiet_expert", 1);
-  if (quiet === "lots") add("quiet_expert", 2);
-  if (one(a, KEYS.situation) === "english") add("mumbler", 1);
-  for (const d of many(a, KEYS.difficulties)) {
-    if (d === "fast") add("rusher", 1);
-    if (d === "nervous") add("quiet_expert", 1);
-    if (d === "pronunciation" || d === "fluent") add("mumbler", 1);
-    if (d === "clearly" || d === "train") add("over_explainer", 1);
-  }
-  for (const v of many(a, KEYS.voiceGoal)) {
-    if (v === "interesting" || v === "convincing") add("monotone", 1);
-    if (v === "calm" || v === "relaxed") add("rusher", 1);
-    if (v === "strong" || v === "confident") add("quiet_expert", 1);
-    if (v === "clear") add("mumbler", 1);
-  }
-  return ORDERED.reduce((best, k) => (s[k] > s[best] ? k : best), ORDERED[0]);
+  return unmutedArchetype(readAnswers(a));
 }
 
 /** The voice goals as one line ("Calm & Confident"); "Clear" without any. */

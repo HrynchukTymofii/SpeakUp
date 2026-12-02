@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { UNMUTED_KEYS as K } from "@speakup/funnel-renderer/custom";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { SystemScreenProps } from "@speakup/funnel-renderer/custom";
 import { readFileSync } from "node:fs";
@@ -79,7 +80,7 @@ describe("paywall (system screen)", () => {
   it("recaps profile, focus and daily time from the session's answers", () => {
     const out = html(
       session({
-        answers: { "voice-now": ["flat"], "voice-goal": ["calm"], "minutes-per-day": "15" },
+        answers: { [K.voiceNow]: ["flat"], [K.voiceGoal]: ["calm"], [K.minutes]: "15" },
       }),
     );
     expect(out).toContain("The Monotone");

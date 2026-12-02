@@ -1,17 +1,28 @@
+import { UNMUTED_KEYS as K } from "@speakup/funnel-renderer/custom";
 import { describe, expect, it } from "vitest";
 import { PRICE_SETS } from "@/config/funnel";
 import { LOADER_COPY } from "./copy";
+import { LOADER_QUESTIONS } from "./index";
 import { archetype, focusLabel, loaderSteps, momentDate, mmss, priced, timerShown } from "./logic";
 
 const NOW = new Date(2026, 11, 1, 9);
 
+describe("answer keys", () => {
+  it("reads the renderer's UNMUTED_KEYS: one set of keys for the custom blocks and the system screens", () => {
+    expect(LOADER_QUESTIONS.map((q) => q.key)).toEqual([K.replay, K.warmup, K.practice]);
+    expect(archetype({ [K.fillers]: "yes", [K.repeat]: "yes" })).toBe("mumbler");
+  });
+});
+
 describe("big moment", () => {
   it("reads the moment's date only when there is a moment and it's still ahead", () => {
     expect(
-      momentDate({ "big-moment": "interview", "moment-date": "2026-12-15" }, NOW)?.getDate(),
+      momentDate({ [K.bigMoment]: "interview", [K.momentDate]: "2026-12-15" }, NOW)?.getDate(),
     ).toBe(15);
-    expect(momentDate({ "big-moment": "none", "moment-date": "2026-12-20" }, NOW)).toBeNull();
-    expect(momentDate({ "big-moment": "interview", "moment-date": "2026-11-20" }, NOW)).toBeNull();
+    expect(momentDate({ [K.bigMoment]: "none", [K.momentDate]: "2026-12-20" }, NOW)).toBeNull();
+    expect(
+      momentDate({ [K.bigMoment]: "interview", [K.momentDate]: "2026-11-20" }, NOW),
+    ).toBeNull();
     expect(momentDate({}, NOW)).toBeNull();
   });
 });
@@ -19,7 +30,7 @@ describe("big moment", () => {
 describe("loader steps", () => {
   it("names the goal and the moment with its date", () => {
     const steps = loaderSteps(
-      { situation: "interview", "big-moment": "presentation", "moment-date": "2026-12-15" },
+      { [K.situation]: "interview", [K.bigMoment]: "presentation", [K.momentDate]: "2026-12-15" },
       NOW,
     );
     expect(steps).toEqual([
@@ -41,22 +52,26 @@ describe("loader steps", () => {
 describe("archetype (ported from v1 logic)", () => {
   it("finds each archetype from the answers that point at it", () => {
     expect(
-      archetype({ "voice-now": ["fast", "nervous"], "q-fillers": "yes", "talked-over": "louder" }),
+      archetype({
+        [K.voiceNow]: ["fast", "nervous"],
+        [K.fillers]: "yes",
+        [K.talkedOver]: "louder",
+      }),
     ).toBe("rusher");
     expect(
-      archetype({ "voice-now": ["quiet"], "group-style": "listen", "talked-over": "stop" }),
+      archetype({ [K.voiceNow]: ["quiet"], [K.groupStyle]: "listen", [K.talkedOver]: "stop" }),
     ).toBe("quiet_expert");
-    expect(archetype({ "voice-now": ["flat"] })).toBe("monotone");
-    expect(archetype({ "voice-now": ["soft"], "q-repeat": "yes" })).toBe("mumbler");
+    expect(archetype({ [K.voiceNow]: ["flat"] })).toBe("monotone");
+    expect(archetype({ [K.voiceNow]: ["soft"], [K.repeat]: "yes" })).toBe("mumbler");
     expect(
       archetype({
-        "group-style": "talk",
-        "q-write-vs-talk": "sometimes",
-        "voice-now": ["loud"],
+        [K.groupStyle]: "talk",
+        [K.writeVsTalk]: "sometimes",
+        [K.voiceNow]: ["loud"],
       }),
     ).toBe("over_explainer");
-    expect(archetype({ difficulties: ["pronunciation"] })).toBe("mumbler");
-    expect(archetype({ situation: "english" })).toBe("mumbler");
+    expect(archetype({ [K.difficulties]: ["pronunciation"] })).toBe("mumbler");
+    expect(archetype({ [K.situation]: "english" })).toBe("mumbler");
   });
 
   it("ties go to the earlier archetype", () => {
@@ -66,7 +81,7 @@ describe("archetype (ported from v1 logic)", () => {
 
 describe("paywall helpers", () => {
   it("joins the voice goals for the Focus line, 'Clear' without any", () => {
-    expect(focusLabel({ "voice-goal": ["calm", "confident"] })).toBe("Calm & Confident");
+    expect(focusLabel({ [K.voiceGoal]: ["calm", "confident"] })).toBe("Calm & Confident");
     expect(focusLabel({})).toBe("Clear");
   });
 

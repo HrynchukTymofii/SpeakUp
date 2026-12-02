@@ -3,6 +3,7 @@
  * (COPY.loader, COPY.paywall and the phrase maps they use). It lives in code, not in the block
  * definition, because these screens are code: the definition only says where they sit.
  */
+import { UNMUTED_KEYS } from "@speakup/funnel-renderer/custom";
 
 /** situation as it reads inside a sentence ("Picking practice for {goal}"). */
 export const GOAL_PHRASE: Record<string, string> = {
@@ -51,15 +52,7 @@ export const VOICE_GOAL: Record<string, string> = {
   natural: "Natural",
 };
 
-/** Archetype names (the plan screen's profile), for the paywall recap. */
-export const ARCHETYPE_NAMES = {
-  rusher: "The Rusher",
-  quiet_expert: "The Quiet Expert",
-  over_explainer: "The Over-Explainer",
-  mumbler: "The Mumbler",
-  monotone: "The Monotone",
-} as const;
-export type Archetype = keyof typeof ARCHETYPE_NAMES;
+export type { Archetype } from "@speakup/funnel-renderer/custom";
 
 /** One question the loader asks in a sheet, stored under `key` as one of the option values. */
 export interface LoaderQuestion {
@@ -87,7 +80,7 @@ export const LOADER_COPY = {
   /** One per step, asked at LOADER_ASK_AT of it. v1 stored the label; blocks store the value. */
   questions: [
     {
-      key: "l-replay",
+      key: UNMUTED_KEYS.replay,
       q: "Do you replay talks in your head afterwards?",
       options: [
         { value: "often", label: "Often" },
@@ -95,8 +88,12 @@ export const LOADER_COPY = {
         { value: "rarely", label: "Rarely" },
       ],
     },
-    { key: "l-warmup", q: "Would a 2-minute warm-up before big calls help?", options: yesNo },
-    { key: "l-practice", q: "Do you practice speaking out loud now?", options: yesNo },
+    {
+      key: UNMUTED_KEYS.warmup,
+      q: "Would a 2-minute warm-up before big calls help?",
+      options: yesNo,
+    },
+    { key: UNMUTED_KEYS.practice, q: "Do you practice speaking out loud now?", options: yesNo },
   ] satisfies LoaderQuestion[],
   /** Over the review marquee. The Trustpilot name/logo goes here only once the reviews really come from there. */
   reviewsTitle: "What people say after a few weeks",

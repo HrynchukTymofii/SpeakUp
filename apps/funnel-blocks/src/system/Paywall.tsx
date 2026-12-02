@@ -1,6 +1,6 @@
 "use client";
 
-import type { SystemScreenProps } from "@speakup/funnel-renderer/custom";
+import { ARCHETYPES, type SystemScreenProps } from "@speakup/funnel-renderer/custom";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConsentBanner } from "@/components/funnel/ConsentBanner";
@@ -12,7 +12,7 @@ import { videos } from "@/lib/preload";
 import { update, useFunnel } from "@/lib/store";
 import { publishableKey } from "@/lib/stripe-client";
 import type { PlanId, PricePlan } from "@/services";
-import { ARCHETYPE_NAMES, PAYWALL_COPY, PLAN_TOPIC } from "./copy";
+import { PAYWALL_COPY, PLAN_TOPIC } from "./copy";
 import { KEYS, TIMER_MS, archetype, focusLabel, mmss, one, priced, timerShown } from "./logic";
 import { trackInitiateCheckout, trackSystem } from "./pixel";
 import { usePlans } from "./plans";
@@ -88,7 +88,7 @@ export function Paywall({ answers, sessionId }: SystemScreenProps) {
   }, [expired]);
 
   const recap: [string, string][] = [
-    [P.recap.profile, ARCHETYPE_NAMES[archetype(answers)]],
+    [P.recap.profile, ARCHETYPES[archetype(answers)].name],
     [P.recap.focus, focusLabel(answers)],
     [P.recap.daily, fill(P.minutes, { min: minutes })],
   ];

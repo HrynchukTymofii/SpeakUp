@@ -19,7 +19,14 @@ import { QuietCostCounter } from "./unmuted/QuietCostCounter";
 import { ScienceQuote } from "./unmuted/ScienceQuote";
 
 export { ConsentContext, type ConsentAdapter } from "./unmuted/ConsentBanner";
-export { UNMUTED_KEYS, type UnmutedKeys } from "./unmuted/logic";
+export {
+  archetype,
+  readAnswers,
+  UNMUTED_KEYS,
+  type UnmutedAnswers,
+  type UnmutedKeys,
+} from "./unmuted/logic";
+export { ARCHETYPES, type Archetype } from "./unmuted/content";
 
 /**
  * The contract between the player and code it doesn't own: custom blocks (CUSTOM_BLOCKS, written

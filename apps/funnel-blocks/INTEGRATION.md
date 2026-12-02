@@ -36,10 +36,11 @@ its Stripe checkout sheet. They are ports of `apps/funnel`'s v1 screens and get 
 (`answers`, `setAnswer`, `next`, `sessionId`):
 
 - **Copy is code** (`src/system/copy.ts`), not the node's content: the node only places the screen.
-- **Answer keys.** The screens read the definition's answers under kebab-case keys (`SYSTEM_ANSWER_KEYS`:
-  `situation`, `big-moment`, `moment-date`, `minutes-per-day`, `voice-now`, `voice-goal`, …). The loader stores its
-  three sheet answers with `setAnswer` under `LOADER_QUESTIONS` (`l-replay`, `l-warmup`, `l-practice`; option values,
-  not labels) and leaves through `next()`.
+- **Answer keys.** The screens read the definition's answers under the renderer's `UNMUTED_KEYS`
+  (`@speakup/funnel-renderer/custom`: `situation`, `minutes`, `voice-now`, `voice-goal`, `big-moment`, …), the same
+  keys the custom blocks read and the Unmuted v1 definition asks under, and score the profile with the renderer's
+  `archetype`. The loader stores its three sheet answers with `setAnswer` under `LOADER_QUESTIONS` (`l-replay`,
+  `l-warmup`, `l-practice`, also in `UNMUTED_KEYS`; option values, not labels) and leaves through `next()`.
 - **Plans.** The page loads them (`loadStripePlans`, `lib/stripe-plans.ts`) and wraps the player in
   `PlansProvider` (`src/system/plans.tsx`); without it the paywall shows `PRICE_SETS.control`.
 - **Visitor.** The picked plan and the email are the visitor's (`lib/store.ts`; the email falls back to an `email`
