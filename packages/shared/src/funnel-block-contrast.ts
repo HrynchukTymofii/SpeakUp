@@ -35,8 +35,9 @@ interface Tone {
 }
 
 /**
- * The text tones that go with a background, as the renderer sets them (funnel-renderer
- * blocks/context.ts toneVars): blocks without a colour of their own take these.
+ * The text tones that go with a background. The renderer draws with these (funnel-renderer
+ * blocks/context.ts toneVars), so what is checked here is what is drawn: blocks without a colour
+ * of their own take them.
  */
 export function blockTone(background: ThemeColorToken): Tone {
   switch (background) {

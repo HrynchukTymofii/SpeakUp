@@ -1,4 +1,5 @@
 import {
+  blockTone,
   funnelAssetPath,
   type FunnelAnswerValue,
   type FunnelBlock,
@@ -51,35 +52,19 @@ export const defaultAssetUrl = (id: string) => funnelAssetPath(id);
 export const colorVar = (token: ThemeColorToken) => `var(--fb-color-${token})`;
 
 /**
- * The text colours that read on `background`: `--fb-on` (text), `--fb-on-muted` and
- * `--fb-on-accent` (`*accent*` words). Blocks use these instead of fixed tokens, so the same
- * heading reads on a light screen, a dark screen and a dark card.
+ * The text colours that read on `background` (none: the screen's default background):
+ * `--fb-on` (text), `--fb-on-muted` and `--fb-on-accent` (`*accent*` words). Blocks use these
+ * instead of fixed tokens, so the same heading reads on a light screen, a dark screen and a dark
+ * card. The pairs come from the shared `blockTone`, so publishing's contrast check
+ * (blockContrastIssues) checks exactly the colours drawn here.
  */
 export function toneVars(background: ThemeColorToken | undefined): Record<string, string> {
-  switch (background) {
-    case "dark":
-    case "text":
-      return {
-        "--fb-on": colorVar("darkText"),
-        "--fb-on-muted": colorVar("darkMutedText"),
-        "--fb-on-accent": colorVar("darkAccent"),
-      };
-    case "primary":
-    case "accent":
-    case "success":
-    case "danger":
-      return {
-        "--fb-on": colorVar("primaryText"),
-        "--fb-on-muted": colorVar("primaryText"),
-        "--fb-on-accent": colorVar("primaryText"),
-      };
-    default:
-      return {
-        "--fb-on": colorVar("text"),
-        "--fb-on-muted": colorVar("mutedText"),
-        "--fb-on-accent": colorVar("accent"),
-      };
-  }
+  const tone = blockTone(background ?? "background");
+  return {
+    "--fb-on": colorVar(tone.on),
+    "--fb-on-muted": colorVar(tone.muted),
+    "--fb-on-accent": colorVar(tone.accent),
+  };
 }
 
 /** A block's margin and padding (whole px, or `auto` margins that take the free space). */

@@ -52,14 +52,18 @@ function RowView({ block }: { block: RowBlock }) {
   );
 }
 
-/** A card: blocks one under another on a surface, text toned for its background. */
+/**
+ * Blocks one under another. With a background it is a card, its text toned for it; without one
+ * it is transparent and its text keeps the tone of what it sits on.
+ */
 function StackView({ block }: { block: StackBlock }) {
   const { background, radius } = block;
   return (
     <div
       className={cx(s.stack, background && s.card, block.border && s.bordered)}
       {...boxProps(block, {
-        ...toneVars(background),
+        // No background: a transparent box that keeps the tone of what it sits on.
+        ...(background && toneVars(background)),
         gap: block.gap === undefined ? undefined : `${block.gap}px`,
         backgroundColor: background && colorVar(background),
         color: background && "var(--fb-on)",

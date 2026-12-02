@@ -101,6 +101,32 @@ describe("block screen layout", () => {
     expect(card.className).toMatch(/bordered/);
   });
 
+  it("a stack with no background is transparent: its text keeps the screen's tone", () => {
+    const content = BlockScreenContentSchema.parse({
+      background: "dark",
+      blocks: [
+        {
+          type: "stack",
+          id: "plain",
+          blocks: [text("note", "A *quiet* note", { style: "small" })],
+        },
+      ],
+    });
+    const { container } = draw([], { content });
+    // The tone a block reads is the nearest --fb-on-* set above it (CSS custom properties inherit).
+    const tone = (el: Element | null, name: string): string | undefined => {
+      for (let at = el as HTMLElement | null; at; at = at.parentElement) {
+        const value = at.style?.getPropertyValue(name);
+        if (value) return value;
+      }
+      return undefined;
+    };
+    const note = container.querySelector('[data-block-id="note"]');
+    expect(tone(note, "--fb-on")).toBe("var(--fb-color-darkText)");
+    expect(tone(note, "--fb-on-muted")).toBe("var(--fb-color-darkMutedText)");
+    expect(tone(note, "--fb-on-accent")).toBe("var(--fb-color-darkAccent)");
+  });
+
   it("shows Back and the progress in the header", () => {
     draw([text("a", "A")], { onBack: vi.fn(), progress: 0.5 });
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();

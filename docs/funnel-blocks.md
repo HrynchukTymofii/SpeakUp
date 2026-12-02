@@ -90,9 +90,10 @@ with the funnel's theme (else `DEFAULT_FUNNEL_THEME`), at the same 4.5:1. Each c
 the nearest card's `background` (a `stack` with one), else the screen's `background`, else
 `background`:
 
-- a heading's or text's `color`; without one, the tone of what it sits on (`blockTone`, the
-  renderer's `toneVars`: `darkText` on `dark`/`text`, `primaryText` on `primary`/`accent`/
-  `success`/`danger`, else `text`; `small` and `label` text take the muted tone);
+- a heading's or text's `color`; without one, the tone of what it sits on (`blockTone`, which
+  the renderer's `toneVars` draws with, so the two can't drift: `darkText` on `dark`/`text`,
+  `primaryText` on `primary`/`accent`/`success`/`danger`, else `text`; `small` and `label` text
+  take the muted tone);
 - `*accent*` words in a heading or text, in the accent tone (`accent`, `darkAccent` or
   `primaryText`);
 - a `ghost` button's label, in the accent tone.
@@ -159,7 +160,7 @@ and `padding`. Text fields are template text (`{{q:key}}`, `{{date}}`…). Headi
 | `progress` | `style` (`bar`/`ring`), `items` (1–5 checklist lines), `durationMs` 1000–20000, `advanceWhenDone`                                                                                                                                                                |
 | `spacer`   | `height`                                                                                                                                                                                                                                                         |
 | `row`      | `blocks` (1–6), `gap`, `align`, `justify` (`start`/`center`/`end`/`between`), `wrap`, `fullBleed`, `expandOnDesktop`, `stackOnMobile`                                                                                                                            |
-| `stack`    | A card: `blocks` (1–12), `gap`, `background` (token), `border`, `radius`; padding from the block's `padding`                                                                                                                                                     |
+| `stack`    | A card: `blocks` (1–12), `gap`, `background` (token), `border`, `radius`; padding from the block's `padding`. No `background`: transparent, its text keeps the tone of what it sits on                                                                           |
 | `custom`   | `component` from `CUSTOM_BLOCKS` and its `props`, checked by that component's own schema                                                                                                                                                                         |
 
 **Icons** (`BLOCK_ICONS`, line icons drawn by the displayer): `lock`, `gift`, `clock`, `check`,
