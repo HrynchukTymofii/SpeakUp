@@ -541,18 +541,19 @@ export function PlanReady({ st, next }: V1Props) {
               </span>
             </div>
           ))}
-        </dl>
-        <div className={v.factHabits}>
-          <span className={v.factHabitsLabel}>{COPY.profile.habits}</span>
-          <div className={resultCss.habits}>
-            {A.habits.map((h, i) => (
-              <span key={h} className={cx(sh.habitChip, resultCss.habit, v.habitOutline)}>
-                <span className={resultCss.habitNum}>{i + 1}</span>
-                {h}
-              </span>
-            ))}
+          {/* Last cell, bottom right: with the five facts the grid closes as three full rows. */}
+          <div className={cx(v.fact, v.factHabitsCell)}>
+            <dt>{COPY.profile.habits}</dt>
+            <dd className={resultCss.habits}>
+              {A.habits.map((h, i) => (
+                <span key={h} className={cx(sh.habitChip, resultCss.habit, v.habitOutline)}>
+                  <span className={resultCss.habitNum}>{i + 1}</span>
+                  {h}
+                </span>
+              ))}
+            </dd>
           </div>
-        </div>
+        </dl>
       </section>
 
       <div className={cx(ui.sticky, planCss.bar)}>

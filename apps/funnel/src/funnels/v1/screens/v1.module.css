@@ -1290,7 +1290,7 @@ img.breathe {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-/* "What you told us": one card split into cells (2 per row) by hairlines, habits as the last full row. */
+/* "What you told us": one card split into cells (2 per row) by hairlines, habits in the bottom-right cell. */
 .factsCard {
   padding: 0;
   overflow: hidden;
@@ -1349,18 +1349,28 @@ img.breathe {
   height: 44px;
   object-fit: contain;
 }
-.factHabits {
-  padding: 14px;
-  display: flex;
+/* Habits to change first: the grid's bottom-right cell (after the five facts), label over its pills. */
+.factHabitsCell {
+  grid-column: 2;
   flex-direction: column;
-  gap: 10px;
+  align-items: flex-start;
+  justify-content: center;
 }
-.factHabitsLabel {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
+.factHabitsCell dd {
+  margin-top: 0;
+  gap: 6px;
+}
+/* Half a card wide: smaller outline pills that may wrap to two lines, so rounded boxes rather than capsules. */
+.factHabitsCell .habitOutline.habitOutline {
+  min-height: 28px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.25;
+  gap: 6px;
+}
+.factHabitsCell .habitOutline > span {
+  flex: none;
 }
 /* Habits to change first: outline pills on the white card. Doubled: beats the shared chip's fill. The number
    badge keeps its shape but takes the tint, since its white fill would vanish without the pill's. */
