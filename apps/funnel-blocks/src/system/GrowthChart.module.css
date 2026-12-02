@@ -1,0 +1,151 @@
+/* GrowthChart: light card chart. Shared keyframes via var() (see styles/keyframes.test.ts). */
+.chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.caption {
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.plot {
+  position: relative;
+  padding-top: 30px;
+}
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.stem {
+  stroke: var(--cobalt);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+.stemEnd {
+  stroke: var(--chart-gold);
+  animation: gcFade 400ms ease 1300ms both;
+}
+.plan .stem {
+  stroke: var(--muted);
+}
+.band {
+  animation: gcFade 700ms ease 1000ms both;
+}
+.line {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: gcDraw 1200ms var(--ease) 300ms both;
+}
+.dot {
+  stroke-width: 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: var(--f-pop) 420ms var(--ease) both;
+}
+.dotStart {
+  fill: var(--cobalt);
+  stroke: var(--surface);
+}
+.dotEnd {
+  fill: var(--chart-gold);
+  stroke: var(--surface);
+  animation-delay: 1400ms;
+}
+/* Plan tone: hollow dots in the curve's start / end colours (RiseGuide). */
+.plan .dotStart {
+  fill: var(--surface);
+  stroke: var(--chart-amber);
+}
+.plan .dotEnd {
+  fill: var(--surface);
+  stroke: var(--good);
+}
+.tag {
+  position: absolute;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: gcFade 400ms ease both;
+}
+.tag::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border: 6px solid transparent;
+}
+/* Positions: the dots at (24,140) and (296,36) of the 320×180 viewBox, under 30px of padding. */
+.tagStart {
+  left: calc(24 / 320 * 100%);
+  top: calc(30px + 140 / 180 * (100% - 30px) - 46px);
+  transform: translateX(-50%);
+  background: var(--cobalt);
+  color: var(--surface);
+  animation-delay: 200ms;
+}
+.tagStart::after {
+  left: calc(50% - 6px);
+  border-top-color: var(--cobalt);
+}
+.tagEnd {
+  right: -4px;
+  top: calc(30px + 36 / 180 * (100% - 30px) - 48px);
+  background: var(--chart-gold);
+  color: var(--ink);
+  animation-delay: 1500ms;
+}
+.tagEnd::after {
+  right: 18px;
+  border-top-color: var(--chart-gold);
+}
+.plan .tagStart,
+.plan .tagEnd {
+  background: var(--ink);
+  color: var(--surface);
+}
+.plan .tagStart::after,
+.plan .tagEnd::after {
+  border-top-color: var(--ink);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 700;
+}
+.axis span:first-child {
+  color: var(--cobalt);
+}
+.axis span:last-child {
+  color: var(--chart-gold-ink);
+}
+.plan .axis {
+  font-weight: 500;
+}
+.plan .axis span {
+  color: var(--muted);
+}
+@keyframes gcDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes gcFade {
+  from {
+    opacity: 0;
+  }
+}
