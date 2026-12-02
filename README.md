@@ -149,7 +149,7 @@ an email on the API's `ADMIN_EMAILS` list and one shared password. Today it hold
 
 1. In the root `.env`, set the API's three `ADMIN_*` values: `ADMIN_EMAILS=you@example.com`,
    `ADMIN_PASSWORD_HASH` from `pnpm --filter @speakup/api admin:hash-password` (asks for the
-   password without echoing it, prints the hash) and `ADMIN_SESSION_SECRET` (`openssl rand -hex 32`).
+   password twice without echoing it, 12–200 characters, and prints the hash) and `ADMIN_SESSION_SECRET` (`openssl rand -hex 32`).
    Without them the API answers sign-in with `503`.
 2. `cp apps/admin/.env.example apps/admin/.env.local` (`API_URL=http://localhost:4000`).
 3. `pnpm dev` (or `pnpm --filter @speakup/admin dev` next to a running API), then sign in at
