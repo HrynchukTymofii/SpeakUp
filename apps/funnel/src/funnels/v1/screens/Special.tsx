@@ -121,7 +121,7 @@ export function VoiceCheck({ st, next }: V1Props) {
         <div className={v.recWave} aria-hidden="true">
           <Bars
             heights={REC_WAVE}
-            colors={phase === "rec" ? "#9DB8FF" : "#33406A"}
+            colors={phase === "rec" ? "var(--wave-loud)" : "var(--navy-bubble)"}
             className={phase === "rec" ? v.recLive : undefined}
           />
         </div>

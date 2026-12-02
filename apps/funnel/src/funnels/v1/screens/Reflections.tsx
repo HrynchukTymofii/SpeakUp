@@ -221,7 +221,7 @@ export function OwnVoice({ st, next }: V1Props) {
           <Img src={obj("ear-waves")} className={own.ear} />
           <span className={cx(own.hearCap, own.capOuter)}>{O.outer.cap}</span>
           <div className={own.waveSlot}>
-            <Bars heights={OUTER} colors="#1F4FD8" delay={300} />
+            <Bars heights={OUTER} colors="var(--cobalt)" delay={300} />
           </div>
           <span className={cx(own.hearFoot, own.cobalt)}>{O.outer.foot}</span>
         </div>

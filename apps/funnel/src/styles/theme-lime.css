@@ -44,6 +44,7 @@ html.theme-lime {
   --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #f3f3ef 0%, #ecede8 55%, #e3e5dc 100%);
   --navy-light: radial-gradient(closest-side, rgba(200, 238, 82, 0.3), rgba(200, 238, 82, 0));
   --scrim: rgba(31, 33, 28, 0.45);
+  --accent-mark: linear-gradient(transparent 60%, #c8ee52 60%, #c8ee52 92%, transparent 92%);
 
   background: var(--bg);
 }
