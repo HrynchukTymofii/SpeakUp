@@ -29,7 +29,11 @@ The schemas live in `packages/shared`:
 - **Logic stays in the graph.** A block screen has questions and exits like any template screen.
   Routing, unions, routers and splits work on it unchanged. Variations change copy and looks only.
 - **Links stay on the site.** Button links and `[label](href)` links in text take a path on this
-  site only (`/legal/terms#refunds`). Full URLs, `//host` and schemes such as `javascript:` are refused.
+  site only (`/legal/terms#refunds`). Full URLs, `//host`, `/\host` and schemes such as
+  `javascript:` are refused. The schema only checks the exact `[label](href)` form, so the
+  displayer must turn only that form into links (no autolinks, HTML or reference links), and must
+  find the links **before** it fills in answers (`{{q:…}}`): a visitor's answer must never become
+  a link.
 
 ## Theme
 

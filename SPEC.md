@@ -350,7 +350,9 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   ([`docs/funnel-blocks.md`](./docs/funnel-blocks.md)); still to build:
   - register `BlockScreenNodeSchema` in `FunnelNodeSchema` and add the theme to the definition
     (strict schemas: the web ships before the API); then check each block's `color` against the
-    background it sits on (its card's, else the screen's) with that theme;
+    background it sits on (its card's, else the screen's) with that theme; and make the graph code
+    that reads `FunnelQuestionInfo.values` (answer checks, `savesTo`, rules) handle a block
+    screen's text questions (kind `text`, `values: null`);
   - a builder-driven displayer as a **new, separate app** (copied from `apps/funnel`) that draws
     block screens from a definition; the hard-coded funnels in `apps/funnel` stay as they are;
   - rebuild Unmuted v1 as block screens there, with the custom components it needs;
