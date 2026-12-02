@@ -24,7 +24,8 @@ There are one to three admins, and they change rarely.
   the visitor's IP (`X-Admin-Client-Ip`). The API checks the secret first, in constant time and
   before reading the body; without it the answer is the same `401` as a wrong password and no
   counter moves. Then rate limits are counted in Redis before scrypt runs, per 15 minutes:
-  10 tries per visitor IP, 5 per email and 200 overall (keys are SHA-256 hashes), then `429`.
+  10 tries per visitor IP, 5 per email from one IP, 30 per email from all IPs and 200 overall
+  (keys are SHA-256 hashes), then `429`.
   A try blocked at one limit isn't counted at the next. Every try counts, a correct one too.
   Unknown emails still run scrypt, and every failure is the same `401 Wrong email or password`.
 - **Session:** a stateless token, `<base64url payload>.<HMAC-SHA256>` signed with
@@ -55,8 +56,14 @@ There are one to three admins, and they change rarely.
 - One shared password: no per-person audit of who signed in beyond the email they typed, and a
   leaked password works for any listed email until it is changed. The rate limits bound guessing.
   Because only the admin app's server can spend tries, someone calling the API directly can't
-  lock admins out; through the admin app, a burst of failed tries from one IP blocks that IP, and
-  5 failed tries for one email (from anywhere) lock that email for 15 minutes. A leaked
+  lock admins out. Through the admin app (its Origin check stops browsers, not scripts) an
+  attacker can still cause lockouts, and they last as long as the tries keep coming, since each
+  window is 15 minutes: one IP locks only itself (10 tries) and, for one email, only that email
+  from that IP (5 tries); locking an email for everyone takes 6 or more IPs at 5 tries each to
+  reach its cap of 30; holding the 200 overall backstop, which locks everyone, takes about
+  20 IPs at 10 each. If that happens, the mitigation is a Vercel firewall rule on the admin app's
+  `/api/session` (rate limit or block the offending IPs or countries), which stops the tries
+  before they reach the API (`docs/runbook.md`). A leaked
   `ADMIN_APP_SECRET` alone opens nothing (the password is still needed) but brings back that
   lockout risk until it is rotated in both places (`docs/runbook.md`, "Admin access").
 - The editor uploads funnel media from the browser straight to the recordings bucket, so the

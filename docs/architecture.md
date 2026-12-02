@@ -291,7 +291,7 @@ sequenceDiagram
   B->>A: POST /api/session {email, password} (same-origin Origin)
   A->>API: POST /v1/admin/session + X-Admin-App-Secret, X-Admin-Client-Ip
   API->>API: app secret matches? (else 401, nothing counted)
-  API->>R: count the try (per IP, per email, all)
+  API->>R: count the try (per IP, per email + IP, per email, all)
   API->>API: scrypt + constant-time compare, email in ADMIN_EMAILS?
   API-->>A: {token, email, expiresAt} (24 h)
   A-->>B: Set-Cookie (httpOnly, SameSite=Lax, __Host- + Secure in prod); body {email, expiresAt}

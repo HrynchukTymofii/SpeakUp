@@ -311,8 +311,8 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
   it sends `ADMIN_APP_SECRET`, which the API checks first (constant time, before the body is
   read); without it the answer is the usual `401` and nothing is counted, so outsiders can't use
   up the limits and lock admins out. Then rate limits are counted before the hash runs, per
-  15 minutes: 10 tries per visitor IP (forwarded by the admin app), 5 per email and 200 overall
-  (keys are SHA-256 hashes), then `429`; a try blocked at one limit doesn't count at the next,
+  15 minutes: 10 tries per visitor IP (forwarded by the admin app), 5 per email from one IP,
+  30 per email from all IPs and 200 overall (keys are SHA-256 hashes), then `429`; a try blocked at one limit doesn't count at the next,
   and a correct password doesn't reset them. Unknown emails still run scrypt and every failure
   is the same `401`, so neither the answer nor its timing tells who is an admin. The session is a
   stateless token signed with `ADMIN_SESSION_SECRET` (HMAC-SHA256, checked in constant time) that

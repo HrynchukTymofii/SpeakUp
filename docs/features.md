@@ -316,8 +316,8 @@ the password is the one shared admin password (security rules: SPEC §9,
 
 - A wrong email and a wrong password get the same message: "That email and password don't match.
   Check both and try again."
-- After 10 tries from one connection, 5 tries for one email, or 200 tries in all within
-  15 minutes: "Too many sign-in attempts. Please try again later." A correct password doesn't
+- After 10 tries from one connection, 5 tries for one email from one connection, 30 tries for
+  one email from anywhere, or 200 tries in all within 15 minutes: "Too many sign-in attempts. Please try again later." A correct password doesn't
   reset the count.
 - A session lasts 24 hours from sign-in, then the next page or call asks to sign in again. Any
   `401` from the API (expired session, email taken off the list, password changed) does the
