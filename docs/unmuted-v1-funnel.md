@@ -170,6 +170,8 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 ### SECTION 2: HOW YOU SOUND
 
+Screens 9–11 are headed "Is this you?" in the loader drawer's question style (22 px bold, sentence case, ink colour), the same label the quiz funnel's statement screens use.
+
 #### 9. "Is this you?" quote 1 (Q-yesno + drawer)
 
 - **Card:** a quote bubble: "I sound smarter when I write than when I talk."
