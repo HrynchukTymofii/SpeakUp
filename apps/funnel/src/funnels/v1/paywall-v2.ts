@@ -367,3 +367,23 @@ export const PW2 = {
   } as Record<PaywallLook, (p: PricePlan) => string>,
   barCta: { f: "Get my plan", g: "Continue", h: "Get my plan" } as Record<PaywallLook, string>,
 };
+
+/**
+ * SVG path of a starburst seal: `points` tips at radius `outer`, notches at `inner`, centred on (cx, cy), first tip at
+ * the top. Replaces the boards' hand-drawn seal, which wasn't closed and sat above its own circle.
+ */
+export function starburst(
+  cx: number,
+  cy: number,
+  outer: number,
+  inner: number,
+  points: number,
+): string {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const pts = Array.from({ length: points * 2 }, (_, k) => {
+    const r = k % 2 ? inner : outer;
+    const a = (Math.PI * k) / points - Math.PI / 2;
+    return `${r2(cx + r * Math.cos(a))} ${r2(cy + r * Math.sin(a))}`;
+  });
+  return `M${pts.join("L")}Z`;
+}

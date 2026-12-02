@@ -17,6 +17,7 @@ import {
   includeCards,
   legalText,
   planRows,
+  starburst,
   type IncludeCard,
   type PlanRow,
 } from "../paywall-v2";
@@ -36,6 +37,8 @@ import {
 import s from "./PaywallV2.module.css";
 
 const LOGO = "/img/brand/unmuted-logo.webp";
+/** The guarantee seal: 24 tips round the dashed circle (r 33) at its centre. */
+const SEAL = starburst(50, 50, 48, 42, 24);
 
 /**
  * The new paywall of the v2 variants, from the design canvas: look "f" = board F v2 (blue) and L (lime), "g" = board
@@ -872,10 +875,7 @@ function MoneyBack() {
           aria-label="30-day money-back guarantee seal"
           className={s.seal}
         >
-          <path
-            d="M50 2l7 6 9-2 4 8 9 2 0 9 7 6-4 8 4 8-7 6 0 9-9 2-4 8-9-2-7 6-7-6-9 2-4-8-9-2 0-9-7-6 4-8-4-8 7-6 0-9 9-2 4-8 9 2z"
-            fill="var(--pw-seal)"
-          />
+          <path d={SEAL} fill="var(--pw-seal)" />
           <circle
             cx="50"
             cy="50"

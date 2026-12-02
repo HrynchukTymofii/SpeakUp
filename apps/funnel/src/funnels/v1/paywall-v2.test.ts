@@ -8,6 +8,7 @@ import {
   includeCards,
   planLength,
   planRows,
+  starburst,
 } from "./paywall-v2";
 
 const plan = (over: Partial<PricePlan>): PricePlan => ({
@@ -178,5 +179,19 @@ describe("new paywall: built from the answers", () => {
 
   it("uses the dating moment's own copy", () => {
     expect(includeCards({ situation: "dating" })[2].title).toBe("Dates");
+  });
+});
+
+describe("guarantee seal", () => {
+  it("is a closed starburst centred on the seal's circle (the board's path sat 11 units high)", () => {
+    const d = starburst(50, 50, 48, 42, 24);
+    const pts = [...d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)].map((m) => [+m[1], +m[2]]);
+    expect(pts).toHaveLength(48);
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(50, 0);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(50, 0);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(96, 0);
+    expect(d.endsWith("Z")).toBe(true);
   });
 });
