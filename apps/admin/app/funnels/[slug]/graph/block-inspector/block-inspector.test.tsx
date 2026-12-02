@@ -181,6 +181,46 @@ describe("BlockInspector", () => {
       options: [{ id: "in" }, { id: "out" }, { id: "option", value: "option" }],
     });
   });
+  it("removing a routing choice leaves Continue leading where its first answer led", async () => {
+    const def = blockFunnel();
+    def.edges = def.edges.map((e) =>
+      e.from === "kind" && e.exit === "out" ? { ...e, to: "hello" } : e,
+    );
+    const { last, user } = setup("kind", def);
+    await user.click(screen.getByRole("button", { name: /^Remove Options/ }));
+    expect(last()?.edges.filter((e) => e.from === "kind")).toEqual([
+      { from: "kind", exit: "next", to: "bye" },
+    ]);
+  });
+
+  it("keeps a routing switch made while the screen is invalid, until it's valid again", async () => {
+    const { last, user } = setup("kind");
+    const heading = within(screen.getByRole("region", { name: "Heading block" })).getByRole(
+      "textbox",
+      { name: "Text" },
+    );
+    await user.clear(heading);
+    await user.click(blockButton(/^Options/));
+    await user.click(
+      within(screen.getByRole("region", { name: "Options block" })).getByRole("checkbox", {
+        name: "Route by answer",
+      }),
+    );
+    // Still invalid: nothing reached the funnel yet.
+    expect(last()).toBeUndefined();
+    await user.click(blockButton(/^Heading/));
+    await user.type(
+      within(screen.getByRole("region", { name: "Heading block" })).getByRole("textbox", {
+        name: "Text",
+      }),
+      "Which one?",
+    );
+    // The first valid edit carries the switch's rewiring: Continue leads where the answers did.
+    expect(last()?.edges.filter((e) => e.from === "kind")).toEqual([
+      { from: "kind", exit: "next", to: "bye" },
+    ]);
+  });
+
   it("routes a multiple choice with a rule per option, shown as on", async () => {
     const def = blockFunnel();
     const kind = def.nodes.kind;

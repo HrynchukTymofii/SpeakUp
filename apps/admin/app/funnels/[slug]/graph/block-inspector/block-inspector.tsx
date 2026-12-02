@@ -16,6 +16,7 @@ import {
   addBlock,
   blockAt,
   blockErrorPath,
+  followExits,
   moveBlock,
   pathOfId,
   removeBlock,
@@ -92,7 +93,12 @@ export function BlockInspector({
               ? undefined
               : (at, by) => draft.update({ ...node, content: moveBlock(content, at, by) })
           }
-          onRemove={variant ? undefined : (at) => draft.update(removeBlock(node, at))}
+          onRemove={
+            variant
+              ? undefined
+              : // A routing choice's exits go with it: Continue leads where its first answer did.
+                (at) => draft.update(removeBlock(node, at), followExits(definition, draft.id))
+          }
         />
         {!variant && (
           <AddBlock

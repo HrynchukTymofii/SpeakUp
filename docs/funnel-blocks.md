@@ -382,7 +382,8 @@ works with block screens as follows:
   - **Blocks:** a tree, top to bottom, with the blocks inside a row or stack nested under it.
     **New block** + **Add block** adds one at the end of the screen; a selected row or stack has
     **Add to this row/stack**. Each block moves up or down among its siblings and can be removed
-    (with its variations' changes to it). The schema's limits are checked first, and an action
+    (with its variations' changes to it; removing a routing choice leaves Continue leading where
+    its first answer led). The schema's limits are checked first, and an action
     that can't be done is off and says why: 40 blocks a screen (a new row or stack brings a text
     block inside it, so it counts 2), 6 in a row, 12 in a stack, rows and stacks 2 deep, 5
     questions a screen, the last block of a screen or of a row. A block with a problem is marked
@@ -394,7 +395,8 @@ works with block screens as follows:
     options ids unique on the screen, and new questions keys unique in the funnel. **Route by
     answer** is a switch: on a single choice it is `routeByAnswer`, on a multiple choice one rule
     per option; either way the new exits lead where Continue led, and switched off, Continue
-    leads where the first exit did. A custom block picks its component and edits its props as
+    leads where the first exit did. Switched while the screen has a problem, the rewiring waits
+    and happens with the first edit that makes the screen valid. A custom block picks its component and edits its props as
     JSON, checked against the component's schema.
   - **Errors** from `BlockScreenNodeSchema` (and the email-gate rules) show on the field at their
     path; those no field shows are listed with the block or under the tree.
