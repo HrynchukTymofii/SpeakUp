@@ -138,6 +138,7 @@ describe("SpeakUp stack", () => {
           "ADMIN_EMAILS",
           "ADMIN_PASSWORD_HASH",
           "ADMIN_SESSION_SECRET",
+          "ADMIN_APP_SECRET",
         ],
       ],
       ["worker", ["DB_SECRET", "DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"]],
@@ -701,7 +702,12 @@ describe("load-test stack (speakup:loadTest=true)", () => {
   });
 
   it("reads the admin login only in production (the load-test secret has no admin keys)", () => {
-    for (const key of ["ADMIN_EMAILS", "ADMIN_PASSWORD_HASH", "ADMIN_SESSION_SECRET"]) {
+    for (const key of [
+      "ADMIN_EMAILS",
+      "ADMIN_PASSWORD_HASH",
+      "ADMIN_SESSION_SECRET",
+      "ADMIN_APP_SECRET",
+    ]) {
       expect(secrets(prod, "api")).toContain(key);
       expect(secrets(prod, "worker")).not.toContain(key);
       expect(secrets(lt, "api")).not.toContain(key);
