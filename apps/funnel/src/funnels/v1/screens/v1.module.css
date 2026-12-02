@@ -1336,50 +1336,6 @@ img.breathe {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-.weekCards {
-  margin: 24px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.weekCard {
-  padding: 14px 16px;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 4px;
-  animation: var(--f-rise) 480ms var(--ease) both;
-}
-.weekLabel {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cobalt);
-}
-.weekTitle {
-  font-size: 17px;
-  font-weight: 700;
-}
-.weekNote {
-  font-size: 14px;
-  color: var(--muted);
-}
-/* Each card's bar fills a quarter further, in the chart's amber → green. */
-.weekBar {
-  margin-top: 8px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--chip);
-  overflow: hidden;
-}
-.weekBar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--chart-amber), var(--good));
-}
 /* "What you told us": one card split into cells (2 per row) by hairlines, habits as the last full row. */
 .factsCard {
   padding: 0;
