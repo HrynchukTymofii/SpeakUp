@@ -14,6 +14,8 @@ export class AppError extends Error {
     message: string,
     /** Extra response headers, e.g. `Retry-After` on a 429. */
     readonly headers: Record<string, string> = {},
+    /** Where the content is wrong, sent to the client as `error.issues`. */
+    readonly issues?: ApiErrorIssue[],
   ) {
     super(message);
     this.name = "AppError";
@@ -34,8 +36,15 @@ const CODE_BY_STATUS: Record<number, string> = {
   429: ErrorCode.RATE_LIMITED,
 };
 
-function body(code: string, message: string, requestId: string): ApiError {
-  return { error: { code, message, requestId } };
+type ApiErrorIssue = NonNullable<ApiError["error"]["issues"]>[number];
+
+function body(
+  code: string,
+  message: string,
+  requestId: string,
+  issues?: ApiErrorIssue[],
+): ApiError {
+  return { error: { code, message, requestId, ...(issues ? { issues } : {}) } };
 }
 
 /**
@@ -67,7 +76,7 @@ export function setupErrorHandling(
       return reply
         .code(error.statusCode)
         .headers(error.headers)
-        .send(body(error.code, error.message, request.id));
+        .send(body(error.code, error.message, request.id, error.issues));
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {

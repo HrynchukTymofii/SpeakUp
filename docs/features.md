@@ -519,7 +519,11 @@ and its options' labels.
   version until **Publish to visitors**, which bumps the version. Publish checks the saved draft
   first. Without a sign-up screen a pop-up says "You forgot to add a sign-up screen. You can't
   publish without it."; with one that some paths miss, "A path misses the sign-up screen" (both
-  with **Got it**; the API refuses it too). Without a paywall it asks "There's no paywall. Add
+  with **Got it**; the API refuses it too). Text on a block screen under 4.5:1 contrast on what it
+  sits on (`blockContrastIssues`, [`funnel-blocks.md`](./funnel-blocks.md#theme)) is refused the
+  same way: "Some text is hard to read" lists up to five places (screen, which colour on which
+  background, the ratio) with **Got it** (the API answers `422 LOW_CONTRAST`, shown under the
+  editor's error line if it gets there). Without a paywall it asks "There's no paywall. Add
   one?" (or "Some paths have no paywall. Add one?"): **Add paywall** (focused first) selects the
   funnel's paywall if it has one, else adds one at the end of the first path without it (or where
   the funnel first stops), unsaved, selects it and says "Save, then publish." (it never publishes

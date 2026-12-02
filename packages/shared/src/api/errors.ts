@@ -9,6 +9,13 @@ export const ApiErrorSchema = z.object({
     code: z.string(),
     message: z.string(),
     requestId: z.string(),
+    /**
+     * Where the request's content is wrong, when there is more than one place to point at
+     * (e.g. LOW_CONTRAST: paths into the funnel definition). Absent on most errors.
+     */
+    issues: z
+      .array(z.object({ path: z.array(z.union([z.string(), z.number()])), message: z.string() }))
+      .optional(),
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
@@ -31,6 +38,8 @@ export const ErrorCode = {
   PAYWALL: "PAYWALL",
   /** 429 — the plan's daily analysis quota is used up. Resets at 00:00 UTC. */
   QUOTA_EXCEEDED: "QUOTA_EXCEEDED",
+  /** 422 — a funnel's block screens have text that doesn't reach 4.5:1 contrast; see `issues`. */
+  LOW_CONTRAST: "LOW_CONTRAST",
   /** 409 — the resource isn't in a state that allows this action (e.g. submit twice after failure). */
   WRONG_STATE: "WRONG_STATE",
   /** 409 — submit was called but no valid file is in storage (upload failed or was too big/small). */
