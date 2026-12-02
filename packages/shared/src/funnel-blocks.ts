@@ -107,8 +107,10 @@ const inlineText = (max: number, links: boolean) =>
 
 const PlainLabelSchema = FunnelTemplateOptionSchema.shape.label;
 const AltTextSchema = FunnelImageSchema.shape.alt;
-const VIDEO_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:mp4|webm)$/i;
-const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
+/** A video the site ships: a path under its public folder, .mp4 or .webm, no "..". */
+export const VIDEO_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:mp4|webm)$/i;
+/** An image the site ships (as funnel-templates.ts, whose pattern isn't exported). */
+export const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
 
 /** Exit names an exit button may use: like option ids, but never the reserved ones. */
 const ExitNameSchema = z
@@ -167,26 +169,30 @@ const ImageBlockSchema = z.strictObject({
  * A muted looping video: a file the site ships (`src`) or an uploaded one (`asset`), exactly one.
  * The poster is shown before it plays and instead of it when motion is reduced.
  */
+const videoSource = {
+  src: z.string().max(300).regex(VIDEO_PATH, "Use a video path on this site").optional(),
+  asset: FunnelAssetIdSchema.optional(),
+  poster: z
+    .union([FunnelAssetIdSchema, z.string().max(300).regex(IMAGE_PATH, "Use an image path")])
+    .optional(),
+  alt: AltTextSchema,
+};
+function checkVideoSource(video: { src?: string; asset?: string }, ctx: z.RefinementCtx): void {
+  if ((video.src === undefined) === (video.asset === undefined)) {
+    ctx.addIssue({
+      code: "custom",
+      path: video.src === undefined ? ["asset"] : ["src"],
+      message: "Use a path on this site or an uploaded video: exactly one",
+    });
+  }
+}
+/** A video's source on its own (what a variant may swap in). */
+export const BlockVideoSourceSchema = z.strictObject(videoSource).superRefine(checkVideoSource);
+export type BlockVideoSource = z.infer<typeof BlockVideoSourceSchema>;
+
 const VideoBlockSchema = z
-  .strictObject({
-    type: z.literal("video"),
-    ...base,
-    src: z.string().max(300).regex(VIDEO_PATH, "Use a video path on this site").optional(),
-    asset: FunnelAssetIdSchema.optional(),
-    poster: z
-      .union([FunnelAssetIdSchema, z.string().max(300).regex(IMAGE_PATH, "Use an image path")])
-      .optional(),
-    alt: AltTextSchema,
-  })
-  .superRefine((video, ctx) => {
-    if ((video.src === undefined) === (video.asset === undefined)) {
-      ctx.addIssue({
-        code: "custom",
-        path: video.src === undefined ? ["asset"] : ["src"],
-        message: "Use a path on this site or an uploaded video: exactly one",
-      });
-    }
-  });
+  .strictObject({ type: z.literal("video"), ...base, ...videoSource })
+  .superRefine(checkVideoSource);
 
 const ButtonActionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("next") }),

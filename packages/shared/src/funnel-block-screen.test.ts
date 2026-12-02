@@ -296,3 +296,28 @@ describe("existing definitions", () => {
 // Keep the exported type in use so a rename shows up here.
 const typed: BlockScreenNode | undefined = undefined;
 void typed;
+
+describe("variant checks on a broken base", () => {
+  it("report the base's problems once, not again per variant", () => {
+    const broken = {
+      blocks: [
+        { type: "heading", id: "same", text: "One" },
+        { type: "heading", id: "same", text: "Two" },
+      ],
+    };
+    const issues = (variants?: unknown[]) => {
+      const result = BlockScreenNodeSchema.safeParse({
+        template: "blocks",
+        content: broken,
+        ...(variants ? { variants } : {}),
+      });
+      return result.success ? [] : result.error.issues;
+    };
+    const withVariants = issues([
+      { id: "a", content: { screen: { background: "dark" } } },
+      { id: "b", content: { screen: { background: "surface" } } },
+    ]);
+    expect(withVariants.length).toBeGreaterThan(0);
+    expect(withVariants).toEqual(issues());
+  });
+});

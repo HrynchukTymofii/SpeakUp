@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { FunnelAssetIdSchema } from "./funnel-assets.js";
 import {
   BlockIdSchema,
   BlockScreenContentSchema,
+  BlockVideoSourceSchema,
   CUSTOM_BLOCKS,
   isContainerBlock,
   isRoutingOptions,
@@ -37,8 +37,6 @@ export const BLOCKS_TEMPLATE = "blocks";
 // Mirrors funnel-templates.ts (not exported there; kept identical so the node reads the same).
 const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
 const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
-const VIDEO_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:mp4|webm)$/i;
-const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
 
 // ---------- Variants ----------
 
@@ -50,16 +48,6 @@ const OptionOverrideSchema = z.strictObject({
   reaction: FunnelTemplateOptionSchema.shape.reaction,
 });
 
-/** A whole new video source for a video block (replaces src/asset, poster and alt). */
-const VideoOverrideSchema = z.strictObject({
-  src: z.string().max(300).regex(VIDEO_PATH, "Use a video path on this site").optional(),
-  asset: FunnelAssetIdSchema.optional(),
-  poster: z
-    .union([FunnelAssetIdSchema, z.string().max(300).regex(IMAGE_PATH, "Use an image path")])
-    .optional(),
-  alt: FunnelImageSchema.shape.alt,
-});
-
 /**
  * One block's changes. Which fields a block type takes is OVERRIDABLE; the node checks it, since
  * only the node knows each id's block.
@@ -68,7 +56,8 @@ const BlockOverrideSchema = z.strictObject({
   text: TemplateTextSchema.optional(),
   color: ThemeColorTokenSchema.optional(),
   image: FunnelImageSchema.optional(),
-  video: VideoOverrideSchema.optional(),
+  /** A whole new video source (replaces src/asset, poster and alt). */
+  video: BlockVideoSourceSchema.optional(),
   label: FunnelTemplateOptionSchema.shape.label.max(40).optional(),
   options: z.record(z.string().min(1).max(64), OptionOverrideSchema).optional(),
 });
@@ -203,8 +192,12 @@ export const BlockScreenNodeSchema = z
     group: GroupIdSchema.optional(),
   })
   .superRefine((node, ctx) => {
+    if (!node.variants) return;
+    // A broken base already has its issues; checking each merged variant again would only repeat
+    // them once per variant.
+    if (!BlockScreenContentSchema.safeParse(node.content).success) return;
     const byId = blocksById(node.content);
-    node.variants?.forEach((variant, i) => {
+    node.variants.forEach((variant, i) => {
       const at = ["variants", i, "content"];
       let wrong = false;
       const issue = (path: PropertyKey[], message: string) => {
