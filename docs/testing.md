@@ -20,6 +20,11 @@ pnpm --filter @speakup/web exec vitest  # watch mode in one package
 | `apps/web`        | funnel engine logic (Node) and UI components (jsdom + React Testing Library)                                                                                                             | `funnel/funnel.test.ts`, `funnel/ui.test.tsx`, `funnel/templates/steps.test.tsx`, `components/mascot.test.tsx`       |
 | `infra/cdk`       | CDK assertions on the synthesized CloudFormation template                                                                                                                                | `test/stack.test.ts`                                                                                                 |
 
+Schema limits in `packages/shared` are tested at the limit (passes) and one over (fails), with the
+issue path checked, so a message points at the right field (e.g. `funnel-blocks.test.ts`). A new
+content model also gets fixtures of real screens to show it covers them
+(`funnel-blocks-unmuted.test.ts` rebuilds four Unmuted v1 screens as block screens).
+
 Env validation (`apps/api/src/env.test.ts`, `apps/worker/src/env.test.ts`) is tested in both
 services: bad config must stop the process at boot.
 
