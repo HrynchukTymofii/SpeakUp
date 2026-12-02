@@ -109,3 +109,13 @@ describe("busy primary button", () => {
       expect(read(`theme-${name}.css`), name).toMatch(/--btn-busy:\s*#[0-9a-f]{6};/);
   });
 });
+
+describe("blue reflection screens", () => {
+  it("use the paywall header's blue, not a navy (owner, 2026-12-02)", () => {
+    const css = read("theme-blue.css");
+    const tok = (t: string) =>
+      css.match(new RegExp(`--${t}:\\s*(#[0-9a-fA-F]{6})`))?.[1]?.toLowerCase();
+    expect(tok("pw-main")).toBe("#0b5fe8");
+    expect(tok("navy")).toBe(tok("pw-main"));
+  });
+});
