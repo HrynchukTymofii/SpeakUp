@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hrefOn, routeForHost, type HostConfig } from "./hosts";
+import { hrefOn, routeAdmin, routeForHost, type HostConfig } from "./hosts";
 
 const config: HostConfig = {
   siteUrl: "https://speakup.fibipals.com",
@@ -24,8 +24,6 @@ describe("routeForHost on the marketing host", () => {
     "/pricing",
     "/install",
     "/offline",
-    "/admin",
-    "/admin/funnels",
   ])("sends product route %s to the app host, keeping path and query", (path) => {
     expect(route(SITE, path, "?redirect_url=%2Fapp")).toEqual({
       kind: "redirect",
@@ -134,4 +132,29 @@ describe("hrefOn", () => {
   it("falls back to a relative path when it is not (one host serves everything)", () => {
     expect(hrefOn(undefined, "/start")).toBe("/start");
   });
+});
+
+describe("routeAdmin (the funnel admin moved to its own app)", () => {
+  const ADMIN = "https://admin.speakup.fibipals.com";
+
+  it.each([
+    ["/admin", "", `${ADMIN}/`],
+    ["/admin/", "", `${ADMIN}/`],
+    ["/admin/funnels/abc", "?x=1", `${ADMIN}/funnels/abc?x=1`],
+    ["/admin/plans", "", `${ADMIN}/plans`],
+  ])("sends %s%s to %s for good (308), without the /admin prefix", (pathname, search, url) => {
+    expect(routeAdmin(pathname, search, ADMIN)).toEqual({ kind: "redirect", url, status: 308 });
+  });
+
+  it("answers 404 when the admin app's URL is not set, so web never serves an admin page", () => {
+    expect(routeAdmin("/admin", "", undefined)).toEqual({ kind: "notFound" });
+    expect(routeAdmin("/admin/funnels/abc", "?x=1", undefined)).toEqual({ kind: "notFound" });
+  });
+
+  it.each(["/", "/f/main", "/start", "/administrator", "/app/admin"])(
+    "leaves %s alone (whole leading segment only)",
+    (pathname) => {
+      expect(routeAdmin(pathname, "", ADMIN)).toBeNull();
+    },
+  );
 });

@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 // env.ts parses process.env when it is imported, so the required API URL must exist first.
 vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:4000");
 let PublicEnvSchema: typeof import("./env").PublicEnvSchema;
+let ServerEnvSchema: typeof import("./env").ServerEnvSchema;
 beforeAll(async () => {
-  ({ PublicEnvSchema } = await import("./env"));
+  ({ PublicEnvSchema, ServerEnvSchema } = await import("./env"));
 });
 
 const parseVideo = (value: string | undefined) =>
@@ -75,5 +76,33 @@ describe("NEXT_PUBLIC_AMPLITUDE_API_KEY", () => {
     expect(parseKey(undefined)).toBeUndefined();
     expect(parseKey("")).toBeUndefined();
     expect(parseKey("abc123")).toBe("abc123");
+  });
+});
+
+describe("ADMIN_APP_URL (server only)", () => {
+  const parseAdmin = (value: string | undefined) =>
+    ServerEnvSchema.parse({ ADMIN_APP_URL: value }).ADMIN_APP_URL;
+
+  it("is optional: unset or empty means /admin answers 404", () => {
+    expect(parseAdmin(undefined)).toBeUndefined();
+    expect(parseAdmin("")).toBeUndefined();
+  });
+
+  it("accepts an https origin", () => {
+    expect(parseAdmin("https://admin.speakup.fibipals.com")).toBe(
+      "https://admin.speakup.fibipals.com",
+    );
+  });
+
+  it("accepts http only for localhost (local dev)", () => {
+    expect(parseAdmin("http://localhost:3400")).toBe("http://localhost:3100");
+    expect(parseAdmin("http://127.0.0.1:3400")).toBe("http://127.0.0.1:3100");
+    expect(() => parseAdmin("http://admin.speakup.fibipals.com")).toThrow();
+  });
+
+  it("rejects what isn't an origin: not a URL, another scheme, or a path", () => {
+    expect(() => parseAdmin("admin.speakup.fibipals.com")).toThrow();
+    expect(() => parseAdmin("javascript:alert(1)")).toThrow();
+    expect(() => parseAdmin("https://admin.speakup.fibipals.com/admin")).toThrow();
   });
 });

@@ -19,7 +19,8 @@ export type HostDecision =
  * `/install` and `/offline` are pages of the installable app, so they must live on the app origin
  * the manifest and service worker belong to. The PWA's static assets (`/sw.js`,
  * `/speakup.webmanifest`, `/icons/*`) never reach `routeForHost`: the proxy matcher skips static
- * file extensions, so both hosts serve them as they are. `/admin` (funnel admin) is product-only too.
+ * file extensions, so both hosts serve them as they are. `/admin` is not here: it moved to its own
+ * app, and `routeAdmin` sends it there before host routing runs.
  */
 const APP_ROUTES = [
   "/start",
@@ -31,7 +32,6 @@ const APP_ROUTES = [
   "/pricing",
   "/install",
   "/offline",
-  "/admin",
 ];
 /** Routes that belong to the marketing site ("/" is handled separately). */
 const SITE_ROUTES = ["/privacy", "/terms", "/refund"];
@@ -74,6 +74,25 @@ export function routeForHost(
   }
 
   return { kind: "next", noindex: false };
+}
+
+export type AdminDecision = { kind: "redirect"; url: string; status: 308 } | { kind: "notFound" };
+
+/**
+ * The funnel admin moved out of web into its own app (apps/admin, ADMIN_APP_URL), where its pages
+ * have no /admin prefix: /admin/funnels/x → <admin app>/funnels/x, query kept. 308 because the
+ * move is for good, so old bookmarks follow it. With the admin app's URL unset there is nowhere to
+ * send it, so the answer is 404: web serves no admin page. Null = not an /admin path.
+ */
+export function routeAdmin(
+  pathname: string,
+  search: string,
+  adminAppUrl: string | undefined,
+): AdminDecision | null {
+  if (!matches(pathname, ["/admin"])) return null;
+  if (!adminAppUrl) return { kind: "notFound" };
+  const rest = pathname.slice("/admin".length) || "/";
+  return { kind: "redirect", url: new URL(rest + search, adminAppUrl).toString(), status: 308 };
 }
 
 /**

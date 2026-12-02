@@ -44,6 +44,9 @@ dependency when Postgres or Redis is unreachable.
   Production only makes the preview build fail (`NEXT_PUBLIC_API_URL … received undefined`).
   Sign-in and API calls don't work on preview URLs with production Clerk keys and the API's CORS
   allowlist — previews are for visual review.
+- **Admin redirect:** set `ADMIN_APP_URL` (the admin app's origin, e.g.
+  `https://admin.speakup.fibipals.com`) in the web project for Production, then redeploy. Web sends
+  old `/admin/...` links there; without it `/admin` is a 404.
 
 ### API and worker (AWS)
 
