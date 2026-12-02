@@ -1,0 +1,266 @@
+import {
+  CUSTOM_BLOCKS,
+  walkBlocks,
+  type BlockScreenContent,
+  type FunnelAnswerValue,
+  type FunnelSessionAnswers,
+} from "@speakup/shared";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { headingId } from "../blocks/content";
+import {
+  BlockContext,
+  colorVar,
+  cx,
+  defaultAssetUrl,
+  toneVars,
+  type BlockContextValue,
+} from "../blocks/context";
+import { LineIcon } from "../blocks/icons";
+import { Blocks } from "../blocks/index";
+import { EMAIL_PATTERN } from "../blocks/Input";
+import type { FunnelPlayerEvent } from "../core/session";
+import type { CustomBlockComponents } from "../custom";
+import s from "./screen.module.css";
+
+/**
+ * One block screen: its background, the header (Back and the progress bar), and its blocks in a
+ * column that fills the screen, so a block with `margin.top: "auto"` sits at the bottom. The
+ * screen knows whether its answers are complete; where it leads is the player's business.
+ */
+
+export interface BlockScreenSubmission {
+  /** The exit button pressed; none when the screen is submitted (its answers pick the exit). */
+  exit?: string;
+  /** The lead's email, when the screen has an email input and the visitor typed one. */
+  email?: string;
+}
+
+export interface BlockScreenProps {
+  nodeId: string;
+  /** The content to draw (the variation's, already merged: `blockVariantContent`). */
+  content: BlockScreenContent;
+  answers: FunnelSessionAnswers;
+  setAnswer: (key: string, value: FunnelAnswerValue | undefined) => void;
+  onSubmit: (submission: BlockScreenSubmission) => void;
+  /** Fills a plain piece of text for this visitor (`fillText`). */
+  fill: (text: string) => string;
+  sessionId: string;
+  onEvent: (event: FunnelPlayerEvent) => void;
+  custom?: Partial<CustomBlockComponents>;
+  assetUrl?: (id: string) => string;
+  /** Goes back a screen; no Back button without it (or when the screen turns it off). */
+  onBack?: () => void;
+  /** 0..1 for the header's bar; no bar without it. */
+  progress?: number;
+  /** The app's logo, in the middle of the header. */
+  logo?: ReactNode;
+}
+
+/** Whether every answer the screen asks for is there (what a `next` button needs). */
+export function screenComplete(
+  content: BlockScreenContent,
+  answers: FunnelSessionAnswers,
+  email: string,
+): boolean {
+  let complete = true;
+  const has = (key: string) => (Object.hasOwn(answers, key) ? answers[key] : undefined);
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "options") {
+      const answer = has(block.question.key);
+      if (block.mode === "multi") {
+        complete &&= Array.isArray(answer) && answer.length > 0;
+        return;
+      }
+      const option = block.options.find((o) => o.value === answer);
+      complete &&= option !== undefined;
+      if (option?.pickDate) complete &&= typeof has(`${block.question.key}-date`) === "string";
+    } else if (block.type === "input") {
+      if (block.kind === "email") {
+        const typed = email.trim();
+        if (block.required || typed !== "") complete &&= EMAIL_PATTERN.test(typed);
+      } else if (block.required && block.question) {
+        const answer = has(block.question.key);
+        complete &&= typeof answer === "string" && answer.trim() !== "";
+      }
+    } else if (block.type === "custom" && block.component === "minutes_dials") {
+      const props = CUSTOM_BLOCKS.minutes_dials.safeParse(block.props);
+      if (props.success) complete &&= has(props.data.question.key) !== undefined;
+    }
+  });
+  return complete;
+}
+
+function firstHeading(content: BlockScreenContent): string | undefined {
+  let found: string | undefined;
+  walkBlocks(content.blocks, (block) => {
+    if (!found && block.type === "heading") found = block.id;
+  });
+  return found;
+}
+
+interface Reaction {
+  heading?: string;
+  body: string;
+  then?: () => void;
+}
+
+/** The drawer a pick's reaction opens ("You're not alone…"), closed with Continue. */
+function ReactionSheet({
+  reaction,
+  onClose,
+}: {
+  reaction: Reaction;
+  onClose: (go: boolean) => void;
+}) {
+  const titleId = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => button.current?.focus(), []);
+  return (
+    <div className={s.sheetWrap}>
+      <div className={s.scrim} aria-hidden="true" onClick={() => onClose(false)} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={reaction.heading ? titleId : undefined}
+        aria-label={reaction.heading ? undefined : reaction.body}
+        className={s.sheet}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose(false);
+        }}
+      >
+        <span className={s.grabber} aria-hidden="true" />
+        {reaction.heading && (
+          <h2 id={titleId} className={s.sheetTitle}>
+            {reaction.heading}
+          </h2>
+        )}
+        <p className={s.sheetBody}>{reaction.body}</p>
+        <button ref={button} type="button" className={s.sheetButton} onClick={() => onClose(true)}>
+          Continue
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function BlockScreen({
+  nodeId,
+  content,
+  answers,
+  setAnswer,
+  onSubmit,
+  fill,
+  sessionId,
+  onEvent,
+  custom = {},
+  assetUrl = defaultAssetUrl,
+  onBack,
+  progress,
+  logo,
+}: BlockScreenProps) {
+  const [email, setEmail] = useState("");
+  const [reaction, setReaction] = useState<Reaction | undefined>();
+  const canSubmit = screenComplete(content, answers, email);
+  const title = firstHeading(content);
+
+  const submit = useCallback(
+    () => onSubmit(email.trim() === "" ? {} : { email: email.trim() }),
+    [onSubmit, email],
+  );
+  const leave = useCallback((exit: string) => onSubmit({ exit }), [onSubmit]);
+
+  const context = useMemo<BlockContextValue>(
+    () => ({
+      nodeId,
+      answers,
+      setAnswer,
+      fill,
+      assetUrl,
+      submit,
+      leave,
+      canSubmit,
+      email,
+      setEmail,
+      react: (shown, then) => setReaction({ ...shown, then }),
+      titleId: title && headingId(nodeId, title),
+      custom,
+      sessionId,
+      onEvent,
+    }),
+    [
+      nodeId,
+      answers,
+      setAnswer,
+      fill,
+      assetUrl,
+      submit,
+      leave,
+      canSubmit,
+      email,
+      title,
+      custom,
+      sessionId,
+      onEvent,
+    ],
+  );
+
+  const header = content.chrome?.header !== false;
+  const back = content.chrome?.back !== false && onBack;
+  const image = content.backgroundImage;
+  const imageSrc = image && (image.src ?? (image.asset ? assetUrl(image.asset) : undefined));
+  return (
+    <BlockContext.Provider value={context}>
+      <div
+        className={s.screen}
+        data-node-id={nodeId}
+        style={{
+          ...toneVars(content.background),
+          backgroundColor: colorVar(content.background ?? "background"),
+          color: "var(--fb-on)",
+        }}
+      >
+        {imageSrc && (
+          <img src={imageSrc} alt={image.alt} className={s.backgroundImage} decoding="async" />
+        )}
+        <div className={cx(s.column, content.width === "full" && s.full)}>
+          {header && (back || progress !== undefined || logo) && (
+            <div className={s.header}>
+              <div className={s.headerRow}>
+                {back && (
+                  <button type="button" className={s.back} aria-label="Back" onClick={back}>
+                    <LineIcon name="back" size={24} />
+                  </button>
+                )}
+                {logo && <div className={s.logo}>{logo}</div>}
+              </div>
+              {progress !== undefined && (
+                <div
+                  role="progressbar"
+                  aria-label="Progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress * 100)}
+                  className={s.track}
+                >
+                  <span className={s.trackFill} style={{ transform: `scaleX(${progress})` }} />
+                </div>
+              )}
+            </div>
+          )}
+          <div className={s.body} data-screen-body="">
+            <Blocks blocks={content.blocks} />
+          </div>
+        </div>
+        {reaction && (
+          <ReactionSheet
+            reaction={reaction}
+            onClose={(go) => {
+              setReaction(undefined);
+              if (go) reaction.then?.();
+            }}
+          />
+        )}
+      </div>
+    </BlockContext.Provider>
+  );
+}
