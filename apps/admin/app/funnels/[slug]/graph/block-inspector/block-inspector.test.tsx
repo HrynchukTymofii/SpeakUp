@@ -101,13 +101,18 @@ describe("BlockInspector", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "New block" }), "row");
     await user.click(screen.getByRole("button", { name: "Add block" }));
     const row = screen.getByRole("region", { name: "Row block" });
-    await user.selectOptions(within(row).getByRole("combobox", { name: "New block" }), "heading");
+    await user.selectOptions(
+      within(row).getByRole("combobox", { name: "New block in this row" }),
+      "heading",
+    );
     await user.click(within(row).getByRole("button", { name: "Add to this row" }));
     expect(blocksOf("hello").at(-1)).toMatchObject({
       type: "row",
       blocks: [{ type: "text" }, { type: "heading", text: "New heading" }],
     });
     expect(screen.getByRole("list", { name: "Inside row" })).toBeInTheDocument();
+    // The screen's own picker and the row's are told apart by name.
+    expect(screen.getAllByRole("combobox", { name: "New block" })).toHaveLength(1);
   });
 
   it("turns Add block off, with the reason, at the screen's limit", async () => {

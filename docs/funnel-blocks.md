@@ -381,12 +381,12 @@ works with block screens as follows:
   - **Screen:** background colour and image, width, header and back button.
   - **Blocks:** a tree, top to bottom, with the blocks inside a row or stack nested under it.
     **New block** + **Add block** adds one at the end of the screen; a selected row or stack has
-    **Add to this row/stack**. Each block moves up or down among its siblings and can be removed
-    (with its variations' changes to it; removing a routing choice leaves Continue leading where
-    its first answer led). The schema's limits are checked first, and an action
-    that can't be done is off and says why: 40 blocks a screen (a new row or stack brings a text
-    block inside it, so it counts 2), 6 in a row, 12 in a stack, rows and stacks 2 deep, 5
-    questions a screen, the last block of a screen or of a row. A block with a problem is marked
+    **New block in this row/stack** + **Add to this row/stack**. Each block moves up or down
+    among its siblings and can be removed (with its variations' changes to it; removing a routing
+    choice leaves Continue leading where its first answer led). The schema's limits are checked
+    first, and an action that can't be done is off and says why: 40 blocks a screen (a new row or
+    stack brings a text block inside it, so it counts 2), 6 in a row, 12 in a stack, rows and
+    stacks 2 deep, 5 questions a screen, the last block of a screen or of a row. A block with a problem is marked
     "Has a problem" in the tree, and so is the row or stack it is in (in a variation too).
   - **Fields** per block type; tokens are selects (palette colour, size, weight, align, corners,
     icon), images and videos use the editor's media picker (or a path on the site), and lengths

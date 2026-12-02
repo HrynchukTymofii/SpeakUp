@@ -178,11 +178,14 @@ function ActionButton({
 export function AddBlock({
   content,
   parent,
+  label = "New block",
   buttonLabel,
   onAdd,
 }: {
   content: BlockScreenContent;
   parent: BlockPath;
+  /** The type picker's label; inside a row or stack it says so, apart from the screen's. */
+  label?: string;
   buttonLabel: string;
   onAdd: (type: FunnelBlockType) => void;
 }) {
@@ -192,7 +195,7 @@ export function AddBlock({
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-bold">
-        New block
+        {label}
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <select

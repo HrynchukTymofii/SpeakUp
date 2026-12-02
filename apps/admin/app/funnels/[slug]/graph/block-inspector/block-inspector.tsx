@@ -137,6 +137,7 @@ export function BlockInspector({
             <AddBlock
               content={content}
               parent={path}
+              label={`New block in this ${block.type}`}
               buttonLabel={`Add to this ${block.type}`}
               onAdd={(type) => add(path, type)}
             />
