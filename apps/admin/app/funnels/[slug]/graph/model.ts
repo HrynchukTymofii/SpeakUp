@@ -2,6 +2,7 @@ import {
   ELSE_EXIT,
   FUNNEL_TEMPLATES,
   funnelQuestions,
+  isBlockScreen,
   isRouterNode,
   isRoutingNode,
   isScreenNode,
@@ -1023,6 +1024,8 @@ function withVariants(
 
 /** The slots a variation of this screen may change that its base content fills. */
 function baseSlots(node: FunnelScreenNodeDef): Record<string, unknown> {
+  // A block screen's variation changes blocks by id, not slots: it starts with no changes.
+  if (isBlockScreen(node)) return {};
   const slots = Object.keys(FUNNEL_TEMPLATES[node.template].slotsSchema.shape);
   const content: Record<string, unknown> = node.content;
   return Object.fromEntries(
