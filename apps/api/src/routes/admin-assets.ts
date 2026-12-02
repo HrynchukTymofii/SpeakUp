@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DbClient } from "@speakup/db";
 import {
   AdminAssetResponseSchema,
@@ -112,7 +112,9 @@ export const adminAssetRoutes: FastifyPluginAsyncZod<{
     { schema: { body: CreateAssetBodySchema, response: { 201: CreateAssetResponseSchema } } },
     async (request, reply) => {
       const admin = currentAdmin(request);
-      if (!(await rateLimiter.hit(`assets:${admin.key}`, UPLOADS_PER_MINUTE, 60))) {
+      // Per admin; the key is hashed so no email or Clerk id ends up in Redis.
+      const limitKey = `assets:admin:${createHash("sha256").update(admin.key).digest("hex")}`;
+      if (!(await rateLimiter.hit(limitKey, UPLOADS_PER_MINUTE, 60))) {
         throw new AppError(429, ErrorCode.RATE_LIMITED, "Too many uploads. Try again in a minute.");
       }
       const { name, contentType, sizeBytes, width, height } = request.body;

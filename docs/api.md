@@ -414,12 +414,13 @@ those stricter checks never take a live funnel down.
 **Presence.** The editor sends a heartbeat when it opens and every 30 s
 (`FUNNEL_PRESENCE_HEARTBEAT_MS`). An entry is listed for 75 s after its last heartbeat
 (`FUNNEL_PRESENCE_TTL_MS`, enough for a throttled background tab); older ones are left out of the
-list and deleted by the next heartbeat. The name comes from Clerk on the server (first name, else
-username, else "An admin"), never from the client, so the heartbeat body must be empty (`400`
-otherwise). It's stored without control or format characters (bidi overrides and isolates,
+list and deleted by the next heartbeat. The name is set on the server, never by the client, so the
+heartbeat body must be empty (`400` otherwise): for a Clerk admin it comes from Clerk (first name,
+else username, else "An admin"); for an admin app session it's the email's local part
+(`mira.k@example.com` → `mira.k`), never the whole email. It's stored without control or format characters (bidi overrides and isolates,
 zero-width spaces, word joiners, BOMs), except ZWNJ and ZWJ, which Persian and Indic names and emoji
 sequences need; then it's trimmed and capped at 80 characters, and a name with nothing visible left
-is "An admin". The response never contains Clerk user ids: `isYou` marks the caller's own entry, which
+is "An admin". The response never contains Clerk user ids or emails: `isYou` marks the caller's own entry, which
 means another tab or device of theirs. When the page is closed, the editor sends the leave as a
 `fetch` with `keepalive: true` and the last bearer token (a beacon can't carry `Authorization`);
 if it's lost, the entry simply expires. On unmount, the editor sends the leave only after its heartbeats
