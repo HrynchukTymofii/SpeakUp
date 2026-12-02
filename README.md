@@ -40,7 +40,7 @@ cp .env.example .env          # one .env at the repo root, used by every app
 pnpm infra:up                 # start Postgres + Redis + local S3 in Docker
 pnpm db:migrate               # apply migrations (creates tables)
 pnpm db:seed                  # load the courses, lessons, exercises and the default funnel
-pnpm dev                      # web + api + worker + funnel (+ shared in watch mode)
+pnpm dev                      # web + api + worker + funnel + funnel-blocks (+ shared in watch mode)
 ```
 
 Check it works:

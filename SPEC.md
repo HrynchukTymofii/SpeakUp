@@ -515,12 +515,14 @@ One row per significant technical choice. The bigger ones also have a decision r
 
 ## 15. Web funnel
 
-There are two kinds of funnel. This section is the **builder funnel** in `apps/web` (`/start`,
+Funnels run in three places. This section is the **builder funnel** in `apps/web` (`/start`,
 `/f/<slug>`, edited in `/admin/funnels`): screens are data, defined by the schemas in
 `packages/shared`. The public **Unmuted funnels** are hand-coded in their own app,
 [`apps/funnel`](./apps/funnel/README.md): the quiz at `/`, Unmuted v1 at `/v1` (spec:
 [`docs/unmuted-v1-funnel.md`](./docs/unmuted-v1-funnel.md)) and v2 at `/v2`. They don't use the
-builder's schemas, and their backend calls are still mocked (§12).
+builder's schemas, and their backend calls are still mocked (§12). **Block funnels** play in
+[`apps/funnel-blocks`](./apps/funnel-blocks/README.md), which draws Unmuted v1 rebuilt from block
+screens ([`docs/funnel-blocks.md`](./docs/funnel-blocks.md)) to compare it with `/v1`.
 
 ### 15.1 Reference
 

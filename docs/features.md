@@ -39,7 +39,8 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 
 The public Unmuted funnels (the quiz at `/`, v1 at `/v1`, v2 at `/v2`) are a separate app,
 `apps/funnel`, with hand-coded screens; they are not built with the funnel admin. See
-[`apps/funnel/README.md`](../apps/funnel/README.md).
+[`apps/funnel/README.md`](../apps/funnel/README.md). Unmuted v1 rebuilt from block screens plays in
+`apps/funnel-blocks` ([`funnel-blocks.md`](./funnel-blocks.md)).
 
 ## Installing the app (`/install`)
 
