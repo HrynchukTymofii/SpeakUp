@@ -4,6 +4,7 @@ import { EditableFunnelDefinitionSchema } from "../funnel-screens.js";
 import { FunnelStepIdSchema } from "../funnel-definition.js";
 import { FunnelNodeSchema, isScreenNode, type FunnelScreenNodeDef } from "../funnel-templates.js";
 import { FunnelSlugSchema } from "../funnel.js";
+import { FunnelThemeSchema } from "../funnel-theme.js";
 import { FunnelStatusSchema } from "./funnels.js";
 
 /** One funnel as the admin list shows it (`/v1/admin/funnels`, admins only). */
@@ -158,12 +159,17 @@ const ScreenNodeSchema = FunnelNodeSchema.refine(
  * One screen of the screen library (brief §3.6a): a screen of a funnel's current graph (its draft,
  * else what visitors see), with the funnel it's in. The library is every funnel's screens; adding
  * one to a funnel copies `node`. `starred`: a favourite of the whole team (stars are shared).
+ * `label`: what the library calls it (its name, else a block screen's first heading), when it has
+ * one; `theme`: its funnel's theme, so a block screen is drawn in its own colours. Both optional:
+ * an API from before them leaves them out.
  */
 export const AdminScreenSchema = z.strictObject({
   funnel: z.strictObject({ slug: FunnelSlugSchema, name: z.string() }),
   nodeId: FunnelStepIdSchema,
   node: ScreenNodeSchema,
   starred: z.boolean(),
+  label: z.string().min(1).max(300).optional(),
+  theme: FunnelThemeSchema.optional(),
 });
 export type AdminScreen = z.infer<typeof AdminScreenSchema>;
 

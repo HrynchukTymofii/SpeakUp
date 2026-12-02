@@ -5,6 +5,7 @@ import {
   blockScreenExits,
   blockScreenExitTaken,
   blockScreenQuestions,
+  blockScreenTitle,
   blockVariantContent,
   isBlockScreen,
   type BlockScreenNode,
@@ -337,5 +338,27 @@ describe("variant checks on a broken base, still", () => {
       });
     expect(run).not.toThrow();
     expect(run().success).toBe(false);
+  });
+});
+
+describe("blockScreenTitle", () => {
+  it("is the first heading's text, nested ones too, without its bold and accent marks", () => {
+    expect(blockScreenTitle(node(COPY_SCREEN).content)).toBe("Hello");
+    const nested = {
+      blocks: [
+        { type: "text", id: "chip", text: "3-minute quiz" },
+        {
+          type: "stack",
+          id: "top",
+          blocks: [{ type: "heading", id: "t", text: "You’re **smarter** *than you sound.*" }],
+        },
+      ],
+    };
+    expect(blockScreenTitle(node(nested).content)).toBe("You’re smarter than you sound.");
+  });
+
+  it("is nothing for a screen without a heading", () => {
+    const plain = node({ blocks: [{ type: "text", id: "a", text: "Hi" }] });
+    expect(blockScreenTitle(plain.content)).toBeUndefined();
   });
 });

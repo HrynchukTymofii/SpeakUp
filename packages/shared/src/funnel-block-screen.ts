@@ -251,6 +251,24 @@ export function blockVariantContent(
   return variant ? mergeVariant(node.content, variant.content) : node.content;
 }
 
+/**
+ * What a block screen is called when it has no name of its own (the editor's board, the screen
+ * library): its first heading's text, without the `**bold**` and `*accent*` marks. None when it
+ * has no heading.
+ */
+export function blockScreenTitle(content: BlockScreenContent): string | undefined {
+  let title: string | undefined;
+  walkBlocks(content.blocks, (block) => {
+    if (title === undefined && block.type === "heading") {
+      title = block.text
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/\*([^*]+?)\*/g, "$1")
+        .trim();
+    }
+  });
+  return title || undefined;
+}
+
 // ---------- Questions and exits ----------
 
 /** A question a block screen asks (FunnelQuestionInfo; `text` for a typed answer). */
