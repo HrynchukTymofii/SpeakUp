@@ -262,6 +262,10 @@ with `toV2()` first. `?version=N` returns that published version (`FunnelVersion
 session started on an older version. A draft or unknown slug, or an unknown version, answers
 `404 NOT_FOUND` with `Cache-Control: no-store`; a slug that isn't URL-safe answers `400`. A stored
 definition that fails the schema answers `500` (logged with its slug) instead of reaching visitors.
+A definition may hold block screens and a `theme` ([`funnel-blocks.md`](./funnel-blocks.md)); the
+API serves them like any other, and the web app treats such a funnel as not found (`/f/<slug>`
+answers 404; `main` falls back to the bundled funnel) until block funnels are served to
+`apps/funnel-blocks`.
 
 When the screens use uploaded media, `funnel` also carries `assets`: `{ "<assetId>": { kind,
 width, height } }` (the size the editor measured, `null` when unknown), so screens reserve the
@@ -317,8 +321,9 @@ iat, exp, pv }`, valid 24 h with no refresh. `pv` is taken from the password has
 
 ## Funnel admin
 
-Admins only: an admin app session (`Authorization: Admin <token>`, see above) or a Clerk session
-whose user id is in `ADMIN_CLERK_USER_IDS` (kept alongside the admin app). Missing, invalid or
+Admins only: an admin app session (`Authorization: Admin <token>`, see above; the funnel editor
+in `apps/admin` calls these through its server) or a Clerk token whose user id is in
+`ADMIN_CLERK_USER_IDS` (kept for direct API calls; no page uses it). Missing, invalid or
 expired credentials → `401`; a Clerk user who isn't an admin → `403 FORBIDDEN`. Both are checked
 before the body is read. Responses are `Cache-Control: no-store`.
 
@@ -478,11 +483,13 @@ them; without them (an API older than splits, which sends none) every split take
 Keys are the funnel's own question keys (`question.key` in the definition), so the body only checks
 their shape (`FunnelSessionAnswersSchema`). The API then checks each answer against the
 **session's version**: the key must be one of its questions and the value one of that question's
-option values (a list of them for a multiple choice, a whole number 1–5 for a slider). Answers
+option values (a list of them for a multiple choice, a whole number 1–5 for a slider, a string of
+1–64 characters for a block screen's text question). When separate branches ask the same key, an
+answer to any of those screens counts. Answers
 that fail are dropped, never stored, and the request still answers `204` (only the number dropped
 is logged): the web app sends all its answers on every save, so one answer from another version
-must not block the rest. A session not linked to a funnel (older web builds, unknown slugs, admin
-test runs) is checked against the bundled default funnel, i.e. the 10 app fields with their
+must not block the rest. A session not linked to a funnel (older web builds, unknown slugs) is
+checked against the bundled default funnel, i.e. the 10 app fields with their
 values. On claim, only answers whose question saves to an app field (`savesTo`) are copied into
 `User.onboarding`, mapped to the app's values (`toAppAnswers`); everything else stays on the
 session as funnel data. The speaking check uses the same mapping for the goal.
