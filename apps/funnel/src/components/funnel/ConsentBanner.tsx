@@ -78,6 +78,7 @@ export function ConsentBanner({ placement, at }: { placement: Placement; at?: Ba
   const card = (
     <aside
       className={cx(s.banner, placement === "floating" ? s.floating : s.inline)}
+      data-consent={placement}
       role="region"
       aria-label={COOKIES.title}
     >
