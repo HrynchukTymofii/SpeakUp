@@ -9,7 +9,7 @@ import {
   FunnelTemplateOptionSchema,
   NEXT_EXIT,
   type FunnelTemplateOption,
-} from "./funnel-templates.js";
+} from "./funnel-node-parts.js";
 import { ThemeColorTokenSchema, ThemeRadiusSchema, ThemeSizeSchema } from "./funnel-theme.js";
 
 /**

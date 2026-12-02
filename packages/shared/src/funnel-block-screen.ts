@@ -20,10 +20,11 @@ import {
   FunnelImageSchema,
   FunnelSectionSchema,
   FunnelTemplateOptionSchema,
+  layout,
   NEXT_EXIT,
   ScreenNameSchema,
   VariantIdSchema,
-} from "./funnel-templates.js";
+} from "./funnel-node-parts.js";
 import { ThemeColorTokenSchema } from "./funnel-theme.js";
 
 /**
@@ -33,10 +34,6 @@ import { ThemeColorTokenSchema } from "./funnel-theme.js";
  * stored or served changes now.
  */
 export const BLOCKS_TEMPLATE = "blocks";
-
-// Mirrors funnel-templates.ts (not exported there; kept identical so the node reads the same).
-const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
 // ---------- Variants ----------
 
@@ -188,8 +185,7 @@ export const BlockScreenNodeSchema = z
     variants: z.array(BlockVariantEntrySchema).min(1).max(10).optional(),
     showIf: FunnelRuleSchema.optional(),
     section: FunnelSectionSchema.optional(),
-    position: PositionSchema.optional(),
-    group: GroupIdSchema.optional(),
+    ...layout,
   })
   .superRefine((node, ctx) => {
     if (!node.variants) return;
