@@ -3,9 +3,10 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Header, Img, PrimaryButton, Rich, Sheet, cx, obj, ui } from "@/components/ui/ui";
 import { COPY, SCREEN, SECTIONS } from "../content";
+import { logoFor } from "../keys";
 import { sectionFill, showsLogo } from "../logic";
 import { paintPage } from "../page";
-import { goBack, type V1State, trackV1 } from "../state";
+import { boundFunnel, goBack, type V1State, trackV1 } from "../state";
 import type { Option, ScreenId } from "../types";
 import sh from "@/screens/shared/shared.module.css";
 import v from "./v1.module.css";
@@ -47,6 +48,7 @@ export function Frame({
         checks
         // The logo heads the first screen and every screen without a chapter header (email onwards).
         logo={showsLogo(id) || NO_PROGRESS.has(id)}
+        logoSrc={logoFor(boundFunnel())}
       />
       {children}
     </div>
