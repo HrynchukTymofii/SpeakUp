@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { BlockScreenContentSchema, type FunnelBlockType } from "@speakup/shared";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Player } from "../player/Player";
@@ -157,5 +157,38 @@ describe("blocks", () => {
 
     await user.click(go);
     expect(onSubmit).toHaveBeenCalledWith({});
+  });
+});
+
+describe("date pick", () => {
+  const withDate = BlockScreenContentSchema.parse({
+    blocks: [
+      { type: "heading", id: "h", text: "When is it?" },
+      {
+        type: "options",
+        id: "when",
+        mode: "single",
+        autoAdvance: true,
+        question: { key: "when" },
+        options: [{ id: "date", value: "date", label: "Pick a date", pickDate: true }],
+      },
+    ],
+  });
+
+  it("moves on only once the date is a whole, sane one, not while the year is half typed", () => {
+    const onSubmit = vi.fn();
+    const answers: Record<string, string> = { when: "date" };
+    const setAnswer = vi.fn((key: string, value: unknown) => {
+      if (typeof value === "string") answers[key] = value;
+    });
+    render(<BlockScreen {...props({ content: withDate, answers, setAnswer, onSubmit })} />);
+    const input = screen.getByLabelText("Pick a date");
+    // What a browser reports while the year is typed digit by digit.
+    for (const partial of ["0002-03-04", "0020-03-04", "0202-03-04"]) {
+      fireEvent.change(input, { target: { value: partial } });
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "2027-03-04" } });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,6 +14,17 @@ import { LineIcon } from "./icons";
 /** Where a date picked for a `pickDate` option is saved (funnel-templates.ts). */
 const dateKey = (key: string) => `${key}-date`;
 
+/**
+ * A date the screen can move on with: whole (YYYY-MM-DD) and in a sane range. While a year is typed
+ * digit by digit the browser reports "0002-…", "0020-…": those are saved, but don't advance.
+ */
+const SANE_YEARS = { min: 1900, max: 2100 };
+export function wholeDate(value: string): boolean {
+  const match = /^(\d{4})-\d{2}-\d{2}$/.exec(value);
+  const year = match ? Number(match[1]) : NaN;
+  return year >= SANE_YEARS.min && year <= SANE_YEARS.max;
+}
+
 function OptionBody({ option, imageStyle }: { option: BlockOption; imageStyle?: string }) {
   const { assetUrl } = useBlocks();
   const { image } = option;
@@ -132,7 +143,7 @@ export function OptionsView({ block }: { block: OptionsBlock }) {
             onChange={(event) => {
               const value = event.target.value;
               setAnswer(dateKey(key), value || undefined);
-              if (value) leaveAfter(datePick);
+              if (wholeDate(value)) leaveAfter(datePick);
             }}
           />
         </label>
