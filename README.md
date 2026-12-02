@@ -13,6 +13,7 @@ apps/
   web/      Next.js (App Router) + Tailwind — the UI           → http://localhost:3000
   funnel/   Next.js — public funnels only (own subdomain)       → http://localhost:3200
   funnel-blocks/ Next.js — plays block-built funnels (own subdomain) → http://localhost:3300
+  admin/    Next.js — admin app with its own login (own subdomain) → http://localhost:3400
   api/      Fastify REST API                                    → http://localhost:4000
   worker/   BullMQ worker that runs audio analysis jobs
 packages/
@@ -40,7 +41,7 @@ cp .env.example .env          # one .env at the repo root, used by every app
 pnpm infra:up                 # start Postgres + Redis + local S3 in Docker
 pnpm db:migrate               # apply migrations (creates tables)
 pnpm db:seed                  # load the courses, lessons, exercises and the default funnel
-pnpm dev                      # web + api + worker (+ shared in watch mode)
+pnpm dev                      # web, funnel, funnel-blocks, admin, api, worker (+ shared in watch mode)
 ```
 
 Check it works:
@@ -139,6 +140,24 @@ env var names as `apps/funnel`, read from `apps/funnel-blocks/.env.local` (templ
 `apps/funnel-blocks/.env.example`). Run it alone with `pnpm --filter @speakup/funnel-blocks dev`;
 details in [`apps/funnel-blocks/README.md`](./apps/funnel-blocks/README.md).
 
+### Admin app (`apps/admin`)
+
+The admin app (port 3400, its own subdomain in production) has its own sign-in, without Clerk:
+an email on the API's `ADMIN_EMAILS` list and one shared password. Today it holds the plans page
+(`/plans`); the funnel editor still lives in the web app at `/admin/funnels`. Rules and reasons:
+[`docs/adr/0011-admin-login-without-clerk.md`](./docs/adr/0011-admin-login-without-clerk.md).
+
+1. In the root `.env`, set the API's three `ADMIN_*` values: `ADMIN_EMAILS=you@example.com`,
+   `ADMIN_PASSWORD_HASH` from `pnpm --filter @speakup/api admin:hash-password` (asks for the
+   password without echoing it, prints the hash) and `ADMIN_SESSION_SECRET` (`openssl rand -hex 32`).
+   Without them the API answers sign-in with `503`.
+2. `cp apps/admin/.env.example apps/admin/.env.local` (`API_URL=http://localhost:4000`).
+3. `pnpm dev` (or `pnpm --filter @speakup/admin dev` next to a running API), then sign in at
+   http://localhost:3400. Details in [`apps/admin/README.md`](./apps/admin/README.md).
+
+Admins in `ADMIN_CLERK_USER_IDS` keep reaching the admin API with their Clerk session (the web
+app's `/admin` pages); the two ways in work side by side.
+
 ### Payments (Stripe)
 
 Stripe replaces Paddle (#92). The buyer pays on Stripe's hosted checkout page (cards, Apple Pay,
@@ -235,6 +254,7 @@ that need more explanation than their comment in `.env.example`.
 | `NEXT_PUBLIC_SENTRY_DSN`                                                                                                                 | web, Vercel           | Sentry DSN for browser and Next server errors. Production only; empty in Preview and dev = off.                                                                                                                                                                                                                                        |
 | `ADMIN_CLERK_USER_IDS`                                                                                                                   | api                   | Clerk user ids allowed into the funnel admin (`/admin/funnels`), comma-separated (production: `speakup:adminClerkUserIds` in `cdk.json`). Empty = nobody. Adding an admin = change it and redeploy the API.                                                                                                                            |
 | `ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`                                                                            | api                   | Admin app login without Clerk: allowed emails, the shared password's scrypt hash (`pnpm --filter @speakup/api admin:hash-password`) and the session-token key (32+ chars). All three or none (none = admin login off, 503). Changing the hash or the secret signs every admin out; removing an email takes effect on the next request. |
+| `API_URL` (admin)                                                                                                                        | admin, Vercel         | Admin app only, server-side: the API origin its server calls for sign-in and `/api/admin/*` (never sent to the browser). Set in `apps/admin/.env.local` or the admin Vercel project; explained in `apps/admin/.env.example`.                                                                                                           |
 | `NEXT_PUBLIC_META_PIXEL_ID`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_LEGAL_LINE`, `NEXT_PUBLIC_DEMO_TOOLS`, `NEXT_PUBLIC_CONSENT_MODE` | funnel, Vercel        | Funnel app only, set in `apps/funnel/.env.local` or its Vercel project. Each is explained in `apps/funnel/.env.example`. There, `NEXT_PUBLIC_APP_URL` is where buyers are sent after paying (the product app).                                                                                                                         |
 | `STRIPE_SECRET_KEY` (funnel)                                                                                                             | funnel, Vercel        | Server-only, read-only: the v1 paywall reads Stripe Prices (lookup keys `unmuted_1m/3m/6m`) and their `intro_coupon`. Use a restricted key with Prices + Coupons read. Empty = configured prices. See `apps/funnel/README.md`.                                                                                                         |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (funnel)                                                                                            | funnel, Vercel        | Publishable key for the v1 checkout's Stripe Payment Element (deferred intent, no server). The final charge is mocked until the checkout endpoint exists. Empty = the sheet says checkout isn't connected.                                                                                                                             |
@@ -304,7 +324,9 @@ workers under load cost ~$0.02 per task-hour; with `dbInstanceSize=micro` RDS is
 ### 2. Store the API's secrets (once)
 
 Copy [`infra/cdk/app-secrets.example.json`](./infra/cdk/app-secrets.example.json) to a file
-**outside the repo**, fill in every value (`IP_HASH_SECRET`: `openssl rand -hex 32`), then:
+**outside the repo**, fill in every value (`IP_HASH_SECRET` and `ADMIN_SESSION_SECRET`:
+`openssl rand -hex 32` each; `ADMIN_PASSWORD_HASH`: `pnpm --filter @speakup/api admin:hash-password`;
+`ADMIN_EMAILS`: the admins' emails, comma-separated), then:
 
 ```bash
 aws secretsmanager create-secret --region us-east-1 --name speakup/app \
@@ -314,7 +336,13 @@ rm speakup-app-secrets.json
 
 To change a value later, run `aws secretsmanager put-secret-value` with the same `--secret-id`,
 then restart the services (ECS console → service → Update → Force new deployment). Tasks only
-read secrets when they start. The database password is generated by RDS (secret `speakup/db`);
+read secrets when they start.
+
+**Existing secret, first deploy with the admin app:** add `ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`
+and `ADMIN_SESSION_SECRET` to `speakup/app` **before** `pnpm cdk:deploy`. The stack hands all three
+to the API, and ECS won't start an API task whose secret lacks one, so the rollout would stall and
+roll back. Adding admins, changing the password and revoking sessions later:
+[`docs/runbook.md`](./docs/runbook.md#admin-access). The database password is generated by RDS (secret `speakup/db`);
 you never handle it.
 
 ### 3. HTTPS certificate + config
@@ -338,6 +366,9 @@ you never handle it.
    - `speakup:adminClerkUserIds` (optional): Clerk user ids allowed into the funnel admin
      (`/admin/funnels`), comma-separated. Not a secret: an id grants nothing without that
      user's Clerk session. Empty = no admins.
+   - `speakup:adminOrigin`: the admin app's origin (`https://admin.speakup.fibipals.com`). It is
+     added to the recordings bucket's CORS only, so admins can upload funnel media from the admin
+     app. The API's CORS doesn't need it: the admin app calls the API from its server.
    - `speakup:alarmEmail`: who gets an email when an alarm fires or recovers
      ([`docs/runbook.md`](./docs/runbook.md#alarms)). After the deploy, AWS sends a
      confirmation email; nothing arrives until you click its link. Without it, synth warns and
@@ -386,6 +417,18 @@ The migrate task logs go to CloudWatch (log group `SpeakUp-MigrateLogs…`). See
 4. Domains → add both `speakup.app` and `app.speakup.app` to the same project (both must be in
    `speakup:webOrigins`). In Paddle, set the default payment link to `https://app.speakup.app/pricing`,
    and allow `app.speakup.app` in the Turnstile widget's hostnames.
+
+### 6. Admin app on Vercel
+
+1. Vercel → Add New Project → import the repo → **Root Directory** `apps/admin` (framework: Next.js).
+2. **Build Command**: `cd ../.. && pnpm turbo run build --filter=@speakup/admin` (already in
+   `apps/admin/vercel.json`). Leave Install Command on the default.
+3. Environment variables (Production): `API_URL=https://api.speakup.app` (server only; no
+   `NEXT_PUBLIC_*` value is needed). Nothing else: the admin app has no Clerk keys.
+4. Domains → add `admin.speakup.fibipals.com` (a CNAME at your DNS provider as Vercel shows) and
+   put the same origin in `speakup:adminOrigin` (step 3). It must be HTTPS: in production the
+   session cookie is `__Host-` prefixed and Secure, and the browser drops it over plain HTTP.
+5. Make sure the API has the three `ADMIN_*` keys (step 2), then sign in at the new domain.
 
 ### Updating
 
