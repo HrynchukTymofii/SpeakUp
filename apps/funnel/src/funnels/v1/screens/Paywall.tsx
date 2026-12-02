@@ -8,11 +8,11 @@ import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components
 import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
 import { videos } from "@/lib/preload";
 import { money } from "@/lib/handoff";
-import { services, type PlanId, type PricePlan } from "@/services";
+import type { PlanId, PricePlan } from "@/services";
 import { ARCHETYPES, COPY, PLAN_TOPIC } from "../content";
 import { archetype } from "../logic";
 import { timerShown } from "../page";
-import { TIMER_MS, updateV1 } from "../state";
+import { TIMER_MS, updateV1, trackV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
 import { goalLabel } from "./Special";
 import { StripePay } from "./StripePay";
@@ -81,12 +81,12 @@ export function Paywall({ st }: V1Props) {
 
   useEffect(() => {
     if (!st.timerEndsAt) updateV1((s) => ({ ...s, timerEndsAt: Date.now() + TIMER_MS }));
-    services.tracking.event("v1_paywall_viewed", { plan: st.planId ?? POPULAR });
+    trackV1("v1_paywall_viewed", { plan: st.planId ?? POPULAR });
     // Once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (expired) services.tracking.event("v1_timer_expired");
+    if (expired) trackV1("v1_timer_expired");
   }, [expired]);
 
   const recap: [string, string][] = [
@@ -96,10 +96,10 @@ export function Paywall({ st }: V1Props) {
   ];
   const choose = (id: PlanId) => {
     updateV1((s) => ({ ...s, planId: id }));
-    services.tracking.event("v1_plan_selected", { plan: id });
+    trackV1("v1_plan_selected", { plan: id });
   };
   const open = (from: string) => {
-    services.tracking.event("v1_checkout_started", {
+    trackV1("v1_checkout_started", {
       from,
       plan: plan.id,
       price: plan.introAmount,

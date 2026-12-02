@@ -1,11 +1,12 @@
 "use client";
 
+import { trackV1 } from "../state";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { useMemo, useState } from "react";
 import { PrimaryButton, Rich, cx, fill, ui } from "@/components/ui/ui";
 import { money } from "@/lib/handoff";
 import { elementsOptions, getStripe, readTokens } from "@/lib/stripe-client";
-import { services, type PricePlan } from "@/services";
+import type { PricePlan } from "@/services";
 import { COPY } from "../content";
 import v from "./v1.module.css";
 
@@ -59,7 +60,7 @@ function PayForm({ plan, email }: { plan: PricePlan; email: string }) {
       return;
     }
     // MOCK TO BE REPLACED: POST /api/billing/checkout, then stripe.confirmPayment({ elements, clientSecret }).
-    services.tracking.event("v1_checkout_details_ok", { plan: plan.id, mocked: true });
+    trackV1("v1_checkout_details_ok", { plan: plan.id, mocked: true });
     setBusy(false);
     setDone(true);
   };

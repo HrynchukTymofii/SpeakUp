@@ -6,10 +6,10 @@ import { PRICE_SETS } from "@/config/funnel";
 import type { PricePlan } from "@/services/types";
 import { PlansProvider } from "./plans";
 import { createElement, useEffect, useRef, useState, type ComponentType } from "react";
-import { services } from "@/services";
 import { videos } from "@/lib/preload";
 import { SCREEN } from "./content";
-import { advance, listenV1History, navDirection, useV1 } from "./state";
+import { advance, bindV1Store, listenV1History, navDirection, useV1, trackV1 } from "./state";
+import type { V1Funnel } from "./keys";
 import { clipsInOrder } from "./logic";
 import type { ScreenId } from "./types";
 import {
@@ -56,8 +56,12 @@ function screenFor(id: ScreenId): ComponentType<V1Props> {
   return BY_ID[id] ?? (d.kind === "screen" ? SingleQ : BY_KIND[d.kind]);
 }
 
-/** Unmuted v1 funnel (unmuted_v1_funnel_spec.md): one screen at a time from its own store, no route changes. */
-export function V1App({ plans }: { plans?: PricePlan[] }) {
+/**
+ * Unmuted v1 funnel (unmuted_v1_funnel_spec.md): one screen at a time from its own store, no route changes.
+ * Also renders v2 (same screens for now) with its own saved run and analytics tag.
+ */
+export function V1App({ plans, funnel = "v1" }: { plans?: PricePlan[]; funnel?: V1Funnel }) {
+  bindV1Store(funnel);
   const st = useV1();
   const shownAt = useRef(0);
 
@@ -72,7 +76,7 @@ export function V1App({ plans }: { plans?: PricePlan[] }) {
   // One analytics screen view per screen: the drop-off report per screen comes from these.
   useEffect(() => {
     const now = performance.now();
-    services.tracking.event("v1_screen_viewed", {
+    trackV1("v1_screen_viewed", {
       screen_id: st.cur,
       section: SCREEN[st.cur].section,
       step: st.hist.length + 1,
