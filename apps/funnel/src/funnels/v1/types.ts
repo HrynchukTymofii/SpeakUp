@@ -31,6 +31,7 @@ export type ScreenId =
   | "voice_perception"
   // Section 4 · Your plan
   | "voice_goal"
+  | "great_speaker"
   | "leader_line"
   | "minutes"
   | "predict"
@@ -82,6 +83,8 @@ export interface Answers {
   /** ISO yyyy-mm-dd. */
   moment_date?: string;
   voice_goal?: string[];
+  /** "What makes someone a great speaker?": saved only, nothing downstream reads it yet. */
+  great_speaker?: string[];
   minutes_per_day?: string;
   voice_check?: "done" | "skipped";
   /** Loader questions. */

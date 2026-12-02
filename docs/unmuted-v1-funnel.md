@@ -106,8 +106,8 @@ SECTION 1: PROFILE (1–5b) → SECTION 2: HOW YOU SOUND (9–18b) → SECTION 3
 ```
 
 Screen numbers are kept from the first draft, so they have gaps and aren't in order; the order is
-`SCREENS` in `apps/funnel/src/funnels/v1/content.ts` (31 entries; 18 and 18b are alternatives, so a
-visitor sees 30).
+`SCREENS` in `apps/funnel/src/funnels/v1/content.ts` (32 entries; 18 and 18b are alternatives, so a
+visitor sees 31).
 
 Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (multi-select + Continue), **Q-yesno** (Yes/No statement), **R** (reflection), **Special**.
 
@@ -280,11 +280,18 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 - **Options (11 chips):** Calm · Clear · Confident · Warm · Convincing · Strong · Friendly · Relaxed · Smart · Interesting · Natural
 - **Data:** `voice_goal[]` (used as "GOAL" on the plan chart)
 
+#### 22a. What makes a great speaker (Q-multi)
+
+- **Headline:** "What makes someone a great speaker?" (in place of the old leaders pick)
+- **Sub:** "Select all that apply"
+- **Options (5, with object icons):** Confidence · Clear communication · Powerful storytelling · Persuasive arguments · The ability to inspire others
+- **Data:** `great_speaker[]` (`confidence` / `clarity` / `storytelling` / `persuasion` / `inspire`); saved only, nothing reads it yet
+
 #### 22b. Reflection: learn from the best (R, dark)
 
-- **Headline:** "To become the best, follow the rules of your field's top performers"
+- **Headline:** "Great speakers aren't born. They develop their skills."
 - **Video** under the title: `public/video/leader.mp4` (`COPY.leaderLine.video`), muted and looping, on the navy full-colour background
-- **Text:** "Your plan is built on the habits top speakers practise every day."
+- **Text:** "Learn proven speaking techniques used by effective communicators to speak with confidence, express ideas clearly, and make an impact."
 - **Source:** RiseGuide "learn from the best"
 
 #### 23. Time per day (Q-single, cards)

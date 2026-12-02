@@ -385,6 +385,21 @@ export const SCREENS: ScreenDef[] = [
     opts: VOICE_GOAL,
     max: 2,
   },
+  {
+    id: "great_speaker",
+    section: 4,
+    kind: "multi",
+    key: "great_speaker",
+    title: "What makes someone a great speaker?",
+    sub: "Select all that apply",
+    opts: [
+      { v: "confidence", t: "Confidence", img: "trophy" },
+      { v: "clarity", t: "Clear communication", img: "bubble-check" },
+      { v: "storytelling", t: "Powerful storytelling", img: "book-sound" },
+      { v: "persuasion", t: "Persuasive arguments", img: "megaphone" },
+      { v: "inspire", t: "The ability to inspire others", img: "bubble-star" },
+    ],
+  },
   { id: "leader_line", section: 4, kind: "screen" },
   {
     id: "minutes",
@@ -504,13 +519,13 @@ export const COPY = {
     weeks: "{n} weeks",
     caption: "Based on {min} minutes of practice a day.",
   },
-  /** Navy reflection after the voice goal (RiseGuide's "learn from the best"). */
+  /** Navy reflection after "What makes someone a great speaker?" (RiseGuide's "learn from the best"). */
   leaderLine: {
-    title: "To become the best, follow the rules of your field’s top performers",
+    title: "Great speakers aren’t born. They develop their skills.",
     /** The clip under the title (a /public path). null shows the placeholder. */
     video: "/video/leader.mp4",
     videoPlaceholder: "Video goes here",
-    body: "Your plan is built on the habits top speakers practise every day.",
+    body: "Learn proven speaking techniques used by effective communicators to speak with confidence, express ideas clearly, and make an impact.",
   },
   /** Navy reflection after the three agree / disagree statements (owner's ref: a "thanks for being honest" screen). */
   honest: {

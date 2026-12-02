@@ -13,10 +13,12 @@ describe("learn-from-the-best reflection (owner, 2026-12-02)", () => {
     expect(html()).toContain(v.dark);
   });
 
-  it("says to follow the rules of the top performers, in 12 words or fewer", () => {
+  it("says great speakers aren't born, then why the plan teaches proven techniques", () => {
     const L = COPY.leaderLine;
-    expect(L.title).toBe("To become the best, follow the rules of your field’s top performers");
-    expect(L.title.split(" ").length).toBeLessThanOrEqual(12);
+    expect(L.title).toBe("Great speakers aren’t born. They develop their skills.");
+    expect(L.body).toBe(
+      "Learn proven speaking techniques used by effective communicators to speak with confidence, express ideas clearly, and make an impact.",
+    );
   });
 
   it("shows the title, then the video, then the line; no leader names", () => {

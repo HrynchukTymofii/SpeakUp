@@ -115,9 +115,10 @@ describe("big-moment screens", () => {
 });
 
 describe("end of the funnel (owner's order, 2026-12-01)", () => {
-  it("runs voice goal → learn-from-the-best → minutes → prediction → loader → email → plan → commit → paywall", () => {
+  it("runs voice goal → great speaker → learn-from-the-best → minutes → prediction → loader → email → plan → commit → paywall", () => {
     const path = [
       "voice_goal",
+      "great_speaker",
       "leader_line",
       "minutes",
       "predict",
@@ -138,6 +139,24 @@ describe("end of the funnel (owner's order, 2026-12-01)", () => {
   it("has no leaders pick (owner, 2026-12-02); learn-from-the-best stays in 'Your plan'", () => {
     expect(Object.keys(SCREEN)).not.toContain("leaders");
     expect(SCREEN.leader_line.section).toBe(4);
+  });
+
+  it("asks what makes a great speaker in place of the leaders (owner, 2026-12-02), select all", () => {
+    const d = SCREEN.great_speaker;
+    expect(d).toMatchObject({
+      kind: "multi",
+      key: "great_speaker",
+      section: 4,
+      title: "What makes someone a great speaker?",
+    });
+    expect(d.opts!.map((o) => o.t)).toEqual([
+      "Confidence",
+      "Clear communication",
+      "Powerful storytelling",
+      "Persuasive arguments",
+      "The ability to inspire others",
+    ]);
+    for (const o of d.opts!) expect(o.img, o.v).toBeTruthy();
   });
 
   it("starts over runs saved on the removed leaders or own-voice screens", () => {

@@ -137,7 +137,7 @@ export function ConfidenceChart() {
   );
 }
 
-/** 22b · Learn from the best (RiseGuide), navy: title, a short clip, then why the plan follows top performers. */
+/** 22b · Learn from the best (RiseGuide), navy: great speakers aren't born, a short clip, then what the plan teaches. */
 export function LeaderLine({ st, next }: V1Props) {
   const L = COPY.leaderLine;
   return (
