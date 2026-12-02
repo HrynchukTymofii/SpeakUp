@@ -1,6 +1,11 @@
 "use client";
 
-import { missingScreens, type FunnelDefinitionV2, type MissingScreen } from "@speakup/shared";
+import {
+  isBlockScreen,
+  missingScreens,
+  type FunnelDefinitionV2,
+  type MissingScreen,
+} from "@speakup/shared";
 import { useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icons";
@@ -42,10 +47,19 @@ export function MissingScreens({ definition }: { definition: FunnelDefinitionV2 
   );
 }
 
+/** Does the funnel have a block screen? Then it doesn't play at web's /f/<slug> yet. */
+const hasBlockScreens = (definition: FunnelDefinitionV2) =>
+  Object.values(definition.nodes).some((node) => isBlockScreen(node));
+
+/** What the gate is asking about: a missing screen, or that block funnels don't play at /f yet. */
+type Asking = MissingScreen | { type: "blocks" };
+
 /**
  * Publish, checked first for the screens every path of the funnel should reach (missingScreens):
  * without a sign-up screen, or with paths that miss it, it explains why it can't publish (the API
- * refuses it too); without a paywall it offers to add one before publishing; otherwise it
+ * refuses it too); without a paywall it offers to add one before publishing. A funnel with block
+ * screens is then warned that it doesn't play at /f yet (web shows its fallback there; the block
+ * funnel app serves block funnels later), and published only if the admin goes on. Otherwise it
  * publishes. Render `dialog` anywhere in the editor.
  */
 export function usePublishGate({
@@ -58,9 +72,20 @@ export function usePublishGate({
   onPublish: () => void;
   onAddPaywall: () => void;
 }): { requestPublish: () => void; dialog: ReactNode } {
-  const [asking, setAsking] = useState<MissingScreen | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
   const addPaywall = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const close = () => setAsking(null);
+  // A dialog closed by the browser (Escape) closes only itself: the paywall question's own close,
+  // as it gives way to the block warning, mustn't close the warning too.
+  const dismiss = (type: Asking["type"]) => () =>
+    setAsking((was) => (was?.type === type ? null : was));
+
+  // The last check: a block funnel is warned before it's published.
+  const publishOrWarn = () => {
+    if (hasBlockScreens(definition)) setAsking({ type: "blocks" });
+    else onPublish();
+  };
 
   const requestPublish = () => {
     const missing = missingScreens(definition);
@@ -68,14 +93,15 @@ export function usePublishGate({
     const paywall = missing.find(({ type }) => type === "paywall");
     if (signUp) setAsking(signUp);
     else if (paywall) setAsking(paywall);
-    else onPublish();
+    else publishOrWarn();
   };
 
   const dialog =
     asking?.type === "auth_gate" ? (
       <Dialog
+        key="auth_gate"
         open
-        onClose={close}
+        onClose={dismiss("auth_gate")}
         // With a sign-up screen on some paths, the problem is the paths, not a forgotten screen.
         title={
           asking.paths.length > 0 ? "A path misses the sign-up screen" : "Sign-up screen missing"
@@ -93,8 +119,9 @@ export function usePublishGate({
       </Dialog>
     ) : asking?.type === "paywall" ? (
       <Dialog
+        key="paywall"
         open
-        onClose={close}
+        onClose={dismiss("paywall")}
         title={
           asking.paths.length > 0
             ? "Some paths have no paywall. Add one?"
@@ -118,6 +145,30 @@ export function usePublishGate({
           }}
         >
           Add paywall
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => {
+            close();
+            publishOrWarn();
+          }}
+        >
+          Publish anyway
+        </button>
+      </Dialog>
+    ) : asking?.type === "blocks" ? (
+      <Dialog
+        key="blocks"
+        open
+        onClose={dismiss("blocks")}
+        title="Block funnels don't play at /f yet."
+        description="This funnel has block screens. Visitors at /f don't get it yet: they'll play in the separate block funnel app once it serves published funnels. Publishing now keeps this version ready for it."
+        mascot="thinking"
+        initialFocusRef={cancel}
+      >
+        <button ref={cancel} type="button" className="btn btn-primary" onClick={close}>
+          Cancel
         </button>
         <button
           type="button"

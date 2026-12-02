@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
-import { FUNNEL_SCREEN_LIBRARY, toV2, type FunnelDefinitionV2 } from "@speakup/shared";
+import {
+  FUNNEL_SCREEN_LIBRARY,
+  FunnelDraftDefinitionV2Schema,
+  missingScreens,
+  PublishableFunnelDefinitionSchema,
+  toV2,
+  type FunnelDefinitionV2,
+} from "@speakup/shared";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { unmutedV1 } from "./graph/fixtures/unmuted-v1-blocks";
 import { MissingScreens, usePublishGate } from "./publish-check";
 
 // jsdom has no showModal()/close(): the same stand-ins as components/dialog.test.tsx.
@@ -144,6 +152,62 @@ describe("usePublishGate", () => {
 
     expect(onPublish).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("usePublishGate: block funnels", () => {
+  const BLOCKS_WARNING = "Block funnels don't play at /f yet.";
+
+  it("the pasted Unmuted v1 block funnel is a valid draft that passes the publish checks", () => {
+    const def = unmutedV1();
+    expect(FunnelDraftDefinitionV2Schema.parse(def)).toEqual(def);
+    expect(PublishableFunnelDefinitionSchema.safeParse(def).error?.issues).toBeUndefined();
+    expect(missingScreens(def)).toEqual([]);
+  });
+
+  it("warns that a block funnel doesn't play at /f yet; Publish anyway publishes", async () => {
+    const onPublish = vi.fn();
+    render(<Harness definition={unmutedV1()} onPublish={onPublish} />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    const dialog = screen.getByRole("dialog", { name: BLOCKS_WARNING });
+    expect(dialog).toHaveTextContent(/separate block funnel app/);
+    // The safe choice has the focus.
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(onPublish).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Publish anyway" }));
+    expect(onPublish).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("Cancel doesn't publish", async () => {
+    const onPublish = vi.fn();
+    render(<Harness definition={unmutedV1()} onPublish={onPublish} />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onPublish).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("warns after the paywall question too, when publishing anyway", async () => {
+    const def = unmutedV1();
+    delete def.nodes.paywall;
+    def.edges = def.edges.filter((edge) => edge.to !== "paywall");
+    const onPublish = vi.fn();
+    render(<Harness definition={def} onPublish={onPublish} />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    await userEvent.click(screen.getByRole("button", { name: "Publish anyway" }));
+    expect(screen.getByRole("dialog", { name: BLOCKS_WARNING })).toBeInTheDocument();
+    expect(onPublish).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Publish anyway" }));
+    expect(onPublish).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't warn for a funnel of template screens", async () => {
+    const onPublish = vi.fn();
+    render(<Harness definition={COMPLETE} onPublish={onPublish} />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+    expect(screen.queryByRole("dialog", { name: BLOCKS_WARNING })).toBeNull();
+    expect(onPublish).toHaveBeenCalledTimes(1);
   });
 });
 

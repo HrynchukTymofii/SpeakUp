@@ -15,6 +15,7 @@ import { FunnelEditor } from "./funnel-editor";
 import AdminFunnelEditorPage from "./page";
 import { stubFlowLayout } from "./graph/flow-test-dom";
 import { blockFunnel } from "./graph/block-test-funnel";
+import { UNMUTED_V1_JSON, unmutedV1 } from "./graph/fixtures/unmuted-v1-blocks";
 import { testFunnel } from "./graph/graph-test-funnel";
 import { LIBRARY_DRAG_TYPE } from "./graph/library";
 import { COLUMN_GAP, phonesOverlap } from "./graph/model";
@@ -502,6 +503,47 @@ describe("FunnelEditor", () => {
     expect(await card("Minutes a day?")).toBeInTheDocument();
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
     expect(api.saveFunnelDraft).not.toHaveBeenCalled();
+  });
+
+  it("takes the Unmuted v1 block funnel pasted as JSON: previews it, saves it with its theme, publishes it after the /f warning", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal", "time"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    api.publishFunnel.mockImplementation(async () => detail(unmutedV1(), null, 3));
+    renderEditor();
+    await screen.findByRole("heading", { level: 1, name: "Spring" });
+    await userEvent.click(screen.getByRole("button", { name: "JSON" }));
+    const dialog = screen.getByRole("dialog", { name: "Funnel JSON" });
+    const text = within(dialog).getByRole("textbox", { name: "The draft, as JSON" });
+    fireEvent.change(text, { target: { value: UNMUTED_V1_JSON } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // The board and the preview draw its block screens, in its theme.
+    expect(await card("You’re smarter than you sound.")).toBeInTheDocument();
+    const shown = within(preview()).getByTestId("block-theme");
+    expect(shown.style.getPropertyValue("--fb-color-accent")).toBe(
+      unmutedV1().theme?.colors.accent,
+    );
+    expect(within(preview()).getByRole("heading", { name: /You’re smarter/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
+    const pasted = unmutedV1();
+    expect(sent.theme).toEqual(pasted.theme);
+    expect(sent.start).toBe(pasted.start);
+    expect(sent.edges).toEqual(pasted.edges);
+    expect(Object.keys(sent.nodes)).toEqual(Object.keys(pasted.nodes));
+    for (const [id, node] of Object.entries(pasted.nodes)) {
+      expect(sent.nodes[id], id).toEqual(node);
+    }
+
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    const warning = screen.getByRole("dialog", { name: "Block funnels don't play at /f yet." });
+    expect(api.publishFunnel).not.toHaveBeenCalled();
+    await userEvent.click(within(warning).getByRole("button", { name: "Publish anyway" }));
+    expect(api.publishFunnel).toHaveBeenCalledWith("spring", "2026-11-03T10:00:00.000Z");
   });
 
   it("refuses JSON that isn't a valid draft, with the errors' paths; Cancel discards", async () => {

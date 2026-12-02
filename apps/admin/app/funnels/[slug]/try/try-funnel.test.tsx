@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEVICES, FRAME_SIZE } from "../device-frame";
 import { ApiClientError } from "@/lib/api";
 import { fitScale } from "../fit-scale";
+import { unmutedV1 } from "../graph/fixtures/unmuted-v1-blocks";
 import { TryFunnel } from "./try-funnel";
 
 const api = vi.hoisted(() => ({ getAdminFunnel: vi.fn() }));
@@ -428,5 +429,23 @@ describe("TryFunnel phone frame from sm up", () => {
     box = { width: 800, height: 500 };
     await userEvent.click(screen.getByRole("button", { name: "Phone" }));
     expectFits(container, box);
+  });
+});
+
+describe("TryFunnel: a block funnel", () => {
+  it("plays the Unmuted v1 block funnel in its own theme", async () => {
+    // Unmuted's theme is the default one: another accent shows the run uses the funnel's own.
+    const def = unmutedV1();
+    if (!def.theme) throw new Error("the fixture has a theme");
+    def.theme = { ...def.theme, colors: { ...def.theme.colors, accent: "#0B6E4F" } };
+    api.getAdminFunnel.mockResolvedValue(detail(def));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TryFunnel slug="spring" />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: /You’re smarter/ })).toBeInTheDocument();
+    const root = document.querySelector<HTMLElement>("[style*='--fb-color-accent']");
+    expect(root?.style.getPropertyValue("--fb-color-accent")).toBe("#0B6E4F");
   });
 });
