@@ -158,14 +158,15 @@ export function VoiceCheck({ st, next }: V1Props) {
   );
 }
 
-/** One loader step: 4.55s (owner: 50% slower than 3.03s); each step stops at LOADER_ASK_AT for its question. */
+/** One loader step: 4.55s (owner: 50% slower than 3.03s); each step stops at its LOADER_ASK_AT for its question. */
 export const LOADER_STEP_MS = 4550;
 
 /** How full step i's bar is, from the exact progress (whole percents made the fill move in visible ticks). */
 export function stepScale(i: number, step: number, p: number): number {
   return i < step ? 1 : i === step ? p : 0;
 }
-export const LOADER_ASK_AT = 0.53;
+/** Where each step stops for its question (owner, 2026-12-02): uneven, so the pauses don't feel scripted. */
+export const LOADER_ASK_AT = [0.63, 0.48, 0.54];
 const BARS = 52;
 
 /** 25 · Building your plan: 3 steps fill one by one, a quick question pops up after each, then the email gate. */
@@ -196,8 +197,9 @@ export function Loader({ st, next }: V1Props) {
       return () => clearTimeout(t);
     }
     if (asking) return;
-    const from = answered ? LOADER_ASK_AT : 0;
-    const to = L.questions[step] && !answered ? LOADER_ASK_AT : 1;
+    const askAt = LOADER_ASK_AT[step] ?? 0.5;
+    const from = answered ? askAt : 0;
+    const to = L.questions[step] && !answered ? askAt : 1;
     // Same time per stretch as before, but at an uneven pace (loaderCurve), drawn every frame.
     const dur = (to - from) * LOADER_STEP_MS;
     const curve = loaderCurve();
