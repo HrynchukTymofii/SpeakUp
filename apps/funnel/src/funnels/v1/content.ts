@@ -672,18 +672,6 @@ export const COPY = {
     now: "Now",
     after: "After {n} weeks",
     week: "Week {n}",
-    blocks: [
-      "Slowing down and pausing",
-      "Fewer “ums”",
-      "Breathing",
-      "Staying clear under pressure",
-    ],
-    blockNotes: [
-      "Speak at a pace people can follow.",
-      "Swap filler words for a short pause.",
-      "Breathe so your voice stays steady.",
-      "Stay clear when it counts.",
-    ],
     profileTitle: "Your speaking profile",
     factsTitle: "What you told us",
     cta: "Get my plan",
