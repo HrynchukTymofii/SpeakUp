@@ -143,11 +143,16 @@ Each takes small, strict props. Adding one is a code change, never data:
 | Questions on a screen                                     | 5               | `SCREEN_QUESTIONS_MAX`                          |
 | Typed answer length                                       | 64              | `TEXT_INPUT_MAX_LENGTH`                         |
 
-**Screen rules:** block ids unique; option ids unique across the screen; question keys unique;
-at most one options block that routes (single with `routeByAnswer`, or multi with `route`); no
-`next` button next to a routing options block (the answer picks the exit); an exit button's exit
-is not `next`, `else` or one of the routing block's exits. Issues point at the block, e.g.
-`["blocks", 1, "blocks", 0, "id"]`.
+**Screen rules.** Issues point at the block, e.g. `["blocks", 1, "blocks", 0, "id"]`.
+
+- Block ids, option ids (across the screen) and question keys are unique.
+- At most one options block routes (single with `routeByAnswer`, or multi with `route`).
+- A routing screen can always be left. On a routing screen a `next` button **submits** the
+  answer, and the answer still picks the exit. So a routing single choice needs `autoAdvance` or a
+  `next` button, and a routing multi choice needs a `next` button.
+- A `progress` with `advanceWhenDone` isn't allowed on a routing screen: it would leave before
+  there is an answer to route by.
+- An exit button's exit is not `next`, `else` or one of the routing block's exits.
 
 ## Answers, exits and variants
 
@@ -159,7 +164,9 @@ position?, group? }`: the same screen fields as a template node.
   as values). The email input is the lead's email, not an answer.
 - **Exits** (`blockScreenExits`): a routing single choice has one exit per option id; a routing
   multi choice has its rules' exits and `else`; otherwise `next`. Each exit button adds its exit.
-  `blockScreenExitTaken(content, answers, pressedExit?)` gives the exit a visitor takes.
+  `blockScreenExitTaken(content, answers, pressedExit?)` gives the exit a visitor takes: the
+  pressed exit button's exit, else (for an auto-advancing pick or a pressed `next`) the routing
+  answer's exit, else `next`.
 - **Variants:** `{ id, when?, default?, content: { blocks?: { [blockId]: change }, screen?:
 { background? } } }`, the same rules as template variants (one rule-less default, others change
   something). Changes by block type: heading and text `text`, `color`; image `image`; video

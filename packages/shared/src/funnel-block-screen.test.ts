@@ -224,7 +224,9 @@ describe("questions and exits", () => {
   });
 
   it("a single choice that routes has one exit per option", () => {
-    const content = node({ blocks: [{ ...single, routeByAnswer: true }] }).content;
+    const content = node({
+      blocks: [{ ...single, routeByAnswer: true, autoAdvance: true }],
+    }).content;
     expect(blockScreenExits(content)).toEqual(["in", "out"]);
     expect(blockScreenExitTaken(content, { kind: "extrovert" })).toBe("out");
     expect(blockScreenExitTaken(content, {})).toBeUndefined();
@@ -239,8 +241,10 @@ describe("questions and exits", () => {
           route: { rules: [{ exit: "quiet", when: ["in"] }] },
         },
         { type: "button", id: "skip", label: "Skip", action: { type: "exit", exit: "skip" } },
+        { type: "button", id: "go", label: "Continue", action: { type: "next" } },
       ],
     }).content;
+    // The Continue submits the picks: it adds no exit of its own.
     expect(blockScreenExits(content)).toEqual(["quiet", "else", "skip"]);
     expect(blockScreenExitTaken(content, { kind: ["introvert"] })).toBe("quiet");
     expect(blockScreenExitTaken(content, { kind: ["extrovert"] })).toBe("else");

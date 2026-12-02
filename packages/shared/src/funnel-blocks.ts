@@ -577,7 +577,8 @@ export const BlockScreenContentSchema = z
     const blockIds = new Set<string>();
     const optionIds = new Set<string>();
     const questionKeys = new Set<string>();
-    const routing: { at: (string | number)[]; exits: Set<string> }[] = [];
+    const routing: { at: (string | number)[]; block: OptionsBlock; exits: Set<string> }[] = [];
+    const selfAdvancing: (string | number)[][] = [];
     const nextButtons: (string | number)[][] = [];
     const exitButtons: { at: (string | number)[]; exit: string }[] = [];
 
@@ -610,8 +611,9 @@ export const BlockScreenContentSchema = z
           block.mode === "single"
             ? block.options.map((option) => option.id)
             : (block.route?.rules.map((rule) => rule.exit) ?? []);
-        routing.push({ at, exits: new Set(exits) });
+        routing.push({ at, block, exits: new Set(exits) });
       }
+      if (block.type === "progress" && block.advanceWhenDone) selfAdvancing.push(at);
       if (block.type === "button" && block.action.type === "next") nextButtons.push(at);
       if (block.type === "button" && block.action.type === "exit") {
         exitButtons.push({ at, exit: block.action.exit });
@@ -625,9 +627,22 @@ export const BlockScreenContentSchema = z
       issue(["blocks"], `A screen asks at most ${SCREEN_QUESTIONS_MAX} questions`);
     }
     const router = routing[0];
+    // On a routing screen a next button submits the answer: the answer still picks the exit.
+    // Without a way to submit, the visitor would be stuck; a progress that moves on by itself
+    // would leave before the answer exists.
     if (router) {
-      for (const at of nextButtons) {
-        issue([...at, "action"], "The answer picks this screen's exit: a Continue would skip it");
+      const submits = nextButtons.length > 0;
+      if (router.block.mode === "single" && !router.block.autoAdvance && !submits) {
+        issue(router.at, "Leaves on the pick (autoAdvance) or add a Continue button to submit it");
+      }
+      if (router.block.mode === "multi" && !submits) {
+        issue(router.at, "Add a Continue button to submit the picks");
+      }
+      for (const at of selfAdvancing) {
+        issue(
+          [...at, "advanceWhenDone"],
+          "The answer picks this screen's exit: it can't move on by itself",
+        );
       }
     }
     for (const { at, exit } of exitButtons) {

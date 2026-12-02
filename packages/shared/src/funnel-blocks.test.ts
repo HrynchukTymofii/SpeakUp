@@ -408,10 +408,36 @@ describe("screen rules", () => {
     expect(paths(result)).toContainEqual(["blocks", 1]);
   });
 
-  it("refuse a next button next to a routing options block", () => {
-    const result = screen([choice("a", { routeByAnswer: true }), nextButton()]);
-    expect(paths(result)).toContainEqual(["blocks", 1, "action"]);
+  it("let a next button submit a routing options block", () => {
+    expect(issuesOf(screen([choice("a", { routeByAnswer: true }), nextButton()]))).toEqual([]);
     expect(issuesOf(screen([choice("a"), nextButton()]))).toEqual([]);
+  });
+
+  it("refuse a routing screen the visitor can't leave", () => {
+    // A single choice that routes needs autoAdvance or a submit (next) button.
+    expect(paths(screen([choice("a", { routeByAnswer: true })]))).toContainEqual(["blocks", 0]);
+    expect(issuesOf(screen([choice("a", { routeByAnswer: true, autoAdvance: true })]))).toEqual([]);
+    // A multiple choice that routes always needs a submit button.
+    const multi = choice("m", {
+      mode: "multi",
+      route: { rules: [{ exit: "x", when: ["m-a"] }] },
+    });
+    expect(paths(screen([multi]))).toContainEqual(["blocks", 0]);
+    expect(issuesOf(screen([multi, nextButton()]))).toEqual([]);
+  });
+
+  it("refuse a progress that advances by itself on a routing screen", () => {
+    const progress = {
+      type: "progress",
+      id: "p",
+      style: "bar",
+      items: ["Loading"],
+      durationMs: 2000,
+      advanceWhenDone: true,
+    };
+    const result = screen([choice("a", { routeByAnswer: true, autoAdvance: true }), progress]);
+    expect(paths(result)).toContainEqual(["blocks", 1, "advanceWhenDone"]);
+    expect(issuesOf(screen([choice("a"), progress]))).toEqual([]);
   });
 
   it("refuse an exit button whose exit is reserved or an option's", () => {
@@ -421,12 +447,14 @@ describe("screen rules", () => {
       label: "Skip",
       action: { type: "exit", exit },
     });
-    expect(issuesOf(screen([choice("a", { routeByAnswer: true }), exitButton("skip")]))).toEqual(
-      [],
-    );
-    expect(paths(screen([choice("a", { routeByAnswer: true }), exitButton("a-a")]))).toContainEqual(
-      ["blocks", 1, "action", "exit"],
-    );
+    expect(
+      issuesOf(
+        screen([choice("a", { routeByAnswer: true, autoAdvance: true }), exitButton("skip")]),
+      ),
+    ).toEqual([]);
+    expect(
+      paths(screen([choice("a", { routeByAnswer: true, autoAdvance: true }), exitButton("a-a")])),
+    ).toContainEqual(["blocks", 1, "action", "exit"]);
     expect(screen([exitButton("next")]).success).toBe(false);
     expect(screen([exitButton("else")]).success).toBe(false);
   });
