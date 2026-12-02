@@ -23,13 +23,13 @@ import p from "@/app/plan/paywall.module.css";
 import v from "./v1.module.css";
 
 /** Publishable key only (safe in the browser); unset = the checkout sheet explains it isn't connected. */
-const STRIPE_KEY = publishableKey();
+export const STRIPE_KEY = publishableKey();
 
 /** Spec §4.31: the middle plan (slot `w4`, 3 months) is "Most popular" and preselected. */
 const POPULAR: PlanId = "w4";
 
 /** Discount prices until the timer ends; then the real full price (spec: "This must be real, not fake"). */
-function priced(plans: PricePlan[], expired: boolean): PricePlan[] {
+export function priced(plans: PricePlan[], expired: boolean): PricePlan[] {
   return expired
     ? plans.map((x) =>
         x.strikeAmount
@@ -44,7 +44,7 @@ function priced(plans: PricePlan[], expired: boolean): PricePlan[] {
     : plans;
 }
 
-function useCountdown(endsAt: number | null): number {
+export function useCountdown(endsAt: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -54,7 +54,7 @@ function useCountdown(endsAt: number | null): number {
 }
 
 /** Whether the page is scrolled far enough to show the timer; null until mounted (no window on the server). */
-function useScrolled(): boolean | null {
+export function useScrolled(): boolean | null {
   const [shown, setShown] = useState<boolean | null>(null);
   useEffect(() => {
     const check = () => setShown(timerShown(window.scrollY));
@@ -65,7 +65,7 @@ function useScrolled(): boolean | null {
   return shown;
 }
 
-const mmss = (ms: number) => {
+export const mmss = (ms: number) => {
   const s = Math.ceil(ms / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };

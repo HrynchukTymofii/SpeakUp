@@ -1,0 +1,54 @@
+/* "Blue": the v2-blue funnel's look, from the canvas paywall board F v2 (bright blue #0B5FE8 on cool grey, the
+   paywall header's blue for reflection screens too (owner), pill buttons with a soft blue glow). The page puts .theme-blue on <html>
+   (THEMES in funnels/v1/keys.ts). Font: Inter, the app default, like the board. */
+html.theme-blue {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --ink: #0f172a;
+  --muted: #475569;
+  --subtle: #94a3b8;
+  --line: #e2e8f0;
+  --border: #cbd5e1;
+  --chip: #eef2f7;
+
+  --cobalt: #0b5fe8;
+  --cobalt-hover: #0848b5;
+  --cobalt-bright: #ffffff;
+  --cobalt-rec: #2f7bff;
+  --cobalt-tint: #e8f0fe;
+  --glow-rgb: 11, 95, 232;
+  --on-cobalt: #ffffff;
+  --on-bright: #0b5fe8;
+
+  --navy: #0b5fe8;
+  --navy-muted: #eaf1ff;
+  --navy-tile: rgba(255, 255, 255, 0.14);
+  --navy-icon: #ffffff;
+  --navy-body: #f0f5ff;
+  --navy-bubble: #2f7bff;
+  --navy-light: radial-gradient(closest-side, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+
+  --chart-gold-ink: #8a5d00;
+  --quote-mark: #0b5fe8;
+  --object-tile: #eef2f7;
+  --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #f4f6fa 0%, #e9eef7 55%, #dfe6f3 100%);
+  --scrim: rgba(10, 46, 122, 0.42);
+
+  /* Pill buttons with the board's soft glow. */
+  --btn-busy: #0848b5;
+  --r-btn: 9999px;
+  --glow-btn: 0 10px 24px rgba(11, 95, 232, 0.35);
+  --glow-btn-navy: 0 10px 24px rgba(0, 0, 0, 0.25);
+
+  /* New paywall (screens/PaywallV2). */
+  --pw-main: #0b5fe8;
+  --pw-deep: #0a2e7a;
+  --pw-tint: #f2f7ff;
+  --pw-ring: #e8f0fe;
+  --pw-idle-label: #64748b;
+  --pw-tag: #d7263d;
+  --pw-tag-ink: #ffffff;
+  --pw-accent-ink: #0b5fe8;
+
+  background: var(--bg);
+}

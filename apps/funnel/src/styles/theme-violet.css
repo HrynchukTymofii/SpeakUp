@@ -1,0 +1,64 @@
+/* "Violet": the v2-violet funnel's look, from the canvas paywall board H (violet #6C55F6 on light grey, deep violet
+   reflection screens, rounded flat buttons, Outfit). The page puts .theme-violet on <html>. The light tint is a shade
+   paler than the board's #EFEDFE so violet text on it still reads at 4.5:1. */
+html.theme-violet {
+  --font:
+    var(--font-outfit), "Outfit", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --ink: #111111;
+  --muted: #52525b;
+  --subtle: #a1a1aa;
+  --line: #e4e4e7;
+  --border: #d4d4d8;
+  --chip: #efedfe;
+
+  --cobalt: #6c55f6;
+  --cobalt-hover: #4c35d6;
+  --cobalt-bright: #ffffff;
+  --cobalt-rec: #8b78ff;
+  --cobalt-tint: #f8f7ff;
+  --glow-rgb: 108, 85, 246;
+  --on-cobalt: #ffffff;
+  --on-bright: #4c35d6;
+
+  --navy: #2e1f8f;
+  --navy-muted: #c9c0ff;
+  --navy-tile: rgba(255, 255, 255, 0.1);
+  --navy-icon: #c9c0ff;
+  --navy-body: #ece8ff;
+  --navy-bubble: #4532b0;
+  --navy-light: radial-gradient(closest-side, rgba(139, 120, 255, 0.45), rgba(139, 120, 255, 0));
+
+  --stage-pill: rgba(201, 192, 255, 0.14);
+  --wave-mid: #8b78ff;
+  --wave-loud: #c9c0ff;
+  --glow-wave: drop-shadow(0 0 7px rgba(201, 192, 255, 0.6));
+
+  --chart-gold-ink: #8a5d00;
+  --quote-mark: #6c55f6;
+  --object-tile: #efedfe;
+  --backdrop-warm: radial-gradient(90% 80% at 50% 30%, #f5f3ff 0%, #f3f2f7 45%, #e9e6fb 100%);
+  --backdrop-portrait: radial-gradient(85% 75% at 50% 32%, #f5f3ff 0%, #f3f2f7 45%, #e9e6fb 100%);
+  --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #f7f7f8 0%, #efeff3 55%, #e6e5ee 100%);
+  --scrim: rgba(46, 31, 143, 0.42);
+
+  /* Rounded, flat buttons, like the board. */
+  --btn-busy: #4c35d6;
+  --r-btn: 16px;
+  --glow-btn: 0 8px 22px -6px rgba(108, 85, 246, 0.55);
+  --glow-btn-navy: 0 8px 22px -6px rgba(0, 0, 0, 0.35);
+
+  /* New paywall (screens/PaywallV2). */
+  --pw-main: #6c55f6;
+  --pw-deep: #4c35d6;
+  --pw-tint: #efedfe;
+  --pw-ring: #efedfe;
+  --pw-idle-label: #71717a;
+  --pw-tag: #ffffff;
+  --pw-tag-ink: #4c35d6;
+  --pw-accent-ink: #6c55f6;
+
+  background: var(--bg);
+}

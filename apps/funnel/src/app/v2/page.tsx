@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
-import { PRICE_SETS } from "@/config/funnel";
-import { V1App } from "@/funnels/v1/V1App";
-import { loadStripePlans, stripeKey } from "@/lib/stripe-plans";
-import { THEMES } from "@/funnels/v1/keys";
+import { V2Page } from "@/funnels/v1/V2Page";
 
 export const metadata: Metadata = { title: "Unmuted v2" };
 
@@ -10,24 +7,6 @@ export const metadata: Metadata = { title: "Unmuted v2" };
 export const revalidate = 300;
 
 /** Unmuted v2: v1's screens in the graphite / electric lime look, with its own saved run, for paywall experiments. */
-export default async function Page() {
-  const plans = await loadStripePlans(stripeKey(), PRICE_SETS.control);
-  return (
-    <>
-      {/* Set the lime look before the first paint, so v2 never flashes in v1's blue. */}
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `document.documentElement.classList.add(${JSON.stringify(THEMES.v2)})`,
-        }}
-      />
-      <link rel="preload" as="image" href="/img/people/p-man-mid.webp?v=2" fetchPriority="high" />
-      <link
-        rel="preload"
-        as="image"
-        href="/img/people/p-woman-blonde-mid.webp?v=2"
-        fetchPriority="high"
-      />
-      <V1App plans={plans} funnel="v2" />
-    </>
-  );
+export default function Page() {
+  return <V2Page funnel="v2" />;
 }

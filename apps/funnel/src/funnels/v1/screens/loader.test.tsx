@@ -16,9 +16,12 @@ import { loaderCurve } from "../logic";
 import v from "./v1.module.css";
 
 describe("loader", () => {
-  it("runs 50% slower again (3.03s → 4.55s a step, owner 2026-12-02) and asks at 53%", () => {
+  it("runs 50% slower again (3.03s → 4.55s a step, owner 2026-12-02)", () => {
     expect(LOADER_STEP_MS).toBe(4550);
-    expect(LOADER_ASK_AT).toBe(0.53);
+  });
+
+  it("asks its three questions at 63%, 48% and 54% of their steps (owner, 2026-12-02)", () => {
+    expect(LOADER_ASK_AT).toEqual([0.63, 0.48, 0.54]);
   });
 
   it("starts with only the first step showing; the others appear in turn", () => {
