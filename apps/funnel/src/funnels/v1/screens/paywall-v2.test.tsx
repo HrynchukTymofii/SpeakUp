@@ -189,3 +189,27 @@ describe("new paywall header", () => {
     expect(28 + 24 + margin).toBeGreaterThanOrEqual(168);
   });
 });
+
+describe("new paywall on a wide screen (owner: backgrounds run to the window's edges)", () => {
+  const css = readFileSync(join(__dirname, "PaywallV2.module.css"), "utf8")
+    .split("\r\n")
+    .join("\n");
+  // The last rule for a selector: ".h .plans" also opens a shared ".g .plans, .h .plans" rule further up.
+  const rule = (sel: string) => {
+    const at = css.lastIndexOf(`\n${sel} {`);
+    return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+  };
+  it.each([
+    [".hero", "var(--pw-main)"],
+    [".h .plans", "var(--surface)"],
+    [".g .plansAgain", "var(--pw-tint)"],
+  ])("%s paints its background full width, clipped to its own height", (sel, colour) => {
+    const r = rule(sel);
+    expect(r).toContain(`box-shadow: 0 0 0 100vmax ${colour}`);
+    expect(r).toContain("clip-path: inset(0 -100vmax)");
+  });
+
+  it("drops the header's dots past the phone column, so they don't end in a seam", () => {
+    expect(css).toMatch(/@media \(min-width: 431px\) \{\s*\.hero \{\s*background-image: none;/);
+  });
+});

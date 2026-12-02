@@ -87,6 +87,9 @@
 .hero {
   position: relative;
   overflow: hidden;
+  /* Wide screens: the band's colour runs to the window's edges (a shadow adds no scroll width), cut to its height. */
+  box-shadow: 0 0 0 100vmax var(--pw-main);
+  clip-path: inset(0 -100vmax);
   padding: 28px 24px 40px;
   background-color: var(--pw-main);
   background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
@@ -322,10 +325,16 @@
 .h .plans {
   background: var(--surface);
   gap: 10px;
+  /* Wide screens: the band's colour runs to the window's edges (a shadow adds no scroll width), cut to its height. */
+  box-shadow: 0 0 0 100vmax var(--surface);
+  clip-path: inset(0 -100vmax);
 }
 .g .plansAgain {
   margin-top: 32px;
   background: var(--pw-tint);
+  /* Wide screens: the band's colour runs to the window's edges (a shadow adds no scroll width), cut to its height. */
+  box-shadow: 0 0 0 100vmax var(--pw-tint);
+  clip-path: inset(0 -100vmax);
 }
 .h .plansAgain {
   margin-top: 30px;
@@ -1363,6 +1372,13 @@
 }
 .footer a {
   color: var(--pw-main);
+}
+
+/* Past the phone column the header is a solid band: its dots can't follow the band's shadow out to the edges. */
+@media (min-width: 431px) {
+  .hero {
+    background-image: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
