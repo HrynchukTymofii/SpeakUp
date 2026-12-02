@@ -242,7 +242,11 @@ export function LibraryPanel({
   );
 }
 
-/** One library entry: the screen drawn small, its name and a line about it. Click or drag. */
+/**
+ * One library entry: the screen drawn small, its name and a line about it. Click or drag. The
+ * thumb draws the screen's real buttons, and a button can't hold another, so the entry is a box
+ * with its button laid over it (empty, named by `label`), not a button around it.
+ */
 function EntryButton({
   label,
   disabled,
@@ -261,20 +265,31 @@ function EntryButton({
   detail: string;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      draggable={!disabled}
-      onDragStart={onDragStart}
-      onClick={onClick}
-      className="flex w-full min-w-0 items-center gap-3 rounded-2xl border border-line bg-card p-2 text-left hover:border-brand focus-visible:outline-2 disabled:opacity-50"
-    >
+    <div className="relative flex w-full min-w-0 items-center gap-3 rounded-2xl bg-card p-2 text-left has-disabled:opacity-50">
       {thumb}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="line-clamp-2 text-sm font-bold break-words">{title}</span>
         <span className="text-xs text-muted">{detail}</span>
       </span>
-    </button>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        draggable={!disabled}
+        onDragStart={(event) => {
+          onDragStart(event);
+          // The button is empty: drag the whole entry's picture, as before.
+          const entry = event.currentTarget.parentElement;
+          if (entry)
+            event.dataTransfer.setDragImage(
+              entry,
+              event.nativeEvent.offsetX,
+              event.nativeEvent.offsetY,
+            );
+        }}
+        onClick={onClick}
+        className="absolute inset-0 rounded-2xl border border-line hover:border-brand focus-visible:outline-2"
+      />
+    </div>
   );
 }

@@ -72,11 +72,21 @@ function setup(selectedId: string | null, definition: FunnelDefinitionV2 = testF
 
 const panel = () => screen.getByRole("complementary", { name: "Screen library" });
 
+/** The entry an entry's button lies over (the thumb is beside the button, not in it). */
+const entryOf = (button: HTMLElement) => button.parentElement ?? button;
+
+/** No button holds another: an entry's thumb draws the screen's real buttons. */
+function expectNoNestedButtons() {
+  for (const button of within(panel()).getAllByRole("button")) {
+    expect(button.querySelector("button"), button.getAttribute("aria-label") ?? "").toBeNull();
+  }
+}
+
 describe("LibraryPanel: new screens", () => {
   it("offers a blank block screen, drawn as its real screen, and no blank template screens", () => {
     setup(null);
     const add = screen.getByRole("button", { name: "Add “Blank block screen”" });
-    expect(within(add).getByTestId("block-theme")).toBeInTheDocument();
+    expect(within(entryOf(add)).getByTestId("block-theme")).toBeInTheDocument();
     for (const template of FUNNEL_TEMPLATE_IDS) {
       const name = `Add “${TEMPLATE_INFO[template].name}”`;
       expect(screen.queryByRole("button", { name })).toBeNull();
@@ -84,6 +94,11 @@ describe("LibraryPanel: new screens", () => {
     expect(within(panel()).getAllByRole("button", { name: /^Add “/ })).toHaveLength(1);
     // Screens aren't fetched until their tab is opened.
     expect(api.getAdminScreens).not.toHaveBeenCalled();
+  });
+
+  it("puts no button inside the entry's button", () => {
+    setup(null, blockFunnel());
+    expectNoNestedButtons();
   });
 
   it("adds a blank block screen after the selected one, and selects it", async () => {
@@ -97,7 +112,7 @@ describe("LibraryPanel: new screens", () => {
   it("draws it in the funnel's theme", () => {
     setup(null, blockFunnel());
     const add = screen.getByRole("button", { name: "Add “Blank block screen”" });
-    const themed = within(add).getByTestId("block-theme");
+    const themed = within(entryOf(add)).getByTestId("block-theme");
     expect(themed.style.getPropertyValue("--fb-color-accent")).toBe(TEST_THEME.colors.accent);
   });
 
@@ -132,6 +147,22 @@ describe("LibraryPanel: screens", () => {
     expect(items[0]).toHaveTextContent("Statement · Spring sale");
     expect(items[1]).toHaveTextContent("What's your goal?");
     expect(within(list).getAllByTestId("screen-thumb")).toHaveLength(2);
+  });
+
+  it("puts no button inside an entry's button, for a block screen's buttons either", async () => {
+    const hello = blockFunnel().nodes.hello;
+    if (hello?.template !== "blocks") throw new Error("hello");
+    const block: AdminScreen = {
+      funnel: { slug: "unmuted", name: "Unmuted" },
+      nodeId: "hello",
+      node: hello,
+      starred: false,
+      theme: TEST_THEME,
+    };
+    api.getAdminScreens.mockResolvedValue({ screens: [...SCREENS, block] });
+    const { user } = setup(null);
+    await openScreens(user);
+    expectNoNestedButtons();
   });
 
   it("names a block screen by the API's label and draws it in its own funnel's theme", async () => {
