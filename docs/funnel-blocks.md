@@ -12,10 +12,12 @@ The schemas live in `packages/shared`:
 | [`funnel-blocks.ts`](../packages/shared/src/funnel-blocks.ts)             | Every block type, the spacing model, the limits, `BlockScreenContentSchema`, `CUSTOM_BLOCKS` |
 | [`funnel-block-screen.ts`](../packages/shared/src/funnel-block-screen.ts) | `BlockScreenNodeSchema` (`template: "blocks"`), variants, questions and exits helpers        |
 
-> **Not accepted in a funnel definition yet.** `BlockScreenNodeSchema` is not part of
-> `FunnelNodeSchema`, and the theme is not a field of the definition. Nothing stored, served or
-> edited changes. Registering them, and a new displayer app that draws them, are later phases
-> (`SPEC.md` §12). The hard-coded funnels in `apps/funnel` are not changed by any of this.
+> **Not accepted in a stored funnel definition yet.** `BlockScreenNodeSchema` is not part of
+> `FunnelNodeSchema`, and the theme is not a field of the stored definition. Nothing stored,
+> served or edited changes. The renderer (`packages/funnel-renderer`, below) reads block funnels
+> with its own schema; registering block screens and the theme in the stored definition is a
+> later phase (`SPEC.md` §12). The hard-coded funnels in `apps/funnel` are not changed by any of
+> this.
 
 ## Rules that hold for every block screen
 
@@ -195,6 +197,52 @@ position?, group? }`: the same screen fields as a template node.
   `reaction`. The node refuses unknown blocks, unknown option ids and fields the block type can't
   change, and checks the merged screen again. `blockVariantContent(node, id)` merges by block and
   option id. Since only copy and looks change, questions and exits are the same for every variant.
+
+## Renderer and player
+
+`packages/funnel-renderer` (`@speakup/funnel-renderer`, issue #141) draws block funnels. It is
+TypeScript source with no build step: an app lists it in Next's `transpilePackages` and imports
+`@speakup/funnel-renderer` (the core, and later the blocks and the player) or
+`@speakup/funnel-renderer/custom` (the custom block contract). It is plain React: ESLint refuses
+imports of `next`, `@clerk/*` and anything under `apps/`, so the app passes in what it needs
+(consent, Stripe, tracking) through props.
+
+The pure core, in `src/core/` (Node tests next to each file):
+
+| File                                                                 | What it does                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`graph.ts`](../packages/funnel-renderer/src/core/graph.ts)          | `BlockFunnelDefinitionSchema`: the v2 graph whose nodes may also be block screens, plus an optional `theme`. Checks the structure (start, edges between existing nodes out of real exits, one edge per exit, wired variations exist). `pickBlockVariant`, `blockAppAnswers` |
+| [`theme.ts`](../packages/funnel-renderer/src/core/theme.ts)          | `themeVars(theme)`: every token as a `--fb-*` CSS variable (`--fb-color-<token>`, `--fb-size-<step>`, `--fb-font`, `--fb-weight-heading`/`-body`, `--fb-radius`, `--fb-screen-padding`, `--fb-block-gap`); `isReadable(fg, bg)`, the 4.5:1 check                            |
+| [`markup.ts`](../packages/funnel-renderer/src/core/markup.ts)        | `parseInline`: `[label](/path)` links first (exact form, site paths only), then `**bold**`, then `*accent*`; placeholders are kept whole                                                                                                                                    |
+| [`Inline.tsx`](../packages/funnel-renderer/src/core/Inline.tsx)      | `<Inline text fill links? />`: draws the parsed copy and fills each plain piece afterwards, so an answer is always plain text                                                                                                                                               |
+| [`text.ts`](../packages/funnel-renderer/src/core/text.ts)            | `fillText`: `{{q:key}}` (option labels, `questionLabels(def)`), `{{answer:field}}`, `{{count}}`, `{{days}}`, `{{date}}`, in one pass                                                                                                                                        |
+| [`walk.ts`](../packages/funnel-renderer/src/core/walk.ts)            | `startScreen`, `nextScreen`, `arrivedVia`, `shownVariant`, `previousScreen`, `pathAt`, `progressOf`                                                                                                                                                                         |
+| [`session.ts`](../packages/funnel-renderer/src/core/session.ts)      | `newSessionId`, `drawSplits` / `splitRoll`, `StoredSessionSchema` / `readStoredSession`, the `FunnelPlayerEvent` type                                                                                                                                                       |
+| [`custom/index.ts`](../packages/funnel-renderer/src/custom/index.ts) | `CustomBlockComponents` (one component per `CUSTOM_BLOCKS` id, typed by its props schema), `SystemScreenProps` / `SystemScreens` (screens the app draws itself, by template id), the `customBlocks` registry                                                                |
+
+How a visitor moves (as `apps/web/funnel/engine.ts`, ported, since the renderer never imports an
+app):
+
+- **Logic nodes** are passed straight through, never shown: a union through `out`, a router
+  through the exit its rules pick from the answers on the path so far (`routerExit`), a split
+  through the session's draw.
+- **Skipped screens:** a screen whose `showIf` is false is passed through `else` (a routing
+  multiple choice) or its first exit.
+- **Exits:** the exit button pressed on the screen (`WalkState.pressed`), else the one the answer
+  picks, else `next`. A screen whose routing answer is missing goes nowhere.
+- **Variations** follow `pickBlockVariant`: the wire the visitor came through, then the union with
+  the most inputs whose options they all picked on their path, then a `when` rule, then the
+  default.
+- **Back** goes to the previous screen on the path, skipping loaders: a loader template, or a block
+  screen with a `progress` block that advances when done.
+- **Progress** counts screens on the path against those plus the longest way on; logic nodes
+  never count, nor screens whose `showIf` fails.
+- Every walk is bounded by the node count, so a definition with a loop can't hang the page.
+
+**A/B splits** are drawn in the browser until the API serves block funnels (`SPEC.md` §12):
+`splitRoll(sessionId, nodeId)` hashes the pair to 0–99 and `pickSplitBranch` turns that into a
+branch by weight, so the same session always gets the same branch. An override (the app's
+`?split=` demo tool) wins only if it names a branch of that split.
 
 ## Unmuted v1 coverage
 
