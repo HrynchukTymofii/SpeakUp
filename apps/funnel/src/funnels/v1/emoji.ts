@@ -5,6 +5,7 @@
  * scale only swaps its thumbs for emojis (V2_ANSWER_EMOJI), and the personality pictures stay (all owner's calls);
  * chips, age photos and the minutes dials have no option art.
  */
+import { isV2Family } from "./keys.ts";
 import { boundFunnel } from "./state.ts";
 import type { ScreenId } from "./types.ts";
 
@@ -50,6 +51,6 @@ export const V2_ANSWER_EMOJI: Record<string, string> = {
 
 /** The emoji v2 shows for this option, or undefined (v1, or an option that keeps its picture or icon). */
 export function optionEmoji(screen: ScreenId, value: string): string | undefined {
-  if (boundFunnel() !== "v2") return undefined;
+  if (!isV2Family(boundFunnel())) return undefined;
   return V2_EMOJI[screen]?.[value] ?? V2_ANSWER_EMOJI[value];
 }
