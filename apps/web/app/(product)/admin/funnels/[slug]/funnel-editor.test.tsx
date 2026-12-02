@@ -7,7 +7,7 @@ import {
   type StoredFunnelDraft,
 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
@@ -23,6 +23,12 @@ import { resetUnsavedPreviewWidth } from "./preview-width";
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_API_URL ??= "http://localhost:4000";
 });
+
+// The editor draws its whole board, preview and pop-ups in jsdom: a step can take ~0.8 s on a fast
+// machine, and CI runs every package's tests at once on a small runner, where Testing Library's
+// 1 s default for `findBy*` ran out in 3 of 4 runs (#146). Wait longer; a real failure still fails.
+configure({ asyncUtilTimeout: 5000 });
+vi.setConfig({ testTimeout: 30_000 });
 
 const api = vi.hoisted(() => ({
   getAdminFunnel: vi.fn(),
