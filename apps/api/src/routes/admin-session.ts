@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import {
   AdminLoginBodySchema,
   AdminLoginResponseSchema,
@@ -7,6 +8,7 @@ import {
   type AdminLoginResponse,
   type AdminSessionResponse,
 } from "@speakup/shared";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { currentAdmin, type AdminLogin } from "../plugins/admin.js";
 import { AppError } from "../plugins/error-handler.js";
@@ -14,44 +16,87 @@ import { verifyAdminPassword, type AdminPasswordHash } from "../services/admin-p
 import type { RateLimiter } from "../services/rate-limiter.js";
 
 const WINDOW_SEC = 15 * 60;
+/** Tries per visitor IP per window: one machine spraying guesses stops here first. */
+const PER_IP_LIMIT = 10;
 /** Tries per email per window: enough for typos, far too few to guess a password. */
 const PER_EMAIL_LIMIT = 5;
-/** Tries across all emails per window: stops spraying guesses over many addresses. */
-const GLOBAL_LIMIT = 50;
+/** Tries across everyone per window: a backstop for guesses spread over many IPs. */
+const GLOBAL_LIMIT = 200;
+
+/** Sent by the admin app's server (ADMIN_APP_SECRET), and the visitor's IP as it saw it. */
+const APP_SECRET_HEADER = "x-admin-app-secret";
+const CLIENT_IP_HEADER = "x-admin-client-ip";
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest();
+
+const wrongCredentials = () =>
+  new AppError(401, ErrorCode.UNAUTHENTICATED, "Wrong email or password");
+
+/** Constant-time: both sides are hashed first, so lengths always match. */
+function sameSecret(given: string | string[] | undefined, expected: string): boolean {
+  if (typeof given !== "string") return false;
+  return timingSafeEqual(sha256(given), sha256(expected));
+}
+
+/** The visitor's IP as forwarded by the admin app; anything that isn't an IP is "unknown". */
+function clientIpKey(request: FastifyRequest): string {
+  const ip = request.headers[CLIENT_IP_HEADER];
+  return typeof ip === "string" && isIP(ip) ? sha256(ip).toString("hex") : "unknown";
+}
 
 const noStore = { "cache-control": "no-store" };
 
 /**
  * POST /v1/admin/session: the admin app's sign-in (email allowlist + one shared password).
- * Public on purpose: it's how an admin gets a token. Registered outside `requireAdmin`.
+ * Registered outside `requireAdmin`; only the admin app's server may call it.
  *
- * - Rate limits are counted before scrypt, so a flood of guesses costs us a Redis INCR each,
- *   not 50 ms of CPU. Counted per attempt, not per failure: a correct password doesn't reset it.
+ * - The admin app's secret (X-Admin-App-Secret) is checked first, in onRequest: without it the
+ *   answer is the usual 401 and no counter moves, so someone calling the API directly can't
+ *   use up the limits below and lock the admins out.
+ * - Then rate limits, before scrypt, so a flood of guesses costs us a Redis INCR each, not 50 ms
+ *   of CPU: per visitor IP (X-Admin-Client-Ip, from the admin app), then per email, then a
+ *   global backstop. A request blocked at one step doesn't count at the later ones, so one
+ *   noisy IP can't use up an admin's email budget. Counted per attempt, not per failure.
  * - scrypt runs for every attempt that gets past the limits, unknown emails included, and every
  *   failure gets the same 401, so neither the answer nor its timing tells which emails are
  *   admins.
  * - The token goes to the admin app's server, which keeps it in an httpOnly cookie.
  */
 export const adminLoginRoutes: FastifyPluginAsyncZod<{
-  login: (AdminLogin & { passwordHash: AdminPasswordHash }) | null;
+  login: (AdminLogin & { passwordHash: AdminPasswordHash; appSecret: string }) | null;
   rateLimiter: RateLimiter;
 }> = async (app, { login, rateLimiter }) => {
   app.post(
     "/admin/session",
-    { schema: { body: AdminLoginBodySchema, response: { 200: AdminLoginResponseSchema } } },
+    {
+      schema: { body: AdminLoginBodySchema, response: { 200: AdminLoginResponseSchema } },
+      // Before the body is parsed: an outsider learns nothing, not even about the body's shape.
+      onRequest: async (request) => {
+        if (!login) {
+          throw new AppError(
+            503,
+            ErrorCode.NOT_CONFIGURED,
+            "Admin login isn't set up on this server",
+          );
+        }
+        if (!sameSecret(request.headers[APP_SECRET_HEADER], login.appSecret)) {
+          request.log.info("admin login refused: not from the admin app");
+          throw wrongCredentials();
+        }
+      },
+    },
     async (request, reply): Promise<AdminLoginResponse> => {
-      if (!login) {
-        throw new AppError(
-          503,
-          ErrorCode.NOT_CONFIGURED,
-          "Admin login isn't set up on this server",
-        );
-      }
+      if (!login) throw new Error("unreachable: onRequest answers 503");
       const { email, password } = request.body;
 
-      // The email is hashed for the counter key: Redis never holds the address itself.
-      const emailKey = createHash("sha256").update(email).digest("hex");
+      // IPs and emails are hashed for the counter keys: Redis never holds them.
+      const emailKey = sha256(email).toString("hex");
       const allowed =
+        (await rateLimiter.hit(
+          `admin-login:ip:${clientIpKey(request)}`,
+          PER_IP_LIMIT,
+          WINDOW_SEC,
+        )) &&
         (await rateLimiter.hit(`admin-login:email:${emailKey}`, PER_EMAIL_LIMIT, WINDOW_SEC)) &&
         (await rateLimiter.hit("admin-login:all", GLOBAL_LIMIT, WINDOW_SEC));
       if (!allowed) {
@@ -66,7 +111,7 @@ export const adminLoginRoutes: FastifyPluginAsyncZod<{
       const passwordOk = await verifyAdminPassword(password, login.passwordHash);
       if (!passwordOk || !login.emails.has(email)) {
         request.log.info("admin login refused");
-        throw new AppError(401, ErrorCode.UNAUTHENTICATED, "Wrong email or password");
+        throw wrongCredentials();
       }
 
       const { token, expiresAt } = login.tokens.sign(email);

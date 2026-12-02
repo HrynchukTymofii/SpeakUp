@@ -210,17 +210,18 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   // Admin routes: their own scope, outside requireAuth. Admins come in with an admin app
   // session (no Clerk) or as a Clerk user on ADMIN_CLERK_USER_IDS (plugins/admin.ts).
   const adminLogin =
-    env.ADMIN_PASSWORD_HASH && env.ADMIN_SESSION_SECRET
+    env.ADMIN_PASSWORD_HASH && env.ADMIN_SESSION_SECRET && env.ADMIN_APP_SECRET
       ? {
           emails: new Set(env.ADMIN_EMAILS),
           passwordHash: env.ADMIN_PASSWORD_HASH,
+          appSecret: env.ADMIN_APP_SECRET,
           tokens: createAdminSessionTokens({
             secret: env.ADMIN_SESSION_SECRET,
             passwordHash: env.ADMIN_PASSWORD_HASH,
           }),
         }
       : null;
-  // The sign-in itself is public (rate-limited).
+  // The sign-in itself: outside requireAdmin, for the admin app's server only (its secret).
   await app.register(adminLoginRoutes, {
     prefix: "/v1",
     login: adminLogin,

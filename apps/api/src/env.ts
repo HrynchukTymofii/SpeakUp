@@ -24,6 +24,8 @@ export const TURNSTILE_TEST_SECRET = "1x0000000000000000000000000000000AA";
 const DEV_IP_HASH_SECRET = "dev-only-ip-hash-secret-change-me";
 /** The local-dev example in .env.example. Production refuses it. */
 export const DEV_ADMIN_SESSION_SECRET = "dev-only-admin-session-secret-change-me";
+/** The local-dev example for ADMIN_APP_SECRET in .env.example. Production refuses it. */
+export const DEV_ADMIN_APP_SECRET = "dev-only-admin-app-secret-change-me-please";
 
 /** " A@x.com, b@x.com,a@x.com" → ["a@x.com", "b@x.com"] (the login lowercases too). */
 const commaSeparatedEmails = z
@@ -141,6 +143,9 @@ export const EnvSchema = z
         .optional(),
     ),
     ADMIN_SESSION_SECRET: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
+    // Shared with the admin app's server, which sends it with every sign-in. Without it the login
+    // answers 401 before any rate-limit counter moves, so outsiders can't lock admins out.
+    ADMIN_APP_SECRET: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
 
     // Load testing only (docs/load-testing.md): also accept HMAC-signed tokens for
     // `loadtest_*` users, so k6 can sign in thousands of users without Clerk.
@@ -153,6 +158,7 @@ export const EnvSchema = z
       ADMIN_EMAILS: env.ADMIN_EMAILS.length > 0,
       ADMIN_PASSWORD_HASH: env.ADMIN_PASSWORD_HASH !== undefined,
       ADMIN_SESSION_SECRET: env.ADMIN_SESSION_SECRET !== undefined,
+      ADMIN_APP_SECRET: env.ADMIN_APP_SECRET !== undefined,
     };
     if (Object.values(adminSet).some(Boolean)) {
       for (const [key, isSet] of Object.entries(adminSet)) {
@@ -160,7 +166,8 @@ export const EnvSchema = z
           ctx.addIssue({
             code: "custom",
             path: [key],
-            message: "admin login needs ADMIN_EMAILS, ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET",
+            message:
+              "admin login needs ADMIN_EMAILS, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET and ADMIN_APP_SECRET",
           });
         }
       }
@@ -176,6 +183,22 @@ export const EnvSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["ADMIN_SESSION_SECRET"],
+        message: "set its own random secret in production",
+      });
+    }
+    if (
+      env.ADMIN_APP_SECRET !== undefined &&
+      [
+        DEV_ADMIN_APP_SECRET,
+        DEV_ADMIN_SESSION_SECRET,
+        DEV_IP_HASH_SECRET,
+        env.IP_HASH_SECRET,
+        env.ADMIN_SESSION_SECRET,
+      ].includes(env.ADMIN_APP_SECRET)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_APP_SECRET"],
         message: "set its own random secret in production",
       });
     }

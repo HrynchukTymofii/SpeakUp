@@ -54,12 +54,16 @@ export function testAdminPasswordHash(password: string): AdminPasswordHash {
   );
 }
 
+/** What the admin app's server sends as X-Admin-App-Secret in tests. */
+export const TEST_ADMIN_APP_SECRET = "test-admin-app-secret-of-at-least-32";
+
 /** Env values that turn the admin login on (as parseEnv outputs them). */
 export function adminLoginEnv(emails: string[] = ["admin@example.com"]) {
   return {
     ADMIN_EMAILS: emails,
     ADMIN_PASSWORD_HASH: testAdminPasswordHash(TEST_ADMIN_PASSWORD),
     ADMIN_SESSION_SECRET: "test-admin-session-secret-of-32-chars",
+    ADMIN_APP_SECRET: TEST_ADMIN_APP_SECRET,
   };
 }
 

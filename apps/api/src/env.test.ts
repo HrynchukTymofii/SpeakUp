@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEV_ADMIN_SESSION_SECRET, parseEnv, TURNSTILE_TEST_SECRET } from "./env.js";
+import {
+  DEV_ADMIN_APP_SECRET,
+  DEV_ADMIN_SESSION_SECRET,
+  parseEnv,
+  TURNSTILE_TEST_SECRET,
+} from "./env.js";
 
 const valid = {
   DATABASE_URL: "postgresql://u:p@localhost:5433/db",
@@ -97,13 +102,14 @@ describe("parseEnv", () => {
     );
   });
 
-  describe("admin login (ADMIN_EMAILS, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET)", () => {
+  describe("admin login (ADMIN_EMAILS, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET, ADMIN_APP_SECRET)", () => {
     const salt = Buffer.alloc(16, 1).toString("base64");
     const key = Buffer.alloc(32, 2).toString("base64");
     const admin = {
       ADMIN_EMAILS: " Owner@Example.com , ops@example.com,owner@example.com,",
       ADMIN_PASSWORD_HASH: `scrypt$32768$8$1$${salt}$${key}`,
       ADMIN_SESSION_SECRET: "s".repeat(32),
+      ADMIN_APP_SECRET: "a".repeat(32),
     };
 
     it("is off when none is set", () => {
@@ -111,19 +117,23 @@ describe("parseEnv", () => {
       expect(env.ADMIN_EMAILS).toEqual([]);
       expect(env.ADMIN_PASSWORD_HASH).toBeUndefined();
       expect(env.ADMIN_SESSION_SECRET).toBeUndefined();
+      expect(env.ADMIN_APP_SECRET).toBeUndefined();
     });
 
-    it("parses all three: emails lowercased and deduplicated, the hash parsed at boot", () => {
+    it("parses all four: emails lowercased and deduplicated, the hash parsed at boot", () => {
       const env = parseEnv({ ...valid, ...admin });
       expect(env.ADMIN_EMAILS).toEqual(["owner@example.com", "ops@example.com"]);
       expect(env.ADMIN_PASSWORD_HASH).toMatchObject({ N: 32768, r: 8, p: 1 });
       expect(env.ADMIN_SESSION_SECRET).toBe("s".repeat(32));
+      expect(env.ADMIN_APP_SECRET).toBe("a".repeat(32));
     });
 
-    it("needs all three or none", () => {
+    it("needs all four or none", () => {
       expect(() => parseEnv({ ...valid, ADMIN_EMAILS: admin.ADMIN_EMAILS })).toThrow(
-        /ADMIN_PASSWORD_HASH[\s\S]*ADMIN_SESSION_SECRET/,
+        /ADMIN_PASSWORD_HASH[\s\S]*ADMIN_SESSION_SECRET[\s\S]*ADMIN_APP_SECRET/,
       );
+      const { ADMIN_APP_SECRET: _app, ...withoutAppSecret } = admin;
+      expect(() => parseEnv({ ...valid, ...withoutAppSecret })).toThrow(/ADMIN_APP_SECRET/);
       const { ADMIN_EMAILS: _emails, ...withoutEmails } = admin;
       expect(() => parseEnv({ ...valid, ...withoutEmails })).toThrow(/ADMIN_EMAILS/);
     });
@@ -142,6 +152,9 @@ describe("parseEnv", () => {
       ).toThrow(/ADMIN_PASSWORD_HASH/);
       expect(() => parseEnv({ ...valid, ...admin, ADMIN_SESSION_SECRET: "s".repeat(31) })).toThrow(
         /ADMIN_SESSION_SECRET/,
+      );
+      expect(() => parseEnv({ ...valid, ...admin, ADMIN_APP_SECRET: "a".repeat(31) })).toThrow(
+        /ADMIN_APP_SECRET/,
       );
     });
 
@@ -167,6 +180,13 @@ describe("parseEnv", () => {
       expect(() =>
         parseEnv({ ...prod, ADMIN_SESSION_SECRET: shared, IP_HASH_SECRET: shared }),
       ).toThrow(/ADMIN_SESSION_SECRET/);
+      // The admin app's secret is its own too.
+      for (const reused of [prod.ADMIN_SESSION_SECRET, prod.IP_HASH_SECRET]) {
+        expect(() => parseEnv({ ...prod, ADMIN_APP_SECRET: reused })).toThrow(/ADMIN_APP_SECRET/);
+      }
+      expect(() => parseEnv({ ...prod, ADMIN_APP_SECRET: DEV_ADMIN_APP_SECRET })).toThrow(
+        /ADMIN_APP_SECRET/,
+      );
     });
   });
 

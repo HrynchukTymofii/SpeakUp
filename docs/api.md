@@ -65,8 +65,9 @@ and quote `requestId` to support.
 | `POST /v1/attempts` | 10 / minute                | user                                          |
 | New funnel analyses | 3 / day (UTC)              | hashed client IP                              |
 | Analyses per plan   | Free 3 / day, Pro 50 / day | user                                          |
+| Admin sign-in tries | 10 / 15 minutes            | visitor IP from the admin app (hashed)        |
 | Admin sign-in tries | 5 / 15 minutes             | the email (hashed)                            |
-| Admin sign-in tries | 50 / 15 minutes            | all emails together                           |
+| Admin sign-in tries | 200 / 15 minutes           | all sign-ins together                         |
 
 Health checks and the webhook are exempt from the per-IP limit. Values come from the API's env vars
 (`RATE_LIMIT_PER_MINUTE`, `ATTEMPTS_PER_MINUTE`, `FUNNEL_IP_DAILY_LIMIT`, `FREE_DAILY_ANALYSES`,
@@ -284,6 +285,11 @@ shared password, stored only as an scrypt hash (`ADMIN_PASSWORD_HASH`). The admi
 keeps the token in an httpOnly cookie and sends it as `Authorization: Admin <token>`; the browser
 never sees it.
 
+Only the admin app's server signs in: it sends `X-Admin-App-Secret: <ADMIN_APP_SECRET>` and the
+visitor's IP as `X-Admin-Client-Ip`. The secret is checked first (constant time, before the body is
+parsed); without it the answer is the same `401` as a wrong password and no rate-limit counter
+moves, so calling the API directly can't use up the limits and lock the admins out.
+
 | Method | Path                | Auth  | Description                                                                                                     |
 | ------ | ------------------- | ----- | --------------------------------------------------------------------------------------------------------------- |
 | POST   | `/v1/admin/session` | —     | Body `{ email, password }` (email trimmed and lowercased, password 1–200 chars) → `{ token, email, expiresAt }` |
@@ -291,16 +297,20 @@ never sees it.
 
 - **Errors.** Any wrong email or password: `401 UNAUTHENTICATED` "Wrong email or password", the
   same answer for an email that isn't an admin. scrypt runs for unknown emails too, so the timing
-  doesn't tell either. Too many tries: `429 RATE_LIMITED` with `Retry-After`, counted before scrypt
-  runs (5 per email and 50 overall per 15 minutes, in Redis; a correct password counts too).
-  Login not configured (`ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET` unset):
+  doesn't tell either. Too many tries: `429 RATE_LIMITED` with `Retry-After`, counted in Redis
+  before scrypt runs, per 15 minutes: 10 per visitor IP (a missing or invalid
+  `X-Admin-Client-Ip` shares one "unknown" bucket), then 5 per email, then 200 overall. A try
+  blocked at one step doesn't count at the later ones, so a noisy IP can't use up an admin's
+  email budget. A correct password counts too.
+  Login not configured (`ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`,
+  `ADMIN_APP_SECRET` unset):
   `503 NOT_CONFIGURED`. Responses are `Cache-Control: no-store`.
 - **Token.** HMAC-SHA256 (`ADMIN_SESSION_SECRET`) over `{ v, aud: "speakup-admin", sub: email,
 iat, exp, pv }`, valid 24 h with no refresh. `pv` is taken from the password hash, so changing
   the password (or the secret) signs every admin out. Nothing is stored: the email is checked
   against `ADMIN_EMAILS` on every request, so removing an email locks that admin out once the API
   runs with the new list (a restart or redeploy).
-- The password, the token and the email are never logged.
+- The password, the token, the email, the app secret and the IP are never logged.
 
 ## Funnel admin
 

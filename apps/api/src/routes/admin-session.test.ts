@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Writable } from "node:stream";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as adminPassword from "../services/admin-password.js";
@@ -7,6 +8,7 @@ import {
   adminLoginEnv,
   buildTestServer,
   FakeRateLimiter,
+  TEST_ADMIN_APP_SECRET,
   TEST_ADMIN_PASSWORD,
   testAdminPasswordHash,
 } from "../testing/fakes.js";
@@ -21,11 +23,27 @@ const verifySpy = vi.mocked(adminPassword.verifyAdminPassword);
 const EMAIL = "owner@example.com";
 const env = adminLoginEnv([EMAIL, "ops@example.com"]);
 
-const login = (body: Record<string, unknown>) => ({
-  method: "POST" as const,
-  url: "/v1/admin/session",
-  payload: body,
-});
+const ADMIN_IP = "203.0.113.7";
+
+/** A sign-in as the admin app's server sends it: with the app secret and the visitor's IP. */
+const login = (
+  body: Record<string, unknown>,
+  opts: { ip?: string | null; secret?: string | null } = {},
+) => {
+  const ip = opts.ip === undefined ? ADMIN_IP : opts.ip;
+  const secret = opts.secret === undefined ? TEST_ADMIN_APP_SECRET : opts.secret;
+  return {
+    method: "POST" as const,
+    url: "/v1/admin/session",
+    payload: body,
+    headers: {
+      ...(secret !== null && { "x-admin-app-secret": secret }),
+      ...(ip !== null && { "x-admin-client-ip": ip }),
+    },
+  };
+};
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 beforeEach(() => {
   verifySpy.mockClear();
@@ -106,15 +124,84 @@ describe("POST /v1/admin/session", () => {
     expect(other.statusCode).toBe(200);
   });
 
-  it("at most 50 tries in 15 minutes across all emails", async () => {
+  it("tries for one email from many IPs still stop at 5", async () => {
     const app = await buildTestServer({ env });
-    for (let i = 0; i < 50; i++) {
-      await app.inject(login({ email: `guess${i}@example.com`, password: "x" }));
+    for (let i = 0; i < 5; i++) {
+      const res = await app.inject(
+        login({ email: EMAIL, password: "x" }, { ip: `198.51.100.${i}` }),
+      );
+      expect(res.statusCode).toBe(401);
+    }
+    const res = await app.inject(
+      login({ email: EMAIL, password: TEST_ADMIN_PASSWORD }, { ip: "198.51.100.99" }),
+    );
+    expect(res.statusCode).toBe(429);
+  });
+
+  it("caps one IP at 10 tries, without counting its blocked tries against the emails it names", async () => {
+    const rateLimiter = new FakeRateLimiter();
+    const app = await buildTestServer({ env, rateLimiter });
+    const attacker = "192.0.2.66";
+    for (let i = 0; i < 10; i++) {
+      const res = await app.inject(
+        login({ email: `guess${i}@example.com`, password: "x" }, { ip: attacker }),
+      );
+      expect(res.statusCode).toBe(401);
+    }
+    verifySpy.mockClear();
+    for (let i = 0; i < 20; i++) {
+      const res = await app.inject(login({ email: EMAIL, password: "x" }, { ip: attacker }));
+      expect(res.statusCode).toBe(429);
+    }
+    expect(verifySpy).not.toHaveBeenCalled();
+    // Blocked at the IP: the owner's own counter never moved, and the IP is stored hashed.
+    expect(rateLimiter.counts.has(`admin-login:email:${sha256(EMAIL)}`)).toBe(false);
+    expect([...rateLimiter.counts.keys()].join(" ")).not.toContain(attacker);
+    // The owner, from another IP, signs in.
+    const owner = await app.inject(login({ email: EMAIL, password: TEST_ADMIN_PASSWORD }));
+    expect(owner.statusCode).toBe(200);
+  });
+
+  it("sign-ins without a usable client IP share one bucket", async () => {
+    const rateLimiter = new FakeRateLimiter();
+    const app = await buildTestServer({ env, rateLimiter });
+    await app.inject(login({ email: "a@example.com", password: "x" }, { ip: null }));
+    await app.inject(login({ email: "b@example.com", password: "x" }, { ip: "not an ip" }));
+    expect(rateLimiter.counts.get("admin-login:ip:unknown")).toBe(2);
+  });
+
+  it("at most 200 tries in 15 minutes overall, as a backstop", async () => {
+    const app = await buildTestServer({ env });
+    for (let i = 0; i < 200; i++) {
+      const ip = `198.51.100.${Math.floor(i / 10)}`;
+      await app.inject(login({ email: `guess${i}@example.com`, password: "x" }, { ip }));
     }
     verifySpy.mockClear();
     const res = await app.inject(login({ email: EMAIL, password: TEST_ADMIN_PASSWORD }));
     expect(res.statusCode).toBe(429);
     expect(verifySpy).not.toHaveBeenCalled();
+  });
+
+  it("without the admin app's secret: 401 before any counter or scrypt, so outsiders can't lock admins out", async () => {
+    const rateLimiter = new FakeRateLimiter();
+    const hits = vi.spyOn(rateLimiter, "hit");
+    const app = await buildTestServer({ env, rateLimiter });
+    const reference = await app.inject(login({ email: EMAIL, password: "wrong" }));
+    hits.mockClear();
+    verifySpy.mockClear();
+    for (let i = 0; i < 300; i++) {
+      const secret = i % 2 === 0 ? null : `${TEST_ADMIN_APP_SECRET.slice(0, -1)}x`;
+      const res = await app.inject(login({ email: EMAIL, password: "x" }, { secret }));
+      expect(res.statusCode).toBe(401);
+      // The same answer as a wrong password: the secret's existence isn't advertised.
+      expect(res.json().error.message).toBe(reference.json().error.message);
+    }
+    // Even an invalid body is refused for the secret first.
+    expect((await app.inject(login({ nonsense: true }, { secret: null }))).statusCode).toBe(401);
+    expect(hits).not.toHaveBeenCalled();
+    expect(verifySpy).not.toHaveBeenCalled();
+    const owner = await app.inject(login({ email: EMAIL, password: TEST_ADMIN_PASSWORD }));
+    expect(owner.statusCode).toBe(200);
   });
 
   it("503 when the admin login isn't configured", async () => {
@@ -124,7 +211,7 @@ describe("POST /v1/admin/session", () => {
     expect(res.json().error.code).toBe("NOT_CONFIGURED");
   });
 
-  it("never writes the password, the token or the email to the logs", async () => {
+  it("never writes the password, the token, the email, the app secret or the IP to the logs", async () => {
     const lines: string[] = [];
     const logStream = new Writable({
       write(chunk, _enc, done) {
@@ -143,7 +230,14 @@ describe("POST /v1/admin/session", () => {
     });
     const text = lines.join("");
     expect(text).toContain("/v1/admin/session");
-    for (const secret of [TEST_ADMIN_PASSWORD, "a-wrong-secret-guess", token, EMAIL]) {
+    for (const secret of [
+      TEST_ADMIN_PASSWORD,
+      "a-wrong-secret-guess",
+      token,
+      EMAIL,
+      TEST_ADMIN_APP_SECRET,
+      "198.51.100.42",
+    ]) {
       expect(text).not.toContain(secret);
     }
   });
