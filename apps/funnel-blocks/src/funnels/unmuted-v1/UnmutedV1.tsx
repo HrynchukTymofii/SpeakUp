@@ -2,9 +2,10 @@
 
 import { Player } from "@speakup/funnel-renderer";
 import { ConsentContext, customBlocks, type ConsentAdapter } from "@speakup/funnel-renderer/custom";
-import { useMemo } from "react";
-import { PROGRESS_KEY_PREFIX, RESUME_TTL_DAYS } from "@/config/funnel";
+import { useMemo, useState } from "react";
+import { DEMO_TOOLS, PROGRESS_KEY_PREFIX, RESUME_TTL_DAYS } from "@/config/funnel";
 import { consentRequired, setConsent } from "@/lib/consent";
+import { splitOverrides } from "@/lib/split";
 import { useFunnel, useHydrated } from "@/lib/store";
 import { services, type PricePlan } from "@/services";
 import { PlansProvider, systemScreens } from "@/system";
@@ -47,6 +48,10 @@ const logo = (
 /** The Unmuted v1 funnel, played from its block definition. */
 export function UnmutedV1({ plans }: { plans: PricePlan[] }) {
   const consent = useConsent();
+  // Read once, as the player reads its overrides once (its store is made on the first render).
+  const [splits] = useState(() =>
+    typeof window === "undefined" ? undefined : splitOverrides(window.location.search, DEMO_TOOLS),
+  );
   return (
     <PlansProvider plans={plans}>
       <ConsentContext.Provider value={consent}>
@@ -54,6 +59,7 @@ export function UnmutedV1({ plans }: { plans: PricePlan[] }) {
           definition={UNMUTED_V1}
           storageKey={UNMUTED_V1_STORAGE_KEY}
           maxAgeMs={UNMUTED_V1_MAX_AGE_MS}
+          splitOverrides={splits}
           custom={customBlocks}
           system={systemScreens}
           onEvent={onPlayerEvent}

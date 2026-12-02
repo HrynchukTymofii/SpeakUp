@@ -284,7 +284,9 @@ branch by weight, so the same session always gets the same branch. An override (
 
 `apps/funnel-blocks` plays Unmuted v1 at `/` from `src/funnels/unmuted-v1/definition.ts`, saved
 under `unmuted-blocks:progress:unmuted-v1`, with its loader and paywall as system screens
-(`apps/funnel-blocks/INTEGRATION.md`).
+(`apps/funnel-blocks/INTEGRATION.md`). With `DEMO_TOOLS` on (local and previews) it reads
+`?split=node:branch,…` (`src/lib/split.ts`, checked with `SessionSplitsSchema`) as the
+player's `splitOverrides`.
 
 ## Unmuted v1 coverage
 
