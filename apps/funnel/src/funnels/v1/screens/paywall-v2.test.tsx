@@ -167,7 +167,9 @@ describe("which paywall a funnel shows", () => {
 
 describe("new paywall header", () => {
   it("starts F's headline below the hanging price tag (string 34px + tag 128px), so no line runs under it", () => {
-    const css = readFileSync(join(__dirname, "PaywallV2.module.css"), "utf8").split("\r\n").join("\n");
+    const css = readFileSync(join(__dirname, "PaywallV2.module.css"), "utf8")
+      .split("\r\n")
+      .join("\n");
     const rule = (sel: string) => {
       const at = css.indexOf(`\n${sel} {`);
       return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
