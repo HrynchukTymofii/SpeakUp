@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { AdminHeader } from "@/components/admin-header";
 import { BackLink } from "@/components/back-link";
 import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
@@ -98,7 +99,7 @@ export function FunnelsView() {
 
   return (
     <>
-      <BackLink href="/app">Back to the app</BackLink>
+      <AdminHeader />
       <div>
         <h1 className="font-display text-[40px] leading-none font-semibold tracking-tight">
           Funnels

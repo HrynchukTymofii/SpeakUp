@@ -176,6 +176,14 @@ describe("FunnelsView", () => {
     expect(screen.getByRole("button", { name: "Duplicate" })).toHaveFocus();
   });
 
+  it("heads the list with the admin header, Sign out included", async () => {
+    api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
+    renderView();
+    const header = (await screen.findByText("SpeakUp admin")).closest("header");
+    if (!header) throw new Error("no header");
+    expect(within(header).getByRole("button", { name: "Sign out" })).toHaveClass("btn", "min-h-11");
+  });
+
   it("shows a no-access screen to signed-in users who aren't admins, without retrying", async () => {
     api.getAdminFunnels.mockRejectedValue(new ApiClientError(403, "FORBIDDEN", "Admins only"));
     renderView({ appRetry: true });
