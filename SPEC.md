@@ -378,8 +378,7 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   a block definition in code), block screens and the theme in the stored definition, and the
   funnel editor in `apps/admin` drawing block screens exist
   ([`docs/funnel-blocks.md`](./docs/funnel-blocks.md)); still to build:
-  - phase 3c: a block inspector (edit a block screen's blocks and variations in forms, not only
-    as JSON) and a theme editor; check each block's `color` against the background it sits on
+  - phase 3c: a theme editor; check each block's `color` against the background it sits on
     (its card's, else the screen's) with the funnel's theme, and refuse to publish one that fails
     contrast;
   - phase 4: the API serves published block funnels to `apps/funnel-blocks` with ISR (instead of

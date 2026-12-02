@@ -2,8 +2,6 @@
 
 import {
   isRoutingOptions,
-  walkBlocks,
-  type BlockScreenContent,
   type FunnelBlock,
   type FunnelBlockType,
   type FunnelDefinitionV2,
@@ -13,7 +11,7 @@ import { createPortal } from "react-dom";
 import { JsonDialog } from "./json-dialog";
 
 /** Each block type in the editor's words. A Record, so a new block type can't be left out. */
-const BLOCK_NAMES: Record<FunnelBlockType, string> = {
+export const BLOCK_NAMES: Record<FunnelBlockType, string> = {
   heading: "Heading",
   text: "Text",
   image: "Image",
@@ -30,7 +28,7 @@ const BLOCK_NAMES: Record<FunnelBlockType, string> = {
 };
 
 /** One line about a block: its copy, or what it does. */
-function blockDetail(block: FunnelBlock): string {
+export function blockDetail(block: FunnelBlock): string {
   switch (block.type) {
     case "heading":
     case "text":
@@ -74,46 +72,6 @@ function blockDetail(block: FunnelBlock): string {
     case "spacer":
       return "";
   }
-}
-
-/**
- * A block screen in the inspector, read only until the block inspector (phase 3c): its blocks top
- * to bottom (those inside a row or stack indented), and **Edit as JSON**, the funnel's JSON
- * dialog: edits there are checked with the shared schema, each error named by its path.
- */
-export function BlockSummary({
-  content,
-  definition,
-  onChange,
-}: {
-  content: BlockScreenContent;
-  definition: FunnelDefinitionV2;
-  onChange: (definition: FunnelDefinitionV2) => void;
-}) {
-  const rows: { block: FunnelBlock; depth: number }[] = [];
-  // A path is ["blocks", i] at the top, two more steps per row or stack it's inside.
-  walkBlocks(content.blocks, (block, path) => rows.push({ block, depth: path.length / 2 - 1 }));
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        Its blocks are edited as JSON for now: the funnel&apos;s JSON opens, checked like Save
-        checks it.
-      </p>
-      <ul aria-label="Blocks" className="flex flex-col gap-1.5">
-        {rows.map(({ block, depth }) => (
-          <li
-            key={block.id}
-            className="flex min-w-0 flex-col rounded-xl border border-line bg-card px-3 py-2 text-sm"
-            style={{ marginLeft: depth * 16 }}
-          >
-            <span className="font-bold">{BLOCK_NAMES[block.type]}</span>
-            <span className="break-words text-muted">{blockDetail(block)}</span>
-          </li>
-        ))}
-      </ul>
-      <EditAsJson definition={definition} onChange={onChange} />
-    </div>
-  );
 }
 
 /** **Edit as JSON**: opens the funnel's JSON dialog over everything else; Apply edits the funnel. */

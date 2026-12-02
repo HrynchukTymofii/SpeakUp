@@ -429,8 +429,10 @@ and its options' labels.
   first one also adds the default), **Make default** (its copy becomes the screen's own, which the default tab edits; the old
   default keeps its look) and **Remove variation** edit the stack. On a block screen a
   variation's tab says what it changes ("This variation changes nothing yet: it shows the screen
-  as it is." or "This variation changes 2 blocks and the background.") with its problems and
-  **Edit as JSON**: block variations are edited in the JSON until the block inspector (SPEC §12).
+  as it is." or "This variation changes 2 blocks and the background.") above the block inspector
+  in variation mode: only what a variation may change (a heading's or text's copy and colour, an
+  image, a video, a button's label, options' labels, hints and pictures, the screen's background)
+  is editable, written into the variation; every other field shows the screen's, greyed.
   A new block variation that changes nothing yet saves in a draft, but publishing refuses it.
   There is no rule builder: wires and unions on the board decide which variation a visitor sees
   (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
@@ -633,9 +635,10 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   and every group starts collapsed. A collapsed group shows its screens' problems, each naming its
   screen, and a screen selected from elsewhere (the problems list) opens its group. A copy of a
   grouped screen isn't in the group. Delete doesn't remove a group card.
-- **`ScreenInspector`**: on a block screen, a read-only summary of its blocks (`BlockSummary`:
-  each block's type and its copy or what it does) with **Edit as JSON**, which opens the JSON
-  pop-up below; a full block inspector comes in phase 3c (SPEC §12). On a template screen, its
+- **`ScreenInspector`**: on a block screen, the block inspector
+  ([`funnel-blocks.md`](./funnel-blocks.md#in-the-admin-editor)): the screen's settings, its
+  blocks as a tree to add, move, remove and nest, the selected block's fields, and **Edit as
+  JSON**, which opens the JSON pop-up below. On a template screen, its
   content as form fields, one per slot of its template: heading, subtitle, body, the mascot's mood (or none), an image with its alt text, a
   statement's video (with an optional poster image and alt text), the button label, lists of lines (takeaways, the loader's checklist), timings in
   seconds, and the options (add, rename, move up or down, remove; removing one also drops it from

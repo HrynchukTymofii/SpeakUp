@@ -331,8 +331,7 @@ player's `splitOverrides`.
 ## In the admin editor
 
 The funnel editor (`apps/admin`, [`features.md`](./features.md#funnel-editor-admin-app-funnelsslug))
-works with block screens as follows; the block inspector and the theme editor come in phase 3c
-(`SPEC.md` §12):
+works with block screens as follows; the theme editor comes in phase 3c (`SPEC.md` §12):
 
 - **Drawn by the renderer.** The board, the preview, the screen library and the test run draw a
   block screen with the renderer's `BlockScreen` (`apps/admin/app/funnels/_preview/`), in the
@@ -342,9 +341,36 @@ works with block screens as follows; the block inspector and the theme editor co
 - **New screens are block screens.** The library's **New** tab has one entry, **Blank block
   screen** (a "New screen" heading and a Continue button); template screens can still be copied
   from **Screens**.
-- **Edited as JSON.** The screen's pop-up lists its blocks read only (`BlockSummary`) with **Edit
-  as JSON**, and a variation's tab says how many blocks it changes; the funnel's JSON pop-up is
-  where blocks, variations and the theme change.
+- **Block inspector** (`apps/admin/app/funnels/[slug]/graph/block-inspector/`). The screen's
+  pop-up and the side panel edit a block screen in forms:
+  - **Screen:** background colour and image, width, header and back button.
+  - **Blocks:** a tree, top to bottom, with the blocks inside a row or stack nested under it.
+    **New block** + **Add block** adds one at the end of the screen; a selected row or stack has
+    **Add to this row/stack**. Each block moves up or down among its siblings and can be removed
+    (with its variations' changes to it). The schema's limits are checked first, and an action
+    that can't be done is off and says why: 40 blocks a screen (a new row or stack brings a text
+    block inside it, so it counts 2), 6 in a row, 12 in a stack, rows and stacks 2 deep, 5
+    questions a screen, the last block of a screen or of a row. A block with a problem is marked
+    "Has a problem" in the tree.
+  - **Fields** per block type; tokens are selects (palette colour, size, weight, align, corners,
+    icon), images and videos use the editor's media picker (or a path on the site), and lengths
+    are whole px in the schema's range: margin per side takes px or **auto** (and so does a
+    spacer's height); padding and gap take px only. New blocks get ids unique on the screen, new
+    options ids unique on the screen, and new questions keys unique in the funnel. **Route by
+    answer** is a switch: on a single choice it is `routeByAnswer`, on a multiple choice one rule
+    per option; either way the new exits lead where Continue led, and switched off, Continue
+    leads where the first exit did. A custom block picks its component and edits its props as
+    JSON, checked against the component's schema.
+  - **Errors** from `BlockScreenNodeSchema` (and the email-gate rules) show on the field at their
+    path; those no field shows are listed with the block or under the tree.
+  - **Variations:** a variation's tab shows the same inspector, where only what the variation may
+    change is editable (heading and text copy and colour, image, video, button label, options'
+    labels, hints and pictures, the screen's background); edits go into
+    `variants[].content.blocks[blockId]` (or `screen.background`), and clearing one goes back to
+    the screen's. The inspector's list of what may change is a copy of the schema's, which a test
+    checks against the schema.
+  - **Edit as JSON** stays for what the forms don't reach: route rules naming several options,
+    reactions, date picks, savesTo, block ids.
 - **Labels.** A block screen without a name is called by its first heading, without its `**bold**`
   and `*accent*` marks (`blockScreenTitle`); the screen library's API sends that `label` and the
   funnel's `theme` with each screen.
