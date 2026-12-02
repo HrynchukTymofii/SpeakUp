@@ -11,7 +11,7 @@ import {
   isSingleChoice,
 } from "@speakup/shared";
 import { useId } from "react";
-import { BlockSummary } from "./block-summary";
+import { BlockInspector } from "./block-inspector/block-inspector";
 import type { GraphEditorProps } from "./editor-props";
 import { uniqueId } from "./model";
 import {
@@ -186,7 +186,7 @@ const PERSONALIZERS = [
 /**
  * The selected screen's content as form fields, one per slot of its template, with the schema's
  * errors inline. Every valid edit goes to the page at once, so the preview follows as you type.
- * A block screen's blocks are listed read only, with "Edit as JSON" (BlockSummary).
+ * A block screen gets the block inspector (its blocks as a tree, each block's fields).
  */
 export function ScreenInspector({
   definition,
@@ -221,10 +221,7 @@ export function ScreenInspector({
         error={draft.errorAt("name")}
       />
       {isBlockScreen(node) ? (
-        <div key={draft.id} className="flex flex-col gap-3">
-          <BlockSummary content={node.content} definition={definition} onChange={onChange} />
-          <OtherErrors errors={draft.errorsIn("content")} />
-        </div>
+        <BlockInspector key={draft.id} draft={draft} definition={definition} onChange={onChange} />
       ) : slots.length === 0 ? (
         <>
           <p className="text-sm text-muted">
