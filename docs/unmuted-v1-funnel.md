@@ -313,7 +313,7 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 #### 25. Loader with questions (Special)
 
 - **Headline:** "Building your plan…"
-- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes about 3.03 s (`LOADER_STEP_MS`, 60% of the earlier 1.82 s pace) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on. The bars fill at an uneven pace, quick bursts and slow stretches, a new shape every run (`loaderCurve`), drawn every animation frame
+- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes 4.55 s (`LOADER_STEP_MS`) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on. The bars fill smoothly at a changing pace, easing between slower and faster stretches (at most ~4× apart) with no jumps, a new shape every run (`loaderCurve`), drawn every animation frame from the exact progress
 - **Bottom-sheet questions at 53% of each line**, headed by a small grey "To improve your recommendations, please specify"; three answers stack in a column, yes / no sit side by side as tall tiles with the green ✓ / red ✕ of the yes / no screens:
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No

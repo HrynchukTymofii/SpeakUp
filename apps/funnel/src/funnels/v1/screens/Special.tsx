@@ -158,8 +158,13 @@ export function VoiceCheck({ st, next }: V1Props) {
   );
 }
 
-/** One loader step: 60% of the earlier 1.82s pace (owner), about 3s; each step stops at LOADER_ASK_AT for its question. */
-export const LOADER_STEP_MS = Math.round(1820 / 0.6);
+/** One loader step: 4.55s (owner: 50% slower than 3.03s); each step stops at LOADER_ASK_AT for its question. */
+export const LOADER_STEP_MS = 4550;
+
+/** How full step i's bar is, from the exact progress (whole percents made the fill move in visible ticks). */
+export function stepScale(i: number, step: number, p: number): number {
+  return i < step ? 1 : i === step ? p : 0;
+}
 export const LOADER_ASK_AT = 0.53;
 const BARS = 52;
 
@@ -263,7 +268,7 @@ export function Loader({ st, next }: V1Props) {
                 <span className={loaderCss.pct}>{pct}%</span>
               </div>
               <span className={loaderCss.stepTrack}>
-                <span style={{ transform: `scaleX(${pct / 100})` }} />
+                <span style={{ transform: `scaleX(${stepScale(i, step, p)})` }} />
               </span>
             </li>
           );
