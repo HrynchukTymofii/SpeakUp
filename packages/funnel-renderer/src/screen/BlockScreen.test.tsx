@@ -147,4 +147,20 @@ describe("block screen layout", () => {
     const light = draw([text("t", "Hi")]);
     expect(light.container.querySelector("[data-node-id]")).toHaveAttribute("data-tone", "light");
   });
+
+  it("names its questions by the title (the first h1), not a smaller lead-in above it", () => {
+    draw([
+      { type: "heading", id: "lead", text: "Think back.", level: 2 },
+      { type: "heading", id: "title", text: "What was it?" },
+      {
+        type: "options",
+        id: "pick",
+        mode: "single",
+        autoAdvance: true,
+        question: { key: "it" },
+        options: [{ id: "a", value: "a", label: "A" }],
+      },
+    ]);
+    expect(screen.getByRole("radiogroup", { name: "What was it?" })).toBeInTheDocument();
+  });
 });

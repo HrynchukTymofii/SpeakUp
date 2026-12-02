@@ -48,7 +48,8 @@ describe("science_quote", () => {
       />,
     );
     const quote = SCIENCE_QUOTES.meetings;
-    expect(screen.getByText(quote?.quote ?? "missing")).toBeInTheDocument();
+    // The line is the science screen's title (v1 draws it as the h1).
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(quote?.quote ?? "missing");
     expect(screen.getByText(`Based on: ${quote?.source ?? "missing"}`)).toBeInTheDocument();
   });
 

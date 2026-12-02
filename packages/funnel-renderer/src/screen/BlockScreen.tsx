@@ -93,12 +93,16 @@ export function screenComplete(
   return complete;
 }
 
+/** The screen's title: its first level-1 heading, else its first heading. Names its questions. */
 function firstHeading(content: BlockScreenContent): string | undefined {
-  let found: string | undefined;
+  let title: string | undefined;
+  let any: string | undefined;
   walkBlocks(content.blocks, (block) => {
-    if (!found && block.type === "heading") found = block.id;
+    if (block.type !== "heading") return;
+    any ??= block.id;
+    if (!title && (block.level ?? 1) === 1) title = block.id;
   });
-  return found;
+  return title ?? any;
 }
 
 const isDarkTone = (background: BlockScreenContent["background"]) =>

@@ -6,7 +6,8 @@ import { readAnswers, scienceQuote } from "./logic";
 /**
  * The science screen's line (v1 screen 5, drawn on a dark screen): picked by the situation
  * answered under `from`, else by the difficulties under `fallback`, with the research it's based
- * on. The line is the owner's copy, not a quote, so it has no quotation marks.
+ * on. The line is the owner's copy, not a quote, so it has no quotation marks. It is the screen's
+ * title (an h1, as in v1), so the screen around it has no heading of its own.
  */
 export function ScienceQuote({ answers, props }: CustomBlockProps<"science_quote">) {
   const q = scienceQuote(
@@ -17,7 +18,7 @@ export function ScienceQuote({ answers, props }: CustomBlockProps<"science_quote
   );
   return (
     <div>
-      <p className={s.sciQuote}>{q.quote}</p>
+      <h1 className={s.sciQuote}>{q.quote}</h1>
       <p className={s.sciSource}>
         {COPY.science.basedOn} {q.source}
       </p>
