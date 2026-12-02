@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { BlockScreenContentSchema } from "@speakup/shared";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { BlockScreen, type BlockScreenProps } from "./BlockScreen";
+
+function draw(blocks: unknown[], over: Partial<BlockScreenProps> = {}) {
+  const content = over.content ?? BlockScreenContentSchema.parse({ blocks });
+  return render(
+    <BlockScreen
+      nodeId="screen"
+      answers={{}}
+      setAnswer={vi.fn()}
+      onSubmit={vi.fn()}
+      fill={(t) => t}
+      sessionId="session-12345"
+      onEvent={vi.fn()}
+      {...over}
+      content={content}
+    />,
+  );
+}
+
+const text = (id: string, t: string, extra: object = {}) => ({
+  type: "text",
+  id,
+  text: t,
+  ...extra,
+});
+
+describe("block screen layout", () => {
+  it("auto pushes following blocks to the bottom", () => {
+    const { container } = draw([
+      text("top", "Top"),
+      text("pinned", "Pinned", { margin: { top: "auto" } }),
+      text("after", "After"),
+    ]);
+    const body = container.querySelector("[data-screen-body]");
+    const pinned = container.querySelector('[data-block-id="pinned"]');
+    const after = container.querySelector('[data-block-id="after"]');
+    // The body is the flex column that fills the screen; the pinned block takes the free space
+    // above it, and what follows it comes after it in the same column.
+    expect(body?.className).toMatch(/body/);
+    expect(pinned?.parentElement).toBe(body);
+    expect(pinned).toHaveStyle({ marginTop: "auto" });
+    expect(after?.parentElement).toBe(body);
+    expect(pinned?.compareDocumentPosition(after as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("maps px margin, padding and gap", () => {
+    const { container } = draw([
+      text("a", "A", { margin: { top: 8, left: 4 }, padding: { bottom: 12 } }),
+      { type: "row", id: "r", gap: 24, blocks: [text("b", "B")] },
+    ]);
+    expect(container.querySelector('[data-block-id="a"]')).toHaveStyle({
+      marginTop: "8px",
+      marginLeft: "4px",
+      paddingBottom: "12px",
+    });
+    expect(container.querySelector('[data-block-id="r"]')).toHaveStyle({ gap: "24px" });
+  });
+
+  it("stackOnMobile/fullBleed/expandOnDesktop classes", () => {
+    const { container } = draw([
+      { type: "row", id: "plain", blocks: [text("a", "A")] },
+      {
+        type: "row",
+        id: "wide",
+        fullBleed: true,
+        expandOnDesktop: true,
+        stackOnMobile: false,
+        blocks: [text("b", "B")],
+      },
+    ]);
+    const plain = container.querySelector('[data-block-id="plain"]')?.className ?? "";
+    const wide = container.querySelector('[data-block-id="wide"]')?.className ?? "";
+    // Rows stack on a phone unless told not to.
+    expect(plain).toMatch(/stackOnMobile/);
+    expect(plain).not.toMatch(/fullBleed|expandOnDesktop/);
+    expect(wide).toMatch(/fullBleed/);
+    expect(wide).toMatch(/expandOnDesktop/);
+    expect(wide).not.toMatch(/stackOnMobile/);
+  });
+
+  it("draws a stack as a card on its background, text toned for it", () => {
+    const { container } = draw([
+      {
+        type: "stack",
+        id: "card",
+        background: "dark",
+        radius: "lg",
+        border: true,
+        blocks: [text("a", "A")],
+      },
+    ]);
+    const card = container.querySelector('[data-block-id="card"]') as HTMLElement;
+    expect(card.style.getPropertyValue("background-color")).toBe("var(--fb-color-dark)");
+    expect(card.style.getPropertyValue("--fb-on")).toBe("var(--fb-color-darkText)");
+    expect(card.style.getPropertyValue("border-radius")).toBe("20px");
+    expect(card.className).toMatch(/bordered/);
+  });
+
+  it("shows Back and the progress in the header", () => {
+    draw([text("a", "A")], { onBack: vi.fn(), progress: 0.5 });
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+  });
+
+  it("hides the header when the screen turns it off", () => {
+    const content = BlockScreenContentSchema.parse({
+      blocks: [text("a", "A")],
+      chrome: { header: false },
+    });
+    draw([], { content, onBack: vi.fn(), progress: 0.5 });
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+});
