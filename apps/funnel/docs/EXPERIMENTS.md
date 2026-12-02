@@ -26,7 +26,7 @@ Every analytics event, Pixel and CAPI event carries `variants`, and so do the le
 
 ## Running a price test
 
-1. Add a price set in `PRICE_SETS` (same plan ids `w1`, `w4`, `w12`; create the matching Stripe Prices and put their ids in `stripePriceId`).
+1. Add a price set in `PRICE_SETS` (same plan ids `w1`, `w4`, `w12`; create the matching Stripe Prices and put their ids in `stripePriceId`). This drives the quiz's `/plan` only. The v1 and v2 paywalls read their plans from the Stripe Products in `PRODUCT_IDS` (`src/lib/stripe-plans.ts`) and use `PRICE_SETS.control` only as the fallback when Stripe can't be read, so a v1 price test means changing those Products' prices and coupons in Stripe, not adding a set here.
 2. Give it weight: `price: { variants: { control: 50, b: 50 } }`.
 3. Check both with `?v=price:control` and `?v=price:b`.
 4. Deploy. Don't change weights mid-test; end it by setting the winner to 100.

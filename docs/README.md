@@ -30,6 +30,7 @@ choices live in the decision log (`SPEC.md` §14) and [`adr/`](./adr/README.md).
 | [`funnel-reference.md`](./funnel-reference.md)       | How the reference (Holy Hush) funnel works and what SpeakUp does differently                    |
 | [`unmuted-v1-funnel.md`](./unmuted-v1-funnel.md)     | The Unmuted v1 funnel spec: screens, paywall and integrations (epic #92)                        |
 | [`funnel-blocks.md`](./funnel-blocks.md)             | Funnel block screens: schemas, renderer and player, displayer app, v1 coverage                  |
+| [`apps/funnel`](../apps/funnel/README.md)            | The hand-coded Unmuted funnels app: routes, setup, Stripe prices; `docs/` inside                |
 | [`../apps/admin/README.md`](../apps/admin/README.md) | The admin app: its sign-in, how it calls the API, its code                                      |
 
 **Kept outside the repo**
@@ -37,9 +38,11 @@ choices live in the decision log (`SPEC.md` §14) and [`adr/`](./adr/README.md).
 Some project material lives in a `SpeakUp Project/` folder next to the repo on the owner's machine,
 not in git: it is too heavy, not ours to publish, or personal.
 
-| Folder              | What's in it                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `videos/`           | Remotion project for marketing videos (e.g. the funnel filler-words video, served from S3)     |
-| `resources/photos/` | Photos of a published workbook used as direction for lesson content; copyrighted, never commit |
-| `logs/`             | Scratch logs from local dev runs; safe to delete                                               |
-| `interview-prep/`   | The owner's interview notes (formerly `LEARNING_NOTES.md`); personal, so not in the repo       |
+| Folder                  | What's in it                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `videos/`               | Remotion project for marketing videos (e.g. the funnel filler-words video, served from S3)         |
+| `resources/photos/`     | Photos of a published workbook used as direction for lesson content; copyrighted, never commit     |
+| `logs/`                 | Scratch logs from local dev runs; safe to delete                                                   |
+| `interview-prep/`       | The owner's interview notes (formerly `LEARNING_NOTES.md`); personal, so not in the repo           |
+| `funnel-source-images/` | Source files (PNG/JPEG) of the funnel's committed `.webp` pictures, drafts and celebrity photos    |
+| `old-docs/`             | Superseded planning docs (architecture and screen snapshots, the builder brief, the first v1 spec) |

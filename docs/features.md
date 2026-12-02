@@ -34,8 +34,13 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/results/<attemptId>`          | app  | signed in, owner | Waits for the analysis, then the report; `?next=` adds "Continue" (next topic / lesson step)  |
 | `/app/billing`                  | app  | signed in        | Plan, status, renewal date, usage today, "Manage subscription"                                |
 | `/admin/funnels`                | app  | admins           | Funnel admin (below); other signed-in users see "This page is for admins"                     |
-| `/admin/funnels/<slug>`         | app  | admins           | Funnel editor (below): a funnel's screens in order, with a preview                            |
+| `/admin/funnels/<slug>`         | app  | admins           | Funnel editor (below): a funnel's screens as a graph board, with a preview                    |
 | `/admin/funnels/<slug>/try`     | app  | admins           | Test run (below): the real funnel, before launch                                              |
+
+The public Unmuted funnels (the quiz at `/`, v1 at `/v1`, v2 at `/v2`) are a separate app,
+`apps/funnel`, with hand-coded screens; they are not built with the funnel admin. See
+[`apps/funnel/README.md`](../apps/funnel/README.md). Unmuted v1 rebuilt from block screens plays in
+`apps/funnel-blocks` ([`funnel-blocks.md`](./funnel-blocks.md)).
 
 The admin app (`apps/admin`) is a separate site on `admin.speakup.fibipals.com` (port 3400
 locally), never indexed by search engines:

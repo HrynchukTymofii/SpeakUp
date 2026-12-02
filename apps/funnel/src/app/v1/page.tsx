@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Unmuted v1" };
 /** Re-read Stripe prices and coupons at most every 5 minutes (ISR); the key never reaches the browser. */
 export const revalidate = 300;
 
-/** The Unmuted v1 funnel (unmuted_v1_funnel_spec.md), built next to the quiz at /. */
+/** The Unmuted v1 funnel (docs/unmuted-v1-funnel.md), built next to the quiz at /. */
 export default async function Page() {
   const plans = await loadStripePlans(stripeKey(), PRICE_SETS.control);
   return (

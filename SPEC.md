@@ -546,6 +546,15 @@ One row per significant technical choice. The bigger ones also have a decision r
 
 ## 15. Web funnel
 
+Funnels run in three places. This section is the **builder funnel** in `apps/web` (`/start`,
+`/f/<slug>`, edited in `/admin/funnels`): screens are data, defined by the schemas in
+`packages/shared`. The public **Unmuted funnels** are hand-coded in their own app,
+[`apps/funnel`](./apps/funnel/README.md): the quiz at `/`, Unmuted v1 at `/v1` (spec:
+[`docs/unmuted-v1-funnel.md`](./docs/unmuted-v1-funnel.md)) and v2 at `/v2`. They don't use the
+builder's schemas, and their backend calls are still mocked (§12). **Block funnels** play in
+[`apps/funnel-blocks`](./apps/funnel-blocks/README.md), which draws Unmuted v1 rebuilt from block
+screens ([`docs/funnel-blocks.md`](./docs/funnel-blocks.md)) to compare it with `/v1`.
+
 ### 15.1 Reference
 
 The funnel reuses the mechanics and feel of a proven funnel from another of the owner's products
@@ -601,7 +610,7 @@ layout), not its content or branding. How that reference works and what SpeakUp 
   - **Places to buy:** after the plan, and again at the end. On a wide screen (≥ 1024 px) it is two columns, the picker sticky on the right.
   - **The countdown is real:** `POST /v1/funnel/sessions/current/offer` sets `FunnelSession.offerExpiresAt` once, from the longest paywall timer of the version played (never from the client). After it, the page shows the full prices and guest checkout sells without the intro coupon.
 
-- **The Unmuted v1 funnel** (`packages/shared/src/funnel-unmuted.ts`, slug `unmuted`): the spec's screens built from these templates. The seed creates it as an unpublished draft (create-only). For any other environment, paste [`docs/funnels/unmuted-v1.json`](./docs/funnels/unmuted-v1.json) into a new funnel's JSON edit (a test keeps the file equal to the code). Before publishing, the owner adds the creatives (photos, videos), the plans on the paywall and real social-proof numbers; leaders are style labels until legal approves names.
+- **The Unmuted v1 funnel in the builder** (`packages/shared/src/funnel-unmuted.ts`, slug `unmuted`): the spec's screens built from these templates. It is a draft for the builder, not the live v1, which is hand-coded at `apps/funnel` `/v1`. The seed creates it as an unpublished draft (create-only). For any other environment, paste [`docs/funnels/unmuted-v1.json`](./docs/funnels/unmuted-v1.json) into a new funnel's JSON edit (a test keeps the file equal to the code). Before publishing, the owner adds the creatives (photos, videos), the plans on the paywall and real social-proof numbers; leaders are style labels until legal approves names.
 
 - **Variations (content variants):** `variants: [{ id, when?, default?, content }]` on a node, a stack of other copy for the same screen. The variation shown is merged over the base content (`variantContent`); the base content is the default's look, so the default may change nothing (its content is usually `{}`). Which one a visitor sees is `pickVariant(definition, nodeId, { arrivedVia, answers, path })`: (1) the variation the wire they came through names (`edge.variant`); else (2) the one a union whose options they all picked on their path points at, the union with the most inputs winning and a tie going to the variation higher in the stack; else (3) the first whose `when` rule (a rule like `showIf`, from phase 3) matches; else (4) the default. Several options may wire to the same variation. A variation may change only the template's copy and look slots (text, mascot, image), never options, questions or routing, and every one but the default must change something; the default has no rule; ids are unique per node; at most 10. The editor sets variations only by wires and unions (it no longer offers rules); phase-3 graphs (rules, no default) still play as before: reading a served graph adds a default that changes nothing (`ReadableFunnelDefinitionV2Schema`; `withDefaultVariants` does the same for a draft, when the editor opens it and when the API publishes it). The variation shown is sent as `variant_id` on `funnel_step_viewed`.
 - **Union nodes:** `{ template: "union", content: { allOf: [{ node, option }] } }`, 2–6 different options (option ids) of earlier single or multiple choices, and one exit, `"out"`, whose edge points at a screen and usually one of its variations. A union holds when the visitor picked every one of its options on their path (AND only); it then picks that variation (`pickVariant`, step 2). It's not a screen: it never renders, the runtime passes straight through one it's led to, and it's never counted in progress. It may have a `position` and `group` for the editor, never `variants` or `showIf`.
