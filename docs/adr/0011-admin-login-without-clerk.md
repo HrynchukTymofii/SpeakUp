@@ -17,12 +17,16 @@ There are one to three admins, and they change rarely.
 - **Who:** an email on `ADMIN_EMAILS` plus one shared password. The API stores only the
   password's scrypt hash (`ADMIN_PASSWORD_HASH`, made by
   `pnpm --filter @speakup/api admin:hash-password`; N=2^15, r=8, p=1, 16-byte salt) and compares
-  keys with `timingSafeEqual`. All three `ADMIN_*` values are set together or not at all
+  keys with `timingSafeEqual`. All four `ADMIN_*` values are set together or not at all
   (none = admin sign-in answers `503`); production reads them from the `speakup/app` secret.
-- **Sign-in** (`POST /v1/admin/session`): rate limits are counted in Redis before scrypt runs:
-  5 tries per email (the key is the email's SHA-256) and 50 tries across all emails per
-  15 minutes, then `429`. Every try counts, a correct one too. Unknown emails still run scrypt,
-  and every failure is the same `401 Wrong email or password`.
+- **Sign-in** (`POST /v1/admin/session`) is for the admin app's server only: it sends
+  `X-Admin-App-Secret` (`ADMIN_APP_SECRET`, 32+ chars, also set in the admin Vercel project) and
+  the visitor's IP (`X-Admin-Client-Ip`). The API checks the secret first, in constant time and
+  before reading the body; without it the answer is the same `401` as a wrong password and no
+  counter moves. Then rate limits are counted in Redis before scrypt runs, per 15 minutes:
+  10 tries per visitor IP, 5 per email and 200 overall (keys are SHA-256 hashes), then `429`.
+  A try blocked at one limit isn't counted at the next. Every try counts, a correct one too.
+  Unknown emails still run scrypt, and every failure is the same `401 Wrong email or password`.
 - **Session:** a stateless token, `<base64url payload>.<HMAC-SHA256>` signed with
   `ADMIN_SESSION_SECRET` (32+ chars) and checked in constant time. It lasts 24 h with no sliding
   refresh and carries a fingerprint of the password hash, so a new password ends every session.
@@ -49,8 +53,12 @@ There are one to three admins, and they change rarely.
   change the password or rotate `ADMIN_SESSION_SECRET`, then restart the API: running tasks keep
   the old values until then.
 - One shared password: no per-person audit of who signed in beyond the email they typed, and a
-  leaked password works for any listed email until it is changed. The per-email and global rate
-  limits bound guessing; a burst of failed tries can also lock real admins out for 15 minutes.
+  leaked password works for any listed email until it is changed. The rate limits bound guessing.
+  Because only the admin app's server can spend tries, someone calling the API directly can't
+  lock admins out; through the admin app, a burst of failed tries from one IP blocks that IP, and
+  5 failed tries for one email (from anywhere) lock that email for 15 minutes. A leaked
+  `ADMIN_APP_SECRET` alone opens nothing (the password is still needed) but brings back that
+  lockout risk until it is rotated in both places (`docs/runbook.md`, "Admin access").
 - The editor uploads funnel media from the browser straight to the recordings bucket, so the
   admin app's origin is in that bucket's CORS (`speakup:adminOrigin`), ready for the editor in
   the admin app. The API's CORS doesn't list it: only the admin app's server calls the API.
