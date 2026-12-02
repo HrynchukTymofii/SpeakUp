@@ -1,0 +1,50 @@
+/* "Graphite / electric lime": the v2 funnel's look (off-white, light grey, muted olive, lime, graphite).
+   The page puts .theme-lime on <html> (THEMES in funnels/v1/keys.ts); v1 and the quiz keep Cobalt Glow.
+   Graphite takes the cobalt roles, so every "white text on cobalt" stays readable; lime is the glow, the
+   bright accent on dark cards and the primary button's label. */
+html.theme-lime {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --ink: #1f211c;
+  --muted: #55594f;
+  --subtle: #8a9180;
+  --line: #e4e5e0;
+  --border: #cdd0c6;
+  --chip: #ecede8;
+
+  --cobalt: #23251f;
+  --cobalt-hover: #000000;
+  --cobalt-bright: #c8ee52;
+  --cobalt-rec: #c8ee52;
+  --cobalt-tint: #eef6cf;
+  --glow-rgb: 190, 232, 70;
+  --on-cobalt: #d4f562;
+  --on-bright: #1f211c;
+
+  --navy: #23251f;
+  --navy-muted: #b9beae;
+  --navy-tile: rgba(255, 255, 255, 0.08);
+  --navy-icon: #c8ee52;
+
+  --stage: #1a1c17;
+  --stage-pill: rgba(200, 238, 82, 0.12);
+  --wave-mid: #a7b09a;
+  --wave-loud: #c8ee52;
+  --glow-wave: drop-shadow(0 0 7px rgba(200, 238, 82, 0.6));
+
+  --chart-gold: #9dbb2e;
+  --chart-amber: #c8ee52;
+  --chart-gold-ink: #4e5c14;
+
+  --object-tile: #f1f2ec;
+  --navy-body: #e6e8e0;
+  --navy-bubble: #3a3d35;
+  --backdrop-warm: radial-gradient(90% 80% at 50% 30%, #f4f9e2 0%, #f2f2ee 42%, #e9eddd 100%);
+  --backdrop-portrait: radial-gradient(85% 75% at 50% 32%, #f4f9e2 0%, #f2f2ee 45%, #e9eddd 100%);
+  --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #f3f3ef 0%, #ecede8 55%, #e3e5dc 100%);
+  --navy-light: radial-gradient(closest-side, rgba(200, 238, 82, 0.3), rgba(200, 238, 82, 0));
+  --scrim: rgba(31, 33, 28, 0.45);
+  --accent-mark: linear-gradient(transparent 60%, #c8ee52 60%, #c8ee52 92%, transparent 92%);
+
+  background: var(--bg);
+}

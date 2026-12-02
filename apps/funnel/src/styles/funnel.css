@@ -13,6 +13,9 @@
   --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #f3f1ee 0%, #eceef3 55%, #e3e7f1 100%);
   --navy-light: radial-gradient(closest-side, rgba(52, 97, 245, 0.35), rgba(52, 97, 245, 0));
   --scrim: rgba(15, 27, 61, 0.42);
+  /* Label colours on the accent fills; a theme (theme-lime.css) re-maps them with the fills. */
+  --on-cobalt: #fff;
+  --on-bright: #fff;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fs-q: 26px;
 }

@@ -53,7 +53,7 @@ export function Hero({ st, next }: V1Props) {
     <Frame st={st}>
       <div className={opener.top}>
         <span className={opener.quizChip}>
-          <Icon name="clock" size={14} stroke={2.4} color="#1F4FD8" />
+          <Icon name="clock" size={14} stroke={2.4} color="var(--cobalt)" />
           {H.chip}
         </span>
         <h1 className={opener.hook}>
@@ -83,7 +83,7 @@ export function Hero({ st, next }: V1Props) {
             </span>
             <span className={opener.portraitLabel}>
               {H[g].label}
-              <Icon name="arrow" size={20} stroke={2.2} color="#1F4FD8" />
+              <Icon name="arrow" size={20} stroke={2.2} color="var(--cobalt)" />
             </span>
           </button>
         ))}
@@ -480,7 +480,7 @@ export function Minutes({ st, next }: V1Props) {
                   {on ? (
                     <CheckBadge />
                   ) : (
-                    <Icon name="arrow" size={18} stroke={2.2} color="#1F4FD8" />
+                    <Icon name="arrow" size={18} stroke={2.2} color="var(--cobalt)" />
                   )}
                 </span>
               </button>

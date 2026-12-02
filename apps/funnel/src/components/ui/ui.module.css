@@ -181,7 +181,7 @@
   flex: none;
   border-radius: var(--r-btn);
   background: var(--cobalt);
-  color: #fff;
+  color: var(--on-cobalt);
   font-size: 17px;
   font-weight: 600;
   display: flex;
@@ -206,6 +206,7 @@
 }
 .onNavy {
   background: var(--cobalt-bright);
+  color: var(--on-bright);
   box-shadow: var(--glow-btn-navy);
 }
 .busy {
