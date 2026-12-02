@@ -10,6 +10,7 @@ README's [Deploy section](../README.md#deploy-aws--vercel); this document starts
 | --------------------- | ------------------------------------------- | -------------------------------------------------- |
 | Web: marketing site   | Vercel (one project for both hosts)         | https://speakup.fibipals.com (production = `main`) |
 | Web: product app      | Vercel (same project)                       | https://app.speakup.fibipals.com                   |
+| Admin app             | Vercel (its own project, `apps/admin`)      | https://admin.speakup.fibipals.com                 |
 | API (Fastify)         | AWS ECS Fargate behind a load balancer      | https://speakup-api.fibipals.com                   |
 | Worker (BullMQ)       | AWS ECS Fargate, no load balancer           | —                                                  |
 | Postgres 16           | AWS RDS, private subnets                    | secret `speakup/db` (managed by RDS)               |
@@ -45,8 +46,24 @@ dependency when Postgres or Redis is unreachable.
   Sign-in and API calls don't work on preview URLs with production Clerk keys and the API's CORS
   allowlist — previews are for visual review.
 - **Admin redirect:** set `ADMIN_APP_URL` (the admin app's origin, e.g.
-  `https://admin.speakup.fibipals.com`) in the web project for Production, then redeploy. Web sends
-  old `/admin/...` links there; without it `/admin` is a 404.
+  `https://admin.speakup.fibipals.com`) in the web project for Production, then redeploy (or set it
+  before the merge that ships, so that deploy picks it up). Web sends old `/admin/...` links there;
+  without it `/admin` is a 404.
+- **Admin app:** its own Vercel project (root `apps/admin`); merging into `main` deploys it too.
+
+### Order for the funnel editor move (phase 3b)
+
+No migration and no new secret. The admin editor saves block funnels, which only the API from the
+same release accepts, so:
+
+1. Set `ADMIN_APP_URL` on the web project (Production), above.
+2. Merge the PR: Vercel deploys web (`/admin` now redirects; web has no admin pages) and the
+   admin app (the funnel editor at `/funnels`).
+3. Right after, deploy the API (`pnpm cdk:deploy`). Until it's out, saving or publishing a funnel
+   with block screens is refused (400), and the screen library has no labels or themes for block
+   screens; everything else works.
+4. Check: `https://app.speakup.fibipals.com/admin/funnels` lands on the admin app's `/funnels`,
+   and a funnel opens in the editor.
 
 ### API and worker (AWS)
 
@@ -88,6 +105,14 @@ them can't read such a published funnel (its definition fails the older schema, 
 stops serving it). Before rolling the web app or the API back past that release, open each such
 funnel in the editor, **Versions**, and roll it back to a version without them (or publish one).
 The new tables and the `splits` column can stay: older code ignores them.
+
+**Funnels with block screens** (phase 3b): never roll the API back past this release. An older API
+can't read a draft or a published funnel with block screens, a theme, or a question key shared by
+two branches (its schema refuses them), so those funnels stop loading in the editor and can't be
+saved. If it can't be avoided, first discard such drafts and roll such funnels back (editor →
+**Versions**) to versions without them. Rolling the web app back past it brings back its old
+`/admin` pages (they call the API with Clerk) and turns a live block funnel's `/f/<slug>` from a
+404 into an error page; roll the admin app back only together with the web app.
 
 ## Logs
 
@@ -168,8 +193,8 @@ task starts:
 | `ADMIN_APP_SECRET`     | proves a sign-in comes from the admin app's server: `openssl rand -hex 32`; the same value is set in the admin Vercel project |
 
 All four must exist in the secret before a deploy: ECS won't start an API task whose secret
-lacks a key it names. Clerk admins (`speakup:adminClerkUserIds` in `cdk.json`) keep working
-alongside.
+lacks a key it names. Clerk admins (`speakup:adminClerkUserIds` in `cdk.json`) can still call the
+admin API with a Clerk token, but no page uses that any more.
 
 Admins upload funnel media from the browser straight to the recordings bucket, so the admin app's
 origin must be in `speakup:adminOrigin` (`cdk.json`), which adds it to that bucket's CORS only.
