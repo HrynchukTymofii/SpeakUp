@@ -22,6 +22,7 @@ import type { Answers as QuizAnswers } from "@/lib/quiz/types";
 import { DEMO_TOOLS } from "@/config/funnel";
 import { ARCHETYPES, COPY, GOAL_PHRASE, MOMENT_PHRASE, VOICE_GOAL, VOICE_NOW } from "../content";
 import { archetype, momentDate, planEnd, planFacts, planWeeks } from "../logic";
+import { trackLead } from "../pixel";
 import { setAnswer, updateV1, trackV1 } from "../state";
 import { GrowthChart } from "./GrowthChart";
 import { Frame, type V1Props } from "./parts";
@@ -363,7 +364,8 @@ export function MicroQuestionBody({
 
 /**
  * 26 · Email gate (RiseGuide): one input with the domain dropdown, privacy line and bonus box; the button sits at
- * the bottom. Typos are fixed on submit. No password, no sign-in. The lead isn't sent anywhere yet (services are mocked for v1).
+ * the bottom. Typos are fixed on submit. No password, no sign-in. Submitting sends the Meta Lead event; the lead itself
+ * isn't saved to a backend yet.
  */
 export function EmailGate({ st, next }: V1Props) {
   const E = COPY.email;
@@ -380,6 +382,7 @@ export function EmailGate({ st, next }: V1Props) {
     setBusy(true);
     updateV1((s) => ({ ...s, email: val }));
     trackV1("v1_email_submitted", { domain: val.split("@")[1] });
+    trackLead(st, val);
     inputRef.current?.blur();
     next();
   };

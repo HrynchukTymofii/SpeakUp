@@ -7,6 +7,7 @@
  * Without the env var it is a recorder: calls show in the ?debug=1 panel and the console.
  * Only lib/tracking talks to it (consent and deduplication live there).
  */
+import { z } from "zod";
 import { devlog } from "../devlog";
 import type { PixelAdapter } from "../types";
 
@@ -16,6 +17,8 @@ type Fbq = ((...args: unknown[]) => void) & {
   version?: string;
   push?: unknown;
   callMethod?: (...a: unknown[]) => void;
+  /** Read by fbevents.js: true stops it sending its own PageView on every history.pushState. */
+  disablePushState?: boolean;
 };
 
 declare global {
@@ -25,7 +28,28 @@ declare global {
   }
 }
 
-export const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
+/**
+ * NEXT_PUBLIC_META_PIXEL_ID if it looks like a pixel ID (digits only; Meta issues 15–16, 10–20 accepted), else ""
+ * (Pixel off). A typo would otherwise send every event to a pixel that doesn't exist, silently.
+ * The default must stay a literal process.env.NEXT_PUBLIC_… reference so Next inlines it at build time.
+ */
+export function parsePixelId(
+  env: string | undefined = process.env.NEXT_PUBLIC_META_PIXEL_ID,
+): string {
+  const value = env?.trim() ?? "";
+  if (!value) return "";
+  const r = z
+    .string()
+    .regex(/^\d{10,20}$/)
+    .safeParse(value);
+  if (!r.success && process.env.NODE_ENV !== "production")
+    console.warn(
+      "[pixel] NEXT_PUBLIC_META_PIXEL_ID is not a numeric pixel ID; the Pixel stays off",
+    );
+  return r.success ? r.data : "";
+}
+
+export const PIXEL_ID = parsePixelId();
 let installed = false;
 
 function install() {
@@ -43,6 +67,9 @@ function install() {
     window.fbq = n;
     window._fbq = n;
   }
+  // The funnels pushState on every screen; without this fbevents.js would send a PageView for each one. Set before
+  // init so it is in place whenever fbevents.js starts. The one PageView per page load is sent just below.
+  window.fbq!.disablePushState = true;
   window.fbq!("consent", "grant");
   window.fbq!("init", PIXEL_ID);
   window.fbq!("track", "PageView");

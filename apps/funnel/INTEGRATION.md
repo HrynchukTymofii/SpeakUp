@@ -42,7 +42,8 @@ The mock follows Stripe's test cards: `4242…` succeeds, `4000 0027 6000 3184` 
 
 ## 2 · Meta Pixel (browser)
 
-Set `NEXT_PUBLIC_META_PIXEL_ID`. Once measurement is allowed, `pixel.ts` installs the `fbq` stub (events queue) and loads `fbevents.js` after the first paint (idle or first tap, max 3 s), so it never slows the opener down on 4G inside Instagram/Facebook. Declining consent calls `fbq('consent', 'revoke')`.
+Set `NEXT_PUBLIC_META_PIXEL_ID` (digits only; set it in the funnel's Vercel project for Production only, it is inlined at build so redeploy after a change). An ID that isn't 10–20 digits turns the Pixel off, with a console warning in development. Once measurement is allowed, `pixel.ts` installs the `fbq` stub (events queue) and loads `fbevents.js` after the first paint (idle or first tap, max 3 s), so it never slows the opener down on 4G inside Instagram/Facebook. Declining consent calls `fbq('consent', 'revoke')`.
+The Pixel sends **one `PageView` per page load**. The funnels `pushState` on every screen, so `fbq.disablePushState = true` is set before `init` to stop `fbevents.js` sending a `PageView` per screen; screens are measured by the funnel's own events instead.
 After the email step it re-inits with advanced matching (`em`, `external_id`).
 
 ## 3 · Conversions API (server)

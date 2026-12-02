@@ -8,6 +8,16 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
+ * Makes what sits behind an open sheet inert: the page column, and the floating consent card, which is portalled
+ * to <body> outside the column. Returns the undo.
+ */
+export function inertBehind(root: ParentNode): () => void {
+  const els = [...root.querySelectorAll<HTMLElement>(".app-column, [data-consent]")];
+  els.forEach((e) => e.setAttribute("inert", ""));
+  return () => els.forEach((e) => e.removeAttribute("inert"));
+}
+
+/**
  * Bottom sheet: r28 top, 42% navy scrim, slides up.
  * Accessible modal: rendered into <body>, the page behind is made inert (not focusable, hidden from screen readers),
  * focus moves into the sheet and is trapped there, Escape and a scrim tap close it when `onClose` is given
@@ -30,8 +40,7 @@ export function Sheet({
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    const page = document.querySelector<HTMLElement>(".app-column");
-    page?.setAttribute("inert", "");
+    const restoreBehind = inertBehind(document);
     const el = ref.current!;
     const first =
       el.querySelector<HTMLElement>("[autofocus]") ??
@@ -63,7 +72,7 @@ export function Sheet({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      page?.removeAttribute("inert");
+      restoreBehind();
       before?.focus?.({ preventScroll: true });
     };
   }, []);

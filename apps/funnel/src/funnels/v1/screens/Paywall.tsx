@@ -3,6 +3,7 @@
 import { usePlans } from "../plans";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConsentBanner } from "@/components/funnel/ConsentBanner";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
 import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
@@ -12,6 +13,7 @@ import type { PlanId, PricePlan } from "@/services";
 import { ARCHETYPES, COPY, PLAN_TOPIC } from "../content";
 import { archetype } from "../logic";
 import { timerShown } from "../page";
+import { trackInitiateCheckout } from "../pixel";
 import { TIMER_MS, updateV1, trackV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
 import { goalLabel } from "./Special";
@@ -104,6 +106,7 @@ export function Paywall({ st }: V1Props) {
       plan: plan.id,
       price: plan.introAmount,
     });
+    trackInitiateCheckout(plan, st);
     setCheckout(true);
   };
   const fine = fill(P.fine, {
@@ -236,6 +239,7 @@ export function Paywall({ st }: V1Props) {
           © {new Date().getFullYear()} {LEGAL_LINE}
         </span>
       </footer>
+      <ConsentBanner placement="floating" at="paywall" />
 
       {checkout && (
         <Sheet label={P.payTitle} onClose={() => setCheckout(false)}>
