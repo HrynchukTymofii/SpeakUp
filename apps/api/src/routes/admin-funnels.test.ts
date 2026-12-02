@@ -760,6 +760,40 @@ describe("funnel editor: drafts and publishing", () => {
     expect(db.funnels[0]?.definition).toEqual(withEmail);
   });
 
+  it("saves a block variation that changes nothing yet, and won't publish it", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const next = { type: "button", id: "go", label: "Continue", action: { type: "next" } };
+    const draft = {
+      version: 2,
+      start: "hello",
+      nodes: {
+        hello: {
+          template: "blocks",
+          content: {
+            blocks: [{ type: "input", id: "email", kind: "email", label: "Email" }, next],
+          },
+          variants: [
+            { id: "default", default: true, content: {} },
+            { id: "fresh", content: {} },
+          ],
+        },
+        paywall: { template: "paywall", content: {} },
+      },
+      edges: [{ from: "hello", exit: "next", to: "paywall" }],
+    };
+    const saved = await saveDraft(app, draft);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ draft, draftInvalid: false });
+
+    const refused = await publish(app, saved.json().funnel.updatedAt);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.message).toContain(
+      'Variation "fresh" of screen "hello" changes nothing yet',
+    );
+    expect(db.funnels[0]?.version).toBe(3);
+  });
+
   it("publishes the draft: visitors get it, the version goes up, the draft is cleared", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });
