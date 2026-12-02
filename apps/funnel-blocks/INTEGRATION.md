@@ -43,8 +43,8 @@ its Stripe checkout sheet. They are ports of `apps/funnel`'s v1 screens and get 
   `l-warmup`, `l-practice`, also in `UNMUTED_KEYS`; option values, not labels) and leaves through `next()`.
 - **Plans.** The page loads them (`loadStripePlans`, `lib/stripe-plans.ts`) and wraps the player in
   `PlansProvider` (`src/system/plans.tsx`); without it the paywall shows `PRICE_SETS.control`.
-- **Visitor.** The picked plan and the email are the visitor's (`lib/store.ts`; the email falls back to an `email`
-  answer). The discount deadline is kept per session under `PROGRESS_KEY_PREFIX`, so "start over" clears it.
+- **Visitor.** The picked plan and the email are the visitor's (`lib/store.ts`; the email is the lead the email
+  screen saved through the player's `onLead`, never an answer). The discount deadline is kept per session under `PROGRESS_KEY_PREFIX`, so "start over" clears it.
 - **Meta events.** `trackLead(sessionId, email)` and `trackInitiateCheckout` (`src/system/pixel.ts`) put the
   player's session id in their `eventId`, so a resubmitted email or a reload dedupes as on `/v1`. They go through
   `services.tracking`, so consent still gates the Pixel.

@@ -73,7 +73,7 @@ export function Paywall({ answers, sessionId }: SystemScreenProps) {
   const expired = endsAt != null && left === 0;
   const plans = priced(usePlans(), expired);
   const plan = plans.find((x) => x.id === (visitor.planId ?? POPULAR)) ?? plans[0];
-  const email = visitor.email ?? one(answers, "email") ?? null;
+  const email = visitor.email;
   const [checkout, setCheckout] = useState(false);
   const scrolled = useScrolled();
   const minutes = one(answers, KEYS.minutes) ?? "10";

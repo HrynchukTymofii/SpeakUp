@@ -175,4 +175,15 @@ describe("checkout sheet", () => {
     expect(btn).toMatch(/width: 44px/);
     expect(btn).toMatch(/height: 44px/);
   });
+
+  it("takes the checkout email from the visitor's lead only, never from an answer", () => {
+    render(
+      <PlansProvider plans={STRIPE_PLANS}>
+        <Paywall {...session({ answers: { email: "typed@example.com" } })} />
+      </PlansProvider>,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: PAYWALL_COPY.cta })[0]);
+    const call = tracking.track.mock.calls.find((c) => c[0] === "InitiateCheckout");
+    expect(call![2].email).toBeUndefined();
+  });
 });
