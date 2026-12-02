@@ -1,4 +1,36 @@
 import {
+  AdminAssetResponseSchema,
+  AdminAssetsResponseSchema,
+  AdminFunnelDetailResponseSchema,
+  AdminFunnelPresenceResponseSchema,
+  AdminFunnelResponseSchema,
+  AdminFunnelsResponseSchema,
+  AdminFunnelVersionsResponseSchema,
+  AdminScreensResponseSchema,
+  CreateAssetBodySchema,
+  CreateAssetResponseSchema,
+  DuplicateFunnelBodySchema,
+  FunnelInsightsResponseSchema,
+  FunnelPresenceBodySchema,
+  FunnelWriteGuardSchema,
+  RollbackFunnelBodySchema,
+  UpdateFunnelStatusBodySchema,
+  type AdminAssetResponse,
+  type AdminAssetsResponse,
+  type AdminFunnelDetailResponse,
+  type AdminFunnelPresenceResponse,
+  type AdminFunnelResponse,
+  type AdminFunnelsResponse,
+  type AdminFunnelVersionsResponse,
+  type AdminScreensResponse,
+  type CreateAssetBody,
+  type CreateAssetResponse,
+  type DuplicateFunnelBody,
+  type EditableFunnelDefinition,
+  type FunnelAssetKind,
+  type FunnelInsightsDays,
+  type FunnelInsightsResponse,
+  type FunnelStatus,
   AdminPlanResponseSchema,
   AdminPlansResponseSchema,
   AdminSessionResponseSchema,
@@ -66,6 +98,9 @@ export function createAdminApi(fetchImpl: Fetch = (url, init) => fetch(url, init
   const body = <S extends z.ZodType>(schema: S, value: z.input<S>) =>
     JSON.stringify(schema.parse(value));
 
+  const funnelPath = (slug: string, rest = "") => `/funnels/${encodeURIComponent(slug)}${rest}`;
+  const presencePath = (slug: string) => `/api/admin${funnelPath(slug, "/presence")}`;
+
   return {
     /**
      * What the given plans cost now (Stripe, as the API works it out), through
@@ -107,6 +142,132 @@ export function createAdminApi(fetchImpl: Fetch = (url, init) => fetch(url, init
         method: "POST",
         body: body(ArchivePlanBodySchema, { archived }),
       }),
+
+    // Funnels: the list, status, new and duplicate.
+    getAdminFunnels: (): Promise<AdminFunnelsResponse> =>
+      request("/funnels", AdminFunnelsResponseSchema),
+    setFunnelStatus: async (slug: string, status: FunnelStatus): Promise<AdminFunnelResponse> =>
+      request(funnelPath(slug, "/status"), AdminFunnelResponseSchema, {
+        method: "PATCH",
+        body: body(UpdateFunnelStatusBodySchema, { status }),
+      }),
+    createFunnel: async (value: DuplicateFunnelBody): Promise<AdminFunnelResponse> =>
+      request("/funnels", AdminFunnelResponseSchema, {
+        method: "POST",
+        body: body(DuplicateFunnelBodySchema, value),
+      }),
+    duplicateFunnel: async (
+      slug: string,
+      value: DuplicateFunnelBody,
+    ): Promise<AdminFunnelResponse> =>
+      request(funnelPath(slug, "/duplicate"), AdminFunnelResponseSchema, {
+        method: "POST",
+        body: body(DuplicateFunnelBodySchema, value),
+      }),
+
+    // Funnel editor: the draft is what the admin edits; publish makes it what visitors see.
+    getAdminFunnel: (slug: string): Promise<AdminFunnelDetailResponse> =>
+      request(funnelPath(slug), AdminFunnelDetailResponseSchema),
+    /**
+     * `expectedUpdatedAt`: the funnel's updatedAt as loaded; a write made meanwhile → 409. The
+     * draft itself is checked by the API, which answers each problem with its path for the editor
+     * to mark; checking it here too would turn those answers into one unexplained throw.
+     */
+    saveFunnelDraft: async (
+      slug: string,
+      definition: EditableFunnelDefinition,
+      expectedUpdatedAt: string,
+    ): Promise<AdminFunnelDetailResponse> =>
+      request(funnelPath(slug, "/draft"), AdminFunnelDetailResponseSchema, {
+        method: "PUT",
+        body: JSON.stringify({
+          definition,
+          ...FunnelWriteGuardSchema.parse({ expectedUpdatedAt }),
+        }),
+      }),
+    discardFunnelDraft: async (
+      slug: string,
+      expectedUpdatedAt: string,
+    ): Promise<AdminFunnelDetailResponse> => {
+      const guard = FunnelWriteGuardSchema.parse({ expectedUpdatedAt });
+      const query = `?expectedUpdatedAt=${encodeURIComponent(guard.expectedUpdatedAt)}`;
+      return request(funnelPath(slug, `/draft${query}`), AdminFunnelDetailResponseSchema, {
+        method: "DELETE",
+      });
+    },
+    publishFunnel: async (
+      slug: string,
+      expectedUpdatedAt: string,
+    ): Promise<AdminFunnelDetailResponse> =>
+      request(funnelPath(slug, "/publish"), AdminFunnelDetailResponseSchema, {
+        method: "POST",
+        body: body(FunnelWriteGuardSchema, { expectedUpdatedAt }),
+      }),
+    // Insights: sessions per node and wire, and per split branch, over the last `days` days.
+    getFunnelInsights: (slug: string, days: FunnelInsightsDays): Promise<FunnelInsightsResponse> =>
+      request(funnelPath(slug, `/insights?days=${days}`), FunnelInsightsResponseSchema),
+    // Version history: every published version, newest first. Rollback publishes one again, as a
+    // new version (refused with 409 when the funnel changed since `expectedUpdatedAt`).
+    getFunnelVersions: (slug: string): Promise<AdminFunnelVersionsResponse> =>
+      request(funnelPath(slug, "/versions"), AdminFunnelVersionsResponseSchema),
+    rollbackFunnel: async (
+      slug: string,
+      version: number,
+      expectedUpdatedAt: string,
+    ): Promise<AdminFunnelDetailResponse> =>
+      request(funnelPath(slug, "/rollback"), AdminFunnelDetailResponseSchema, {
+        method: "POST",
+        body: body(RollbackFunnelBodySchema, { version, expectedUpdatedAt }),
+      }),
+
+    // Funnel media: create (pending + pre-signed POST) → upload straight to S3 → complete.
+    getAdminAssets: (kind?: FunnelAssetKind): Promise<AdminAssetsResponse> =>
+      request(`/assets${kind ? `?kind=${kind}` : ""}`, AdminAssetsResponseSchema),
+    createAsset: async (value: CreateAssetBody): Promise<CreateAssetResponse> =>
+      request("/assets", CreateAssetResponseSchema, {
+        method: "POST",
+        body: body(CreateAssetBodySchema, value),
+      }),
+    completeAsset: (id: string): Promise<AdminAssetResponse> =>
+      request(`/assets/${encodeURIComponent(id)}/complete`, AdminAssetResponseSchema, {
+        method: "POST",
+      }),
+
+    // Screen library: every funnel's screens, and the team's stars (answers are 204).
+    getAdminScreens: (): Promise<AdminScreensResponse> =>
+      request("/screens", AdminScreensResponseSchema),
+    setScreenStar: async (slug: string, nodeId: string, starred: boolean): Promise<void> => {
+      const path = `/screens/${encodeURIComponent(slug)}/${encodeURIComponent(nodeId)}/star`;
+      await send(`/api/admin${path}`, { method: starred ? "PUT" : "DELETE" });
+    },
+
+    // Funnel presence: the editor tells other admins it has a funnel open (answers are 204).
+    heartbeatFunnelPresence: async (slug: string): Promise<void> => {
+      await send(presencePath(slug), {
+        method: "PUT",
+        body: body(FunnelPresenceBodySchema, {}),
+      });
+    },
+    getFunnelPresence: (): Promise<AdminFunnelPresenceResponse> =>
+      request("/funnel-presence", AdminFunnelPresenceResponseSchema),
+    /**
+     * `keepalive`: for `pagehide`. The request starts synchronously, before this returns, and
+     * outlives the page. The session cookie goes with it (same origin): no token to wait for.
+     */
+    leaveFunnelPresence: async (
+      slug: string,
+      { keepalive = false }: { keepalive?: boolean } = {},
+    ): Promise<void> => {
+      if (!keepalive) {
+        await send(presencePath(slug), { method: "DELETE" });
+        return;
+      }
+      await fetchImpl(presencePath(slug), {
+        method: "DELETE",
+        keepalive: true,
+        credentials: "same-origin",
+      });
+    },
   };
 }
 

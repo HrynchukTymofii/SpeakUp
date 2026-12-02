@@ -79,3 +79,61 @@ describe("getPlanPricing", () => {
     ]);
   });
 });
+
+describe("funnel editor calls", () => {
+  const noContent = () => new Response(null, { status: 204 });
+
+  it("saves a draft through the proxy with the write guard", async () => {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+      json({ error: { code: "CONFLICT", message: "Changed meanwhile", requestId: "r" } }, 409),
+    );
+    const api = createAdminApi(fetchImpl);
+    const definition = { version: 2 as const, start: "a", nodes: {}, edges: [] };
+    await expect(
+      api.saveFunnelDraft("spring", definition, "2026-12-01T10:00:00.000Z"),
+    ).rejects.toMatchObject({ status: 409 });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/admin/funnels/spring/draft");
+    expect(init?.method).toBe("PUT");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      definition,
+      expectedUpdatedAt: "2026-12-01T10:00:00.000Z",
+    });
+  });
+
+  it("checks small bodies before they leave", async () => {
+    const fetchImpl = vi.fn(async () => noContent());
+    const api = createAdminApi(fetchImpl);
+    await expect(api.rollbackFunnel("spring", 0, "2026-12-01T10:00:00.000Z")).rejects.toThrow();
+    await expect(
+      api.createAsset({ name: "a.gif", contentType: "image/gif" as never, sizeBytes: 1 }),
+    ).rejects.toThrow();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("asks for uploads of one kind and stars screens with 204 answers", async () => {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) =>
+      url.includes("assets") ? json({ assets: [] }) : noContent(),
+    );
+    const api = createAdminApi(fetchImpl);
+    await expect(api.getAdminAssets("video")).resolves.toEqual({ assets: [] });
+    await expect(api.setScreenStar("spring", "intro", false)).resolves.toBeUndefined();
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
+      ["/api/admin/assets?kind=video", undefined],
+      ["/api/admin/screens/spring/intro/star", "DELETE"],
+    ]);
+  });
+
+  it("sends the keepalive presence leave to the proxy, never with a token", async () => {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+      noContent(),
+    );
+    const api = createAdminApi(fetchImpl);
+    void api.leaveFunnelPresence("spring", { keepalive: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/admin/funnels/spring/presence");
+    expect(init).toMatchObject({ method: "DELETE", keepalive: true, credentials: "same-origin" });
+    expect(new Headers(init?.headers).has("authorization")).toBe(false);
+  });
+});
