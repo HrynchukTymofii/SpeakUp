@@ -70,26 +70,32 @@ export function clipsInOrder(): string[] {
 
 /* ---------- Loader ---------- */
 
-/** Stretches with their own speed in one loader run: enough for a few bursts and slow-downs. */
+/** Stretches in one loader run, each easing to its own speed: enough for a few speed-ups and slow-downs. */
 const LOADER_STRETCHES = 5;
+/** Samples of the precomputed curve: fine enough that the pace never visibly steps between frames. */
+const LOADER_SAMPLES = 400;
 
 /**
- * Loader progress over one run, 0 → 1, at an uneven pace: each stretch gets a random speed (up to ~16× apart, skewed
- * slow so a few quick bursts stand out), like real work instead of a steady creep. A new shape each call; never goes
- * back.
+ * Loader progress over one run, 0 → 1: sometimes slower, sometimes faster, but smooth (owner). The pace eases between
+ * random target speeds (0.45–1.85, at most ~4× apart) along a cosine, so it never jumps; progress is that pace summed
+ * up. A new shape each call; never goes back.
  */
 export function loaderCurve(rand: () => number = Math.random): (x: number) => number {
   const n = LOADER_STRETCHES;
-  const speeds = Array.from({ length: n }, () => 0.15 + 2.35 * rand() ** 2);
-  const total = speeds.reduce((a, b) => a + b, 0);
-  const knots = [0];
-  let acc = 0;
-  for (const sp of speeds) knots.push((acc += sp) / total);
-  knots[n] = 1;
+  const speeds = Array.from({ length: n + 1 }, () => 0.45 + 1.4 * rand());
+  const pace = (t: number) => {
+    const i = Math.min(n - 1, Math.floor(t * n));
+    const u = t * n - i;
+    return speeds[i] + (speeds[i + 1] - speeds[i]) * (0.5 - 0.5 * Math.cos(Math.PI * u));
+  };
+  const m = LOADER_SAMPLES;
+  const sums = [0];
+  for (let k = 1; k <= m; k++) sums.push(sums[k - 1] + (pace((k - 1) / m) + pace(k / m)) / 2);
+  const table = sums.map((v) => v / sums[m]);
   return (x) => {
-    const t = Math.min(1, Math.max(0, x)) * n;
-    const i = Math.min(n - 1, Math.floor(t));
-    return knots[i] + (knots[i + 1] - knots[i]) * (t - i);
+    const t = Math.min(1, Math.max(0, x)) * m;
+    const k = Math.min(m - 1, Math.floor(t));
+    return table[k] + (table[k + 1] - table[k]) * (t - k);
   };
 }
 

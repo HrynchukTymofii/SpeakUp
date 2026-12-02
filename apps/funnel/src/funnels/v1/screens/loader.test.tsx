@@ -4,13 +4,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { COPY } from "../content";
 import { getV1 } from "../state";
-import { LOADER_ASK_AT, LOADER_STEP_MS, Loader, MicroQuestionBody, ReviewMarquee } from "./Special";
+import {
+  LOADER_ASK_AT,
+  LOADER_STEP_MS,
+  Loader,
+  MicroQuestionBody,
+  ReviewMarquee,
+  stepScale,
+} from "./Special";
 import { loaderCurve } from "../logic";
 import v from "./v1.module.css";
 
 describe("loader", () => {
-  it("runs 40% slower than before (1.3s → 1.82s a step) and asks at 53%", () => {
-    expect(LOADER_STEP_MS).toBe(1820);
+  it("runs 50% slower again (3.03s → 4.55s a step, owner 2026-12-02) and asks at 53%", () => {
+    expect(LOADER_STEP_MS).toBe(4550);
     expect(LOADER_ASK_AT).toBe(0.53);
   });
 
@@ -110,15 +117,48 @@ describe("uneven loader progress", () => {
     }
   });
 
-  it("moves at an uneven rate: bursts and slow stretches, not a straight line", () => {
-    const f = loaderCurve(seq([0.9, 0.1, 0.6, 0.2, 0.95, 0.3]));
-    const rates = [0, 0.2, 0.4, 0.6, 0.8].map((x) => f(x + 0.2) - f(x));
-    expect(Math.max(...rates) / Math.min(...rates)).toBeGreaterThan(2);
-  });
-
   it("is a different shape each run", () => {
     const a = loaderCurve(seq([0.9, 0.1, 0.6, 0.2, 0.95, 0.3]));
     const b = loaderCurve(seq([0.1, 0.9, 0.2, 0.8, 0.3, 0.7]));
-    expect(a(0.5)).not.toBeCloseTo(b(0.5), 2);
+    const gap = Math.max(
+      ...[0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9].map((x) => Math.abs(a(x) - b(x))),
+    );
+    expect(gap).toBeGreaterThan(0.01);
+  });
+});
+
+describe("smooth loader progress (owner: smooth, sometimes slower, sometimes faster)", () => {
+  const rates = (f: (x: number) => number, h = 0.002) => {
+    const r: number[] = [];
+    for (let x = 0; x + h <= 1 + 1e-9; x += h) r.push((f(Math.min(1, x + h)) - f(x)) / h);
+    return r;
+  };
+
+  it("changes speed gradually: no jump in pace from one frame to the next", () => {
+    for (let run = 0; run < 50; run++) {
+      const r = rates(loaderCurve(Math.random));
+      const jumps = r.slice(1).map((v, i) => Math.abs(v - r[i]));
+      expect(Math.max(...jumps)).toBeLessThan(0.05);
+    }
+  });
+
+  it("still has slower and faster stretches, within a calm range", () => {
+    for (let run = 0; run < 50; run++) {
+      const r = rates(loaderCurve(Math.random), 0.01);
+      expect(Math.max(...r) / Math.min(...r)).toBeLessThan(6);
+    }
+    const vals = [0.95, 0.05, 0.9, 0.1, 0.95, 0.05];
+    let i = 0;
+    const uneven = rates(
+      loaderCurve(() => vals[i++ % vals.length]),
+      0.01,
+    );
+    expect(Math.max(...uneven) / Math.min(...uneven)).toBeGreaterThan(1.8);
+  });
+
+  it("fills each step's bar from the exact progress, not whole percents", () => {
+    expect(stepScale(0, 0, 0.4567)).toBe(0.4567);
+    expect(stepScale(0, 1, 0.2)).toBe(1);
+    expect(stepScale(2, 1, 0.2)).toBe(0);
   });
 });

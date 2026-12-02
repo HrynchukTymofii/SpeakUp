@@ -30,7 +30,7 @@
 1. **Few emojis.** Icons are fine. Avoid RiseGuide-style emoji walls.
 1. **Answer options animate in**, staggered by 50–80 ms each (from SpeakUp).
 1. **Single-select questions auto-advance** on tap with no Continue button. Multi-select has a sticky Continue at the bottom, disabled until something is picked.
-1. **Progress bar** split into 4 sections (one rail, a circle at each section boundary) with the section name centred in the header. The logo heads the first screen only, in this funnel and in the quiz at `/`; after it the header is just the back arrow, the section name and the progress bar.
+1. **Progress bar** split into 4 sections (one rail, a circle at each section boundary; every passed circle after the first carries a white check) with the section name centred in the header. The logo heads the first screen only, in this funnel and in the quiz at `/`; after it the header is just the back arrow, the section name and the progress bar.
 1. **Drawers (bottom sheets)** can open after an answer to react to it (from Unmuted v0). Use them on 3–4 emotional questions, not everywhere.
 1. **Desktop layout must work.** On desktop, use a centred card of at most 480 px for the quiz and a two-column paywall. Don't ship Woofz's thin mobile strip.
 1. **Back arrow** on every screen except the first. Answers are kept when going back.
@@ -313,7 +313,7 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 #### 25. Loader with questions (Special)
 
 - **Headline:** "Building your plan…"
-- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes 1.82 s (`LOADER_STEP_MS`, 40% slower than before) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on. The bars fill at an uneven pace, quick bursts and slow stretches, a new shape every run (`loaderCurve`), drawn every animation frame
+- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes 4.55 s (`LOADER_STEP_MS`) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on. The bars fill smoothly at a changing pace, easing between slower and faster stretches (at most ~4× apart) with no jumps, a new shape every run (`loaderCurve`), drawn every animation frame from the exact progress
 - **Bottom-sheet questions at 53% of each line**, headed by a small grey "To improve your recommendations, please specify"; three answers stack in a column, yes / no sit side by side as tall tiles with the green ✓ / red ✕ of the yes / no screens:
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No

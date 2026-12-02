@@ -16,12 +16,15 @@ export function Header({
   onBack,
   stage,
   fill,
+  checks,
   logo,
 }: {
   onBack?: (() => void) | null;
   /** Chapter title (centred) + rail with chapter circles. Omit to hide (email, result, plan…). */
   stage?: { n: 1 | 2 | 3 | 4; label: string } | null;
   fill?: number;
+  /** A white check in each passed circle after the first (v1 / v2; the quiz keeps plain filled circles). */
+  checks?: boolean;
   /** Brand logo: only on a funnel's first screen, so later screens stay focused on the question. */
   logo?: boolean;
 }) {
@@ -67,7 +70,20 @@ export function Header({
               key={k}
               className={cx(s.node, k < stage.n && s.nodeDone, k === stage.n && s.nodeNow)}
               style={{ left: `${k * 25}%` }}
-            />
+            >
+              {checks && k > 0 && k < stage.n && (
+                <svg className={s.nodeCheck} viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.2 5 8.5l4.5-5"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </span>
           ))}
         </div>
       )}

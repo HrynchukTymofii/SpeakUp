@@ -103,6 +103,13 @@
 .nodeNow {
   border-color: currentColor;
 }
+/* v1 / v2: the white check inside a passed circle (Header `checks`). */
+.nodeCheck {
+  position: absolute;
+  inset: -2.5px;
+  width: 14px;
+  height: 14px;
+}
 
 /* ---------- Type ---------- */
 .title {
