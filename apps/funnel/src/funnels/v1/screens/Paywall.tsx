@@ -481,11 +481,14 @@ export function CheckoutBody({
   stripeKey,
   email,
   onClose,
+  track,
 }: {
   plan: PricePlan;
   stripeKey: string | undefined;
   email: string;
   onClose: () => void;
+  /** Analytics sender for the pay sheet (see StripePay); v1 / v2 leave it out. */
+  track?: typeof trackV1;
 }) {
   const P = COPY.paywall;
   // The Payment Element makes the sheet scroll on a phone, so the way out sits in a pinned
@@ -513,7 +516,7 @@ export function CheckoutBody({
       <p className={cx(ui.small, v.payPlan)}>
         {plan.name} · <b>{money(plan.introAmount)}</b> {plan.introLabel}
       </p>
-      <StripePay stripeKey={stripeKey} plan={plan} email={email} />
+      <StripePay stripeKey={stripeKey} plan={plan} email={email} track={track} />
     </>
   );
 }

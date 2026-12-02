@@ -5,6 +5,7 @@
  */
 import { STORAGE_KEY } from "../config/funnel.ts";
 import { STORAGE_KEYS, V2_VARIANTS, type V2Variant } from "./v1/keys.ts";
+import { V3_STORAGE_KEYS } from "./v3/keys.ts";
 
 const VARIANT_NOTES: Record<V2Variant, string> = {
   "v2-blue": "v2, blue look + paywall F v2",
@@ -53,6 +54,20 @@ export const FUNNELS: FunnelEntry[] = [
     note: VARIANT_NOTES[id],
     storageKey: STORAGE_KEYS[id],
   })),
+  {
+    id: "v3-moment",
+    name: "Unmuted v3: The Moment",
+    href: "/v3-moment",
+    note: "Rebuilds one real moment; light look, marked answers",
+    storageKey: V3_STORAGE_KEYS["v3-moment"],
+  },
+  {
+    id: "v3-gap",
+    name: "Unmuted v3: The Gap",
+    href: "/v3-gap",
+    note: "Assessment with a score; dark look, level meters",
+    storageKey: V3_STORAGE_KEYS["v3-gap"],
+  },
 ];
 
 export function funnelAt(pathname: string): FunnelEntry {

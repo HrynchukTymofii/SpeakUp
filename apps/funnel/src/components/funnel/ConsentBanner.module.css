@@ -59,7 +59,8 @@
 }
 .accept {
   background: var(--ink);
-  color: #fff;
+  /* A dark look (v3 The Gap) has light ink, so it names its own label colour. */
+  color: var(--consent-on, #fff);
 }
 .decline {
   background: var(--surface);

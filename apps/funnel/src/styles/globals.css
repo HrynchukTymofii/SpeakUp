@@ -5,6 +5,8 @@
 @import "./theme-blue.css";
 @import "./theme-graphite.css";
 @import "./theme-violet.css";
+@import "./theme-v3-moment.css";
+@import "./theme-v3-gap.css";
 
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
