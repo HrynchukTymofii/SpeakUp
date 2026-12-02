@@ -76,7 +76,7 @@ export function NowGoal({
           mask={compact ? undefined : "url(#reveal)"}
           d={curve}
           fill="none"
-          stroke="#9DB8FF"
+          stroke="var(--navy-icon)"
           strokeWidth={compact ? 2.5 : 3}
           strokeLinecap="round"
           strokeDasharray={compact ? "1 7" : "1 8"}
@@ -85,16 +85,16 @@ export function NowGoal({
           cx="14"
           cy={compact ? 80 : 100}
           r="7"
-          fill="#0F1B3D"
-          stroke="#AEB9D6"
+          fill="var(--navy)"
+          stroke="var(--navy-muted)"
           strokeWidth="3"
         />
         {compact ? (
           <circle cx="298" cy="14" r="8" fill="#4ADE80" />
         ) : (
           <>
-            <circle cx="108" cy="94" r="4" fill="#9DB8FF" />
-            <circle cx="202" cy="57" r="4" fill="#9DB8FF" />
+            <circle cx="108" cy="94" r="4" fill="var(--navy-icon)" />
+            <circle cx="202" cy="57" r="4" fill="var(--navy-icon)" />
             <g className={x.goalPop}>
               <circle cx="298" cy="18" r="17" fill="rgba(74,222,128,0.18)" />
               <image href="/img/objects/target.webp" x="280" y="0" width="36" height="36" />

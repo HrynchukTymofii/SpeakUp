@@ -20,6 +20,10 @@
 }
 .hook span {
   color: var(--cobalt);
+  /* A theme can underline the hook with a marker stroke (theme-lime.css); none by default. */
+  background: var(--accent-mark, none);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .portraits {
   margin-top: 32px;
