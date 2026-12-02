@@ -12,11 +12,30 @@ import type { Answers } from "./types.ts";
 /** The middle plan (12 weeks) is "Most popular" and preselected, as on every board. */
 export const POPULAR_PLAN: PlanId = "w4";
 
-/** "4 weeks" / "4-week" from the renewal period ("every 4 weeks"): Stripe's product names vary, the period doesn't. */
-export function planLength(p: PricePlan): { name: string; short: string } {
-  const name = p.renewLabel.replace(/^every\s+/, "");
-  return { name, short: name.replace(/s$/, "").replace(/\s+/, "-") };
+/**
+ * How a plan is named: "12 weeks" / "12-week" from its intro period when that is also its renewal period (the owner's
+ * 4 / 12 / 24-week plans with an intro price); otherwise (a trial) its Stripe product name, so a 7-day trial that
+ * renews every 4 weeks is never called "4 weeks". `intro` is the first period ("7 days").
+ */
+export function planLength(p: PricePlan): {
+  name: string;
+  short: string;
+  intro: string;
+  plain: boolean;
+} {
+  const intro = p.introLabel.replace(/^for\s+/, "");
+  const plain = intro === p.renewLabel.replace(/^every\s+/, "");
+  const short = intro.replace(/s$/, "").replace(/\s+/, "-");
+  return plain
+    ? { name: intro, short, intro, plain }
+    : { name: p.name, short: p.name, intro, plain };
 }
+
+/** "your 12-week plan" / "your 1-week trial". */
+export const planPhrase = (p: PricePlan) => {
+  const l = planLength(p);
+  return l.plain ? `${l.short} plan` : l.name;
+};
 
 const offPct = (p: PricePlan) =>
   p.strikeAmount ? Math.round((1 - p.introAmount / p.strikeAmount) * 100) : 0;
@@ -36,8 +55,16 @@ export interface PlanRow {
   dayCents: string;
 }
 
-/** The plan cards. Pass plans already re-priced for an ended timer (no strikeAmount): then no saving is claimed. */
-export function planRows(plans: PricePlan[], selected: PlanId, look: PaywallLook): PlanRow[] {
+/**
+ * The plan cards. Pass plans already re-priced for an ended timer (no strikeAmount, `expired`): then no saving is
+ * claimed and F labels every plan "Regular price".
+ */
+export function planRows(
+  plans: PricePlan[],
+  selected: PlanId,
+  look: PaywallLook,
+  expired: boolean,
+): PlanRow[] {
   return plans.map((p) => {
     const off = offPct(p);
     const top = p.id === POPULAR_PLAN ? "Most popular" : p.bestValue ? "Best value" : "";
@@ -45,16 +72,14 @@ export function planRows(plans: PricePlan[], selected: PlanId, look: PaywallLook
     const day = (p.perDay / 100).toFixed(2);
     const label =
       look === "f"
-        ? !off
+        ? expired
           ? "Regular price"
-          : top
-            ? `${top} ${off}% off`
-            : `Intro offer · ${off}% off`
-        : off
+          : off
+            ? `${top || "Intro offer ·"} ${off}% off`
+            : top
+        : look === "h" || off
           ? top
-          : top && look === "h"
-            ? top
-            : "";
+          : "";
     return {
       id: p.id,
       on: p.id === selected,
@@ -82,8 +107,7 @@ export function fineText(p: PricePlan, look: PaywallLook): string {
 
 /** Under the second button: the renewal terms in full. */
 export function legalText(p: PricePlan): string {
-  const { name, short } = planLength(p);
-  return `Your ${short} plan starts at an intro price of ${money(p.introAmount)}. After the first ${name}, it renews at ${money(p.renewAmount)} ${p.renewLabel} until you cancel. You can cancel anytime in your account settings. Deleting the app does not cancel your subscription.`;
+  return `Your ${planPhrase(p)} starts at an intro price of ${money(p.introAmount)}. After the first ${planLength(p).intro}, it renews at ${money(p.renewAmount)} ${p.renewLabel} until you cancel. You can cancel anytime in your account settings. Deleting the app does not cancel your subscription.`;
 }
 
 const labelsOf = (opts: { v: string; t: string }[], picked: string[] | undefined) =>
@@ -337,9 +361,9 @@ export const PW2 = {
   } as Record<PaywallLook, Record<string, [string, string] | null>>,
   /** The main button, and the timer bar's link. */
   cta: {
-    f: (_: PricePlan) => "Get my plan",
-    g: (_: PricePlan) => "Continue",
-    h: (p: PricePlan) => `Start my ${planLength(p).short} plan`,
+    f: () => "Get my plan",
+    g: () => "Continue",
+    h: (p: PricePlan) => `Start my ${planPhrase(p)}`,
   } as Record<PaywallLook, (p: PricePlan) => string>,
   barCta: { f: "Get my plan", g: "Continue", h: "Get my plan" } as Record<PaywallLook, string>,
 };

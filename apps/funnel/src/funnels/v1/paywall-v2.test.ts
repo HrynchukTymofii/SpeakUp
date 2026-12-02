@@ -55,8 +55,25 @@ describe("new paywall: plans", () => {
     expect(planLength(PLANS[1]).short).toBe("12-week");
   });
 
+  it("a plan whose intro period differs from its renewal (a trial) keeps its Stripe name, not the renewal length", () => {
+    const trial = plan({
+      id: "w1",
+      name: "1-week trial",
+      introAmount: 699,
+      strikeAmount: null,
+      introLabel: "for 7 days",
+      renewAmount: 2999,
+      renewLabel: "every 4 weeks",
+    });
+    expect(planLength(trial).name).toBe("1-week trial");
+    const [row] = planRows([trial], "w4", "g", false);
+    expect(row.name).toBe("1-week trial");
+    expect(planRows([trial], "w4", "f", false)[0].label).toBe("");
+    expect(legalText(trial)).toContain("After the first 7 days, it renews at $29.99 every 4 weeks");
+  });
+
   it("shows today's price, the old price struck through and the price per day split for the big figure", () => {
-    const [, mid] = planRows(PLANS, "w4", "f");
+    const [, mid] = planRows(PLANS, "w4", "f", false);
     expect(mid).toMatchObject({
       on: true,
       today: "$29.99",
@@ -67,7 +84,7 @@ describe("new paywall: plans", () => {
   });
 
   it("F: every plan carries a label: Most popular / Best value with the saving, else the intro offer", () => {
-    expect(planRows(PLANS, "w4", "f").map((r) => r.label)).toEqual([
+    expect(planRows(PLANS, "w4", "f", false).map((r) => r.label)).toEqual([
       "Intro offer · 40% off",
       "Most popular 50% off",
       "Best value 50% off",
@@ -75,7 +92,7 @@ describe("new paywall: plans", () => {
   });
 
   it("G: a label bar only on the popular and best-value plans, which also say what they save", () => {
-    const rows = planRows(PLANS, "w4", "g");
+    const rows = planRows(PLANS, "w4", "g", false);
     expect(rows.map((r) => r.label)).toEqual(["", "Most popular", "Best value"]);
     expect(rows.map((r) => r.name)).toEqual([
       "4 weeks",
@@ -85,7 +102,7 @@ describe("new paywall: plans", () => {
   });
 
   it("H: a badge only on the popular and best-value plans", () => {
-    expect(planRows(PLANS, "w4", "h").map((r) => r.label)).toEqual([
+    expect(planRows(PLANS, "w4", "h", false).map((r) => r.label)).toEqual([
       "",
       "Most popular",
       "Best value",
@@ -94,10 +111,10 @@ describe("new paywall: plans", () => {
 
   it("once the timer ends: regular prices, nothing struck through, no saving claimed", () => {
     const expired = PLANS.map((p) => ({ ...p, introAmount: p.strikeAmount!, strikeAmount: null }));
-    const f = planRows(expired, "w4", "f");
+    const f = planRows(expired, "w4", "f", true);
     expect(f.map((r) => r.label)).toEqual(["Regular price", "Regular price", "Regular price"]);
     expect(f.every((r) => r.strike === "")).toBe(true);
-    expect(planRows(expired, "w4", "g").map((r) => r.name)).toEqual([
+    expect(planRows(expired, "w4", "g", true).map((r) => r.name)).toEqual([
       "4 weeks",
       "12 weeks",
       "24 weeks",
