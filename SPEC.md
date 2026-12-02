@@ -232,7 +232,7 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
 
 ## 8. Payments
 
-- **Plans** (issue #71): a plan catalog (`BillingPlan`, admin page `/plans` in the admin app, also `/admin/plans` in the web app) names Paddle
+- **Plans** (issue #71): a plan catalog (`BillingPlan`, admin page `/plans` in the admin app) names Paddle
   prices. Billing period and free trial are the Paddle price's own; a paid intro is a Paddle
   discount on the plan. /pricing and in-app upgrades sell the plans flagged "show on /pricing", in
   order (the env price `PADDLE_PRICE_ID_PRO_MONTHLY` while none is); a funnel paywall may offer its
