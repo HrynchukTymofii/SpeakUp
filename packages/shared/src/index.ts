@@ -30,5 +30,6 @@ export * from "./funnel-assets.js";
 export * from "./funnel-theme.js";
 export * from "./funnel-blocks.js";
 export * from "./funnel-block-screen.js";
+export * from "./funnel-block-contrast.js";
 export * from "./logging.js";
 export * from "./error-reporting.js";

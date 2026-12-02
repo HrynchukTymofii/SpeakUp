@@ -78,8 +78,29 @@ screens; `darkAccent` does the same on `dark` ones. Sizes are the scale `xs`, `s
 - `accent` on `background` and on `surface`
 - `darkAccent` on `dark`
 
-Nothing else is checked: `border`, `success` and `danger` have no pair, and neither has any
-combination a screen makes by giving a block a `color` or a card a `background`.
+`border`, `success` and `danger` have no pair. The combinations a screen makes by giving a block a
+`color` or a card a `background` are checked per screen, when the funnel is published (below).
+
+**Block contrast** (`blockContrastIssues(definition)`, `packages/shared/src/funnel-block-contrast.ts`)
+checks every block screen, its base content and each variation as it shows (merged over the base),
+with the funnel's theme (else `DEFAULT_FUNNEL_THEME`), at the same 4.5:1. Each colour is read on
+the nearest card's `background` (a `stack` with one), else the screen's `background`, else
+`background`:
+
+- a heading's or text's `color`; without one, the tone of what it sits on (`blockTone`, the
+  renderer's `toneVars`: `darkText` on `dark`/`text`, `primaryText` on `primary`/`accent`/
+  `success`/`danger`, else `text`; `small` and `label` text take the muted tone);
+- `*accent*` words in a heading or text, in the accent tone (`accent`, `darkAccent` or
+  `primaryText`);
+- a `ghost` button's label, in the accent tone.
+
+Options, inputs, charts and primary/secondary buttons draw on fixed surfaces with fixed text
+tokens, which the theme's own pairs already cover. Each issue has a path into the definition
+where to fix it, `["nodes", id, "content", "blocks", 0, "color"]` (the `text` field for accent
+words, `variant` for a ghost button), and a message naming both tokens and the ratio. A variation
+is reported at what it changed (`["nodes", id, "variants", i, "content", "blocks", blockId,
+"color"]`, or `…, "screen", "background"]`); a problem the base already has is reported once, at
+the base. A draft may fail it; publishing can't.
 
 **Default theme** (`DEFAULT_FUNNEL_THEME`), the v1 look from `apps/funnel/src/styles/tokens.css`:
 
