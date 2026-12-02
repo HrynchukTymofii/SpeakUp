@@ -26,6 +26,8 @@ import {
   type FunnelRule,
   type FunnelStepDef,
 } from "./funnel-definition.js";
+import { blockScreenQuestions, isBlockScreen } from "./funnel-block-screen.js";
+import { TEXT_INPUT_MAX_LENGTH, walkBlocks } from "./funnel-blocks.js";
 import {
   FunnelNodeSchema,
   FunnelQuestionSchema,
@@ -39,15 +41,16 @@ import {
   VOICE_CHECK_KEY,
   VOICE_CHECK_VALUES,
   nodeExits,
+  nodeKinds,
   UNION_EXIT,
   VariantIdSchema,
   type FunnelNodeDef,
   type FunnelQuestionDef,
-  type FunnelScreenNodeDef,
-  type FunnelTemplateOption,
+  type FunnelTemplateScreenNodeDef,
   type FunnelUnionInput,
   type FunnelVariantDef,
 } from "./funnel-templates.js";
+import { FunnelThemeSchema } from "./funnel-theme.js";
 
 /**
  * Funnel definition v2 (funnel builder phase 2, SPEC §15.3): the funnel is a graph, not a list.
@@ -142,11 +145,14 @@ type LegacyNodeDef = z.infer<typeof LegacyNodeSchema>;
 const FOCUS_VALUES = FUNNEL_OPTIONS.focus.map((option) => option.value);
 const YES_NO_VALUES = FUNNEL_OPTIONS.yesNo.map((option) => option.value);
 
-/** One question a funnel asks, with what its answer may be. `values` is null for a slider. */
+/**
+ * One question a funnel asks, with what its answer may be. `values` is null for a slider and for
+ * `text`, a typed answer on a block screen (any short string, never saved to an app field).
+ */
 export interface FunnelQuestionInfo {
   nodeId: string;
   question: FunnelQuestionDef;
-  kind: AnswerKind;
+  kind: AnswerKind | "text";
   values: readonly string[] | null;
   /** Where in the definition the question is, for validation messages. */
   path: (string | number)[];
@@ -154,8 +160,10 @@ export interface FunnelQuestionInfo {
 
 function nodeQuestions(id: string, node: FunnelNodeDef): FunnelQuestionInfo[] {
   const at = (...rest: (string | number)[]) => ["nodes", id, "content", ...rest];
-  const values = (options: readonly FunnelTemplateOption[]) => options.map((o) => o.value);
+  const values = (options: readonly { value: string }[]) => options.map((o) => o.value);
   switch (node.template) {
+    case "blocks":
+      return blockScreenQuestions(id, node);
     case "single_choice":
     case "single_choice_bottom": {
       const { options, question } = node.content;
@@ -232,8 +240,14 @@ export function funnelQuestions(def: FunnelDefinitionV2): FunnelQuestionInfo[] {
   return Object.entries(def.nodes).flatMap(([id, node]) => nodeQuestions(id, node));
 }
 
-/** Is `value` an answer this question can hold? A slider holds a whole number from 1 to 5. */
+/**
+ * Is `value` an answer this question can hold? A slider holds a whole number from 1 to 5, a typed
+ * answer a string of 1 to TEXT_INPUT_MAX_LENGTH characters.
+ */
 function isQuestionAnswer(info: FunnelQuestionInfo, value: unknown): boolean {
+  if (info.kind === "text") {
+    return typeof value === "string" && value.length >= 1 && value.length <= TEXT_INPUT_MAX_LENGTH;
+  }
   if (info.kind === "number") {
     return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
   }
@@ -247,8 +261,18 @@ function isQuestionAnswer(info: FunnelQuestionInfo, value: unknown): boolean {
   );
 }
 
-const questionsByKey = (def: FunnelDefinitionV2) =>
-  new Map(funnelQuestions(def).map((info) => [info.question.key, info]));
+/** Each question key with the screens asking it (several only on separate branches). */
+function questionsByKey(def: FunnelDefinitionV2): Map<string, FunnelQuestionInfo[]> {
+  const byKey = new Map<string, FunnelQuestionInfo[]>();
+  for (const info of funnelQuestions(def)) {
+    byKey.set(info.question.key, [...(byKey.get(info.question.key) ?? []), info]);
+  }
+  return byKey;
+}
+
+/** An answer to any of the screens asking the key (each branch may offer its own options). */
+const isAnswerTo = (infos: readonly FunnelQuestionInfo[], value: unknown) =>
+  infos.some((info) => isQuestionAnswer(info, value));
 
 /**
  * What a session playing this definition may store: only its questions' keys, each with one of
@@ -260,14 +284,14 @@ export function sessionAnswersSchema(def: FunnelDefinitionV2) {
     .record(FunnelQuestionKeySchema, z.unknown())
     .superRefine((answers, ctx) => {
       for (const [key, value] of Object.entries(answers)) {
-        const info = questions.get(key);
-        if (!info) {
+        const infos = questions.get(key);
+        if (!infos) {
           ctx.addIssue({
             code: "custom",
             path: [key],
             message: `This funnel doesn't ask "${key}"`,
           });
-        } else if (!isQuestionAnswer(info, value)) {
+        } else if (!isAnswerTo(infos, value)) {
           ctx.addIssue({ code: "custom", path: [key], message: `Not an answer to "${key}"` });
         }
       }
@@ -281,8 +305,8 @@ export function cleanSessionAnswers(def: FunnelDefinitionV2, raw: unknown): Funn
   const questions = questionsByKey(def);
   const out: FunnelSessionAnswers = {};
   for (const [key, value] of Object.entries(raw)) {
-    const info = questions.get(key);
-    if (info && isQuestionAnswer(info, value)) out[key] = value as FunnelSessionAnswers[string];
+    const infos = questions.get(key);
+    if (infos && isAnswerTo(infos, value)) out[key] = value as FunnelSessionAnswers[string];
   }
   return out;
 }
@@ -343,6 +367,11 @@ function checkSavesTo(info: FunnelQuestionInfo, issue: Issue): void {
   const { savesTo } = info.question;
   if (!savesTo) return;
   const path = [...info.path, "savesTo"];
+  // App fields hold known values; a typed answer could be anything (and may be personal).
+  if (info.kind === "text") {
+    issue(path, "A typed answer can't save to an app field");
+    return;
+  }
   const { field, map } = savesTo;
   if (FIELD_KIND[field] !== info.kind) {
     issue([...path, "field"], `A ${KIND_NAME[info.kind]} can't save to ${field}`);
@@ -406,8 +435,9 @@ function exitTargets(def: FunnelDefinitionV2): Map<string, Map<string, string>> 
 /**
  * A graph's structure (SPEC §15.3), all a draft must have so it can be saved and edited: a start
  * among its screens; edges between screens that exist, from exits their source has, one per exit;
- * unique variant ids; each question key asked once; `savesTo` that fits its question. Content and
- * ids are the node schema's. A draft may be half-built: see checkGraphRules.
+ * unique variant ids; each question key asked once on any path, as one kind of answer; `savesTo`
+ * that fits its question. Content and ids are the node schema's. A draft may be half-built: see
+ * checkGraphRules.
  */
 function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path, message });
@@ -436,18 +466,44 @@ function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
 
   for (const [id, n] of Object.entries(nodes)) checkNode(id, n, issue);
 
-  // Each question key is asked once, so an answer always means one thing.
-  const askedBy = new Map<string, string>();
+  // Each question key is asked once on any path, as one kind of answer, so an answer always
+  // means one thing. Separate branches may each ask it (Unmuted v1 asks the age on a screen per
+  // gender, with the pictures of that gender); twice on one block screen is that screen's own
+  // issue (BlockScreenContentSchema).
+  const reaches = reachability(def);
+  const askedBy = new Map<string, FunnelQuestionInfo[]>();
   for (const info of funnelQuestions(def)) {
-    if (askedBy.has(info.question.key)) {
-      issue(
-        [...info.path, "key"],
-        `Question "${info.question.key}" is asked by another screen too`,
-      );
+    const { key } = info.question;
+    const earlier = askedBy.get(key) ?? [];
+    const others = earlier.filter((other) => other.nodeId !== info.nodeId);
+    const onOnePath = (other: FunnelQuestionInfo) =>
+      reaches(other.nodeId, info.nodeId) || reaches(info.nodeId, other.nodeId);
+    if (others.some((other) => other.kind !== info.kind || onOnePath(other))) {
+      issue([...info.path, "key"], `Question "${key}" is asked by another screen too`);
     }
-    askedBy.set(info.question.key, info.nodeId);
+    askedBy.set(key, [...earlier, info]);
     checkSavesTo(info, issue);
   }
+}
+
+/** `reaches(a, b)`: some path of connected exits leads from screen a to screen b (loops too). */
+function reachability(def: FunnelDefinitionV2): (from: string, to: string) => boolean {
+  const out = exitTargets(def);
+  const memo = new Map<string, Set<string>>();
+  const below = (id: string): Set<string> => {
+    const known = memo.get(id);
+    if (known) return known;
+    const found = new Set<string>();
+    memo.set(id, found);
+    const stack = [...(out.get(id)?.values() ?? [])];
+    for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+      if (found.has(next)) continue;
+      found.add(next);
+      stack.push(...(out.get(next)?.values() ?? []));
+    }
+    return found;
+  };
+  return (from, to) => below(from).has(to);
 }
 
 /**
@@ -533,7 +589,8 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
     const at = ["nodes", id];
 
     // System templates carry the v1 step type names, so the v1 order rules apply as they are.
-    const needsBefore = Object.entries(NEEDS_BEFORE).find(([type]) => type === n.template)?.[1];
+    const kinds = nodeKinds(n);
+    const needsBefore = Object.entries(NEEDS_BEFORE).find(([type]) => kinds.includes(type))?.[1];
     for (const { needs, why } of needsBefore ?? []) {
       // An email gate stands in for sign-up: the account is made after payment (Unmuted v1).
       const met = seen.types.has(needs) || (needs === "auth_gate" && seen.types.has("email_gate"));
@@ -574,7 +631,7 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
 
     const after: Seen = {
       nodes: new Set([...seen.nodes, id]),
-      types: new Set([...seen.types, n.template]),
+      types: new Set([...seen.types, ...kinds]),
       fields: new Set([...seen.fields, ...saved]),
       anyFields,
     };
@@ -612,7 +669,9 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
       const source = node(input.node);
       if (!source) return issue(at, `Screen "${input.node}" not found`);
       const options = choiceOptions(source);
-      if (!options) return issue(at, `"${input.node}" isn't a single or multiple choice`);
+      if (options.length === 0) {
+        return issue(at, `"${input.node}" isn't a single or multiple choice`);
+      }
       if (!options.some((o) => o.id === input.option)) {
         return issue(at, `"${input.node}" has no option "${input.option}"`);
       }
@@ -624,13 +683,29 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
   }
 }
 
-/** The options a union can name on a node: a single choice's (static ones) or a multiple choice's. */
-function choiceOptions(node: FunnelNodeDef): readonly FunnelTemplateOption[] | undefined {
-  if (isMultiChoice(node)) return node.content.options;
-  if (isSingleChoice(node) && Array.isArray(node.content.options)) {
-    return node.content.options;
+/** An option a union can name, with the question whose answer holds its value. */
+type ChoiceOption = { id: string; value: string; key: string };
+
+/**
+ * The options a union can name on a node: a single choice's (static ones), a multiple choice's,
+ * or those of a block screen's options blocks (option ids are unique on a screen). Empty for any
+ * other node.
+ */
+function choiceOptions(node: FunnelNodeDef): ChoiceOption[] {
+  const withKey = (key: string, options: readonly { id: string; value: string }[]) =>
+    options.map(({ id, value }) => ({ id, value, key }));
+  if (isBlockScreen(node)) {
+    const found: ChoiceOption[] = [];
+    walkBlocks(node.content.blocks, (block) => {
+      if (block.type === "options") found.push(...withKey(block.question.key, block.options));
+    });
+    return found;
   }
-  return undefined;
+  if (isMultiChoice(node)) return withKey(node.content.question.key, node.content.options);
+  if (isSingleChoice(node) && Array.isArray(node.content.options)) {
+    return withKey(node.content.question.key, node.content.options);
+  }
+  return [];
 }
 
 /**
@@ -681,9 +756,9 @@ function optionPicked(
   answers: FunnelSessionAnswers,
 ): boolean {
   const source = Object.hasOwn(def.nodes, input.node) ? def.nodes[input.node] : undefined;
-  const option = source && choiceOptions(source)?.find((o) => o.id === input.option);
-  if (!source || !option || isUnionNode(source) || !("question" in source.content)) return false;
-  const answer = answers[source.content.question.key];
+  const option = source && choiceOptions(source).find((o) => o.id === input.option);
+  if (!option) return false;
+  const answer = answers[option.key];
   return Array.isArray(answer) ? answer.includes(option.value) : answer === option.value;
 }
 
@@ -751,6 +826,8 @@ const graphObject = <S extends z.ZodType<string>>(start: S, minNodes: number) =>
         `A funnel has at most ${FUNNEL_MAX_NODES} screens`,
       ),
     edges: z.array(EdgeSchema).max(FUNNEL_MAX_NODES * 20),
+    /** The funnel's look (block screens); without one, DEFAULT_FUNNEL_THEME. */
+    theme: FunnelThemeSchema.optional(),
   });
 
 /**
@@ -784,7 +861,7 @@ const withIds = (options: readonly { value: string; label: string }[]) =>
   options.map(({ value, label }) => ({ id: value, value, label }));
 
 /** A phase-2 (typed) node as the template node that renders the same screen. */
-function fromLegacyNode(node: LegacyNodeDef): FunnelScreenNodeDef {
+function fromLegacyNode(node: LegacyNodeDef): FunnelTemplateScreenNodeDef {
   const rest = {
     ...(node.showIf ? { showIf: node.showIf } : {}),
     ...(node.position ? { position: node.position } : {}),
@@ -863,7 +940,7 @@ function fromLegacyNode(node: LegacyNodeDef): FunnelScreenNodeDef {
     default:
       // System screens: their built-in copy, nothing overridden. (TypeScript can't pair each
       // type with its node across this many templates; each takes empty content.)
-      return { template: node.type, content: {}, ...rest } as FunnelScreenNodeDef;
+      return { template: node.type, content: {}, ...rest } as FunnelTemplateScreenNodeDef;
   }
 }
 
@@ -986,7 +1063,7 @@ function stepToLegacy(step: FunnelStepDef): LegacyNodeDef {
  * One v1 step as a v2 node (the id becomes the node's key): its template, filled with the step's
  * copy, so it renders exactly as the step did.
  */
-export function stepToNode(step: FunnelStepDef): FunnelScreenNodeDef {
+export function stepToNode(step: FunnelStepDef): FunnelTemplateScreenNodeDef {
   return fromLegacyNode(stepToLegacy(step));
 }
 

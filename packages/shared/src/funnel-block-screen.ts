@@ -20,23 +20,19 @@ import {
   FunnelImageSchema,
   FunnelSectionSchema,
   FunnelTemplateOptionSchema,
+  layout,
   NEXT_EXIT,
   ScreenNameSchema,
   VariantIdSchema,
-} from "./funnel-templates.js";
+} from "./funnel-node-parts.js";
 import { ThemeColorTokenSchema } from "./funnel-theme.js";
 
 /**
  * A block screen as a funnel node (issue #137): `{ template: "blocks", content, variants? }` with
- * the same screen fields as a template node (funnel-templates.ts). Not in FunnelNodeSchema yet:
- * registering it there (and the theme on the definition) is a later phase (SPEC §12), so nothing
- * stored or served changes now.
+ * the same screen fields as a template node (funnel-templates.ts), which registers it in
+ * FunnelNodeSchema and dispatches exits and variations to the helpers here.
  */
 export const BLOCKS_TEMPLATE = "blocks";
-
-// Mirrors funnel-templates.ts (not exported there; kept identical so the node reads the same).
-const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
 // ---------- Variants ----------
 
@@ -188,8 +184,7 @@ export const BlockScreenNodeSchema = z
     variants: z.array(BlockVariantEntrySchema).min(1).max(10).optional(),
     showIf: FunnelRuleSchema.optional(),
     section: FunnelSectionSchema.optional(),
-    position: PositionSchema.optional(),
-    group: GroupIdSchema.optional(),
+    ...layout,
   })
   .superRefine((node, ctx) => {
     if (!node.variants) return;
@@ -258,10 +253,8 @@ export function blockVariantContent(
 
 // ---------- Questions and exits ----------
 
-/** As FunnelQuestionInfo, plus `text` for a typed answer (any short string, so no values). */
-export type BlockScreenQuestionInfo = Omit<FunnelQuestionInfo, "kind"> & {
-  kind: FunnelQuestionInfo["kind"] | "text";
-};
+/** A question a block screen asks (FunnelQuestionInfo; `text` for a typed answer). */
+export type BlockScreenQuestionInfo = FunnelQuestionInfo;
 
 /** Every question a block screen asks, in screen order. */
 export function blockScreenQuestions(
@@ -332,6 +325,25 @@ export function blockScreenExits(content: BlockScreenContent): string[] {
       : [...(routing.route?.rules.map((rule) => rule.exit) ?? []), ELSE_EXIT];
   for (const exit of exitButtonExits(content)) if (!exits.includes(exit)) exits.push(exit);
   return exits;
+}
+
+/**
+ * The exit a skipped block screen (its `showIf` is false) is passed through, as `skippedExit`
+ * (funnel-templates.ts): "else" for a multiple choice that routes (nothing was picked, so no rule
+ * matches), else its first exit.
+ */
+export function blockScreenSkippedExit(content: BlockScreenContent): string | undefined {
+  const routing = routingBlock(content);
+  return routing?.mode === "multi" ? ELSE_EXIT : blockScreenExits(content)[0];
+}
+
+/** Does the screen ask for the email (an email input)? Then it is the funnel's email gate. */
+export function blockScreenAsksEmail(content: BlockScreenContent): boolean {
+  let asks = false;
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "input" && block.kind === "email") asks = true;
+  });
+  return asks;
 }
 
 /**

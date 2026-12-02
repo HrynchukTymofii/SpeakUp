@@ -87,7 +87,7 @@ const LOADER_SLOTS: readonly Slot[] = [
   },
 ];
 
-/** A union, router or split isn't a screen: it has no slots. */
+/** A union, router or split isn't a screen: it has no slots; nor has a block screen (its blocks). */
 export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   single_choice: [heading, subtitle, mascot, image, options],
   multi_choice: [heading, subtitle, mascot, image, button, options],
@@ -158,6 +158,7 @@ export const SLOTS: Record<FunnelNodeDef["template"], readonly Slot[]> = {
   profile: [text("heading", "Heading", true), button],
   plan_ready: [heading, text("proof", "Social proof line", true), button],
   paywall: [],
+  blocks: [],
   union: [],
   router: [],
   split: [],

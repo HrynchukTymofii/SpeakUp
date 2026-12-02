@@ -1,6 +1,4 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import {
   BLOCKS_TEMPLATE,
   BlockScreenNodeSchema,
@@ -11,11 +9,7 @@ import {
   isBlockScreen,
   type BlockScreenNode,
 } from "./funnel-block-screen.js";
-import { DEFAULT_FUNNEL_DEFINITION } from "./funnel-default.js";
-import { FunnelDefinitionV2Schema, toV2 } from "./funnel-graph.js";
 import { FUNNEL_TEMPLATE_IDS, FunnelNodeSchema } from "./funnel-templates.js";
-import { UNMUTED_DEFINITION } from "./funnel-unmuted.js";
-import { UNMUTED_QUIZ_DEFINITION } from "./funnel-unmuted-quiz.js";
 
 const single = {
   type: "options",
@@ -44,11 +38,11 @@ const COPY_SCREEN = {
 };
 
 describe("BlockScreenNodeSchema", () => {
-  it("is a node kind of its own", () => {
+  it("is a node kind of its own, registered in FunnelNodeSchema but not a template", () => {
     expect(BLOCKS_TEMPLATE).toBe("blocks");
     expect(FUNNEL_TEMPLATE_IDS as readonly string[]).not.toContain("blocks");
     const kinds = FunnelNodeSchema.options.map((option) => option.shape.template.value);
-    expect(kinds).not.toContain("blocks");
+    expect(kinds).toContain("blocks");
   });
 
   it("takes the screen fields of a template node", () => {
@@ -268,30 +262,6 @@ describe("questions and exits", () => {
     expect(blockScreenExitTaken(content, { kind: ["introvert"] })).toBe("quiet");
     expect(blockScreenExitTaken(content, { kind: ["extrovert"] })).toBe("else");
     expect(blockScreenExitTaken(content, { kind: [] })).toBeUndefined();
-  });
-});
-
-describe("existing definitions", () => {
-  const ExtendedNodeSchema = z.discriminatedUnion("template", [
-    ...FunnelNodeSchema.options,
-    BlockScreenNodeSchema,
-  ]);
-  const json = async (name: string): Promise<unknown> =>
-    JSON.parse(
-      await readFile(new URL(`../../../docs/funnels/${name}`, import.meta.url), "utf8"),
-    ) as unknown;
-
-  it.each([
-    ["the default funnel", async () => toV2(DEFAULT_FUNNEL_DEFINITION)],
-    ["Unmuted v1", async () => UNMUTED_DEFINITION],
-    ["the Unmuted quiz", async () => UNMUTED_QUIZ_DEFINITION],
-    ["docs/funnels/unmuted-v1.json", () => json("unmuted-v1.json")],
-    ["docs/funnels/unmuted-quiz.json", () => json("unmuted-quiz.json")],
-  ])("%s parses the same with block screens added", async (_, load) => {
-    const def = FunnelDefinitionV2Schema.parse(await load());
-    for (const raw of Object.values(def.nodes)) {
-      expect(ExtendedNodeSchema.parse(raw)).toEqual(FunnelNodeSchema.parse(raw));
-    }
   });
 });
 

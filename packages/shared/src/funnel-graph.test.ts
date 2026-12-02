@@ -314,6 +314,21 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
     sameKey.nodes.interview = choice("pain", ["phone", "panel"]);
     expect(issues(sameKey)).toContain('Question "pain" is asked by another screen too');
 
+    // Two branches may each ask it (no path passes both), as long as it's the same kind of answer.
+    const branches = branching();
+    branches.nodes.pitch = choice("kind", ["calm"]);
+    branches.nodes.interview = choice("kind", ["calm", "fast"]);
+    expect(issues(branches)).toEqual([]);
+    const answers = sessionAnswersSchema(branches);
+    expect(answers.safeParse({ kind: "fast" }).success).toBe(true);
+    expect(answers.safeParse({ kind: "slow" }).success).toBe(false);
+    // Not as another kind of answer.
+    branches.nodes.interview = {
+      template: "slider",
+      content: { heading: "How fast?", lowLabel: "Slow", highLabel: "Fast", question: q("kind") },
+    };
+    expect(issues(branches)).toContain('Question "kind" is asked by another screen too');
+
     const sameField = branching();
     sameField.nodes.interview = choice("interview-type", ["meetings"], {
       question: { key: "interview-type", savesTo: { field: "goal" } },
