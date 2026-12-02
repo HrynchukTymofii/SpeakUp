@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PricePlan } from "@/services/types";
 
-const tracking = vi.hoisted(() => ({ identify: vi.fn(), track: vi.fn() }));
+const tracking = vi.hoisted(() => ({ identify: vi.fn(), track: vi.fn(), event: vi.fn() }));
 vi.mock("@/services", () => ({ services: { tracking } }));
 
-const { trackInitiateCheckout, trackLead } = await import("./pixel");
+const { ANALYTICS_FUNNEL, trackInitiateCheckout, trackLead, trackSystem } = await import("./pixel");
 
 const plan = { id: "w4", introAmount: 1999, currency: "usd" } as PricePlan;
 
@@ -46,5 +46,14 @@ describe("Meta Pixel events of the system screens", () => {
     const ids = tracking.track.mock.calls.map((c) => c[2].eventId);
     expect(new Set(ids).size).toBe(2);
     expect(tracking.track.mock.calls[0][2].email).toBeUndefined();
+  });
+
+  it("tags the system screens' product events with the same funnel as the player's", () => {
+    expect(ANALYTICS_FUNNEL).toBe("v1-blocks");
+    trackSystem("v1_paywall_viewed", { plan: "w4" });
+    expect(tracking.event).toHaveBeenCalledWith("v1_paywall_viewed", {
+      plan: "w4",
+      funnel: "v1-blocks",
+    });
   });
 });

@@ -7,15 +7,22 @@ import { services, type PricePlan } from "@/services";
  * payloads can be tested without a DOM.
  */
 
-/** Ads report these leads as the v1 funnel's, the same as apps/funnel's /v1 ("quiz_result" is the quiz's). */
-const FUNNEL = "v1";
+/**
+ * Meta's Lead `content_name`: kept "v1" on purpose. The block version is the same funnel to the ad
+ * campaigns (one Lead conversion to optimise on, as apps/funnel's /v1); the two are told apart in
+ * product analytics, by ANALYTICS_FUNNEL.
+ */
+const META_FUNNEL = "v1";
+
+/** The `funnel` tag of every product-analytics event of this app's Unmuted v1 (player and system screens). */
+export const ANALYTICS_FUNNEL = "v1-blocks";
 
 /** Email gate submitted. One Lead per session: a resubmitted email dedupes on the same eventId. */
 export function trackLead(sessionId: string, email: string) {
   services.tracking.identify(email);
   services.tracking.track(
     "Lead",
-    { content_name: FUNNEL },
+    { content_name: META_FUNNEL },
     { eventId: `lead.${sessionId}`, email },
   );
 }
@@ -46,5 +53,5 @@ export function trackInitiateCheckout(
 
 /** A product-analytics event of a system screen, tagged with the funnel like v1's (so the two compare). */
 export function trackSystem(name: string, props: Record<string, unknown> = {}) {
-  services.tracking.event(name, { ...props, funnel: FUNNEL });
+  services.tracking.event(name, { ...props, funnel: ANALYTICS_FUNNEL });
 }

@@ -3,17 +3,15 @@ import { UNMUTED_KEYS } from "@speakup/funnel-renderer/custom";
 import { fixEmailTypo } from "@/lib/email";
 import { update } from "@/lib/store";
 import { services } from "@/services";
-import { trackLead } from "@/system/pixel";
+import { ANALYTICS_FUNNEL, trackLead } from "@/system/pixel";
 
 /**
  * Where the Unmuted v1 player's events go: product analytics under v1's event names (so the two
  * funnels compare on the same report), tagged "v1-blocks"; the lead to the visitor store and Meta.
  * Consent gates all of it inside services.tracking.
  */
-const FUNNEL = "v1-blocks";
-
 const event = (name: string, props: Record<string, unknown>) =>
-  services.tracking.event(name, { ...props, funnel: FUNNEL });
+  services.tracking.event(name, { ...props, funnel: ANALYTICS_FUNNEL });
 
 export function onPlayerEvent(e: FunnelPlayerEvent): void {
   if (e.type === "screen_viewed") {
