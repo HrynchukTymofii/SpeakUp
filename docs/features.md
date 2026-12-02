@@ -407,7 +407,7 @@ and its options' labels.
   name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
   **Save** (while there are unsaved changes; "Save draft" to screen readers) or **Publish**
   ("Publish to visitors", once the saved draft differs), **Try it**, **Versions**, **Insights**,
-  **JSON**, **Add screen**, and **Undo unsaved changes** / **Discard changes**. The status line,
+  **JSON**, **Add screen**, **Theme**, and **Undo unsaved changes** / **Discard changes**. The status line,
   the discard question, errors, the Insights bar and a folded **Missing screens** note sit under
   them. The problems list, **Add union**, **Add router** and **Add A/B split** float top right; zoom (with fit) is bottom left, the wire legend bottom centre,
   the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
@@ -482,6 +482,19 @@ and its options' labels.
   Otherwise nothing changes and the errors are listed under the box, each with its path
   ("nodes.time.content.heading: Can't be empty", or "This isn't valid JSON: …"). **Cancel** (or
   Escape) discards the text.
+- **Theme** opens the funnel's theme (`ThemeEditor`, `graph/theme-editor.tsx`) on the left of the
+  board, beside the library if that is open: each of the 14 palette colours as a `#RRGGBB` text
+  field with a colour picker, the font (Inter, Manrope), heading (600/700/800) and body (400/500)
+  weights, corners (`none` to `pill`), and screen padding and gap between blocks (whole px,
+  0–64). Every change is checked with `FunnelThemeSchema` as it's made. A theme that passes goes
+  into the working definition at once, so the board and the preview redraw in it, and is saved
+  with the draft like any edit. One that doesn't stays in the panel with each problem on the field
+  to change ("Use a colour in #RRGGBB form", "Muted text on Background has contrast 1.99:1; needs
+  at least 4.5:1" on the text colour, a spacing out of range), and the board keeps the last theme
+  that passed, so the draft never holds a theme Save would refuse. **Reset to default** puts in
+  `DEFAULT_FUNNEL_THEME`; **Use the default theme** removes the funnel's `theme`, so the default
+  applies (a funnel without one starts the panel from the default). Undo or a JSON apply refill
+  the panel from the new definition.
 - **Versions** opens a pop-up listing every published version, newest first: its number, when it was published,
   how many screens it has, and **Current** on the one visitors get. Each older one has **Roll
   back**, which asks "Publish version N again?" ("Visitors will see version N’s screens, published

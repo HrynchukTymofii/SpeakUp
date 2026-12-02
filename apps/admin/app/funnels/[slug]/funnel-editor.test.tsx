@@ -556,6 +556,38 @@ describe("FunnelEditor", () => {
     expect(api.publishFunnel).toHaveBeenCalledWith("spring", "2026-11-03T10:00:00.000Z");
   });
 
+  it("edits the theme beside the board: the preview redraws in it and Save sends it with the draft", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), blockFunnel()));
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    renderEditor();
+    const open = await screen.findByRole("button", { name: "Theme" });
+    expect(open).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(open);
+    const panel = screen.getByRole("complementary", { name: "Theme" });
+    fireEvent.change(within(panel).getByRole("textbox", { name: "Primary" }), {
+      target: { value: "#0A3FB0" },
+    });
+    expect(
+      within(preview()).getByTestId("block-theme").style.getPropertyValue("--fb-color-primary"),
+    ).toBe("#0A3FB0");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
+    expect(sent.theme?.colors.primary).toBe("#0A3FB0");
+    expect(sent.theme?.font).toBe(blockFunnel().theme?.font);
+  });
+
+  it("closes the theme back to its button", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal")));
+    renderEditor();
+    await userEvent.click(await screen.findByRole("button", { name: "Theme" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close the theme" }));
+    expect(screen.queryByRole("complementary", { name: "Theme" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Theme" })).toHaveFocus();
+  });
+
   it("refuses JSON that isn't a valid draft, with the errors' paths; Cancel discards", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     renderEditor();

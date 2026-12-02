@@ -42,6 +42,7 @@ import { addNode, arrangeIfOverlapping, autoLayout, screenShownFrom } from "./gr
 import { RoutingDialog } from "./graph/routing-dialog";
 import { ScreenDialog } from "./graph/screen-dialog";
 import { blankNode, insertAfter } from "./graph/templates-blank";
+import { ThemeEditor } from "./graph/theme-editor";
 import { screensKey } from "../screen-library";
 import { useFunnelPreviewDevice } from "./preview-device";
 import { usePreviewShown } from "./preview-shown";
@@ -166,6 +167,7 @@ const STATUS = "action:status";
 const CONFIRM_DISCARD = "action:confirm-discard";
 const DISCARD = "action:discard";
 const ADD_SCREEN = "action:add-screen";
+const THEME = "action:theme";
 
 /**
  * The first screen, going from the start, where the funnel stops: one with an exit that leads
@@ -226,6 +228,8 @@ function Editor({
   const [modal, setModal] = useState<Modal | null>(null);
   // The screen library, on the left of the board (closed until "Add screen").
   const [libraryOpen, setLibraryOpen] = useState(false);
+  // The theme panel, beside the library: open while the board redraws in each change.
+  const [themeOpen, setThemeOpen] = useState(false);
   // The Insights overlay: off, or on over the last 7, 30 or 90 days.
   const [insightsOn, setInsightsOn] = useState(false);
   const [insightsDays, setInsightsDays] = useState<FunnelInsightsDays>(30);
@@ -384,6 +388,16 @@ function Editor({
           }}
         />
       )}
+      {themeOpen && (
+        <ThemeEditor
+          definition={definition}
+          onChange={setDefinition}
+          onClose={() => {
+            setThemeOpen(false);
+            focusNext(THEME);
+          }}
+        />
+      )}
       <section aria-label="Funnel graph" className="relative min-w-0 flex-1">
         <FunnelCanvas
           {...graphProps}
@@ -493,6 +507,16 @@ function Editor({
               >
                 <Icon name="plus" className="size-3.5" />
                 Add screen
+              </button>
+              <button
+                ref={registerKey(THEME)}
+                type="button"
+                aria-expanded={themeOpen}
+                className={`${HUD_BUTTON} ${themeOpen ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setThemeOpen((open) => !open)}
+              >
+                <Icon name="sliders" className="size-3.5" />
+                Theme
               </button>
               {dirty && (
                 <button

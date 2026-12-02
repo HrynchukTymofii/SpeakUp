@@ -51,7 +51,10 @@ The schemas live in `packages/shared`:
 ## Theme
 
 A funnel has one theme, the definition's optional `theme`; a funnel without one is drawn in
-`DEFAULT_FUNNEL_THEME` (below). There's no theme editor yet (phase 3c): it's set in the JSON.
+`DEFAULT_FUNNEL_THEME` (below). Admins set it in the funnel editor's **Theme** panel
+(`apps/admin/app/funnels/[slug]/graph/theme-editor.tsx`, see
+[`features.md`](./features.md#funnel-editor-admin-app-funnelsslug)), which checks each change with
+`FunnelThemeSchema` and only puts a theme that passes into the draft, or in the JSON.
 
 `FunnelThemeSchema` is a strict object:
 
@@ -331,8 +334,7 @@ player's `splitOverrides`.
 ## In the admin editor
 
 The funnel editor (`apps/admin`, [`features.md`](./features.md#funnel-editor-admin-app-funnelsslug))
-works with block screens as follows; the block inspector and the theme editor come in phase 3c
-(`SPEC.md` §12):
+works with block screens as follows; the block inspector comes in phase 3c (`SPEC.md` §12):
 
 - **Drawn by the renderer.** The board, the preview, the screen library and the test run draw a
   block screen with the renderer's `BlockScreen` (`apps/admin/app/funnels/_preview/`), in the
@@ -344,7 +346,7 @@ works with block screens as follows; the block inspector and the theme editor co
   from **Screens**.
 - **Edited as JSON.** The screen's pop-up lists its blocks read only (`BlockSummary`) with **Edit
   as JSON**, and a variation's tab says how many blocks it changes; the funnel's JSON pop-up is
-  where blocks, variations and the theme change.
+  where blocks and variations change. The theme has its own panel, **Theme** (see "Theme" above).
 - **Labels.** A block screen without a name is called by its first heading, without its `**bold**`
   and `*accent*` marks (`blockScreenTitle`); the screen library's API sends that `label` and the
   funnel's `theme` with each screen.
