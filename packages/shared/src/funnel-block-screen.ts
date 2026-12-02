@@ -83,10 +83,14 @@ export const BlockVariantContentSchema = z.strictObject({
 });
 export type BlockVariantContent = z.infer<typeof BlockVariantContentSchema>;
 
-const changes = (content: BlockVariantContent) =>
+/**
+ * How many things a block variation changes. A new one changes nothing yet: a draft may hold it
+ * (the editor adds it, then the admin edits it), but publishing refuses it (checkGraphRules).
+ */
+export const blockVariantChanges = (content: BlockVariantContent) =>
   Object.keys(content.blocks ?? {}).length + Object.keys(content.screen ?? {}).length;
 
-/** As funnel-templates.ts variantEntry: the default has no rule; any other changes something. */
+/** As funnel-templates.ts variantEntry: the default has no rule. */
 const BlockVariantEntrySchema = z
   .strictObject({
     id: VariantIdSchema,
@@ -100,13 +104,6 @@ const BlockVariantEntrySchema = z
         code: "custom",
         path: ["when"],
         message: "The default variation has no rule: it shows when nothing else is picked",
-      });
-    }
-    if (!variant.default && changes(variant.content) === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["content"],
-        message: "A variant changes at least one thing",
       });
     }
   });

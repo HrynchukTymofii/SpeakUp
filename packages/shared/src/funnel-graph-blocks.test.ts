@@ -296,6 +296,45 @@ describe("sign-up and publishing", () => {
   });
 });
 
+describe("a block variation that changes nothing yet", () => {
+  const paywall = { template: "paywall", content: {} };
+  const withEmpty = () =>
+    graph(
+      {
+        email: {
+          ...emailScreen,
+          variants: [
+            { id: "default", default: true, content: {} },
+            { id: "fresh", content: {} },
+          ],
+        },
+        paywall,
+      },
+      [{ from: "email", exit: "next", to: "paywall" }],
+    );
+
+  it("is fine in a draft: an admin adds it, then edits it", () => {
+    expect(FunnelDraftDefinitionV2Schema.safeParse(withEmpty()).error?.issues).toBeUndefined();
+  });
+
+  it("can't be published, with the path to that variation", () => {
+    const issues = PublishableFunnelDefinitionSchema.safeParse(withEmpty()).error?.issues ?? [];
+    expect(issues.map(({ path, message }) => ({ path, message }))).toEqual([
+      {
+        path: ["nodes", "email", "variants", 1, "content"],
+        message: 'Variation "fresh" of screen "email" changes nothing yet',
+      },
+    ]);
+    // A default that changes nothing is the screen as it is: fine.
+    const def = withEmpty();
+    def.nodes = {
+      ...def.nodes,
+      email: { ...emailScreen, variants: [{ id: "default", default: true, content: {} }] },
+    };
+    expect(PublishableFunnelDefinitionSchema.safeParse(def).success).toBe(true);
+  });
+});
+
 describe("existing definitions parse identically", () => {
   const json = async (name: string): Promise<unknown> =>
     JSON.parse(

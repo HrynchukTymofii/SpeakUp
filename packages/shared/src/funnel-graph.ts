@@ -26,7 +26,7 @@ import {
   type FunnelRule,
   type FunnelStepDef,
 } from "./funnel-definition.js";
-import { blockScreenQuestions, isBlockScreen } from "./funnel-block-screen.js";
+import { blockScreenQuestions, blockVariantChanges, isBlockScreen } from "./funnel-block-screen.js";
 import { TEXT_INPUT_MAX_LENGTH, walkBlocks } from "./funnel-blocks.js";
 import {
   FunnelNodeSchema,
@@ -530,6 +530,17 @@ function checkGraphRules(def: FunnelDefinitionV2, issue: Issue): void {
   for (const [id, n] of Object.entries(nodes)) {
     if (isScreenNode(n) && n.variants && !n.variants.some((v: FunnelVariantDef) => v.default)) {
       issue(["nodes", id, "variants"], "Choose a default variation");
+    }
+    // A draft may hold a new block variation that changes nothing yet; what's published can't.
+    if (isBlockScreen(n)) {
+      n.variants?.forEach((v, i) => {
+        if (!v.default && blockVariantChanges(v.content) === 0) {
+          issue(
+            ["nodes", id, "variants", i, "content"],
+            `Variation "${v.id}" of screen "${id}" changes nothing yet`,
+          );
+        }
+      });
     }
   }
   def.edges.forEach((edge, i) => {

@@ -59,11 +59,12 @@ describe("BlockScreenNodeSchema", () => {
     expect(BlockScreenNodeSchema.safeParse({ ...parsed, css: "x" }).success).toBe(false);
   });
 
-  it("follows the variant rules: one rule-less default, others change something", () => {
+  it("follows the variant rules: one rule-less default", () => {
     const parse = (variants: unknown[]) =>
       BlockScreenNodeSchema.safeParse({ template: "blocks", content: COPY_SCREEN, variants })
         .success;
-    expect(parse([{ id: "a", content: {} }])).toBe(false);
+    // One that changes nothing yet is a draft's (the editor adds it empty); publishing refuses it.
+    expect(parse([{ id: "a", content: {} }])).toBe(true);
     expect(
       parse([{ id: "a", default: true, when: { answer: "goal", op: "answered" }, content: {} }]),
     ).toBe(false);
