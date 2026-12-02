@@ -538,8 +538,12 @@ export function blockQuestion(block: FunnelBlock): BlockQuestion | undefined {
     return { block, question: block.question, at: ["question"] };
   }
   if (block.type === "custom" && block.component === "minutes_dials") {
-    const { question } = CUSTOM_BLOCKS.minutes_dials.parse(block.props);
-    return { block, question, at: ["props", "question"] };
+    // Props may not be valid yet (this runs inside the screen check): bad props are the custom
+    // block's own issue, not a question.
+    const props = CUSTOM_BLOCKS.minutes_dials.safeParse(block.props);
+    return props.success
+      ? { block, question: props.data.question, at: ["props", "question"] }
+      : undefined;
   }
   return undefined;
 }

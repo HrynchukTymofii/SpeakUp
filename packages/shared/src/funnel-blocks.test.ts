@@ -452,3 +452,25 @@ describe("custom blocks", () => {
     ).toBe(false);
   });
 });
+
+describe("minutes_dials on a screen", () => {
+  const dials = (props: unknown) => ({
+    type: "custom",
+    id: "dials",
+    component: "minutes_dials",
+    props,
+  });
+
+  it("broken props make the screen fail, not throw", () => {
+    const run = () => screen([dials({ question: { key: "minutes" }, minutes: [5] })]);
+    expect(run).not.toThrow();
+    const result = run();
+    expect(result.success).toBe(false);
+    expect(paths(result)).toContainEqual(["blocks", 0, "props", "minutes"]);
+  });
+
+  it("its key can't clash with an options block's", () => {
+    const result = screen([choice("a"), dials({ question: { key: "q-a" }, minutes: [5, 10] })]);
+    expect(paths(result)).toContainEqual(["blocks", 1, "props", "question", "key"]);
+  });
+});

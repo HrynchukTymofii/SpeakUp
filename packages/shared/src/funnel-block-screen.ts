@@ -295,7 +295,9 @@ export function blockScreenQuestions(
         path: at("question"),
       });
     } else if (block.type === "custom" && block.component === "minutes_dials") {
-      const props = CUSTOM_BLOCKS.minutes_dials.parse(block.props);
+      const parsed = CUSTOM_BLOCKS.minutes_dials.safeParse(block.props);
+      if (!parsed.success) return;
+      const props = parsed.data;
       questions.push({
         nodeId,
         question: props.question,
