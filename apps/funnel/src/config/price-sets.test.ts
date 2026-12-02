@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PRICE_SETS } from "./funnel";
 
 /**
- * Owner (2026-12-02): 4 / 12 / 24-week plans at $39.99 / $79.99 / $149.99, each with a once-only intro coupon of
+ * Owner (2026-12-02): 4 / 12 / 24-week plans at $39.99 / $84.99 / $149.99, each with a once-only intro coupon of
  * $20 / $40 / $60 off the first payment, no trial. The fallback shown without Stripe uses the same numbers.
  */
 describe("fallback plans", () => {
@@ -16,10 +16,16 @@ describe("fallback plans", () => {
     ]);
   });
 
-  it("cost $39.99 / $79.99 / $149.99, the first payment $20 / $40 / $60 less", () => {
-    expect(plans.map((p) => p.renewAmount)).toEqual([3999, 7999, 14999]);
-    expect(plans.map((p) => p.strikeAmount)).toEqual([3999, 7999, 14999]);
-    expect(plans.map((p) => p.renewAmount - p.introAmount)).toEqual([2000, 4000, 6000]);
+  it("cost $39.99 / $84.99 / $149.99, the first payment $20 / $40 / $70 less", () => {
+    expect(plans.map((p) => p.renewAmount)).toEqual([3999, 8499, 14999]);
+    expect(plans.map((p) => p.strikeAmount)).toEqual([3999, 8499, 14999]);
+    expect(plans.map((p) => p.renewAmount - p.introAmount)).toEqual([2000, 4000, 7000]);
+  });
+
+  it("make 'Best value' true: the 24-week plan is the cheapest per day", () => {
+    const [w4, w12, w24] = plans.map((p) => p.perDay);
+    expect(w24).toBeLessThan(w12);
+    expect(w12).toBeLessThan(w4);
   });
 
   it("show the first payment per day, rounded to the cent", () => {

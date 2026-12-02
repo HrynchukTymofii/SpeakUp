@@ -46,7 +46,7 @@ export const LEGAL_LINE =
 
 /**
  * Price sets. The `price` experiment picks one. Amounts in cents; `stripePriceId` is the Stripe Price charged today.
- * The owner's plans (2026-12-02): 4 / 12 / 24 weeks at $39.99 / $79.99 / $149.99, the first payment $20 / $40 / $60
+ * The owner's plans (2026-12-02): 4 / 12 / 24 weeks at $39.99 / $84.99 / $149.99, the first payment $20 / $40 / $70
  * less (a once-only intro coupon), no trial. Shown when Stripe isn't connected; the live paywall reads Stripe.
  */
 export const PRICE_SETS: Record<string, PricePlan[]> = {
@@ -68,12 +68,12 @@ export const PRICE_SETS: Record<string, PricePlan[]> = {
       id: "w4",
       stripePriceId: "price_mock_12w",
       name: "12-week plan",
-      introAmount: 3999,
+      introAmount: 4499,
       introLabel: "for 12 weeks",
-      strikeAmount: 7999,
-      renewAmount: 7999,
+      strikeAmount: 8499,
+      renewAmount: 8499,
       renewLabel: "every 12 weeks",
-      perDay: 48,
+      perDay: 54,
       bestValue: false,
       currency: "usd",
     },
@@ -81,12 +81,12 @@ export const PRICE_SETS: Record<string, PricePlan[]> = {
       id: "w12",
       stripePriceId: "price_mock_24w",
       name: "24-week plan",
-      introAmount: 8999,
+      introAmount: 7999,
       introLabel: "for 24 weeks",
       strikeAmount: 14999,
       renewAmount: 14999,
       renewLabel: "every 24 weeks",
-      perDay: 54,
+      perDay: 48,
       bestValue: true,
       currency: "usd",
     },
