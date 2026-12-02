@@ -770,6 +770,45 @@ describe("funnel editor: drafts and publishing", () => {
     expect(db.funnels[0]?.definition).toEqual(withEmail);
   });
 
+  it("saves a block funnel with unreadable text as a draft, but won't publish it (422)", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const next = { type: "button", id: "go", label: "Continue", action: { type: "next" } };
+    const email = { type: "input", id: "email", kind: "email", label: "Email", required: true };
+    const draft = {
+      version: 2,
+      start: "hello",
+      nodes: {
+        hello: {
+          template: "blocks",
+          content: {
+            background: "dark",
+            blocks: [{ type: "heading", id: "title", text: "Hello", color: "text" }, email, next],
+          },
+        },
+        paywall: { template: "paywall", content: {} },
+      },
+      edges: [{ from: "hello", exit: "next", to: "paywall" }],
+    };
+    const saved = await saveDraft(app, draft);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ draft, draftInvalid: false });
+
+    const refused = await publish(app, saved.json().funnel.updatedAt);
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().error).toMatchObject({
+      code: "LOW_CONTRAST",
+      issues: [
+        {
+          path: ["nodes", "hello", "content", "blocks", 0, "color"],
+          message: expect.stringContaining('"text" on "dark"'),
+        },
+      ],
+    });
+    expect(refused.json().error.message).toMatch(/^Some text is hard to read.*screen "hello"/);
+    expect(db.funnels[0]?.version).toBe(3);
+  });
+
   it("saves a block variation that changes nothing yet, and won't publish it", async () => {
     const db = setup();
     const app = await buildTestServer({ db, env });

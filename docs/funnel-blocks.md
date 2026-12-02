@@ -100,7 +100,7 @@ where to fix it, `["nodes", id, "content", "blocks", 0, "color"]` (the `text` fi
 words, `variant` for a ghost button), and a message naming both tokens and the ratio. A variation
 is reported at what it changed (`["nodes", id, "variants", i, "content", "blocks", blockId,
 "color"]`, or `…, "screen", "background"]`); a problem the base already has is reported once, at
-the base. A draft may fail it; publishing can't.
+the base. A draft may fail it; publishing can't (`422 LOW_CONTRAST`, [`api.md`](./api.md#funnel-admin)).
 
 **Default theme** (`DEFAULT_FUNNEL_THEME`), the v1 look from `apps/funnel/src/styles/tokens.css`:
 

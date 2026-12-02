@@ -36,7 +36,9 @@ Every error has the same body:
 ```
 
 Clients branch on `code` (stable; new codes are added, existing ones never renamed), show `message`,
-and quote `requestId` to support.
+and quote `requestId` to support. An error that points at several places in the request's content
+adds `issues`: `[{ "path": ["nodes", "intro", "content", "blocks", 0, "color"], "message": "…" }]`
+(only `LOW_CONTRAST` so far).
 
 | Code                     | Status | Meaning                                                                         |
 | ------------------------ | ------ | ------------------------------------------------------------------------------- |
@@ -50,6 +52,7 @@ and quote `requestId` to support.
 | `NOT_FOUND`              | 404    | doesn't exist **or isn't yours** (same answer on purpose)                       |
 | `WRONG_STATE`            | 409    | not possible in the current state (e.g. already Pro, baseline already recorded) |
 | `UPLOAD_MISSING`         | 409    | submit called but no valid file in storage                                      |
+| `LOW_CONTRAST`           | 422    | a funnel's block screens have text under 4.5:1 contrast (`issues` say where)    |
 | `PAYLOAD_TOO_LARGE`      | 413    | JSON body over 100 KB                                                           |
 | `UNSUPPORTED_MEDIA_TYPE` | 415    | not JSON                                                                        |
 | `QUOTA_EXCEEDED`         | 429    | daily analyses used up (reset 00:00 UTC)                                        |
@@ -407,7 +410,12 @@ start never reaches one ("Some paths don't reach a sign-up screen. Add one to ev
 publishing."), when a screen uses uploaded media that doesn't exist or isn't ready ("A screen
 uses an uploaded image or video that isn't available. Pick it again.") or of the wrong kind for
 its slot (a video as an image), or when it no longer passes the rules ("The saved changes are
-invalid"). A path
+invalid"). It answers `422 LOW_CONTRAST` (nothing changes) when text on a block screen doesn't
+reach 4.5:1 on what it sits on (`blockContrastIssues`, [`funnel-blocks.md`](./funnel-blocks.md#theme)):
+`message` names the first ("Some text is hard to read. Fix the colours before publishing: screen
+"intro": Heading "text" on "dark" has contrast 1.07:1; needs at least 4.5:1 (and 2 more)") and
+`issues` lists every one with its path into the definition. A draft with such text still saves.
+Rollback doesn't run this check: it restores a version that was already live. A path
 without a paywall publishes: it ends at `/install`, then the app on the free plan. Each publish inserts an immutable
 `FunnelVersion` row in the same transaction. So do create and duplicate when the new funnel has
 screens (version 1), and taking a funnel live writes the row for its version if it is missing.
