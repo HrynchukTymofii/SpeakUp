@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Inter, Manrope, Outfit, Sora } from "next/font/google";
+import { Inter, Lexend, Manrope, Outfit, Red_Hat_Display } from "next/font/google";
 import { Boot } from "@/components/funnel/Boot";
 import { FunnelSwitcher } from "@/components/funnel/FunnelSwitcher";
 import "@/styles/globals.css";
@@ -27,18 +27,18 @@ const outfit = Outfit({
   preload: false,
 });
 
-/** The v3 funnels' headline fonts (styles/theme-v3-*.css): Bricolage Grotesque for The Moment, Sora for The Gap. */
-const bricolage = Bricolage_Grotesque({
+/** The v3 funnels' headline fonts (styles/theme-v3-*.css): Red Hat Display for The Moment, Lexend for The Gap. */
+const redHat = Red_Hat_Display({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-bricolage",
-  weight: ["500", "600", "700"],
+  variable: "--font-redhat",
+  weight: ["600", "700", "800"],
   preload: false,
 });
-const sora = Sora({
+const lexend = Lexend({
   subsets: ["latin"],
   display: "swap",
-  variable: "--font-sora",
+  variable: "--font-lexend",
   weight: ["500", "600", "700"],
   preload: false,
 });
@@ -63,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${manrope.variable} ${outfit.variable} ${bricolage.variable} ${sora.variable}`}
+      className={`${inter.variable} ${manrope.variable} ${outfit.variable} ${redHat.variable} ${lexend.variable}`}
       suppressHydrationWarning
     >
       <body>

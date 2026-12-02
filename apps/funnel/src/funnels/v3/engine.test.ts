@@ -114,14 +114,16 @@ describe.each([MOMENT, GAP])("flow $id", (def) => {
     expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
-  it("never rises twice without a cool-down: every dark beat is followed by a calmer screen", () => {
-    const dark = def.steps.filter((s) => s.kind === "info" && s.tone === "dark");
-    expect(dark.length).toBeGreaterThanOrEqual(1);
+  it("never rises twice without a cool-down: every peak is followed by a calmer screen", () => {
+    const peak = (s: (typeof def.steps)[number]) => s.kind === "info" && !!s.peak;
+    expect(def.steps.filter(peak).length).toBeGreaterThanOrEqual(1);
     def.steps.forEach((s, i) => {
-      if (s.kind === "info" && s.tone === "dark") {
-        const after = def.steps[i + 1];
-        expect(after.kind === "info" && after.tone === "dark", s.id).toBe(false);
-      }
+      if (peak(s)) expect(peak(def.steps[i + 1]), s.id).toBe(false);
     });
+  });
+
+  it("a peak is always a full-colour screen", () => {
+    for (const s of def.steps)
+      if (s.kind === "info" && s.peak) expect(s.tone, s.id).not.toBe("light");
   });
 });

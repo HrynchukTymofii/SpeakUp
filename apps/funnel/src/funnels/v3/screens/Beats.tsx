@@ -11,6 +11,7 @@ import { READING_COPY, ranked, readings, type Reading } from "../gap/score";
 import { trackV3, updateV3 } from "../state";
 import type { Answers, EmailStep, HoldStep, InfoStep, LoaderStep, NameStep } from "../types";
 import { Btn, Cta, Marked, Shell, Title, type V3Props } from "./parts";
+import { ArtView, Ring } from "./Visuals";
 import s from "./v3.module.css";
 
 /** Counts up to `to` once, on mount; with reduced motion it shows the number at once. */
@@ -94,22 +95,35 @@ function Figure({ text, delay }: { text: string; delay: number }) {
 /** How long a script line waits for the one before it. */
 const LINE_MS = 620;
 
-/** A reflection. On a peak, the visitor's own answers land line by line before the title turns them around. */
+/**
+ * A reflection. Its tone, picture and the way its lines are set come from the step, so two reflections in a row
+ * never look alike. The visitor's own answers land line by line before the title turns them around.
+ */
 export function Info({ st, def, step, c, next }: V3Props<InfoStep>) {
   const lines = step.lines?.(c) ?? [];
   const figure = step.figure?.(c) ?? null;
+  const art = step.art?.(c) ?? null;
+  const timeline = step.linesAs === "timeline";
   const lead = lines.length * LINE_MS + (figure ? 500 : 0);
+  // The year of dots reads after its number; every other picture opens the screen.
+  const artLast = art?.kind === "year";
   return (
-    <Shell st={st} def={def} step={step} beat={step.tone === "dark"}>
+    <Shell st={st} def={def} step={step} beat={step.tone === "light" ? undefined : step.tone}>
       <div className={s.info} style={{ "--lead": `${lead}ms` } as CSSProperties}>
+        {art && !artLast && (
+          <div className={s.infoArt}>
+            <ArtView art={art} />
+          </div>
+        )}
         {lines.length > 0 && (
-          <ol className={s.script}>
+          <ol className={timeline ? s.timeline : s.script}>
             {lines.map((l, i) => (
               <li
                 key={i}
                 className={cx(l.mark && s.scriptMark)}
                 style={{ "--d": `${i * LINE_MS}ms` } as CSSProperties}
               >
+                {l.label && <small>{l.label}</small>}
                 <span>{l.text}</span>
               </li>
             ))}
@@ -117,6 +131,11 @@ export function Info({ st, def, step, c, next }: V3Props<InfoStep>) {
         )}
         {figure && <Figure text={figure} delay={lines.length * LINE_MS} />}
         <h1 className={s.infoTitle}>{resolve(step.title, c)}</h1>
+        {art && artLast && (
+          <div className={s.infoArt}>
+            <ArtView art={art} />
+          </div>
+        )}
         {step.body && (
           <p className={s.infoBody}>
             <Marked text={resolve(step.body, c)} />
@@ -125,13 +144,10 @@ export function Info({ st, def, step, c, next }: V3Props<InfoStep>) {
         {step.readings && <FirstLook a={c.a} />}
         {step.sequence && (
           <ol className={s.sequence}>
-            {step.sequence.map(([head, text], i) => (
+            {step.sequence.map((head, i) => (
               <li key={head} style={{ "--i": i } as CSSProperties}>
                 <b aria-hidden="true">{i + 1}</b>
-                <div>
-                  <h2>{head}</h2>
-                  <p>{text}</p>
-                </div>
+                {head}
               </li>
             ))}
           </ol>
@@ -323,21 +339,21 @@ export function Loader({ st, def, step, c, next }: V3Props<LoaderStep>) {
   return (
     <Shell st={st} def={def} step={step}>
       <div className={s.loader}>
-        <p className={s.pct} aria-hidden="true">
-          {pct}
-          <span>%</span>
-        </p>
-        <h1 className={s.loaderTitle}>{resolve(step.title, c)}</h1>
         <div
-          className={s.loadTrack}
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
           aria-label={resolve(step.title, c)}
         >
-          <i style={{ transform: `scaleX(${pct / 100})` }} />
+          <Ring value={pct}>
+            <p className={s.pct} aria-hidden="true">
+              {pct}
+              <span>%</span>
+            </p>
+          </Ring>
         </div>
+        <h1 className={s.loaderTitle}>{resolve(step.title, c)}</h1>
         <ul className={s.loadSteps}>
           {steps.map((text, i) => {
             const done = pct >= ((i + 1) / steps.length) * 96;

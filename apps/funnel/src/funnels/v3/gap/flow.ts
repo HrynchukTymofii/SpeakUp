@@ -9,6 +9,9 @@
  *   4 Other people   who underestimated you, what they missed (peak) → research: people judge delivery (rest)
  *   5 Your target    what was tried, the next moment, the goal voice, minutes, readiness → the result
  *
+ * Each reflection takes a different shape: two waveforms, a timeline of their own answers on solid cobalt, their
+ * readings as bars, an illustration on navy.
+ *
  * Markup in copy: *accent*, **bold**. No emoji, no invented numbers: every figure comes from the visitor's answers.
  */
 import { str } from "../engine.ts";
@@ -66,10 +69,11 @@ const lineOf = (opts: (Opt & { line: string })[], a: Answers, key: string) =>
 /** The conversation that mattered, read back; how it went is the marked line. */
 export function pressureLines(a: Answers): ScriptLine[] {
   const went = lineOf(WENT, a, "went");
+  const stayed = lineOf(STAYED, a, "stayed");
   return [
-    { text: lineOf(STAKES, a, "stakes") ?? "It mattered." },
-    ...(went ? [{ text: went, mark: true }] : []),
-    ...(lineOf(STAYED, a, "stayed") ? [{ text: lineOf(STAYED, a, "stayed")! }] : []),
+    { label: "On the line", text: lineOf(STAKES, a, "stakes") ?? "It mattered." },
+    ...(went ? [{ label: "How it went", text: went, mark: true }] : []),
+    ...(stayed ? [{ label: "Afterwards", text: stayed }] : []),
   ];
 }
 
@@ -90,7 +94,8 @@ export const GAP: FunnelDef = {
       look: "hero",
       key: "arena",
       title: "How much of what you mean do people actually hear?",
-      sub: "A 3-minute speaking assessment. No microphone needed: you answer, we work out your result.",
+      sub: "A 3-minute speaking assessment. No microphone needed.",
+      art: { kind: "voices", labels: ["What you mean", "What they hear"] },
       ask: "Where does speaking matter most to you right now?",
       opts: [
         { v: "work", t: "At work" },
@@ -107,7 +112,6 @@ export const GAP: FunnelDef = {
       key: "age",
       look: "segments",
       title: "How old are you?",
-      sub: "We use it to pick examples that fit your life.",
       opts: [
         { v: "18-24", t: "18–24" },
         { v: "25-34", t: "25–34" },
@@ -181,12 +185,11 @@ export const GAP: FunnelDef = {
       act: 1,
       kind: "info",
       tone: "light",
+      art: () => ({ kind: "voices", labels: ["In your head", "In the room"] }),
       title: "The voice in your head isn’t the one they hear.",
       body: ({ a }) =>
-        `You hear yourself partly through the bones of your skull, so your own voice sounds deeper and fuller to you than it does to anyone else. ${
-          str(a, "recorded") === "avoid"
-            ? "Avoiding recordings is common, and it’s why the gap stays invisible."
-            : "Most of us are judging a voice nobody else has heard."
+        `You hear yourself partly through the bones of your skull, so your voice sounds fuller to you than to anyone else.${
+          str(a, "recorded") === "avoid" ? " It’s why recordings feel wrong." : ""
         }`,
     },
 
@@ -219,7 +222,9 @@ export const GAP: FunnelDef = {
       id: "pressure",
       act: 2,
       kind: "info",
-      tone: "dark",
+      tone: "cobalt",
+      peak: true,
+      linesAs: "timeline",
       lines: ({ a }) => pressureLines(a),
       title: ({ a }) =>
         str(a, "went") === "said"
@@ -227,7 +232,7 @@ export const GAP: FunnelDef = {
           : ["days", "still"].includes(str(a, "stayed"))
             ? "It stayed because it mattered."
             : "One conversation, one reading.",
-      body: "That isn’t a verdict on you. It’s how one skill behaved under pressure, and that skill can be trained.",
+      body: "Not a verdict on you. It’s one skill under pressure, and it can be trained.",
     },
 
     /* ---------- 3 · Habits ---------- */
@@ -254,7 +259,7 @@ export const GAP: FunnelDef = {
       readings: true,
       title: ({ a }) =>
         `First look: ${READING_COPY[ranked(a)[0]].name.toLowerCase()} is where most of it gets lost.`,
-      body: "Two of your four readings are in. The rest, and your full result, come with your plan.",
+      body: "Two of four readings. The rest come with your result.",
     },
 
     /* ---------- 4 · Other people ---------- */
@@ -292,13 +297,14 @@ export const GAP: FunnelDef = {
       id: "science",
       act: 4,
       kind: "info",
-      tone: "light",
+      tone: "navy",
+      art: () => ({ kind: "scene", name: "quiet-ideas" }),
       title: ({ a }) =>
         a.missed
           ? "They judged the delivery, not the mind behind it."
           : "People judge the delivery before the idea.",
       // The finding as v1 words it (content.ts COPY.paywall.science); the source is credited as "Based on".
-      body: "People who *heard* a pitch rated the speaker as smarter than people who *read* it. The words were the same. Delivery is a skill, and it can be trained.",
+      body: "People who *heard* a pitch rated the speaker as smarter than people who *read* it. The words were the same.",
       source: "Based on: Schroeder & Epley, Psychological Science, 2015",
     },
 

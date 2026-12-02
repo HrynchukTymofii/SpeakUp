@@ -9,8 +9,12 @@
  *   3 What you tried  earlier attempts → why they didn't hold → how practice out loud works (rest)
  *   4 Next time       the next moment, the goal voice, minutes a day, a commitment → the plan
  *
+ * Pictures come from the funnel's own library (art.ts): the replay shows the scene they named, and the three
+ * reflections that follow each take a different shape (a year of dots, a clip, the practice loop as the app shows it).
+ *
  * Markup in copy: *accent*, **bold**. No emoji, no invented numbers: the only statistic is the visitor's own count.
  */
+import { WHERE_SCENE } from "../art.ts";
 import { list, lower, num, str } from "../engine.ts";
 import {
   TRIED,
@@ -150,7 +154,8 @@ export const MOMENT: FunnelDef = {
       look: "hero",
       key: "last_when",
       title: "You knew what to say. It didn’t come out.",
-      sub: "Answer a few questions about that moment and get a speaking plan built around it. It takes about 3 minutes.",
+      sub: "A 3-minute quiz. Your speaking plan is built around that moment.",
+      art: { kind: "scene", name: "call-man-neg" },
       ask: "When did that last happen to you?",
       opts: [
         { v: "today", t: "Today" },
@@ -164,15 +169,16 @@ export const MOMENT: FunnelDef = {
       act: 1,
       kind: "single",
       key: "where",
+      look: "cards",
       title: ({ a }) => `${WHEN_LEAD[str(a, "last_when")] ?? "Think back."} Where were you?`,
       opts: [
-        { v: "meeting", t: "In a meeting or on a call" },
-        { v: "presenting", t: "Presenting to a group" },
-        { v: "interview", t: "In a job interview" },
-        { v: "stranger", t: "Talking to someone I’d just met" },
-        { v: "date", t: "On a date" },
-        { v: "friends", t: "With friends or family" },
-        { v: "english", t: "Speaking English, my second language" },
+        { v: "meeting", t: "A meeting or call", pic: "laptop-call" },
+        { v: "presenting", t: "Presenting", pic: "flipchart" },
+        { v: "interview", t: "A job interview", pic: "handshake" },
+        { v: "stranger", t: "Meeting someone new", pic: "bubbles-two" },
+        { v: "date", t: "On a date", pic: "bubble-heart" },
+        { v: "friends", t: "Friends or family", pic: "two-chairs" },
+        { v: "english", t: "Speaking English, my second language", pic: "mouth-waves" },
       ],
     },
     {
@@ -200,7 +206,6 @@ export const MOMENT: FunnelDef = {
       kind: "chips",
       key: "body",
       title: "And in your body?",
-      sub: "Pick everything you noticed.",
       none: "none",
       opts: [
         { v: "heart", t: "Racing heart" },
@@ -224,20 +229,25 @@ export const MOMENT: FunnelDef = {
       id: "replay",
       act: 1,
       kind: "info",
-      tone: "dark",
+      tone: "navy",
+      peak: true,
+      art: ({ a }) => ({
+        kind: "scene",
+        name: (WHERE_SCENE[str(a, "where")] ?? WHERE_SCENE.meeting).neg,
+      }),
       lines: ({ a }) => replayLines(a),
       title: ({ a }) =>
         ["replay", "late", "text"].includes(str(a, "after"))
           ? "That replay is your mind finishing a sentence your voice didn’t."
           : "You had the words. They didn’t make it out.",
-      body: "Nothing is wrong with your thinking. Getting a thought out loud under pressure is its own skill, and skills respond to practice.",
+      body: "Nothing is wrong with your thinking. Saying it under pressure is a skill, and skills can be trained.",
     },
     {
       id: "name",
       act: 1,
       kind: "name",
       title: "What should we call you?",
-      sub: "Your first name goes on your plan.",
+      sub: "It goes on your plan.",
     },
 
     /* ---------- 2 · What it costs ---------- */
@@ -268,7 +278,9 @@ export const MOMENT: FunnelDef = {
       id: "year",
       act: 2,
       kind: "info",
-      tone: "dark",
+      tone: "cobalt",
+      peak: true,
+      art: ({ a }) => (num(a, "count", 0) ? { kind: "year", perMonth: num(a, "count", 0) } : null),
       figure: ({ a }) => {
         const n = num(a, "count", 0);
         return n ? `${n * 12}${n >= COUNT_MAX ? "+" : ""}` : null;
@@ -327,10 +339,11 @@ export const MOMENT: FunnelDef = {
       id: "science",
       act: 2,
       kind: "info",
-      tone: "light",
+      tone: "stage",
+      art: () => ({ kind: "video", src: "/video/science.mp4" }),
       title: "Said out loud, the same words do more.",
       // The finding as v1 words it (content.ts COPY.paywall.science); the source is credited as "Based on".
-      body: "People who *heard* a pitch rated the speaker as smarter than people who *read* it. The words were the same. The voice made the difference, and a voice can be trained.",
+      body: "People who *heard* a pitch rated the speaker as smarter than people who *read* it. The words were the same.",
       source: "Based on: Schroeder & Epley, Psychological Science, 2015",
     },
 
@@ -363,19 +376,13 @@ export const MOMENT: FunnelDef = {
       act: 3,
       kind: "info",
       tone: "light",
+      art: () => ({ kind: "demo" }),
       title: ({ a }) =>
         ["never", "years"].includes(str(a, "aloud"))
           ? "You’ve been preparing in silence for something that happens out loud."
           : "Out loud is the only place this gets fixed.",
-      body: ({ a }) => {
-        const first = list(a, "tried").find((t) => t !== "none") ?? "none";
-        return `${TRIED_GAP[first]} With Unmuted you practise like this:`;
-      },
-      sequence: [
-        ["Say it", "A short prompt, about a minute, out loud."],
-        ["Hear it back", "Your pace, pauses and filler words after every take."],
-        ["Say it again", "The same line, better. As many takes as you need."],
-      ],
+      body: ({ a }) => TRIED_GAP[list(a, "tried").find((t) => t !== "none") ?? "none"],
+      sequence: ["Say it", "Hear it back", "Say it again"],
     },
 
     /* ---------- 4 · Next time ---------- */

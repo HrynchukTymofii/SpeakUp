@@ -132,11 +132,11 @@ describe("The Gap: the result", () => {
 
   it("reads the conversation that mattered back", () => {
     expect(pressureLines(GAP_RUN)).toEqual([
-      { text: "A job or money was on the line." },
-      { text: "You blanked on something you knew cold.", mark: true },
-      { text: "It stayed for days." },
+      { label: "On the line", text: "A job or money was on the line." },
+      { label: "How it went", text: "You blanked on something you knew cold.", mark: true },
+      { label: "Afterwards", text: "It stayed for days." },
     ]);
-    expect(pressureLines({})).toEqual([{ text: "It mattered." }]);
+    expect(pressureLines({})).toEqual([{ label: "On the line", text: "It mattered." }]);
   });
 
   it("plans the weakest readings first and ends on the visitor's moment", () => {
