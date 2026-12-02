@@ -320,7 +320,7 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
   against `ADMIN_EMAILS` on every request. Nothing is stored, so revoking means changing the list,
   the password or the secret and restarting the API; signing out only clears the cookie on that
   browser. The token never reaches the browser's JavaScript: the admin app's server keeps it in an
-  httpOnly, SameSite=Strict cookie (`__Host-` prefixed and Secure in production) and is the only
+  httpOnly, SameSite=Lax cookie (`__Host-` prefixed and Secure in production) and is the only
   caller of the API; every state-changing call to it needs a same-origin `Origin` (and
   `Sec-Fetch-Site: same-origin` when sent), and it forwards only plain admin API paths.
 - **LLM cost guardrails:** max audio length, max transcript length sent to the LLM, per-user

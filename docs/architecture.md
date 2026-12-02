@@ -292,7 +292,7 @@ sequenceDiagram
   API->>R: count the try (per IP, per email, all)
   API->>API: scrypt + constant-time compare, email in ADMIN_EMAILS?
   API-->>A: {token, email, expiresAt} (24 h)
-  A-->>B: Set-Cookie (httpOnly, SameSite=Strict, __Host- + Secure in prod); body {email, expiresAt}
+  A-->>B: Set-Cookie (httpOnly, SameSite=Lax, __Host- + Secure in prod); body {email, expiresAt}
   B->>A: /api/admin/<path> (cookie)
   A->>API: /v1/admin/<path> with Authorization: Admin <token>
   API->>API: check HMAC, expiry, password fingerprint, email still listed

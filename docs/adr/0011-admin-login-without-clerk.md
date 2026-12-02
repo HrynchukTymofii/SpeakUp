@@ -33,7 +33,7 @@ There are one to three admins, and they change rarely.
   The API checks the email against `ADMIN_EMAILS` on every request
   (`Authorization: Admin <token>`).
 - **The browser never holds the token.** The admin app's server signs in for the browser and
-  keeps the token in a cookie: httpOnly, SameSite=Strict, Path=/, no Domain, max-age = the
+  keeps the token in a cookie: httpOnly, SameSite=Lax (so a link into the app from an email or chat opens it signed in; CSRF is covered by the Origin checks below), Path=/, no Domain, max-age = the
   token's expiry, and in production `__Host-speakup_admin` with Secure. The browser calls only
   the admin app (`/api/session`, `/api/admin/*`); its server calls the API. The proxy forwards
   only plain path segments under `/v1/admin/`, passes on no browser cookies or headers but the

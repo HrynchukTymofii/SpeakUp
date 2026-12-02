@@ -19,7 +19,7 @@ The browser only ever calls this app; this app's server calls the API.
   server can spend the admins' tries) and the visitor's IP as `X-Admin-Client-Ip` (the first
   `X-Forwarded-For` entry, else `X-Real-IP`, only if it is an IP) for the API's per-IP limit. It
   keeps the 24 h admin token in an httpOnly cookie (`__Host-speakup_admin` in production,
-  `speakup_admin` on localhost; SameSite=Strict, Secure in production). The page gets back the
+  `speakup_admin` on localhost; SameSite=Lax, Secure in production; CSRF is blocked by the same-origin checks below). The page gets back the
   email and expiry, never the token. `DELETE /api/session` clears the cookie.
 - `/api/admin/<path>` (app/api/admin/[...path]/route.ts) forwards to `${API_URL}/v1/admin/<path>`
   with `Authorization: Admin <token>`. Path segments must be plain URL-safe text (no `..`, nothing
