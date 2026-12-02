@@ -270,12 +270,15 @@ branch by weight, so the same session always gets the same branch. An override (
   | `onLead`         | `(email, sessionId)` when a screen with an email input is submitted                                                         |
   | `onEnd`          | The visitor left a screen with no edge out                                                                                  |
   | `splitOverrides` | Split branches forced by the app's demo tools                                                                               |
+  | `maxAgeMs`       | A saved run untouched longer than this starts over (apps/funnel-blocks: `RESUME_TTL_DAYS`, as the visitor record)           |
   | `logo`           | Shown on the start screen and on screens outside a chapter                                                                  |
   | `assetUrl`       | Where an uploaded asset loads from                                                                                          |
 
   One browser-history entry per screen (the phone's Back goes back a screen; a loader is replaced,
   not pushed, so Back skips it); a 160 ms leave animation going forward, none with reduced motion.
-  The server renders the start screen; the stored run takes over on the client.
+  The server renders the start screen; the stored run takes over on the client. A stored run is
+  stamped `updatedAt` on each change; on load it is replayed from the start with the walk and cut
+  where it no longer follows the graph (a published change), so the visitor resumes where they can.
 
 - **Custom blocks** (`@speakup/funnel-renderer/custom`): Unmuted's, ported from v1. They read
   answers under `UNMUTED_KEYS` (or the keys their props name), the one set of keys the Unmuted
