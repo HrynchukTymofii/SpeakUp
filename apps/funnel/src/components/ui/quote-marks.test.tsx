@@ -17,11 +17,10 @@ describe("QuoteMarks", () => {
     expect(block).not.toMatch(/--quote-mark:\s*#1F4FD8/i);
   });
 
-  it("is green in v2, the same green as the answers' check mark (owner)", () => {
-    const tokens = readFileSync(join(__dirname, "../../styles/tokens.css"), "utf8");
-    const good = tokens.match(/--good:\s*(#[0-9a-fA-F]{6});/)?.[1];
-    expect(good).toBeDefined();
+  it("is the theme's own lime in v2, not the dark check-mark green (owner)", () => {
     const css = readFileSync(join(__dirname, "../../styles/theme-lime.css"), "utf8");
-    expect(css).toMatch(new RegExp(`--quote-mark:\\s*${good};`, "i"));
+    const lime = css.match(/--cobalt-bright:\s*(#[0-9a-fA-F]{6});/)?.[1];
+    expect(lime).toBeDefined();
+    expect(css).toMatch(new RegExp(`--quote-mark:\\s*${lime};`, "i"));
   });
 });

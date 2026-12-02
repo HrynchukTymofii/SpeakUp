@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { SCREEN, SCREENS } from "../content";
@@ -103,5 +105,16 @@ describe("v2 loader quick question", () => {
     const out = sheet();
     expect(count(out, v.emoji)).toBe(0);
     expect(count(out, v.ynIcon)).toBe(2);
+  });
+});
+
+describe("v2 agree scale alignment", () => {
+  it("sizes the emoji like the 24px icons on the same screen, so every label starts at the same x", () => {
+    const css = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
+    const at = css.indexOf("\n.yesNoBtn .emoji {");
+    expect(at).toBeGreaterThanOrEqual(0);
+    const rule = css.slice(at, css.indexOf("}", at));
+    expect(rule).toMatch(/width: 24px/);
+    expect(rule).toMatch(/height: 24px/);
   });
 });
