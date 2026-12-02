@@ -66,7 +66,7 @@ Every task, however small, goes in this order:
 ## Commands
 
 ```bash
-pnpm dev                                   # web :3000, api :4000, worker
+pnpm dev                                   # web :3000, api :4000, worker, funnel :3200, blocks :3300
 pnpm infra:up                              # local Postgres, Redis, S3 (Docker)
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
 pnpm turbo run build --filter=@speakup/web

@@ -25,14 +25,16 @@ flowchart LR
   worker -->|feedback| claude[Anthropic Claude]
 ```
 
-| Part   | Code                                    | Job                                                                                                       |
-| ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Web    | [`apps/web`](../apps/web)               | Pages, the funnel, the recorder; talks only to the API (and to Clerk/Paddle/S3 directly from the browser) |
-| API    | [`apps/api`](../apps/api)               | Auth, access rules, quotas, attempts, billing, webhooks. Stateless; scales 1–4 tasks                      |
-| Worker | [`apps/worker`](../apps/worker)         | Slow work: speech-to-text, audio analysis, LLM feedback; daily cleanup. Scales 1–25 tasks on queue depth  |
-| Shared | [`packages/shared`](../packages/shared) | Zod schemas and constants used by web, API and worker (API contracts, queue payloads, analysis shapes)    |
-| DB     | [`packages/db`](../packages/db)         | Prisma schema, migrations, seed, typed client                                                             |
-| Infra  | [`infra/cdk`](../infra/cdk)             | AWS resources as code (one stack)                                                                         |
+| Part   | Code                                          | Job                                                                                                       |
+| ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Web    | [`apps/web`](../apps/web)                     | Pages, the funnel, the recorder; talks only to the API (and to Clerk/Paddle/S3 directly from the browser) |
+| Funnel | [`apps/funnel`](../apps/funnel)               | Public Unmuted funnels, hand-coded (quiz `/`, v1 `/v1`, v2 `/v2`); own Next.js app; backend calls mocked  |
+| Blocks | [`apps/funnel-blocks`](../apps/funnel-blocks) | Plays funnels built from block screens (Unmuted v1 for now) with `packages/funnel-renderer`               |
+| API    | [`apps/api`](../apps/api)                     | Auth, access rules, quotas, attempts, billing, webhooks. Stateless; scales 1–4 tasks                      |
+| Worker | [`apps/worker`](../apps/worker)               | Slow work: speech-to-text, audio analysis, LLM feedback; daily cleanup. Scales 1–25 tasks on queue depth  |
+| Shared | [`packages/shared`](../packages/shared)       | Zod schemas and constants used by web, API and worker (API contracts, queue payloads, analysis shapes)    |
+| DB     | [`packages/db`](../packages/db)               | Prisma schema, migrations, seed, typed client                                                             |
+| Infra  | [`infra/cdk`](../infra/cdk)                   | AWS resources as code (one stack)                                                                         |
 
 The repo is a pnpm + Turborepo monorepo: a change to a shared schema is seen by all three apps at
 once, and `turbo` builds `shared` before anything that imports it.

@@ -1,4 +1,4 @@
-/** Unmuted v1 funnel (unmuted_v1_funnel_spec.md) domain types. Pure TypeScript: no React, no DOM. */
+/** Unmuted v1 funnel (docs/unmuted-v1-funnel.md) domain types. Pure TypeScript: no React, no DOM. */
 
 export type Section = 1 | 2 | 3 | 4;
 export type Gender = "man" | "woman";

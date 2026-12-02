@@ -1,5 +1,5 @@
 /**
- * Unmuted v1 funnel: screens, options and copy, from unmuted_v1_funnel_spec.md (draft v1: copy, answers and prices
+ * Unmuted v1 funnel: screens, options and copy, from docs/unmuted-v1-funnel.md (draft v1: copy, answers and prices
  * are starting points to test). Markup: *cobalt emphasis*, **bold**, {placeholders}.
  *
  * Text in [brackets] is a placeholder the spec says must be real before launch (user counts, ratings, press,
