@@ -279,16 +279,18 @@
 /* F: a white sheet that rises over the header, with a main-colour band on top. */
 .f .plans {
   margin: 0 12px;
-  background: var(--surface);
+  /* The header colour behind the rounded top band: a white sheet showed a white fringe at its anti-aliased corners. */
+  background: linear-gradient(var(--pw-main) 0 48px, var(--surface) 48px);
   border-radius: 24px;
   overflow: hidden;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.1);
 }
 .f .plansTop {
   margin-top: -36px;
-  /* A dark lift where the sheet rises over the header, so it doesn't merge with a header of its own colour. */
+  /* A lift where the sheet rises over the header, so it doesn't merge with a header of its own colour: dark by
+     default (blue), light where the header is dark itself (green sets --pw-lift). */
   box-shadow:
-    0 -4px 16px rgba(0, 0, 0, 0.2),
+    0 -6px 18px var(--pw-lift, rgba(0, 0, 0, 0.2)),
     0 14px 34px rgba(0, 0, 0, 0.12);
   animation: pw-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
 }

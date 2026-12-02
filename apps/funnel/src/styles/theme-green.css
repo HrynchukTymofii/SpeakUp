@@ -14,4 +14,6 @@ html.theme-lime {
   --pw-tag: #c8ee52;
   --pw-tag-ink: #1f211c;
   --pw-accent-ink: inherit;
+  /* The plan sheet's top glow: light, so the graphite sheet stands out on the graphite header (owner). */
+  --pw-lift: rgba(255, 255, 255, 0.3);
 }

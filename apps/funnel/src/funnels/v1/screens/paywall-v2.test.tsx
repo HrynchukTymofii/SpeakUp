@@ -238,4 +238,16 @@ describe("new paywall on a wide screen (owner: backgrounds run to the window's e
   it("lifts F's plan sheet off the header with a dark shadow", () => {
     expect(rule(".f .plansTop")).toMatch(/box-shadow:[^;]*rgba\(0, 0, 0, 0\.(1[5-9]|[2-9])/s);
   });
+
+  it("F's sheet is the header colour behind its rounded top band, so no white shows at the corners", () => {
+    expect(rule(".f .plans")).toMatch(
+      /background: linear-gradient\(\s*var\(--pw-main\) 0 \d+px,\s*var\(--surface\) \d+px\s*\)/,
+    );
+  });
+
+  it("F's top sheet lifts off the header with the theme's glow: dark on blue, light on green's dark header", () => {
+    expect(rule(".f .plansTop")).toMatch(/0 -\d+px \d+px var\(--pw-lift, rgba\(0, 0, 0, 0\.2\)\)/);
+    const green = readFileSync(join(__dirname, "../../../styles/theme-green.css"), "utf8");
+    expect(green).toMatch(/--pw-lift:\s*rgba\(255, 255, 255, 0\.(2|3|4)\d*\)/);
+  });
 });
