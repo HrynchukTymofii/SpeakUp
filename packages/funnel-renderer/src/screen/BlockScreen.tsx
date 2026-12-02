@@ -5,7 +5,16 @@ import {
   type FunnelAnswerValue,
   type FunnelSessionAnswers,
 } from "@speakup/shared";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { headingId } from "../blocks/content";
 import {
   BlockContext,
@@ -159,11 +168,39 @@ function ReactionSheet({
 }) {
   const titleId = useId();
   const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => button.current?.focus(), []);
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Focus moves into the drawer; when it closes it goes back to what opened it (the option).
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    button.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+  /** Tab and Shift+Tab go round the drawer's own controls while it's open (a modal). */
+  const trap = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || !dialog.current) return;
+    const focusable = [
+      ...dialog.current.querySelectorAll<HTMLElement>(
+        "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
+      ),
+    ];
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
   return (
     <div className={s.sheetWrap}>
       <div className={s.scrim} aria-hidden="true" onClick={() => onClose(false)} />
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby={reaction.heading ? titleId : undefined}
@@ -171,6 +208,7 @@ function ReactionSheet({
         className={s.sheet}
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose(false);
+          trap(event);
         }}
       >
         <span className={s.grabber} aria-hidden="true" />

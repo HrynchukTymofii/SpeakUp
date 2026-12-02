@@ -36,6 +36,7 @@ export function InputView({ block }: { block: InputBlock }) {
         autoComplete={isEmail ? "email" : "off"}
         aria-label={block.label ? undefined : (block.placeholder ?? (isEmail ? "Email" : "Answer"))}
         aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
         aria-required={block.required || undefined}
         placeholder={block.placeholder}
         maxLength={isEmail ? EMAIL_MAX_LENGTH : block.maxLength}
@@ -47,7 +48,11 @@ export function InputView({ block }: { block: InputBlock }) {
           else if (key !== undefined) setAnswer(key, next.trim() === "" ? undefined : next);
         }}
       />
-      {invalid && <p className={s.fieldError}>Check the email address</p>}
+      {invalid && (
+        <p id={`${id}-error`} className={s.fieldError}>
+          Check the email address
+        </p>
+      )}
     </div>
   );
 }

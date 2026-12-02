@@ -192,3 +192,20 @@ describe("date pick", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("email error", () => {
+  it("is linked to the field, so a screen reader reads it with the field", () => {
+    const content = BlockScreenContentSchema.parse({
+      blocks: [
+        { type: "heading", id: "h", text: "Your email" },
+        { type: "input", id: "email", kind: "email", label: "Email" },
+        { type: "button", id: "go", label: "Go", action: { type: "next" } },
+      ],
+    });
+    render(<BlockScreen {...props({ content })} />);
+    const input = screen.getByLabelText("Email");
+    fireEvent.change(input, { target: { value: "ana@" } });
+    fireEvent.blur(input);
+    expect(input).toHaveAccessibleDescription("Check the email address");
+  });
+});

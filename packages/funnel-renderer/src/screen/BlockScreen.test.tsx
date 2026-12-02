@@ -164,3 +164,44 @@ describe("block screen layout", () => {
     expect(screen.getByRole("radiogroup", { name: "What was it?" })).toBeInTheDocument();
   });
 });
+
+describe("reaction drawer", () => {
+  const withReaction = [
+    { type: "heading", id: "title", text: "Someone talks over you" },
+    {
+      type: "options",
+      id: "pick",
+      mode: "single",
+      autoAdvance: true,
+      question: { key: "over" },
+      options: [
+        { id: "stop", value: "stop", label: "I stop", reaction: { body: "Ouch." } },
+        { id: "go", value: "go", label: "I go on" },
+      ],
+    },
+  ];
+
+  it("keeps focus inside while open and gives it back to the option on close", async () => {
+    const user = (await import("@testing-library/user-event")).default.setup();
+    let answers: Record<string, string> = {};
+    const view = draw(withReaction, {
+      answers,
+      setAnswer: (key, value) => {
+        answers = { ...answers, [key]: String(value) };
+      },
+    });
+    const option = screen.getByRole("radio", { name: "I stop" });
+    await user.click(option);
+    const dialog = screen.getByRole("dialog");
+    const close = screen.getByRole("button", { name: "Continue" });
+    expect(close).toHaveFocus();
+    await user.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(option).toHaveFocus();
+    view.unmount();
+  });
+});
