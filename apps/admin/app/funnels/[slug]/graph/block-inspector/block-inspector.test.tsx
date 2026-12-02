@@ -299,6 +299,23 @@ describe("BlockInspector: a variation", () => {
     });
   });
 
+  it("emptying a variation's copy goes back to the screen's", async () => {
+    const { last, user } = setupVariation("warm");
+    const text = within(screen.getByRole("region", { name: "Heading block" })).getByRole(
+      "textbox",
+      { name: "Text" },
+    );
+    await user.clear(text);
+    const hello = last()?.nodes.hello;
+    if (hello?.template !== "blocks") throw new Error("hello");
+    // No empty override is stored: the variation shows the screen's heading again.
+    expect(hello.variants?.[1]?.content.blocks?.title).toBeUndefined();
+    // The box stays empty while typing, with the screen's copy as its placeholder.
+    expect(text).toHaveValue("");
+    expect(text).toHaveAttribute("placeholder", "Speak up *today*");
+    expect(text).not.toHaveAttribute("aria-invalid");
+  });
+
   it("changes the screen's background in the variation only", async () => {
     const { last, user } = setupVariation("warm");
     await user.selectOptions(screen.getByRole("combobox", { name: "Background" }), "dark");

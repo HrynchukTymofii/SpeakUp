@@ -155,7 +155,11 @@ const WEIGHTS = choices(["regular", "medium", "bold"], {
 
 // ---------- Fields ----------
 
-/** A text box bound to `k`. `optional`: emptied, the field is left out. */
+/**
+ * A text box bound to `k`. `optional`: emptied, the field is left out. In a variation, emptied,
+ * the variation's change is dropped and the screen's copy shows again (as the placeholder, so the
+ * box stays empty to type into).
+ */
 function Text({
   b,
   k,
@@ -172,11 +176,18 @@ function Text({
   hint?: string;
 }) {
   const value = b.value(k);
+  const [emptied, setEmptied] = useState(false);
+  const fromScreen = b.variant !== undefined && b.editable(k);
+  const screenValue = (b.block as Record<string, unknown>)[k];
   return (
     <TextInput
       label={optional ? `${label} (optional)` : label}
-      value={typeof value === "string" ? value : ""}
-      onChange={(next) => b.set(k, next === "" && optional ? undefined : next)}
+      value={emptied ? "" : typeof value === "string" ? value : ""}
+      placeholder={fromScreen && typeof screenValue === "string" ? screenValue : undefined}
+      onChange={(next) => {
+        setEmptied(fromScreen && next === "");
+        b.set(k, next === "" && (optional || fromScreen) ? undefined : next);
+      }}
       disabled={!b.editable(k)}
       multiline={multiline}
       hint={hint}
@@ -193,10 +204,12 @@ function TextInput({
   multiline = false,
   hint,
   error,
+  placeholder,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string | undefined;
   disabled?: boolean;
   multiline?: boolean;
   hint?: string | undefined;
@@ -207,6 +220,7 @@ function TextInput({
     ...fieldProps(id, error),
     value,
     disabled,
+    placeholder,
     onChange: (e: { target: { value: string } }) => onChange(e.target.value),
   };
   return (
