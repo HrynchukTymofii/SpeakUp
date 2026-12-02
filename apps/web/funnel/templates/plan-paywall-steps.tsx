@@ -97,7 +97,7 @@ export function PaywallStep({ step, content, ctx }: StepProps<"paywall">) {
   const preview = useIsFunnelPreview();
   const asVisitor = useAsVisitor();
   // Someone who already has Pro gets the dashboard link from UpgradeButton, not a "free plan" exit.
-  // The editor's preview and test run show the visitor's paywall, whatever the admin's own plan.
+  // In preview mode (only tests turn it on now) it's the visitor's paywall, whatever your plan.
   const alreadyPro = !asVisitor && me.data?.entitlements.plan === "pro";
   useEffect(() => {
     if (!preview) track("paywall_viewed", { placement: "funnel" });

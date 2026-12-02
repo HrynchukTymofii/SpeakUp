@@ -14,9 +14,10 @@ export const FunnelPreviewContext = createContext(false);
 export const useIsFunnelPreview = () => useContext(FunnelPreviewContext);
 
 /**
- * True for the small screens on the editor's board: a preview that holds still. Screens that
- * play something on their own in a preview (the plan loader's progress, the results' "Analyzing"
- * pause) show one fixed moment instead, so a board of many screens runs no timers.
+ * True for a preview that holds still (the editor's board used it while it lived in web; only
+ * tests turn it on now). Screens that play something on their own in a preview (the plan
+ * loader's progress, the results' "Analyzing" pause) show one fixed moment instead, so a board of
+ * many screens runs no timers.
  */
 export const FunnelStillContext = createContext(false);
 

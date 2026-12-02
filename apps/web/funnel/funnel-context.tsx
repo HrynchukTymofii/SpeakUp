@@ -149,9 +149,10 @@ export function FunnelProvider({
 }
 
 /**
- * The funnel editor's preview: the same context the steps read, without FunnelProvider's side
- * effects (entering the visitor store, attribution, analytics context). Also turns on
- * FunnelPreviewContext, so steps use sample data and act on nothing.
+ * A screen preview, used only by tests since the funnel editor moved to apps/admin: the same
+ * context the steps read, without FunnelProvider's side effects (entering the visitor store,
+ * attribution, analytics context). Also turns on FunnelPreviewContext, so steps use sample data
+ * and act on nothing.
  */
 export function FunnelPreviewScope({
   slug,
