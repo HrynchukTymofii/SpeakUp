@@ -111,25 +111,6 @@ describe("FunnelShell", () => {
     });
   });
 
-  it("in an admin's test run, creates a session linked to no funnel and no traffic source", async () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <FunnelProvider
-          slug="test"
-          version={4}
-          definition={definition}
-          basePath="/admin/funnels/test/try"
-          testRun
-        >
-          <FunnelShell stepId="pick-goal" />
-        </FunnelProvider>
-      </QueryClientProvider>,
-    );
-
-    await waitFor(() => expect(funnelApi.createSession).toHaveBeenCalledTimes(1));
-    expect(funnelApi.createSession).toHaveBeenCalledWith({});
-  });
-
   it("after the last screen of a funnel without a paywall, goes to the install screen", async () => {
     const { rerender } = render(inFunnel(<FunnelShell stepId="pick-goal" />));
     const firstGoal = FUNNEL_OPTIONS.goal[0]?.label ?? "";
@@ -411,30 +392,6 @@ describe("A/B splits and the wires walked", () => {
     expect(router.replace).not.toHaveBeenCalled();
     draws({ test: "b" });
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/f/test/copy-b"));
-  });
-
-  it("in a test run, doesn't wait: a split takes its first branch", async () => {
-    const draws = deferSession();
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <FunnelProvider
-          slug="test"
-          version={4}
-          definition={graph}
-          basePath="/admin/funnels/test/try"
-          testRun
-        >
-          <FunnelShell stepId="pick-goal" />
-        </FunnelProvider>
-      </QueryClientProvider>,
-    );
-    await pickFirstGoal();
-    expect(router.push).toHaveBeenCalledWith("/admin/funnels/test/try/copy-a");
-    // The test run keeps the branches the admin picks: the API's answer doesn't replace them.
-    useFunnelStore.getState().setSplits({ test: "b" });
-    draws({});
-    await waitFor(() => expect(useFunnelStore.getState().guestToken).toBe("guest-token"));
-    expect(useFunnelStore.getState().splits).toEqual({ test: "b" });
   });
 
   it("takes the draws a PATCH answers with", async () => {

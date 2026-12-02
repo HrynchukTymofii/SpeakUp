@@ -15,14 +15,13 @@ vi.mock("./analytics", () => ({ setEventContext: vi.fn(), track: vi.fn() }));
 
 afterEach(() => vi.clearAllMocks());
 
-const renderProvider = (testRun?: boolean) =>
+const renderProvider = () =>
   render(
     <FunnelProvider
       slug="spring"
       version={3}
       definition={DEFAULT_FUNNEL_DEFINITION}
       basePath="/f/spring"
-      testRun={testRun}
     >
       <p>step</p>
     </FunnelProvider>,
@@ -33,33 +32,16 @@ describe("FunnelProvider analytics context", () => {
     renderProvider();
     expect(setEventContext).toHaveBeenLastCalledWith({ funnel_id: "spring", funnel_version: 3 });
   });
-
-  it("marks an admin's test run, so charts can leave it out", () => {
-    renderProvider(true);
-    expect(setEventContext).toHaveBeenLastCalledWith({
-      funnel_id: "spring",
-      funnel_version: 3,
-      test_run: true,
-    });
-  });
 });
 
-describe("a test run's saved progress", () => {
-  const VISIT = { answers: { goal: "job-interviews" as const }, attemptId: "att_1", claimed: true };
-
-  it("doesn't resume a real visit of the same funnel", () => {
-    useFunnelStore.setState({ funnelSlug: "spring", ...VISIT });
-    renderProvider(true);
-    expect(useFunnelStore.getState()).toMatchObject({
+describe("progress saved by a test run before the editor moved to apps/admin", () => {
+  it("isn't resumed by a real visit", () => {
+    // Web's old test run kept its own store key ("test:<slug>"); a real visit starts fresh.
+    useFunnelStore.setState({
       funnelSlug: "test:spring",
-      answers: {},
-      attemptId: null,
-      claimed: false,
+      answers: { goal: "job-interviews" },
+      attemptId: "att_1",
     });
-  });
-
-  it("isn't resumed by a real visit afterwards", () => {
-    useFunnelStore.setState({ funnelSlug: "test:spring", ...VISIT });
     renderProvider();
     expect(useFunnelStore.getState()).toMatchObject({
       funnelSlug: "spring",

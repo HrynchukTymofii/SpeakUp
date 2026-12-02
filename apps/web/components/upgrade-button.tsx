@@ -62,8 +62,7 @@ export function UpgradeButton({
   }, [phase]);
   const [message, setMessage] = useState<string | null>(null);
   const account = useMe();
-  // The funnel editor's preview and test run show the visitor's paywall, not the (maybe Pro)
-  // admin's own status.
+  // A funnel preview shows the visitor's paywall, not the (maybe Pro) admin's own status.
   const alreadyPro = !useAsVisitor() && account.data?.entitlements.plan === "pro";
 
   // While activating, poll the entitlements.

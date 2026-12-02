@@ -21,7 +21,7 @@ import { setEventContext } from "./analytics";
 import { funnelApi } from "./api";
 import { FunnelAssetsProvider } from "./assets";
 import { readAttribution } from "./attribution";
-import { FunnelPreviewContext, FunnelTestRunContext } from "./preview";
+import { FunnelPreviewContext } from "./preview";
 import { useFunnelStore } from "./store";
 import type { FunnelGraph } from "./types";
 
@@ -33,15 +33,7 @@ export interface FunnelContextValue {
   graph: FunnelGraph;
   /** Step URLs are `${basePath}/<stepId>`: "/start" or "/f/<slug>". */
   basePath: string;
-  /** An admin's test run: the guest session isn't linked to the funnel or attributed. */
-  testRun: boolean;
 }
-
-/**
- * Which funnel the visitor store holds. A test run has its own key, so it never resumes a real
- * visit of the same funnel in this browser, and a real visit never resumes a test run.
- */
-export const funnelStoreKey = (slug: string, testRun: boolean) => (testRun ? `test:${slug}` : slug);
 
 const FunnelContext = createContext<FunnelContextValue | null>(null);
 
@@ -58,14 +50,9 @@ function ownHosts(): string[] {
  * session started on an older version keeps playing that one (the API checks their answers
  * against it), so it is fetched by version. If that fails, the loaded one is used.
  */
-function usePlayedFunnel(
-  slug: string,
-  loaded: PlayedFunnel,
-  storeKey: string,
-  testRun: boolean,
-): PlayedFunnel | null {
+function usePlayedFunnel(slug: string, loaded: PlayedFunnel): PlayedFunnel | null {
   const pinned = useFunnelStore((s) =>
-    !testRun && s.funnelSlug === storeKey && s.guestToken ? s.funnelVersion : null,
+    s.funnelSlug === slug && s.guestToken ? s.funnelVersion : null,
   );
   const wanted = pinned !== null && pinned !== loaded.version ? pinned : null;
   const [fetched, setFetched] = useState<{ version: number; played: PlayedFunnel | null } | null>(
@@ -117,7 +104,6 @@ export function FunnelProvider({
   definition,
   assets = NO_ASSETS,
   basePath,
-  testRun = false,
   children,
 }: {
   slug: string;
@@ -126,18 +112,15 @@ export function FunnelProvider({
   /** The sizes of the uploaded media the screens use (issue #72); none: they load unsized. */
   assets?: FunnelAssetsMeta | undefined;
   basePath: string;
-  /** An admin's test run (`/admin/funnels/<slug>/try`): events carry `test_run: true`. */
-  testRun?: boolean;
   children: ReactNode;
 }) {
   // Steps render only once the store belongs to this funnel, never with another funnel's state.
-  const storeKey = funnelStoreKey(slug, testRun);
-  const entered = useFunnelStore((s) => s.funnelSlug === storeKey);
+  const entered = useFunnelStore((s) => s.funnelSlug === slug);
   const loaded = useMemo(
     () => ({ version, graph: toV2(definition), assets }),
     [version, definition, assets],
   );
-  const played = usePlayedFunnel(slug, loaded, storeKey, testRun);
+  const played = usePlayedFunnel(slug, loaded);
   const playedVersion = played?.version ?? version;
 
   // Layout effect: runs before the children's effects (guest session, step redirects) and before
@@ -146,31 +129,21 @@ export function FunnelProvider({
   // only after this whole effect, so the steps never see a half-entered funnel.
   useLayoutEffect(() => {
     const store = useFunnelStore.getState();
-    store.enterFunnel(storeKey, version);
-    // An admin's test run isn't traffic: no UTM / referrer to record.
-    if (!testRun) {
-      store.captureAttribution(
-        readAttribution(window.location.search, document.referrer, ownHosts()),
-      );
-    }
-    setEventContext({
-      funnel_id: slug,
-      funnel_version: playedVersion,
-      // Lets the Amplitude charts leave out admins trying a funnel before launch.
-      ...(testRun ? { test_run: true } : {}),
-    });
+    store.enterFunnel(slug, version);
+    store.captureAttribution(
+      readAttribution(window.location.search, document.referrer, ownHosts()),
+    );
+    setEventContext({ funnel_id: slug, funnel_version: playedVersion });
     return () => setEventContext(null);
-  }, [slug, version, playedVersion, testRun, storeKey]);
+  }, [slug, version, playedVersion]);
 
   if (!played) return <div className="flex-1" aria-busy />;
-  const value = { slug, version: played.version, graph: played.graph, basePath, testRun };
+  const value = { slug, version: played.version, graph: played.graph, basePath };
   return (
     <FunnelContext.Provider value={value}>
-      <FunnelTestRunContext.Provider value={testRun}>
-        <FunnelAssetsProvider assets={played.assets}>
-          {entered ? children : <div className="flex-1" aria-busy />}
-        </FunnelAssetsProvider>
-      </FunnelTestRunContext.Provider>
+      <FunnelAssetsProvider assets={played.assets}>
+        {entered ? children : <div className="flex-1" aria-busy />}
+      </FunnelAssetsProvider>
     </FunnelContext.Provider>
   );
 }
@@ -200,7 +173,7 @@ export function FunnelPreviewScope({
   const steps = "steps" in funnel ? funnel.steps : undefined;
   const given = "graph" in funnel ? funnel.graph : undefined;
   const graph = useMemo(() => given ?? toV2({ version: 1, steps: steps ?? [] }), [given, steps]);
-  const value = { slug, version: 0, graph, basePath: `/f/${slug}`, testRun: false };
+  const value = { slug, version: 0, graph, basePath: `/f/${slug}` };
   return (
     <FunnelContext.Provider value={value}>
       <FunnelPreviewContext.Provider value>{children}</FunnelPreviewContext.Provider>

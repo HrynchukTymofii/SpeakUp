@@ -5,7 +5,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FunnelTestRunContext } from "@/funnel/preview";
+import { FunnelPreviewContext } from "@/funnel/preview";
 import { ApiClientError } from "@/lib/api";
 import { UpgradeButton } from "./upgrade-button";
 
@@ -107,14 +107,14 @@ describe("UpgradeButton", () => {
     expect(screen.queryByRole("button", { name: "Upgrade to Pro" })).not.toBeInTheDocument();
   });
 
-  it("offers the upgrade to a Pro admin in a test run: it shows the visitor's paywall", async () => {
+  it("offers the upgrade to a Pro admin in a preview: it shows the visitor's paywall", async () => {
     api.getMe.mockResolvedValue(me("pro"));
     renderButton(
-      <FunnelTestRunContext.Provider value>
+      <FunnelPreviewContext.Provider value>
         <UpgradeButton placement="funnel" planId="weekly" />
-      </FunnelTestRunContext.Provider>,
+      </FunnelPreviewContext.Provider>,
     );
-    // The account (Pro) has loaded: without the test run it would now say "already on Pro".
+    // The account (Pro) has loaded: without the preview it would now say "already on Pro".
     await waitFor(() => expect(api.getMe).toHaveBeenCalled());
     await act(() => Promise.resolve());
     expect(screen.getByRole("button", { name: "Upgrade to Pro" })).toBeEnabled();
