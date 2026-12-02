@@ -288,7 +288,20 @@ describe("limits", () => {
     expect(issuesOf(screen([nest(ROW_MAX_DEPTH)]))).toEqual([]);
     const tooDeep = screen([nest(ROW_MAX_DEPTH + 1)]);
     expect(tooDeep.success).toBe(false);
-    expect(paths(tooDeep)).toContainEqual(["blocks", 0, "blocks", 0, "blocks", 0]);
+    expect(issuesOf(tooDeep)).toContainEqual({
+      path: ["blocks", 0, "blocks", 0, "blocks", 0, "type"],
+      message: `Rows and cards nest at most ${ROW_MAX_DEPTH} deep`,
+    });
+  });
+
+  it("refuses very deep nesting without overflowing the stack", () => {
+    let nested: unknown = heading("leaf");
+    for (let depth = 1; depth <= 5000; depth += 1) {
+      nested = { type: "row", id: `r${depth}`, blocks: [nested] };
+    }
+    const run = () => screen([nested]);
+    expect(run).not.toThrow();
+    expect(run().success).toBe(false);
   });
 
   it(`allows ${SCREEN_QUESTIONS_MAX} questions on a screen, not more`, () => {

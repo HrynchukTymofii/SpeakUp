@@ -420,8 +420,8 @@ export type ProgressBlock = z.infer<typeof ProgressBlockSchema>;
 export type SpacerBlock = z.infer<typeof SpacerBlockSchema>;
 export type CustomBlock = z.infer<typeof CustomBlockSchema>;
 
-// Written out (not inferred) because they contain blocks: an inferred recursive type would make
-// tsc chase its own tail.
+// Written out (not inferred) because they contain blocks. The types allow any nesting; the schema
+// allows ROW_MAX_DEPTH levels.
 /** Blocks side by side; on a phone they stack unless `stackOnMobile` is false. */
 export interface RowBlock extends BlockBase {
   type: "row";
@@ -463,12 +463,9 @@ export type FunnelBlock =
 export type FunnelBlockType = FunnelBlock["type"];
 export type ContainerBlock = RowBlock | StackBlock;
 
-const RowBlockSchema = z.strictObject({
+const rowFields = {
   type: z.literal("row"),
   ...base,
-  get blocks(): z.ZodArray<z.ZodType<FunnelBlock>> {
-    return z.array(FunnelBlockSchema).min(1).max(ROW_MAX_ITEMS);
-  },
   gap: GapSchema.optional(),
   align: z.enum(["start", "center", "end", "stretch"]).optional(),
   justify: z.enum(["start", "center", "end", "between"]).optional(),
@@ -476,21 +473,17 @@ const RowBlockSchema = z.strictObject({
   fullBleed: z.boolean().optional(),
   expandOnDesktop: z.boolean().optional(),
   stackOnMobile: z.boolean().optional(),
-});
-
-const StackBlockSchema = z.strictObject({
+};
+const stackFields = {
   type: z.literal("stack"),
   ...base,
-  get blocks(): z.ZodArray<z.ZodType<FunnelBlock>> {
-    return z.array(FunnelBlockSchema).min(1).max(STACK_MAX_ITEMS);
-  },
   gap: GapSchema.optional(),
   background: ThemeColorTokenSchema.optional(),
   border: z.boolean().optional(),
   radius: ThemeRadiusSchema.optional(),
-});
+};
 
-export const FunnelBlockSchema: z.ZodType<FunnelBlock> = z.discriminatedUnion("type", [
+const CONTENT_BLOCK_SCHEMAS = [
   HeadingBlockSchema,
   TextBlockSchema,
   ImageBlockSchema,
@@ -502,24 +495,59 @@ export const FunnelBlockSchema: z.ZodType<FunnelBlock> = z.discriminatedUnion("t
   ProgressBlockSchema,
   SpacerBlockSchema,
   CustomBlockSchema,
-  RowBlockSchema,
-  StackBlockSchema,
+] as const;
+
+const isContainerInput = (input: unknown) =>
+  typeof input === "object" &&
+  input !== null &&
+  "type" in input &&
+  (input.type === "row" || input.type === "stack");
+
+// The levels are spelled out instead of a recursive schema: ROW_MAX_DEPTH (2) is the structure
+// itself, so a stored screen nested 1000 deep fails at level 3 instead of recursing into it.
+/** Level 3: inside a container that is inside a container. Content blocks only. */
+const DeepestBlockSchema = z.discriminatedUnion("type", CONTENT_BLOCK_SCHEMAS, {
+  error: (issue) =>
+    issue.code === "invalid_union" && isContainerInput(issue.input)
+      ? `Rows and cards nest at most ${ROW_MAX_DEPTH} deep`
+      : undefined,
+});
+/** Level 2: inside a top-level container. Content blocks, or containers of content blocks. */
+const InnerBlockSchema = z.discriminatedUnion("type", [
+  ...CONTENT_BLOCK_SCHEMAS,
+  z.strictObject({
+    ...rowFields,
+    blocks: z.array(DeepestBlockSchema).min(1).max(ROW_MAX_ITEMS),
+  }),
+  z.strictObject({
+    ...stackFields,
+    blocks: z.array(DeepestBlockSchema).min(1).max(STACK_MAX_ITEMS),
+  }),
+]);
+
+/** A block at the top of a screen (level 1). */
+export const FunnelBlockSchema: z.ZodType<FunnelBlock> = z.discriminatedUnion("type", [
+  ...CONTENT_BLOCK_SCHEMAS,
+  z.strictObject({ ...rowFields, blocks: z.array(InnerBlockSchema).min(1).max(ROW_MAX_ITEMS) }),
+  z.strictObject({
+    ...stackFields,
+    blocks: z.array(InnerBlockSchema).min(1).max(STACK_MAX_ITEMS),
+  }),
 ]);
 
 export const isContainerBlock = (block: FunnelBlock): block is ContainerBlock =>
   block.type === "row" || block.type === "stack";
 
-/** Every block, depth first, with its path (from `path`) and how many containers it's inside. */
+/** Every block, depth first, with its path (from `path`). */
 export function walkBlocks(
   blocks: readonly FunnelBlock[],
-  visit: (block: FunnelBlock, path: (string | number)[], containers: number) => void,
+  visit: (block: FunnelBlock, path: (string | number)[]) => void,
   path: (string | number)[] = ["blocks"],
-  containers = 0,
 ): void {
   blocks.forEach((block, i) => {
     const at = [...path, i];
-    visit(block, at, containers);
-    if (isContainerBlock(block)) walkBlocks(block.blocks, visit, [...at, "blocks"], containers + 1);
+    visit(block, at);
+    if (isContainerBlock(block)) walkBlocks(block.blocks, visit, [...at, "blocks"]);
   });
 }
 
@@ -582,11 +610,8 @@ export const BlockScreenContentSchema = z
     const nextButtons: (string | number)[][] = [];
     const exitButtons: { at: (string | number)[]; exit: string }[] = [];
 
-    walkBlocks(content.blocks, (block, at, containers) => {
+    walkBlocks(content.blocks, (block, at) => {
       count += 1;
-      if (isContainerBlock(block) && containers + 1 > ROW_MAX_DEPTH) {
-        issue(at, `Rows and cards nest at most ${ROW_MAX_DEPTH} deep`);
-      }
       if (blockIds.has(block.id)) issue([...at, "id"], `Block id "${block.id}" is used twice`);
       blockIds.add(block.id);
 
