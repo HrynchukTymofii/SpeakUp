@@ -351,6 +351,34 @@ describe("FunnelsView: Library tab", () => {
     expect(screen.getByText("No screen matches.")).toBeInTheDocument();
   });
 
+  it("filters to block screens, each named by the API's label", async () => {
+    const block: AdminScreen = {
+      funnel: { slug: "unmuted", name: "Unmuted" },
+      nodeId: "hero",
+      starred: false,
+      label: "You're smarter than you sound.",
+      node: {
+        template: "blocks",
+        content: {
+          blocks: [
+            { type: "heading", id: "title", text: "You're smarter *than you sound.*" },
+            { type: "button", id: "go", label: "Start", action: { type: "next" } },
+          ],
+        },
+      },
+    };
+    api.getAdminFunnels.mockResolvedValue({ funnels: [funnel({})] });
+    api.getAdminScreens.mockResolvedValue({ screens: [...screens, block] });
+    renderView();
+    await userEvent.click(await screen.findByRole("button", { name: "Library" }));
+    const list = await screen.findByRole("list", { name: "Screens" });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Template" }), "blocks");
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent("You're smarter than you sound.");
+    expect(items[0]).toHaveTextContent("Block screen");
+  });
+
   it("stars a screen for the team", async () => {
     await openLibrary();
     // As the API does: the next listing has the star.

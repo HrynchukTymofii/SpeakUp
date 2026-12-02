@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TEST_THEME, blockFunnel } from "./block-test-funnel";
 import { testFunnel } from "./graph-test-funnel";
 import { LibraryPanel, droppedScreen } from "./library-panel";
 import { TEMPLATE_INFO } from "./templates";
@@ -71,33 +72,42 @@ function setup(selectedId: string | null, definition: FunnelDefinitionV2 = testF
 
 const panel = () => screen.getByRole("complementary", { name: "Screen library" });
 
-describe("LibraryPanel: templates", () => {
-  it("offers a blank screen of every template, each drawn as its real screen", () => {
+describe("LibraryPanel: new screens", () => {
+  it("offers a blank block screen, drawn as its real screen, and no blank template screens", () => {
     setup(null);
+    const add = screen.getByRole("button", { name: "Add “Blank block screen”" });
+    expect(within(add).getByTestId("block-theme")).toBeInTheDocument();
     for (const template of FUNNEL_TEMPLATE_IDS) {
-      expect(
-        screen.getByRole("button", { name: `Add “${TEMPLATE_INFO[template].name}”` }),
-      ).toBeInTheDocument();
+      const name = `Add “${TEMPLATE_INFO[template].name}”`;
+      expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    expect(within(panel()).getAllByTestId("screen-thumb")).toHaveLength(FUNNEL_TEMPLATE_IDS.length);
+    expect(within(panel()).getAllByRole("button", { name: /^Add “/ })).toHaveLength(1);
     // Screens aren't fetched until their tab is opened.
     expect(api.getAdminScreens).not.toHaveBeenCalled();
   });
 
-  it("adds a blank screen after the selected one, and selects it", async () => {
+  it("adds a blank block screen after the selected one, and selects it", async () => {
     const { last, onSelect, user } = setup("intro");
-    await user.click(screen.getByRole("button", { name: "Add “Statement”" }));
-    expect(last()?.edges).toContainEqual({ from: "intro", exit: "next", to: "statement" });
-    expect(onSelect).toHaveBeenLastCalledWith("statement");
+    await user.click(screen.getByRole("button", { name: "Add “Blank block screen”" }));
+    expect(last()?.edges).toContainEqual({ from: "intro", exit: "next", to: "blocks" });
+    expect(last()?.nodes.blocks?.template).toBe("blocks");
+    expect(onSelect).toHaveBeenLastCalledWith("blocks");
   });
 
-  it("finds templates by name or what they're for", async () => {
+  it("draws it in the funnel's theme", () => {
+    setup(null, blockFunnel());
+    const add = screen.getByRole("button", { name: "Add “Blank block screen”" });
+    const themed = within(add).getByTestId("block-theme");
+    expect(themed.style.getPropertyValue("--fb-color-accent")).toBe(TEST_THEME.colors.accent);
+  });
+
+  it("finds it by name or what it's for", async () => {
     const { user } = setup(null);
-    await user.type(screen.getByRole("searchbox", { name: "Search screens" }), "microphone");
+    await user.type(screen.getByRole("searchbox", { name: "Search screens" }), "heading");
     expect(within(panel()).getAllByRole("button", { name: /^Add “/ })).toHaveLength(1);
     await user.clear(screen.getByRole("searchbox", { name: "Search screens" }));
     await user.type(screen.getByRole("searchbox", { name: "Search screens" }), "zzz");
-    expect(screen.getByText("No template matches.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing new matches.")).toBeInTheDocument();
   });
 
   it("closes", async () => {
@@ -122,6 +132,32 @@ describe("LibraryPanel: screens", () => {
     expect(items[0]).toHaveTextContent("Statement · Spring sale");
     expect(items[1]).toHaveTextContent("What's your goal?");
     expect(within(list).getAllByTestId("screen-thumb")).toHaveLength(2);
+  });
+
+  it("names a block screen by the API's label and draws it in its own funnel's theme", async () => {
+    const def = blockFunnel();
+    const hello = def.nodes.hello;
+    if (hello?.template !== "blocks") throw new Error("hello");
+    const block: AdminScreen = {
+      funnel: { slug: "unmuted", name: "Unmuted" },
+      nodeId: "hello",
+      node: hello,
+      starred: false,
+      label: "Speak up, the label",
+      theme: TEST_THEME,
+    };
+    api.getAdminScreens.mockResolvedValue({ screens: [block] });
+    const { last, user } = setup(null);
+    const list = await openScreens(user);
+    const item = within(list).getByRole("listitem");
+    expect(item).toHaveTextContent("Speak up, the label");
+    expect(item).toHaveTextContent("Block screen · Unmuted");
+    const themed = within(item).getByTestId("block-theme");
+    expect(themed.style.getPropertyValue("--fb-color-accent")).toBe(TEST_THEME.colors.accent);
+    await user.click(
+      screen.getByRole("button", { name: "Add a copy of “Speak up, the label” from Unmuted" }),
+    );
+    expect(last()?.nodes.blocks?.template).toBe("blocks");
   });
 
   it("adds a copy after the selected screen, asking its question under a new key", async () => {
@@ -191,10 +227,8 @@ describe("LibraryPanel: screens", () => {
 describe("droppedScreen", () => {
   const def = testFunnel();
 
-  it("is a blank screen for a dragged template", () => {
-    expect(droppedScreen(def, JSON.stringify({ template: "statement" }), [])?.template).toBe(
-      "statement",
-    );
+  it("is a blank block screen for the dragged blank", () => {
+    expect(droppedScreen(def, JSON.stringify({ blank: "blocks" }), [])?.template).toBe("blocks");
   });
 
   it("is a copy of a dragged library screen, with fresh question keys", () => {
@@ -207,8 +241,10 @@ describe("droppedScreen", () => {
       "",
       "nope",
       "{}",
-      JSON.stringify({ template: "union" }),
-      JSON.stringify({ template: "toString" }),
+      // Blank template screens aren't offered any more.
+      JSON.stringify({ template: "statement" }),
+      JSON.stringify({ blank: "union" }),
+      JSON.stringify({ blank: "toString" }),
       JSON.stringify({ screen: "gone/x" }),
     ]) {
       expect(droppedScreen(def, data, SCREENS), data).toBeNull();

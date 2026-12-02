@@ -2,64 +2,39 @@ import {
   NEXT_EXIT,
   funnelQuestions,
   nodeExits,
+  type BlockScreenNode,
   type FunnelDefinitionV2,
   type FunnelNodeDef,
   type FunnelTemplateId,
 } from "@speakup/shared";
 import { addNode, connect, uniqueId, withLayout } from "./model";
 
-/** The screen library's Templates tab, grouped in the order a funnel usually runs. */
-export const TEMPLATE_GROUPS: readonly { title: string; templates: readonly FunnelTemplateId[] }[] =
-  [
-    {
-      title: "Questions",
-      templates: [
-        "single_choice",
-        "multi_choice",
-        "single_choice_bottom",
-        "multi_choice_bottom",
-        "slider",
+/** What the screen library offers to start from: a block screen (blankBlockScreen). */
+export const BLANK_BLOCK_SCREEN = {
+  name: "Blank block screen",
+  purpose: "A heading and a Continue button, to build on.",
+} as const;
+
+/**
+ * A new block screen: a heading and a Continue button, the least a screen needs to be valid and
+ * to go on in a chain. Its blocks are edited as JSON until the block inspector comes.
+ */
+export function blankBlockScreen(): BlockScreenNode {
+  return {
+    template: "blocks",
+    content: {
+      blocks: [
+        { type: "heading", id: "title", text: "New screen" },
+        { type: "button", id: "next", label: "Continue", action: { type: "next" } },
       ],
     },
-    {
-      title: "Copy and lesson",
-      templates: ["statement", "reflection", "video", "loader_with_questions", "loader_ring"],
-    },
-    { title: "Speaking check", templates: ["mic_permission", "recording", "results"] },
-    {
-      title: "Result, sign-up and paywall",
-      templates: ["profile", "plan_ready", "email_gate", "auth_gate", "plan_summary", "paywall"],
-    },
-    { title: "Unmuted quiz", templates: ["quiz_screen"] },
-  ];
-
-/** What each template is for, in a line. A Record, so a new template can't be left out. */
-export const TEMPLATE_PURPOSE: Record<FunnelTemplateId, string> = {
-  single_choice: "Pick one answer; can route by it.",
-  multi_choice: "Pick several; can route by the pick.",
-  single_choice_bottom: "Pick one; the options sit at the bottom, in thumb reach.",
-  multi_choice_bottom: "Pick several; options and Continue at the bottom.",
-  slider: "A 1 to 5 rating.",
-  statement: "A calm screen of copy.",
-  reflection: "A full-colour screen that reacts to the answers.",
-  video: "A short lesson video with takeaways.",
-  loader_with_questions: "Builds the plan, asking yes or no on the way.",
-  loader_ring: "The plan loader with a progress ring and a bar per line.",
-  mic_permission: "Asks for the microphone.",
-  recording: "The speaking check itself.",
-  results: "The speaking check's results.",
-  auth_gate: "Creates the account; needed to publish.",
-  plan_summary: "The visitor's 4-week plan.",
-  paywall: "Choose a plan. Ends the funnel.",
-  email_gate: "Asks for the email only; the account comes after payment.",
-  profile: "Reveals the speaking profile the answers point to.",
-  plan_ready: "Now → Goal chart and the plan's steps.",
-  quiz_screen: "A screen of the Unmuted quiz, drawn as designed (pick it in JSON).",
-};
+  };
+}
 
 /**
  * A blank screen of `template`: placeholder copy that passes the template's schema, so it can be
- * saved at once, and question keys no screen of the funnel uses yet.
+ * saved at once, and question keys no screen of the funnel uses yet. The library no longer offers
+ * these (new screens are block screens); the editor still adds a paywall this way.
  */
 export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): FunnelNodeDef {
   const keys = new Set(funnelQuestions(def).map((info) => info.question.key));

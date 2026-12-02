@@ -340,7 +340,7 @@ describe("FunnelEditor", () => {
 
     await select(NAME.goal);
     await userEvent.click(screen.getByRole("button", { name: "Add screen" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add “Blank block screen”" }));
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
     // Sent with the state it was loaded at, so a save made elsewhere meanwhile is refused.
@@ -350,11 +350,12 @@ describe("FunnelEditor", () => {
       "2026-11-02T10:00:00.000Z",
     );
     const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
-    // In between: goal → the new statement → time.
+    // In between: goal → the new block screen → time.
     expect(sent.edges).toEqual([
-      { from: "goal", exit: "next", to: "statement" },
-      { from: "statement", exit: "next", to: "time" },
+      { from: "goal", exit: "next", to: "blocks" },
+      { from: "blocks", exit: "next", to: "time" },
     ]);
+    expect(sent.nodes.blocks?.template).toBe("blocks");
     // The editor re-mounts with the saved state; focus lands on the next step, Publish.
     const publish = await screen.findByRole("button", { name: "Publish to visitors" });
     expect(publish).toHaveFocus();
@@ -370,16 +371,16 @@ describe("FunnelEditor", () => {
     await screen.findByRole("heading", { level: 1, name: "Spring" });
     // Nothing selected: the new screen is on its own, and nothing leads to it.
     await userEvent.click(screen.getByRole("button", { name: "Add screen" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add “Blank block screen”" }));
     // Marked as something to fix before publishing, not before saving.
     expect(
       await screen.findByRole("group", {
-        name: (name) => name.startsWith("New screen, Statement. Fix to publish:"),
+        name: (name) => name.startsWith("New screen, Block screen. Fix to publish:"),
       }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
     const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
-    expect(Object.keys(sent.nodes)).toEqual(["goal", "time", "statement"]);
+    expect(Object.keys(sent.nodes)).toEqual(["goal", "time", "blocks"]);
     expect(sent.edges).toEqual([{ from: "goal", exit: "next", to: "time" }]);
     expect(await screen.findByRole("button", { name: "Publish to visitors" })).toBeInTheDocument();
   });
@@ -393,7 +394,9 @@ describe("FunnelEditor", () => {
     expect(add).toHaveAttribute("aria-expanded", "true");
     const library = screen.getByRole("complementary", { name: "Screen library" });
     // Adding keeps it open, for the next screen.
-    await userEvent.click(within(library).getByRole("button", { name: "Add “Statement”" }));
+    await userEvent.click(
+      within(library).getByRole("button", { name: "Add “Blank block screen”" }),
+    );
     expect(screen.getByRole("complementary", { name: "Screen library" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close the screen library" }));
     expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
@@ -411,8 +414,8 @@ describe("FunnelEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Screens" }));
     await screen.findByText("No screen matches.");
     expect(api.getAdminScreens).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole("button", { name: "Templates" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add “Statement”" }));
+    await userEvent.click(screen.getByRole("button", { name: "New" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add “Blank block screen”" }));
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await screen.findByRole("button", { name: "Publish to visitors" });
     // Opened again within its 30 s freshness, the library still asks for the saved screens.
@@ -425,7 +428,7 @@ describe("FunnelEditor", () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal", "time")));
     renderEditor();
     await userEvent.click(await screen.findByRole("button", { name: "Add screen" }));
-    const data = JSON.stringify({ template: "statement" });
+    const data = JSON.stringify({ blank: "blocks" });
     const dataTransfer = {
       types: [LIBRARY_DRAG_TYPE],
       getData: (type: string) => (type === LIBRARY_DRAG_TYPE ? data : ""),

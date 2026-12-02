@@ -6,8 +6,9 @@ import {
   type FunnelScreenNodeDef,
 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
+import { blockFunnel } from "./block-test-funnel";
 import { testFunnel } from "./graph-test-funnel";
-import { copyScreen, filterScreens, screenKey } from "./library";
+import { copyScreen, filterScreens, screenKey, screenName } from "./library";
 import { nodeTitle } from "./templates";
 
 const keys = (node: FunnelScreenNodeDef) =>
@@ -64,6 +65,18 @@ const entry = (slug: string, nodeId: string, starred = false): AdminScreen => ({
   starred,
 });
 
+describe("copyScreen of a block screen", () => {
+  it("asks its questions under keys the funnel doesn't ask yet", () => {
+    const def = blockFunnel();
+    const kind = def.nodes.kind;
+    if (kind?.template !== "blocks") throw new Error("kind");
+    const copy = copyScreen(def, kind);
+    expect(keys(copy)).toEqual(["kind-2"]);
+    // The original is untouched.
+    expect(keys(kind)).toEqual(["kind"]);
+  });
+});
+
 describe("filterScreens", () => {
   const screens = [
     entry("main", "goal"),
@@ -87,6 +100,14 @@ describe("filterScreens", () => {
     expect(found("goal")).toEqual(["main/goal"]);
     expect(found("spring")).toEqual(["spring/plan", "spring/where"]);
     expect(found("  ")).toHaveLength(4);
+  });
+
+  it("finds a screen by the label the API gave it", () => {
+    const labelled = [{ ...entry("main", "goal"), label: "Pick a lane" }];
+    const options = { query: "lane", template: "", starred: false };
+    expect(filterScreens(labelled, options).map(screenKey)).toEqual(["main/goal"]);
+    expect(screenName(labelled[0] as AdminScreen)).toBe("Pick a lane");
+    expect(screenName(entry("main", "goal"))).toBe("What's your goal?");
   });
 
   it("filters by template and to starred screens", () => {

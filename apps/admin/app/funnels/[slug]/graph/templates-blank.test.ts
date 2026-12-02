@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { testFunnel } from "./graph-test-funnel";
 import { COLUMN_GAP, withLayout } from "./model";
-import { blankNode, insertAfter } from "./templates-blank";
+import { blankBlockScreen, blankNode, insertAfter } from "./templates-blank";
 
 const EMPTY: FunnelDefinitionV2 = { version: 2, start: "", nodes: {}, edges: [] };
 
@@ -26,6 +26,18 @@ describe("blankNode", () => {
     const node = blankNode(def, "single_choice");
     expect(node.template === "single_choice" && node.content.question.key).toBe("question");
     expect(taken).not.toContain("question");
+  });
+});
+
+describe("blankBlockScreen", () => {
+  it("is a valid block screen: a heading and a Continue button", () => {
+    const node = blankBlockScreen();
+    expect(FunnelNodeSchema.safeParse(node).success).toBe(true);
+    expect(node.content.blocks.map((block) => block.type)).toEqual(["heading", "button"]);
+    // It leaves by Continue, so it goes in a chain like any screen.
+    const { def } = insertAfter(testFunnel(), node, "intro");
+    expect(def.edges).toContainEqual({ from: "intro", exit: "next", to: "blocks" });
+    expect(def.edges).toContainEqual({ from: "blocks", exit: "next", to: "lesson" });
   });
 });
 

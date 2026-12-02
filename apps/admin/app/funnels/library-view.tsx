@@ -1,11 +1,11 @@
 "use client";
 
-import { FUNNEL_TEMPLATE_IDS } from "@speakup/shared";
+import { BLOCKS_TEMPLATE, FUNNEL_TEMPLATE_IDS } from "@speakup/shared";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Icon } from "@/components/icons";
-import { filterScreens, screenKey } from "./[slug]/graph/library";
-import { TEMPLATE_INFO, nodeTitle } from "./[slug]/graph/templates";
+import { filterScreens, screenKey, screenName } from "./[slug]/graph/library";
+import { TEMPLATE_INFO } from "./[slug]/graph/templates";
 import { LibraryThumb, StarButton, useScreenLibrary } from "./screen-library";
 
 /** How wide a screen is drawn in the grid: two cards side by side at 375 px. */
@@ -56,7 +56,7 @@ export function LibraryView() {
             className="min-h-11 rounded-2xl border border-line bg-card px-3 text-sm"
           >
             <option value="">All templates</option>
-            {FUNNEL_TEMPLATE_IDS.map((id) => (
+            {([BLOCKS_TEMPLATE, ...FUNNEL_TEMPLATE_IDS] as const).map((id) => (
               <option key={id} value={id}>
                 {TEMPLATE_INFO[id].name}
               </option>
@@ -107,9 +107,7 @@ export function LibraryView() {
               </div>
               <div className="flex items-start gap-1">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <p className="line-clamp-2 text-sm font-bold break-words">
-                    {nodeTitle(screen.node)}
-                  </p>
+                  <p className="line-clamp-2 text-sm font-bold break-words">{screenName(screen)}</p>
                   <p className="text-xs text-muted">{TEMPLATE_INFO[screen.node.template].name}</p>
                   <Link
                     href={`/funnels/${screen.funnel.slug}`}

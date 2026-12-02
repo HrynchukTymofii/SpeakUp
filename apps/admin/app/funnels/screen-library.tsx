@@ -6,8 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { useApi } from "@/lib/use-admin-api";
 import { ScreenThumb } from "./[slug]/graph/screen-thumb";
-import { nodeTitle } from "./[slug]/graph/templates";
-import { screenKey } from "./[slug]/graph/library";
+import { screenKey, screenName } from "./[slug]/graph/library";
 import { THUMB_HEIGHT, THUMB_WIDTH } from "./[slug]/graph/thumb-size";
 
 /*
@@ -68,7 +67,7 @@ export function StarButton({
   screen: AdminScreen;
   onToggle: (screen: AdminScreen, starred: boolean) => void;
 }) {
-  const name = nodeTitle(screen.node);
+  const name = screenName(screen);
   return (
     <button
       type="button"
@@ -118,12 +117,18 @@ export function LazyMount({
   );
 }
 
-/** A library screen as a small phone, rendered once it's scrolled to. */
+/** A library screen as a small phone (in its own funnel's theme), rendered once it's scrolled to. */
 export function LibraryThumb({ screen, width }: { screen: AdminScreen; width: number }) {
   const height = Math.round(width * THUMB_RATIO);
   return (
     <LazyMount width={width} height={height}>
-      <ScreenThumb slug={screen.funnel.slug} id={screen.nodeId} node={screen.node} width={width} />
+      <ScreenThumb
+        slug={screen.funnel.slug}
+        id={screen.nodeId}
+        node={screen.node}
+        theme={screen.theme}
+        width={width}
+      />
     </LazyMount>
   );
 }

@@ -2,33 +2,31 @@
 
 import {
   FUNNEL_MAX_NODES,
-  FUNNEL_TEMPLATE_IDS,
   type AdminScreen,
   type FunnelDefinitionV2,
   type FunnelScreenNodeDef,
-  type FunnelTemplateId,
 } from "@speakup/shared";
-import { useId, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { LazyMount, LibraryThumb, StarButton, useScreenLibrary } from "../../screen-library";
 import type { GraphEditorProps } from "./editor-props";
-import { LIBRARY_DRAG_TYPE, copyScreen, filterScreens, screenKey } from "./library";
+import { LIBRARY_DRAG_TYPE, copyScreen, filterScreens, screenKey, screenName } from "./library";
 import { ScreenThumb } from "./screen-thumb";
-import { TEMPLATE_GROUPS, TEMPLATE_PURPOSE, blankNode, insertAfter } from "./templates-blank";
-import { TEMPLATE_INFO, nodeTitle } from "./templates";
+import { BLANK_BLOCK_SCREEN, blankBlockScreen, insertAfter } from "./templates-blank";
+import { TEMPLATE_INFO } from "./templates";
 import { THUMB_HEIGHT, THUMB_WIDTH } from "./thumb-size";
 
-/** What's dragged: a blank template, or a library screen by its key (`slug/nodeId`). */
-type DragPayload = { template: FunnelTemplateId } | { screen: string };
+/** What's dragged: the blank block screen, or a library screen by its key (`slug/nodeId`). */
+type DragPayload = { blank: "blocks" } | { screen: string };
 
 /** How wide a screen is drawn in the panel. */
 const ENTRY_WIDTH = 72;
 const ENTRY_HEIGHT = Math.round((ENTRY_WIDTH * THUMB_HEIGHT) / THUMB_WIDTH);
 
 /**
- * The screen a drop on the board adds to `def`: a blank one of the dragged template, or a copy of
- * the dragged library screen. Null for anything else (another app's drag, a screen no longer
- * listed).
+ * The screen a drop on the board adds to `def`: a blank block screen, or a copy of the dragged
+ * library screen. Null for anything else (another app's drag, a screen no longer listed, a blank
+ * template screen, which the library no longer offers).
  */
 export function droppedScreen(
   def: FunnelDefinitionV2,
@@ -42,10 +40,7 @@ export function droppedScreen(
     return null;
   }
   if (typeof payload !== "object" || payload === null) return null;
-  if ("template" in payload && typeof payload.template === "string") {
-    const template = FUNNEL_TEMPLATE_IDS.find((id) => id === payload.template);
-    return template === undefined ? null : (blankNode(def, template) as FunnelScreenNodeDef);
-  }
+  if ("blank" in payload) return payload.blank === "blocks" ? blankBlockScreen() : null;
   if ("screen" in payload && typeof payload.screen === "string") {
     const found = screens?.find((s) => screenKey(s) === payload.screen);
     return found ? copyScreen(def, found.node) : null;
@@ -58,14 +53,18 @@ const dragWith = (payload: DragPayload) => (event: DragEvent) => {
   event.dataTransfer.effectAllowed = "copy";
 };
 
-type Tab = "templates" | "screens";
+type Tab = "new" | "screens";
+
+/** The blank block screen, as the library draws it. */
+const BLANK_SAMPLE = blankBlockScreen();
 
 /**
  * The screen library, Canva-style, on the left of the board (brief §3.6a): a search bar and two
- * tabs, Templates (a blank screen of each template) and Screens (every funnel's screens, starred
- * first). Each entry is its real screen drawn small. Click one to add it after the selected screen
- * (in its place in a chain), or drag it onto the board. A library screen is added as a copy, so
- * editing it here changes nothing elsewhere.
+ * tabs, New (a blank block screen) and Screens (every funnel's screens, starred first, template
+ * screens included: they may still be copied, never started blank). Each entry is its real screen
+ * drawn small. Click one to add it after the selected screen (in its place in a chain), or drag it
+ * onto the board. A library screen is added as a copy, so editing it here changes nothing
+ * elsewhere.
  */
 export function LibraryPanel({
   slug,
@@ -76,9 +75,8 @@ export function LibraryPanel({
   graph: GraphEditorProps;
   onClose: () => void;
 }) {
-  const ids = useId();
   const { definition, onChange, selectedId, onSelect } = graph;
-  const [tab, setTab] = useState<Tab>("templates");
+  const [tab, setTab] = useState<Tab>("new");
   const [query, setQuery] = useState("");
   const [starredOnly, setStarredOnly] = useState(false);
   const library = useScreenLibrary(tab === "screens");
@@ -90,24 +88,11 @@ export function LibraryPanel({
     onSelect(added.id);
   };
 
-  // A sample of each template, drawn as visitors would see it.
-  const samples = useMemo(() => {
-    const empty: FunnelDefinitionV2 = { version: 2, start: "", nodes: {}, edges: [] };
-    return Object.fromEntries(
-      TEMPLATE_GROUPS.flatMap((g) => g.templates).map((t) => [t, blankNode(empty, t)]),
-    ) as Record<FunnelTemplateId, FunnelScreenNodeDef>;
-  }, []);
-
   const needle = query.trim().toLowerCase();
-  const groups = TEMPLATE_GROUPS.map((group) => ({
-    ...group,
-    templates: group.templates.filter(
-      (t) =>
-        needle === "" ||
-        TEMPLATE_INFO[t].name.toLowerCase().includes(needle) ||
-        TEMPLATE_PURPOSE[t].toLowerCase().includes(needle),
-    ),
-  })).filter((group) => group.templates.length > 0);
+  const blankShown =
+    needle === "" ||
+    BLANK_BLOCK_SCREEN.name.toLowerCase().includes(needle) ||
+    BLANK_BLOCK_SCREEN.purpose.toLowerCase().includes(needle);
 
   const screens = filterScreens(library.query.data?.screens ?? [], {
     query,
@@ -145,7 +130,7 @@ export function LibraryPanel({
         />
       </label>
       <div role="group" aria-label="Library" className="flex gap-1.5">
-        {(["templates", "screens"] as const).map((t) => (
+        {(["new", "screens"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -153,7 +138,7 @@ export function LibraryPanel({
             onClick={() => setTab(t)}
             className={`btn btn-sm min-h-11 flex-1 ${tab === t ? "btn-primary" : "btn-secondary"}`}
           >
-            {t === "templates" ? "Templates" : "Screens"}
+            {t === "new" ? "New" : "Screens"}
           </button>
         ))}
       </div>
@@ -169,45 +154,35 @@ export function LibraryPanel({
       )}
 
       <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {tab === "templates" ? (
-          <div className="flex flex-col gap-4">
-            {groups.length === 0 && <p className="text-sm text-muted">No template matches.</p>}
-            {groups.map((group) => (
-              <section
-                key={group.title}
-                aria-labelledby={`${ids}-${group.title}`}
-                className="flex flex-col gap-2"
-              >
-                <h3 id={`${ids}-${group.title}`} className="text-sm font-bold">
-                  {group.title}
-                </h3>
-                <ul className="flex flex-col gap-2">
-                  {group.templates.map((template) => (
-                    <li key={template}>
-                      <EntryButton
-                        label={`Add “${TEMPLATE_INFO[template].name}”`}
-                        disabled={full}
-                        onClick={() => add(blankNode(definition, template) as FunnelScreenNodeDef)}
-                        onDragStart={dragWith({ template })}
-                        thumb={
-                          <LazyMount width={ENTRY_WIDTH} height={ENTRY_HEIGHT}>
-                            <ScreenThumb
-                              slug={slug}
-                              id={template.replaceAll("_", "-")}
-                              node={samples[template]}
-                              width={ENTRY_WIDTH}
-                            />
-                          </LazyMount>
-                        }
-                        title={TEMPLATE_INFO[template].name}
-                        detail={TEMPLATE_PURPOSE[template]}
+        {tab === "new" ? (
+          blankShown ? (
+            <ul aria-label="New screens" className="flex flex-col gap-2">
+              <li>
+                <EntryButton
+                  label={`Add “${BLANK_BLOCK_SCREEN.name}”`}
+                  disabled={full}
+                  onClick={() => add(blankBlockScreen())}
+                  onDragStart={dragWith({ blank: "blocks" })}
+                  thumb={
+                    <LazyMount width={ENTRY_WIDTH} height={ENTRY_HEIGHT}>
+                      <ScreenThumb
+                        slug={slug}
+                        id="blank-block-screen"
+                        node={BLANK_SAMPLE}
+                        // Drawn in this funnel's colours, as it will be once added.
+                        theme={definition.theme}
+                        width={ENTRY_WIDTH}
                       />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+                    </LazyMount>
+                  }
+                  title={BLANK_BLOCK_SCREEN.name}
+                  detail={BLANK_BLOCK_SCREEN.purpose}
+                />
+              </li>
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">Nothing new matches.</p>
+          )
         ) : (
           <div className="flex flex-col gap-3">
             <button
@@ -242,12 +217,12 @@ export function LibraryPanel({
                 {screens.map((screen) => (
                   <li key={screenKey(screen)} className="flex items-start gap-1.5">
                     <EntryButton
-                      label={`Add a copy of “${nodeTitle(screen.node)}” from ${screen.funnel.name}`}
+                      label={`Add a copy of “${screenName(screen)}” from ${screen.funnel.name}`}
                       disabled={full}
                       onClick={() => add(copyScreen(definition, screen.node))}
                       onDragStart={dragWith({ screen: screenKey(screen) })}
                       thumb={<LibraryThumb screen={screen} width={ENTRY_WIDTH} />}
-                      title={nodeTitle(screen.node)}
+                      title={screenName(screen)}
                       detail={`${TEMPLATE_INFO[screen.node.template].name} · ${screen.funnel.name}`}
                     />
                     <StarButton screen={screen} onToggle={library.setStar} />

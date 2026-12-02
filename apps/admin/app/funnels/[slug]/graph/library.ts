@@ -5,7 +5,7 @@ import {
   type FunnelQuestionDef,
   type FunnelScreenNodeDef,
 } from "@speakup/shared";
-import { uniqueId } from "./model";
+import { rekeyBlockQuestions, uniqueId } from "./model";
 import { nodeTitle } from "./templates";
 
 /*
@@ -20,6 +20,9 @@ export const LIBRARY_DRAG_TYPE = "application/x-speakup-screen";
 export const screenKey = (screen: Pick<AdminScreen, "funnel" | "nodeId">) =>
   `${screen.funnel.slug}/${screen.nodeId}`;
 
+/** What the library calls a screen: the API's label for it, else its title on the board. */
+export const screenName = (screen: AdminScreen) => screen.label ?? nodeTitle(screen.node);
+
 /** What the panel and the Library tab narrow the list to. */
 export type ScreenFilter = { query: string; template: string; starred: boolean };
 
@@ -32,7 +35,7 @@ export function filterScreens(
   filter: ScreenFilter,
 ): AdminScreen[] {
   const query = filter.query.trim().toLowerCase();
-  const named = screens.map((screen) => ({ screen, name: nodeTitle(screen.node) }));
+  const named = screens.map((screen) => ({ screen, name: screenName(screen) }));
   return named
     .filter(
       ({ screen, name }) =>
@@ -85,6 +88,10 @@ export function copyScreen(
           questions: node.content.questions.map((q) => ({ ...q, question: rekey(q.question) })),
         },
       };
+    case "blocks":
+      // The node is already a copy (structuredClone): rekeyed in place.
+      rekeyBlockQuestions(node.content, (key) => rekey({ key }).key);
+      return node;
     default:
       return node;
   }
