@@ -13,6 +13,7 @@ import { services, type PlanId, type PricePlan } from "@/services";
 import { ARCHETYPES, COPY, PLAN_TOPIC } from "../content";
 import { archetype } from "../logic";
 import { timerShown } from "../page";
+import { trackInitiateCheckout } from "../pixel";
 import { TIMER_MS, updateV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
 import { goalLabel } from "./Special";
@@ -105,6 +106,7 @@ export function Paywall({ st }: V1Props) {
       plan: plan.id,
       price: plan.introAmount,
     });
+    trackInitiateCheckout(plan, st);
     setCheckout(true);
   };
   const fine = fill(P.fine, {

@@ -427,14 +427,18 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 
 ### 6.3 Meta Pixel + Conversions API (ads)
 
-- Pixel in the browser **and** the Conversions API server-side, with the **same `event_id`** so events are counted once
-- **Events:**
-  - `PageView` (first screen)
-  - `ViewContent` (screen 1 tapped / quiz started)
-  - `Lead` (email submitted, screen 26)
-  - `InitiateCheckout` (paywall CTA tapped)
-  - `AddPaymentInfo` (optional)
-  - `Purchase` {value, currency}, **from the Stripe webhook via CAPI**
+- Pixel in the browser **and** the Conversions API server-side (still a mock transport), with the **same `event_id`**
+  so events are counted once. Nothing is sent before measurement consent (`lib/consent.ts`); events wait in memory and
+  go out on accept
+- **Events v1 sends now** (`apps/funnel/src/funnels/v1/pixel.ts`):
+  - `PageView`: once per page load
+  - `Lead` (email submitted, screen 26): `content_name: "v1"`, `event_id` `lead.<v1 sessionId>`, hashed email;
+    the email also goes to Pixel advanced matching
+  - `InitiateCheckout` (checkout sheet opened from a paywall CTA, once per opening): `value` (intro price in the
+    currency's main unit), `currency`, `content_ids: [planId]`, `content_type: "product"`, `num_items: 1`,
+    `event_id` `checkout.<v1 sessionId>.<time>`
+- **Not sent yet:** `ViewContent` and `AddPaymentInfo`; `Purchase` {value, currency} waits for the real Stripe
+  checkout and goes **from the Stripe webhook via CAPI**, since v1 payment is still mocked
 - Pass hashed email + `fbp`/`fbc` cookies to CAPI for better matching
 - Capture and store UTM parameters + `fbclid` on the first screen
 
