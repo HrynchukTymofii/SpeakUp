@@ -59,8 +59,11 @@ export interface PlayerProps {
   system?: SystemScreens;
   /** Screen views, answers and exits, for the app's tracking. */
   onEvent?: (event: FunnelPlayerEvent) => void;
-  /** The email typed on a screen with an email input, when that screen is submitted. */
-  onLead?: (email: string) => void;
+  /**
+   * The email typed on a screen with an email input, when that screen is submitted, and the
+   * session it belongs to (so the app's Lead event dedupes per session).
+   */
+  onLead?: (email: string, sessionId: string) => void;
   /** The visitor left the last screen (no edge goes on from it). */
   onEnd?: () => void;
   /** Split branches forced by the app's demo tools (`?split=`). */
@@ -285,10 +288,12 @@ export function Player({
 
   const onSubmit = useCallback(
     ({ exit, email }: BlockScreenSubmission) => {
-      if (email !== undefined && exit === undefined) onLead?.(email);
+      if (email !== undefined && exit === undefined) {
+        onLead?.(email, store.get().session.sessionId);
+      }
       next(exit);
     },
-    [next, onLead],
+    [next, onLead, store],
   );
 
   const theme = useMemo(() => themeVars(def.theme ?? DEFAULT_FUNNEL_THEME), [def.theme]);

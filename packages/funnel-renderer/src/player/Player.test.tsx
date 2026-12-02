@@ -144,4 +144,35 @@ describe("Player", () => {
     expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
+
+  it("hands the lead's email and the session id to onLead when the screen is submitted", async () => {
+    const user = userEvent.setup();
+    reducedMotion(true);
+    const withEmail = BlockFunnelDefinitionSchema.parse({
+      version: 2,
+      start: "email",
+      nodes: {
+        email: {
+          template: "blocks",
+          content: {
+            blocks: [
+              { type: "heading", id: "title", text: "Your email" },
+              { type: "input", id: "email", kind: "email", label: "Email", required: true },
+              { type: "button", id: "go", label: "Show my plan", action: { type: "next" } },
+            ],
+          },
+        },
+        done: plain("Thanks"),
+      },
+      edges: [{ from: "email", exit: "next", to: "done" }],
+    });
+    const onLead = vi.fn();
+    render(<Player definition={withEmail} storageKey={KEY} onLead={onLead} />);
+    await user.type(screen.getByLabelText("Email"), "  ana@example.com ");
+    await user.click(screen.getByRole("button", { name: "Show my plan" }));
+
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { sessionId?: string };
+    expect(onLead).toHaveBeenCalledWith("ana@example.com", stored.sessionId);
+    expect(await screen.findByRole("heading", { name: "Thanks" })).toBeInTheDocument();
+  });
 });
