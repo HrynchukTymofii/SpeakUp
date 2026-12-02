@@ -158,8 +158,8 @@ export function VoiceCheck({ st, next }: V1Props) {
   );
 }
 
-/** One loader step (40% slower than the original 1.3s); each step stops at LOADER_ASK_AT for its question. */
-export const LOADER_STEP_MS = 1820;
+/** One loader step: 60% of the earlier 1.82s pace (owner), about 3s; each step stops at LOADER_ASK_AT for its question. */
+export const LOADER_STEP_MS = Math.round(1820 / 0.6);
 export const LOADER_ASK_AT = 0.53;
 const BARS = 52;
 

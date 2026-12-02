@@ -9,8 +9,8 @@ import { loaderCurve } from "../logic";
 import v from "./v1.module.css";
 
 describe("loader", () => {
-  it("runs 40% slower than before (1.3s → 1.82s a step) and asks at 53%", () => {
-    expect(LOADER_STEP_MS).toBe(1820);
+  it("runs at 60% of its earlier speed (1.82s → 3.03s a step, owner 2026-12-02) and asks at 53%", () => {
+    expect(LOADER_STEP_MS).toBe(Math.round(1820 / 0.6));
     expect(LOADER_ASK_AT).toBe(0.53);
   });
 
