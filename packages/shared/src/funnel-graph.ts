@@ -261,8 +261,18 @@ function isQuestionAnswer(info: FunnelQuestionInfo, value: unknown): boolean {
   );
 }
 
-const questionsByKey = (def: FunnelDefinitionV2) =>
-  new Map(funnelQuestions(def).map((info) => [info.question.key, info]));
+/** Each question key with the screens asking it (several only on separate branches). */
+function questionsByKey(def: FunnelDefinitionV2): Map<string, FunnelQuestionInfo[]> {
+  const byKey = new Map<string, FunnelQuestionInfo[]>();
+  for (const info of funnelQuestions(def)) {
+    byKey.set(info.question.key, [...(byKey.get(info.question.key) ?? []), info]);
+  }
+  return byKey;
+}
+
+/** An answer to any of the screens asking the key (each branch may offer its own options). */
+const isAnswerTo = (infos: readonly FunnelQuestionInfo[], value: unknown) =>
+  infos.some((info) => isQuestionAnswer(info, value));
 
 /**
  * What a session playing this definition may store: only its questions' keys, each with one of
@@ -274,14 +284,14 @@ export function sessionAnswersSchema(def: FunnelDefinitionV2) {
     .record(FunnelQuestionKeySchema, z.unknown())
     .superRefine((answers, ctx) => {
       for (const [key, value] of Object.entries(answers)) {
-        const info = questions.get(key);
-        if (!info) {
+        const infos = questions.get(key);
+        if (!infos) {
           ctx.addIssue({
             code: "custom",
             path: [key],
             message: `This funnel doesn't ask "${key}"`,
           });
-        } else if (!isQuestionAnswer(info, value)) {
+        } else if (!isAnswerTo(infos, value)) {
           ctx.addIssue({ code: "custom", path: [key], message: `Not an answer to "${key}"` });
         }
       }
@@ -295,8 +305,8 @@ export function cleanSessionAnswers(def: FunnelDefinitionV2, raw: unknown): Funn
   const questions = questionsByKey(def);
   const out: FunnelSessionAnswers = {};
   for (const [key, value] of Object.entries(raw)) {
-    const info = questions.get(key);
-    if (info && isQuestionAnswer(info, value)) out[key] = value as FunnelSessionAnswers[string];
+    const infos = questions.get(key);
+    if (infos && isAnswerTo(infos, value)) out[key] = value as FunnelSessionAnswers[string];
   }
   return out;
 }
@@ -425,8 +435,9 @@ function exitTargets(def: FunnelDefinitionV2): Map<string, Map<string, string>> 
 /**
  * A graph's structure (SPEC §15.3), all a draft must have so it can be saved and edited: a start
  * among its screens; edges between screens that exist, from exits their source has, one per exit;
- * unique variant ids; each question key asked once; `savesTo` that fits its question. Content and
- * ids are the node schema's. A draft may be half-built: see checkGraphRules.
+ * unique variant ids; each question key asked once on any path, as one kind of answer; `savesTo`
+ * that fits its question. Content and ids are the node schema's. A draft may be half-built: see
+ * checkGraphRules.
  */
 function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
   const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path, message });
@@ -455,20 +466,49 @@ function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
 
   for (const [id, n] of Object.entries(nodes)) checkNode(id, n, issue);
 
-  // Each question key is asked once, so an answer always means one thing.
-  const askedBy = new Map<string, string>();
+  // Each question key is asked once on any path, as one kind of answer, so an answer always
+  // means one thing. Separate branches may each ask it (Unmuted v1 asks the age on a screen per
+  // gender, with the pictures of that gender); twice on one block screen is that screen's own
+  // issue (BlockScreenContentSchema).
+  const reaches = reachability(def);
+  const askedBy = new Map<string, FunnelQuestionInfo[]>();
   for (const info of funnelQuestions(def)) {
-    const asker = askedBy.get(info.question.key);
-    // Twice on one block screen is that screen's own issue (BlockScreenContentSchema).
-    if (asker !== undefined && asker !== info.nodeId) {
+    const { key } = info.question;
+    const earlier = askedBy.get(key) ?? [];
+    const others = earlier.filter((other) => other.nodeId !== info.nodeId);
+    const onOnePath = (other: FunnelQuestionInfo) =>
+      reaches(other.nodeId, info.nodeId) || reaches(info.nodeId, other.nodeId);
+    if (others.some((other) => other.kind !== info.kind)) {
       issue(
         [...info.path, "key"],
-        `Question "${info.question.key}" is asked by another screen too`,
+        `Question "${key}" is asked by another screen with another kind of answer`,
       );
+    } else if (others.some(onOnePath)) {
+      issue([...info.path, "key"], `Question "${key}" is asked by another screen too`);
     }
-    askedBy.set(info.question.key, info.nodeId);
+    askedBy.set(key, [...earlier, info]);
     checkSavesTo(info, issue);
   }
+}
+
+/** `reaches(a, b)`: some path of connected exits leads from screen a to screen b (loops too). */
+function reachability(def: FunnelDefinitionV2): (from: string, to: string) => boolean {
+  const out = exitTargets(def);
+  const memo = new Map<string, Set<string>>();
+  const below = (id: string): Set<string> => {
+    const known = memo.get(id);
+    if (known) return known;
+    const found = new Set<string>();
+    memo.set(id, found);
+    const stack = [...(out.get(id)?.values() ?? [])];
+    for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+      if (found.has(next)) continue;
+      found.add(next);
+      stack.push(...(out.get(next)?.values() ?? []));
+    }
+    return found;
+  };
+  return (from, to) => below(from).has(to);
 }
 
 /**
