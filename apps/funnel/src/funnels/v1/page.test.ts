@@ -27,6 +27,24 @@ describe("paintPage", () => {
   });
 });
 
+describe("paintPage in a themed funnel", () => {
+  it("colours the browser bar with the theme's own navy and background (v2 variants)", () => {
+    const doc = {
+      ...fakeDoc(),
+      defaultView: {
+        getComputedStyle: () => ({
+          getPropertyValue: (name: string) =>
+            ({ "--navy": " #2e1f8f", "--bg": " #f7f7f8" })[name] ?? "",
+        }),
+      },
+    };
+    paintPage(doc, true);
+    expect(doc.meta.content).toBe("#2e1f8f");
+    paintPage(doc, false);
+    expect(doc.meta.content).toBe("#f7f7f8");
+  });
+});
+
 describe("timerShown", () => {
   it("hides the paywall timer at the top and shows it once the visitor scrolls", () => {
     expect(timerShown(0)).toBe(false);
