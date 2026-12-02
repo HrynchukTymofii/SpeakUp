@@ -290,7 +290,7 @@
   /* A lift where the sheet rises over the header, so it doesn't merge with a header of its own colour: dark by
      default (blue), light where the header is dark itself (green sets --pw-lift). */
   box-shadow:
-    0 -6px 18px var(--pw-lift, rgba(0, 0, 0, 0.2)),
+    var(--pw-lift, 0 -6px 18px rgba(0, 0, 0, 0.2)),
     0 14px 34px rgba(0, 0, 0, 0.12);
   animation: pw-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
 }

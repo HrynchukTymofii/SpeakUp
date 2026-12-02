@@ -246,8 +246,9 @@ describe("new paywall on a wide screen (owner: backgrounds run to the window's e
   });
 
   it("F's top sheet lifts off the header with the theme's glow: dark on blue, light on green's dark header", () => {
-    expect(rule(".f .plansTop")).toMatch(/0 -\d+px \d+px var\(--pw-lift, rgba\(0, 0, 0, 0\.2\)\)/);
+    expect(rule(".f .plansTop")).toMatch(/var\(--pw-lift, 0 -6px 18px rgba\(0, 0, 0, 0\.2\)\)/);
     const green = readFileSync(join(__dirname, "../../../styles/theme-green.css"), "utf8");
-    expect(green).toMatch(/--pw-lift:\s*rgba\(255, 255, 255, 0\.(2|3|4)\d*\)/);
+    // Owner: green's white glow a third the size of blue's dark one (6px up, 18px blur -> 2px, 6px).
+    expect(green).toMatch(/--pw-lift:\s*0 -2px 6px rgba\(255, 255, 255, 0\.3\);/);
   });
 });
