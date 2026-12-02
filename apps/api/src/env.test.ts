@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv, TURNSTILE_TEST_SECRET } from "./env.js";
+import { DEV_ADMIN_SESSION_SECRET, parseEnv, TURNSTILE_TEST_SECRET } from "./env.js";
 
 const valid = {
   DATABASE_URL: "postgresql://u:p@localhost:5433/db",
@@ -95,6 +95,79 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, ADMIN_CLERK_USER_IDS: "owner@example.com" })).toThrow(
       /ADMIN_CLERK_USER_IDS/,
     );
+  });
+
+  describe("admin login (ADMIN_EMAILS, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET)", () => {
+    const salt = Buffer.alloc(16, 1).toString("base64");
+    const key = Buffer.alloc(32, 2).toString("base64");
+    const admin = {
+      ADMIN_EMAILS: " Owner@Example.com , ops@example.com,owner@example.com,",
+      ADMIN_PASSWORD_HASH: `scrypt$32768$8$1$${salt}$${key}`,
+      ADMIN_SESSION_SECRET: "s".repeat(32),
+    };
+
+    it("is off when none is set", () => {
+      const env = parseEnv({ ...valid, ADMIN_EMAILS: "", ADMIN_PASSWORD_HASH: "" });
+      expect(env.ADMIN_EMAILS).toEqual([]);
+      expect(env.ADMIN_PASSWORD_HASH).toBeUndefined();
+      expect(env.ADMIN_SESSION_SECRET).toBeUndefined();
+    });
+
+    it("parses all three: emails lowercased and deduplicated, the hash parsed at boot", () => {
+      const env = parseEnv({ ...valid, ...admin });
+      expect(env.ADMIN_EMAILS).toEqual(["owner@example.com", "ops@example.com"]);
+      expect(env.ADMIN_PASSWORD_HASH).toMatchObject({ N: 32768, r: 8, p: 1 });
+      expect(env.ADMIN_SESSION_SECRET).toBe("s".repeat(32));
+    });
+
+    it("needs all three or none", () => {
+      expect(() => parseEnv({ ...valid, ADMIN_EMAILS: admin.ADMIN_EMAILS })).toThrow(
+        /ADMIN_PASSWORD_HASH[\s\S]*ADMIN_SESSION_SECRET/,
+      );
+      const { ADMIN_EMAILS: _emails, ...withoutEmails } = admin;
+      expect(() => parseEnv({ ...valid, ...withoutEmails })).toThrow(/ADMIN_EMAILS/);
+    });
+
+    it("refuses a non-email, a malformed or too costly hash, and a short secret", () => {
+      expect(() => parseEnv({ ...valid, ...admin, ADMIN_EMAILS: "owner" })).toThrow(/ADMIN_EMAILS/);
+      expect(() => parseEnv({ ...valid, ...admin, ADMIN_PASSWORD_HASH: "plain-password" })).toThrow(
+        /ADMIN_PASSWORD_HASH/,
+      );
+      expect(() =>
+        parseEnv({
+          ...valid,
+          ...admin,
+          ADMIN_PASSWORD_HASH: `scrypt$${2 ** 20}$8$1$${salt}$${key}`,
+        }),
+      ).toThrow(/ADMIN_PASSWORD_HASH/);
+      expect(() => parseEnv({ ...valid, ...admin, ADMIN_SESSION_SECRET: "s".repeat(31) })).toThrow(
+        /ADMIN_SESSION_SECRET/,
+      );
+    });
+
+    it("production refuses the dev session secret and a reused one", () => {
+      const prod = {
+        ...valid,
+        ...admin,
+        NODE_ENV: "production",
+        TURNSTILE_SECRET_KEY: "0x4AAA-real",
+        IP_HASH_SECRET: "a-long-random-production-secret",
+        STRIPE_SECRET_KEY: "sk_live_x",
+        STRIPE_WEBHOOK_SECRET: "whsec_x",
+      };
+      expect(parseEnv(prod).ADMIN_EMAILS).toHaveLength(2);
+      expect(
+        parseEnv({ ...valid, ...admin, ADMIN_SESSION_SECRET: DEV_ADMIN_SESSION_SECRET }),
+      ).toBeTruthy();
+      expect(() => parseEnv({ ...prod, ADMIN_SESSION_SECRET: DEV_ADMIN_SESSION_SECRET })).toThrow(
+        /ADMIN_SESSION_SECRET/,
+      );
+      // One leaked secret must not open both the IP hashes and the admin sessions.
+      const shared = "a-long-random-production-secret-reused";
+      expect(() =>
+        parseEnv({ ...prod, ADMIN_SESSION_SECRET: shared, IP_HASH_SECRET: shared }),
+      ).toThrow(/ADMIN_SESSION_SECRET/);
+    });
   });
 
   it("requires S3_BUCKET", () => {
