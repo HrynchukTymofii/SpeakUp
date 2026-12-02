@@ -346,6 +346,13 @@ export class SpeakUpStack extends cdk.Stack {
           ...(!loadTest && {
             STRIPE_SECRET_KEY: fromAppSecret("STRIPE_SECRET_KEY"),
             STRIPE_WEBHOOK_SECRET: fromAppSecret("STRIPE_WEBHOOK_SECRET"),
+            // The admin app's own login (docs/api.md): allowlisted emails, one shared password
+            // hash and the key that signs admin session tokens. In the secret rather than
+            // cdk.json so who may sign in isn't public in the repo. Production only, as above:
+            // the load-test stack has no admin login.
+            ADMIN_EMAILS: fromAppSecret("ADMIN_EMAILS"),
+            ADMIN_PASSWORD_HASH: fromAppSecret("ADMIN_PASSWORD_HASH"),
+            ADMIN_SESSION_SECRET: fromAppSecret("ADMIN_SESSION_SECRET"),
           }),
           TURNSTILE_SECRET_KEY: fromAppSecret("TURNSTILE_SECRET_KEY"),
           IP_HASH_SECRET: fromAppSecret("IP_HASH_SECRET"),

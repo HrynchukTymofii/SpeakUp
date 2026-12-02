@@ -135,6 +135,9 @@ describe("SpeakUp stack", () => {
           "STRIPE_SECRET_KEY",
           "STRIPE_WEBHOOK_SECRET",
           "IP_HASH_SECRET",
+          "ADMIN_EMAILS",
+          "ADMIN_PASSWORD_HASH",
+          "ADMIN_SESSION_SECRET",
         ],
       ],
       ["worker", ["DB_SECRET", "DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"]],
@@ -680,6 +683,14 @@ describe("load-test stack (speakup:loadTest=true)", () => {
     // Its generated secret has no Stripe keys, and a missing key would stop the task starting.
     expect(secrets(lt, "api")).not.toContain("STRIPE_SECRET_KEY");
     expect(secrets(prod, "worker")).toContain("ANTHROPIC_API_KEY");
+  });
+
+  it("reads the admin login only in production (the load-test secret has no admin keys)", () => {
+    for (const key of ["ADMIN_EMAILS", "ADMIN_PASSWORD_HASH", "ADMIN_SESSION_SECRET"]) {
+      expect(secrets(prod, "api")).toContain(key);
+      expect(secrets(prod, "worker")).not.toContain(key);
+      expect(secrets(lt, "api")).not.toContain(key);
+    }
   });
 });
 
