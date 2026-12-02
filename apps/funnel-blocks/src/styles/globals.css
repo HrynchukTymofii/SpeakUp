@@ -243,3 +243,18 @@ html[data-resume] #funnel-root {
     transition-duration: 1ms !important;
   }
 }
+
+/* A dark block screen paints the whole window navy (as v1's html.v1-dark), so on a wide screen it
+   reads as a full page, not a phone mock-up on a light background. */
+html:has([data-tone="dark"]) {
+  background: var(--navy);
+}
+html:has([data-tone="dark"]) body {
+  background:
+    radial-gradient(min(90vw, 387px) 55vh at 50% 0%, rgba(var(--glow-rgb), 0.35), transparent 70%)
+      no-repeat,
+    var(--navy);
+}
+html:has([data-tone="dark"]) .app-column {
+  background: transparent;
+}
