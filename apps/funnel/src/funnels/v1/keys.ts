@@ -8,3 +8,6 @@ export const STORAGE_KEYS: Record<V1Funnel, string> = {
 };
 
 export const V1_STORAGE_KEY = STORAGE_KEYS.v1;
+
+/** Class each funnel puts on <html> to pick its look (styles/theme-lime.css); null keeps Cobalt Glow. */
+export const THEMES: Record<V1Funnel, string | null> = { v1: null, v2: "theme-lime" };

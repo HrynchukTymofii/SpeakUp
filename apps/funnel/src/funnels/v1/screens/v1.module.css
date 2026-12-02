@@ -280,7 +280,7 @@ img.breathe {
   display: grid;
   place-items: center;
   background: var(--cobalt-bright);
-  color: var(--navy-text);
+  color: var(--on-bright);
 }
 /* The HBR quote is the headline: bigger than body text, highlighted words in light blue. */
 .sciQuote {
@@ -993,6 +993,7 @@ img.breathe {
   place-items: center;
   font-weight: 700;
   background: var(--cobalt-bright);
+  color: var(--on-bright);
 }
 
 /* Progress: weekly bars grow in turn, the last one in green. */
