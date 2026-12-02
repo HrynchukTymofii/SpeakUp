@@ -21,7 +21,7 @@ import { addDays, fmt, iso } from "@/lib/quiz/logic";
 import type { Answers as QuizAnswers } from "@/lib/quiz/types";
 import { DEMO_TOOLS } from "@/config/funnel";
 import { ARCHETYPES, COPY, GOAL_PHRASE, MOMENT_PHRASE, VOICE_GOAL, VOICE_NOW } from "../content";
-import { archetype, momentDate, planEnd, planFacts, planWeeks } from "../logic";
+import { archetype, loaderCurve, momentDate, planEnd, planFacts, planWeeks } from "../logic";
 import { trackLead } from "../pixel";
 import { setAnswer, updateV1, trackV1 } from "../state";
 import { GrowthChart } from "./GrowthChart";
@@ -191,23 +191,26 @@ export function Loader({ st, next }: V1Props) {
       return () => clearTimeout(t);
     }
     if (asking) return;
-    const target = L.questions[step] && !answered ? LOADER_ASK_AT : 1;
-    // Resume from where the step paused (the question), not from 0.
-    const start = performance.now() - (answered ? LOADER_ASK_AT : 0) * LOADER_STEP_MS;
-    const iv = setInterval(() => {
-      const val = Math.min(target, (performance.now() - start) / LOADER_STEP_MS);
-      setP(val);
-      if (val >= target) {
-        clearInterval(iv);
-        if (target < 1) setAsking(true);
-        else {
-          setP(0);
-          setAnswered(false);
-          setStep((s) => s + 1);
-        }
+    const from = answered ? LOADER_ASK_AT : 0;
+    const to = L.questions[step] && !answered ? LOADER_ASK_AT : 1;
+    // Same time per stretch as before, but at an uneven pace (loaderCurve), drawn every frame.
+    const dur = (to - from) * LOADER_STEP_MS;
+    const curve = loaderCurve();
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const x = Math.min(1, (now - start) / dur);
+      setP(from + (to - from) * curve(x));
+      if (x < 1) raf = requestAnimationFrame(tick);
+      else if (to < 1) setAsking(true);
+      else {
+        setP(0);
+        setAnswered(false);
+        setStep((n) => n + 1);
       }
-    }, 40);
-    return () => clearInterval(iv);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [step, asking, answered, steps.length, L.questions]);
 
   const pctOf = (i: number) => (i < step ? 100 : i === step ? Math.round(p * 100) : 0);
@@ -319,6 +322,9 @@ export function MicroQuestion({
   );
 }
 
+/** Yes / No in the loader's questions carry the same symbols as the yes / no screens. */
+const MICRO_ICON: Record<string, "check" | "close"> = { Yes: "check", No: "close" };
+
 /** The sheet's contents (split out so they render without a document). */
 export function MicroQuestionBody({
   q,
@@ -345,18 +351,30 @@ export function MicroQuestionBody({
         role="radiogroup"
         aria-label={q}
       >
-        {options.map((o) => (
-          <button
-            key={o}
-            type="button"
-            role="radio"
-            aria-checked={shown === o}
-            className={cx(loaderCss.microBtn, shown === o && loaderCss.microOn)}
-            onClick={() => onPick(o)}
-          >
-            {o}
-          </button>
-        ))}
+        {options.map((o) => {
+          const icon = MICRO_ICON[o];
+          return (
+            <button
+              key={o}
+              type="button"
+              role="radio"
+              aria-checked={shown === o}
+              className={cx(
+                loaderCss.microBtn,
+                icon && cx(v.microIconBtn, v[`yn_${icon}`]),
+                shown === o && loaderCss.microOn,
+              )}
+              onClick={() => onPick(o)}
+            >
+              {icon && (
+                <span className={v.ynIcon} data-icon={icon} aria-hidden="true">
+                  <Icon name={icon} size={22} stroke={2.8} />
+                </span>
+              )}
+              {o}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -562,12 +580,8 @@ export function ReviewMarquee({ show }: { show: boolean }) {
               className={cx(ui.card, v.marqueeCard)}
               aria-hidden={i >= COPY.loader.reviews.length}
             >
-              <span className={v.starBoxes} role="img" aria-label="5 out of 5 stars">
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <span key={n} className={v.starBox}>
-                    ★
-                  </span>
-                ))}
+              <span className={v.stars} role="img" aria-label="5 out of 5 stars">
+                ★★★★★
               </span>
               <blockquote>{text}</blockquote>
               <figcaption>{who}</figcaption>

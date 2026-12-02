@@ -184,6 +184,10 @@ img.breathe {
 .yn_close .ynIcon {
   color: var(--danger);
 }
+/* Loader question Yes / No: the symbol before the word, as on the yes / no screens. */
+.microIconBtn {
+  gap: 8px;
+}
 .yn_minus .ynIcon,
 .yn_thumbDown .ynIcon,
 .yn_thumbUp .ynIcon {
@@ -1242,19 +1246,12 @@ img.breathe {
   font-weight: 500;
 }
 /* Review-site look: each star in its own green square. */
-.starBoxes {
-  display: flex;
-  gap: 3px;
-}
-.starBox {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  background: var(--good);
-  color: var(--surface);
-  font-size: 13px;
+/* Five plain gold stars (decorative: the row carries "5 out of 5 stars" as its label). */
+.stars {
+  color: var(--chart-gold);
+  font-size: 16px;
   line-height: 1;
+  letter-spacing: 2px;
 }
 .marqueeTitle {
   margin: 0;

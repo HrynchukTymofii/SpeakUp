@@ -68,6 +68,31 @@ export function clipsInOrder(): string[] {
   ].filter((v): v is string => !!v);
 }
 
+/* ---------- Loader ---------- */
+
+/** Stretches with their own speed in one loader run: enough for a few bursts and slow-downs. */
+const LOADER_STRETCHES = 5;
+
+/**
+ * Loader progress over one run, 0 → 1, at an uneven pace: each stretch gets a random speed (up to ~16× apart, skewed
+ * slow so a few quick bursts stand out), like real work instead of a steady creep. A new shape each call; never goes
+ * back.
+ */
+export function loaderCurve(rand: () => number = Math.random): (x: number) => number {
+  const n = LOADER_STRETCHES;
+  const speeds = Array.from({ length: n }, () => 0.15 + 2.35 * rand() ** 2);
+  const total = speeds.reduce((a, b) => a + b, 0);
+  const knots = [0];
+  let acc = 0;
+  for (const sp of speeds) knots.push((acc += sp) / total);
+  knots[n] = 1;
+  return (x) => {
+    const t = Math.min(1, Math.max(0, x)) * n;
+    const i = Math.min(n - 1, Math.floor(t));
+    return knots[i] + (knots[i + 1] - knots[i]) * (t - i);
+  };
+}
+
 /* ---------- What it costs ---------- */
 
 const QUIET_PER_MONTH: Record<string, number> = { never: 0, "1-3": 2, "4-10": 7, lots: 12 };
