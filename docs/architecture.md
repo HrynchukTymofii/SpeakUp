@@ -28,6 +28,7 @@ flowchart LR
 | Part   | Code                                    | Job                                                                                                       |
 | ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Web    | [`apps/web`](../apps/web)               | Pages, the funnel, the recorder; talks only to the API (and to Clerk/Paddle/S3 directly from the browser) |
+| Funnel | [`apps/funnel`](../apps/funnel)         | Public Unmuted funnels, hand-coded (quiz `/`, v1 `/v1`, v2 `/v2`); own Next.js app; backend calls mocked  |
 | API    | [`apps/api`](../apps/api)               | Auth, access rules, quotas, attempts, billing, webhooks. Stateless; scales 1–4 tasks                      |
 | Worker | [`apps/worker`](../apps/worker)         | Slow work: speech-to-text, audio analysis, LLM feedback; daily cleanup. Scales 1–25 tasks on queue depth  |
 | Shared | [`packages/shared`](../packages/shared) | Zod schemas and constants used by web, API and worker (API contracts, queue payloads, analysis shapes)    |
