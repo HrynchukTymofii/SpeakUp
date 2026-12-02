@@ -50,7 +50,7 @@
 | Yes/No statement questions                                                                        |                                              |
 | Short authority text (Harvard, APA)                                                               |                                              |
 | Screen 18: big animation with changing text                                                       |                                              |
-| **"Which of these leaders inspire you?"** (must have)                                             |                                              |
+| "Which of these leaders inspire you?" (tried, then dropped from v1 on 2026-12-02)                 |                                              |
 | Screen 34: social proof                                                                           |                                              |
 | Paywall: urgency, discount, two pay buttons, social proof, FAQ, long animated "your plan" section |                                              |
 
@@ -106,8 +106,8 @@ SECTION 1: PROFILE (1–5b) → SECTION 2: HOW YOU SOUND (9–18b) → SECTION 3
 ```
 
 Screen numbers are kept from the first draft, so they have gaps and aren't in order; the order is
-`SCREENS` in `apps/funnel/src/funnels/v1/content.ts` (29 entries; 18 and 18b are alternatives, so a
-visitor sees 28).
+`SCREENS` in `apps/funnel/src/funnels/v1/content.ts` (32 entries; 18 and 18b are alternatives, so a
+visitor sees 31).
 
 Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (multi-select + Continue), **Q-yesno** (Yes/No statement), **R** (reflection), **Special**.
 
@@ -196,12 +196,21 @@ Screens 9–11 are headed "Is this you?" in the loader drawer's question style (
 - **Options (2):** Yes · No
 - **Data:** `q_fillers`
 
-#### 12. Reflection: you've never heard your real voice (R, dialogue/comparison)
+#### 12a–c. Agree / disagree statements (Q-yesno, plain, 4-point)
 
-- **Visual:** two cards side by side. "What you hear" (inside your head: deeper, fuller) and "What they hear" (through the air: the real you). Animated sound waves.
-- **Headline:** "You've never really heard your own voice."
-- **Text (1 line):** "Unmuted shows you what others hear."
-- **Source:** Unmuted v0 screens 18–19, with **much less text** and better creative
+Three statements about speaking well (not charisma; owner's ref: VocalImage's "Challenges" statements), each asked as a plain heading with the sub "Do you agree with the statement above?":
+
+- 12a "I often lose arguments to people who speak more confidently than me." → `agree_arguments`
+- 12b "People who speak well seem to climb the career ladder faster." → `agree_career`
+- 12c "If I spoke better, I would achieve more in life." → `agree_achieve`
+- **Options (4, stacked):** Strongly disagree (red ✕) · Somewhat disagree (blue thumb down) · Somewhat agree (blue thumb up) · Strongly agree (green ✓). Line icons, no emoji. Auto-advances on tap.
+- **Data:** `strongly_disagree` / `somewhat_disagree` / `somewhat_agree` / `strongly_agree`; saved only, nothing reads them yet
+
+#### 12d. Thanks for being honest (R, dark)
+
+- **Picture:** the heart speech bubble object (`COPY.honest.art`) on the navy full-colour background
+- **Headline:** "Thanks for being honest!"
+- **Text:** "We'll use how you feel about your speaking to build your personal plan."
 
 #### 13. Group talk (Q-single)
 
@@ -271,19 +280,18 @@ Screens 9–11 are headed "Is this you?" in the loader drawer's question style (
 - **Options (11 chips):** Calm · Clear · Confident · Warm · Convincing · Strong · Friendly · Relaxed · Smart · Interesting · Natural
 - **Data:** `voice_goal[]` (used as "GOAL" on the plan chart)
 
-#### 22a. Leaders who inspire you (Q-single, photo grid) ⭐ must have
+#### 22a. What makes a great speaker (Q-multi)
 
-- **Headline:** "Which of these leaders inspires you most?" (one pick: tapping a leader selects them and moves on; stored as a one-item `role_models`)
-- **Options (9), 3×3 round black-and-white photos:** Steve Jobs · Barack Obama · Brené Brown · Kevin Hart · J.K. Rowling · Matthew McConaughey · Tony Robbins · Serena Williams · Satya Nadella. Photos live in `public/img/leaders/` (256px WebP, `?v=` on the path); a leader without a file shows initials.
-- **Source:** VocalImage + RiseGuide
-- **Legal note:** using real people's photos and names needs a legal check. The fallback is illustrated portraits or style labels ("The Calm Leader", "The Storyteller").
-- **Data:** `role_models[]`
+- **Headline:** "What makes someone a great speaker?" (in place of the old leaders pick)
+- **Sub:** "Select all that apply"
+- **Options (5, with object icons):** Confidence · Clear communication · Powerful storytelling · Persuasive arguments · The ability to inspire others
+- **Data:** `great_speaker[]` (`confidence` / `clarity` / `storytelling` / `persuasion` / `inspire`); saved only, nothing reads it yet
 
-#### 22b. Reflection: learn from the best (R)
+#### 22b. Reflection: learn from the best (R, dark)
 
-- **Headline:** "To become your best, you have to learn from the best"
-- **Video** under the title: `public/video/leader.mp4` (`COPY.leaderLine.video`), muted and looping
-- **Text:** "Your plan is built on the habits of great speakers like **{leader}**." followed by that leader's line (fallback without a pick)
+- **Headline:** "Great speakers aren't born. They develop their skills."
+- **Video** under the title: `public/video/leader.mp4` (`COPY.leaderLine.video`), muted and looping, on the navy full-colour background
+- **Text:** "Learn proven speaking techniques used by effective communicators to speak with confidence, express ideas clearly, and make an impact."
 - **Source:** RiseGuide "learn from the best"
 
 #### 23. Time per day (Q-single, cards)
@@ -327,7 +335,7 @@ Screens 9–11 are headed "Is this you?" in the loader drawer's question style (
 - **Headline:** "Your personal Unmuted plan is ready!"
 - **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
 - **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
-- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), inspired by (the leader's photo, rounded square), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row: outline pills (border, no fill) with their number badges
+- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row: outline pills (border, no fill) with their number badges
 - Then the sticky "Get my plan"
 - **Source:** RiseGuide plan-ready screen
 
@@ -483,17 +491,15 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 3. **Preselected plan:** 3 months vs 6 months
 4. **Timer:** real price increase vs no increase
 5. **Newsletter:** checkbox on the email screen vs a separate screen vs none
-6. **Leader question (screen 7):** real photos vs illustrated archetypes
-7. **Funnel length:** about 30 screens vs a short ~20-screen version
-8. **Spin-the-wheel discount** (later)
-9. **Photo/voice "detect" feature** like Woofz's breed upload (e.g. "upload a voice note, we tell your speaking type"). This is an idea for later.
+6. **Funnel length:** about 30 screens vs a short ~20-screen version
+7. **Spin-the-wheel discount** (later)
+8. **Photo/voice "detect" feature** like Woofz's breed upload (e.g. "upload a voice note, we tell your speaking type"). This is an idea for later.
 
 ---
 
 ## 8. Open questions
 
 - What are the real user and review numbers for the social-proof screens?
-- Is the legal team OK with real leaders' photos and names on screen 7?
 - Final prices and currencies (US vs other markets). RiseGuide charges about 2× in the US.
 - What happens after payment: a web app link, or app store download?
 - Who makes the animations and videos (in-house, a motion designer, or AI video)?

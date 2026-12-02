@@ -1,32 +1,33 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { COPY, LEADERS } from "../content";
+import { COPY } from "../content";
 import { getV1 } from "../state";
-import type { Answers } from "../types";
 import { LeaderLine } from "./Reflections";
 import v from "./v1.module.css";
 
-const html = (answers: Answers) =>
-  renderToStaticMarkup(
-    <LeaderLine st={{ ...getV1(), cur: "leader_line", answers }} next={() => {}} />,
-  );
+const html = () =>
+  renderToStaticMarkup(<LeaderLine st={{ ...getV1(), cur: "leader_line" }} next={() => {}} />);
 
-describe("learn-from-the-best reflection (after leaders)", () => {
-  it("is a light screen: title, then the video, then the leader's line", () => {
-    const L = COPY.leaderLine;
-    const jobs = LEADERS.find((l) => l.v === "jobs")!;
-    const out = html({ role_models: ["jobs"] });
-    expect(out).not.toContain(v.dark);
-    expect(L.video).toBe("/video/leader.mp4");
-    expect(out).not.toContain('data-video="placeholder"');
-    const at = [L.title, `src="${L.video}"`, jobs.name, jobs.line].map((t) =>
-      out.indexOf(t.replace(/’/g, "’")),
-    );
-    expect(at.every((i) => i >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
+describe("learn-from-the-best reflection (owner, 2026-12-02)", () => {
+  it("is a navy reflection screen, not a light one", () => {
+    expect(html()).toContain(v.dark);
   });
 
-  it("falls back to a general line without a pick", () => {
-    expect(html({})).toContain(COPY.leaderLine.fallback);
+  it("says great speakers aren't born, then why the plan teaches proven techniques", () => {
+    const L = COPY.leaderLine;
+    expect(L.title).toBe("Great speakers aren’t born. They develop their skills.");
+    expect(L.body).toBe(
+      "Learn proven speaking techniques used by effective communicators to speak with confidence, express ideas clearly, and make an impact.",
+    );
+  });
+
+  it("shows the title, then the video, then the line; no leader names", () => {
+    const L = COPY.leaderLine;
+    const out = html();
+    expect(L.video).toBe("/video/leader.mp4");
+    const at = [L.title, `src="${L.video}"`, L.body].map((t) => out.indexOf(t));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(out).not.toMatch(/Jobs|Obama/);
   });
 });

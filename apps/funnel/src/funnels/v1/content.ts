@@ -155,77 +155,14 @@ export const VOICE_GOAL: Option[] = [
   { v: "natural", t: "Natural" },
 ];
 
-/**
- * Screen 7 leaders, 3×3, with the owner's portraits (public/img/leaders, 256px; bump ?v= when replacing one).
- * LEGAL: real people's likeness and names in an ad funnel need clearance before launch (spec legal note); without a
- * file a tile shows initials. `line` is screen 8's text for the first leader picked: fact-check before launch.
- */
-export const LEADERS: { v: string; name: string; initials: string; img?: string; line: string }[] =
-  [
-    {
-      v: "jobs",
-      name: "Steve Jobs",
-      initials: "SJ",
-      img: "/img/leaders/jobs.webp?v=1",
-      line: "Jobs rehearsed for weeks so a few sentences sounded effortless.",
-    },
-    {
-      v: "obama",
-      name: "Barack Obama",
-      initials: "BO",
-      img: "/img/leaders/obama.webp?v=1",
-      line: "Obama’s secret? Pauses. He lets the big lines land in silence.",
-    },
-    {
-      v: "brown",
-      name: "Brené Brown",
-      initials: "BB",
-      img: "/img/leaders/brown.webp?v=1",
-      line: "Brené Brown tells it like a story, not a lecture.",
-    },
-    {
-      v: "hart",
-      name: "Kevin Hart",
-      initials: "KH",
-      img: "/img/leaders/hart.webp?v=1",
-      line: "Kevin Hart’s timing does the work: a beat of silence, then the line.",
-    },
-    {
-      v: "rowling",
-      name: "J.K. Rowling",
-      initials: "JKR",
-      img: "/img/leaders/rowling.webp?v=1",
-      line: "Rowling’s best-known speech uses plain words, said slowly.",
-    },
-    {
-      v: "mcconaughey",
-      name: "Matthew McConaughey",
-      initials: "MM",
-      img: "/img/leaders/mcconaughey.webp?v=1",
-      line: "McConaughey slows right down. Unhurried sounds sure of itself.",
-    },
-    {
-      v: "robbins",
-      name: "Tony Robbins",
-      initials: "TR",
-      img: "/img/leaders/robbins.webp?v=1",
-      line: "Robbins changes pace and volume to keep a whole room awake.",
-    },
-    {
-      v: "williams",
-      name: "Serena Williams",
-      initials: "SW",
-      img: "/img/leaders/williams.webp?v=1",
-      line: "Serena speaks like she plays: direct, steady, no wasted words.",
-    },
-    {
-      v: "nadella",
-      name: "Satya Nadella",
-      initials: "SN",
-      img: "/img/leaders/nadella.webp?v=1",
-      line: "Nadella stays calm and clear, even when the news is hard.",
-    },
-  ];
+/** Screens 12a–c: a statement about speaking, answered on a 4-point scale (icons from Questions' YN_ICON). */
+const AGREE: Option[] = [
+  { v: "strongly_disagree", t: "Strongly disagree" },
+  { v: "somewhat_disagree", t: "Somewhat disagree" },
+  { v: "somewhat_agree", t: "Somewhat agree" },
+  { v: "strongly_agree", t: "Strongly agree" },
+];
+const AGREE_SUB = "Do you agree with the statement above?";
 
 /** The flow, in order (spec §3–4). Screens with kind "screen" have their own component. */
 export const SCREENS: ScreenDef[] = [
@@ -324,7 +261,37 @@ export const SCREENS: ScreenDef[] = [
     title: "I say “um”, “like” and “you know” a lot.",
     opts: yesNo,
   },
-  { id: "own_voice", section: 2, kind: "screen" },
+  {
+    id: "agree_arguments",
+    section: 2,
+    kind: "yesno",
+    plain: true,
+    key: "agree_arguments",
+    title: "I often lose arguments to people who speak more confidently than me.",
+    sub: AGREE_SUB,
+    opts: AGREE,
+  },
+  {
+    id: "agree_career",
+    section: 2,
+    kind: "yesno",
+    plain: true,
+    key: "agree_career",
+    title: "People who speak well seem to climb the career ladder faster.",
+    sub: AGREE_SUB,
+    opts: AGREE,
+  },
+  {
+    id: "agree_achieve",
+    section: 2,
+    kind: "yesno",
+    plain: true,
+    key: "agree_achieve",
+    title: "If I spoke better, I would achieve more in life.",
+    sub: AGREE_SUB,
+    opts: AGREE,
+  },
+  { id: "honest", section: 2, kind: "screen" },
   {
     id: "group",
     section: 2,
@@ -419,11 +386,19 @@ export const SCREENS: ScreenDef[] = [
     max: 2,
   },
   {
-    id: "leaders",
+    id: "great_speaker",
     section: 4,
-    kind: "screen",
-    key: "role_models",
-    title: "Which of these leaders inspires you most?",
+    kind: "multi",
+    key: "great_speaker",
+    title: "What makes someone a great speaker?",
+    sub: "Select all that apply",
+    opts: [
+      { v: "confidence", t: "Confidence", img: "trophy" },
+      { v: "clarity", t: "Clear communication", img: "bubble-check" },
+      { v: "storytelling", t: "Powerful storytelling", img: "book-sound" },
+      { v: "persuasion", t: "Persuasive arguments", img: "megaphone" },
+      { v: "inspire", t: "The ability to inspire others", img: "bubble-star" },
+    ],
   },
   { id: "leader_line", section: 4, kind: "screen" },
   {
@@ -535,9 +510,6 @@ export const COPY = {
       body: "Outgoing in some rooms, reserved in others. We’ll shape your training around both sides of you.",
     },
   },
-  leaders: {
-    none: "Pick at least one",
-  },
   predict: {
     title: "We predict you’ll",
     sub: "Speak clearly and confidently by {date} with the Unmuted plan",
@@ -547,21 +519,19 @@ export const COPY = {
     weeks: "{n} weeks",
     caption: "Based on {min} minutes of practice a day.",
   },
+  /** Navy reflection after "What makes someone a great speaker?" (RiseGuide's "learn from the best"). */
   leaderLine: {
-    title: "To become your best, you have to learn from the best",
+    title: "Great speakers aren’t born. They develop their skills.",
     /** The clip under the title (a /public path). null shows the placeholder. */
     video: "/video/leader.mp4",
     videoPlaceholder: "Video goes here",
-    body: "Your plan is built on the habits of great speakers like *{name}*.",
-    fallback: "Great speakers aren’t born. They practise a few habits on purpose.",
+    body: "Learn proven speaking techniques used by effective communicators to speak with confidence, express ideas clearly, and make an impact.",
   },
-  ownVoice: {
-    figure:
-      "What you hear inside your head is deeper and fuller than what others hear through the air.",
-    inner: { pill: "What you hear", cap: "Inside your head", foot: "Deeper, fuller" },
-    outer: { pill: "What they hear", cap: "Through the air", foot: "The real you" },
-    title: "You’ve never really heard your own voice.",
-    body: "Unmuted shows you what others hear.",
+  /** Navy reflection after the three agree / disagree statements (owner's ref: a "thanks for being honest" screen). */
+  honest: {
+    art: "bubble-heart",
+    title: "Thanks for being honest!",
+    body: "We’ll use how you feel about your speaking to build your personal plan.",
   },
   friend: {
     says: "“If I had to describe how you sound, I’d say… *{words}*”",

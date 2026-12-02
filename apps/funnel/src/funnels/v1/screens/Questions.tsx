@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { ConsentBanner } from "@/components/funnel/ConsentBanner";
-import { Icon, QuoteMarks } from "@/components/ui/Icon";
+import { Icon, QuoteMarks, type IconName } from "@/components/ui/Icon";
 import { CheckBadge, Img, PrimaryButton, Rich, cx, fill, obj, ui } from "@/components/ui/ui";
 import { COMPANY } from "@/content/legal";
-import { COPY, LEADERS, SCREEN } from "../content";
+import { COPY, SCREEN } from "../content";
 import { optionsFor, toggle } from "../logic";
 import { getV1, setAnswer, trackV1 } from "../state";
 import type { Answers, Gender, Option } from "../types";
@@ -200,15 +200,22 @@ export function SingleQ({ st, next }: V1Props) {
   );
 }
 
-/** "Is this you?" quote card + answers (spec screens 9–11). */
-/** Symbol per yes/no answer: agree → check, disagree → cross, anything in between → dash. */
-const YN_ICON: Record<string, "check" | "close" | "minus"> = {
+/**
+ * Symbol per answer: agree → check, disagree → cross, anything in between → dash; the 4-point agree scale
+ * (screens 12a–c) puts thumbs between the cross and the check.
+ */
+const YN_ICON: Record<string, IconName> = {
   yes: "check",
   me: "check",
   no: "close",
   sometimes: "minus",
+  strongly_disagree: "close",
+  somewhat_disagree: "thumbDown",
+  somewhat_agree: "thumbUp",
+  strongly_agree: "check",
 };
 
+/** "Is this you?" quote card + answers (spec screens 9–11); `plain` asks it as a heading (14a, 12a–c). */
 export function YesNoQ({ st, next }: V1Props) {
   const d = SCREEN[st.cur];
   const k = d.key!;
@@ -259,7 +266,12 @@ export function YesNoQ({ st, next }: V1Props) {
                 }}
               >
                 <span className={v.ynIcon} data-icon={YN_ICON[o.v] ?? "minus"} aria-hidden="true">
-                  <Icon name={YN_ICON[o.v] ?? "minus"} size={24} stroke={2.8} />
+                  <Icon
+                    name={YN_ICON[o.v] ?? "minus"}
+                    size={24}
+                    // The thumbs are outlines: the heavy stroke of the plain symbols would fill them in.
+                    stroke={YN_ICON[o.v]?.startsWith("thumb") ? 2 : 2.8}
+                  />
                 </span>
                 <span className={ui.rowLabel}>{o.t}</span>
               </button>
@@ -373,50 +385,6 @@ export function ChipsQ({ st, next }: V1Props) {
           <PrimaryButton disabled={!cur.length} onClick={next}>
             {COPY.continue}
           </PrimaryButton>
-        </div>
-      </div>
-    </Frame>
-  );
-}
-
-/** 7 · Which of these leaders inspires you most? 3×3 round black-and-white portraits, one pick, moves on. */
-export function Leaders({ st, next }: V1Props) {
-  const pick = usePick(next);
-  const cur = st.answers.role_models?.[0];
-  return (
-    <Frame st={st}>
-      <Title id="leaders" />
-      <div className={v.bottom}>
-        <div className={v.leaders} role="radiogroup" aria-label={SCREEN.leaders.title}>
-          {LEADERS.map((l, i) => {
-            const on = cur === l.v;
-            return (
-              <button
-                key={l.v}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                className={cx(v.leader, on && v.leaderOn)}
-                style={{ animationDelay: `${i * 50}ms` }}
-                // One pick: stored as a one-item list so role_models keeps its shape for screen 8.
-                onClick={() => pick(() => setAnswer("role_models", [l.v]))}
-              >
-                <span className={v.leaderPic} aria-hidden="true">
-                  {l.img ? (
-                    <Img src={l.img} />
-                  ) : (
-                    <span className={v.leaderInitials}>{l.initials}</span>
-                  )}
-                  {on && (
-                    <span className={v.leaderCheck}>
-                      <CheckBadge size={24} />
-                    </span>
-                  )}
-                </span>
-                <span className={v.leaderName}>{l.name}</span>
-              </button>
-            );
-          })}
         </div>
       </div>
     </Frame>

@@ -190,7 +190,7 @@ The other ~35 files in `objects/` (guitar, vinyl, drum…) aren't used on any sc
 Make each still in Nano Banana in a man and a woman version, 4:5, then animate it with an image-to-video model
 (e.g. Veo) into a seamless loop. Export MP4/WebM, silent, under ~1.5 MB each, plus one still frame as the fallback.
 
-**D1. Leader line (screen 8), Wins (16)**
+**D1. Learn from the best (22b), Wins (16)**
 
 Still:
 
@@ -218,7 +218,7 @@ Motion:
 The hand rises slightly and lowers again, eyes drop. Static camera, seamless loop.
 ```
 
-**D3. Own voice (12), voice check**
+**D3. Voice check**
 
 Still:
 
@@ -250,8 +250,6 @@ Slow breathing, gentle confident smile, a blink. Seamless loop.
 
 ## E. Not for AI generation
 
-- **Leader photos (screen 7):** Jobs, Oprah, Obama, Brené Brown… AI images of real people can't be used. Use
-  licensed or public-domain photos (official portraits, Wikimedia Commons), or keep the initials.
 - **Paywall reviews, rating, user count:** must be real. Fake reviews with AI faces are deceptive and in many
   countries illegal.
 - **Paywall "What's inside" video:** a real 10–15 s screen recording of a session in the app.

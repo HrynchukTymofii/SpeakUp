@@ -6,7 +6,6 @@ import { addDays, iso, today } from "../../lib/quiz/logic.ts";
 import {
   COPY,
   DATING_OPTION,
-  LEADERS,
   ORDER,
   SCIENCE_QUOTES,
   SCREEN,
@@ -268,13 +267,12 @@ export function scienceQuote(a: Answers): { quote: string; source: string } {
 const optLabel = (id: ScreenId, v: string | undefined) =>
   SCREEN[id].opts?.find((o) => o.v === v)?.t;
 
-/** One cell of the plan's "What you told us" card, with a corner visual: an object, an illustration, a photo or an icon. */
+/** One cell of the plan's "What you told us" card, with a corner visual: an object, an illustration or an icon. */
 export interface PlanFact {
   label: string;
   value: string;
   img?: string;
   art?: string;
-  photo?: string;
   icon?: "stutter" | "trendUp" | "clock";
 }
 
@@ -290,7 +288,6 @@ export function planFacts(a: Answers): PlanFact[] {
     .filter(Boolean)
     // No-break space before the dot, so a line never starts with "·".
     .join("\u00a0\u00b7 ");
-  const leader = LEADERS.find((l) => l.v === a.role_models?.[0]);
   const personality = SCREEN.personality.opts?.find((o) => o.v === a.personality);
   const goal = (a.voice_goal ?? [])
     .map((g) => VOICE_GOAL.find((o) => o.v === g)?.t)
@@ -307,11 +304,6 @@ export function planFacts(a: Answers): PlanFact[] {
       label: "Personality",
       value: personality.t,
       ...(personality.art && { art: personality.art }),
-    },
-    !!leader && {
-      label: "Inspired by",
-      value: leader.name,
-      ...(leader.img && { photo: leader.img }),
     },
     !!goal && { label: "Goal voice", value: goal, icon: "trendUp" },
     !!a.minutes_per_day && {

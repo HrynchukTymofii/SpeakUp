@@ -12,13 +12,14 @@ export type ScreenId =
   | "science"
   | "personality"
   | "personality_fit"
-  | "leaders"
-  | "leader_line"
   // Section 2 · How you sound
   | "q_write"
   | "q_repeat"
   | "q_fillers"
-  | "own_voice"
+  | "agree_arguments"
+  | "agree_career"
+  | "agree_achieve"
+  | "honest"
   | "group"
   | "talked_over"
   | "quiet"
@@ -30,6 +31,8 @@ export type ScreenId =
   | "voice_perception"
   // Section 4 · Your plan
   | "voice_goal"
+  | "great_speaker"
+  | "leader_line"
   | "minutes"
   | "predict"
   | "loader"
@@ -61,10 +64,13 @@ export interface Answers {
   /** Screen 4: what was hard then. */
   difficulties?: string[];
   personality?: "extrovert" | "introvert" | "both";
-  role_models?: string[];
   q_write_vs_talk?: string;
   q_repeat?: string;
   q_fillers?: string;
+  /** Screens 12a–c, 4-point agree scale: saved only, nothing downstream reads them yet. */
+  agree_arguments?: string;
+  agree_career?: string;
+  agree_achieve?: string;
   group_style?: string;
   talked_over?: string;
   /** "yes" / "no": saved only, nothing downstream reads it yet. */
@@ -77,6 +83,8 @@ export interface Answers {
   /** ISO yyyy-mm-dd. */
   moment_date?: string;
   voice_goal?: string[];
+  /** "What makes someone a great speaker?": saved only, nothing downstream reads it yet. */
+  great_speaker?: string[];
   minutes_per_day?: string;
   voice_check?: "done" | "skipped";
   /** Loader questions. */
