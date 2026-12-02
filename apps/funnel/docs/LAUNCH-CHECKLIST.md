@@ -13,7 +13,7 @@ What must be true before paid traffic. Items marked **(backend)** wait for the s
 
 ## Configuration (Vercel → Settings → Environment Variables, Production)
 
-- [ ] `NEXT_PUBLIC_META_PIXEL_ID`
+- [ ] `NEXT_PUBLIC_META_PIXEL_ID=1939034780796178` in the funnel's Vercel project, **Production scope only** (empty in Preview and locally so test traffic stays out of the ad account), then redeploy: it is inlined at build time
 - [ ] `NEXT_PUBLIC_APP_URL` (the Unmuted app)
 - [ ] `NEXT_PUBLIC_DEMO_TOOLS` **unset** (debug panel and test cards off on production; on for previews)
 - [ ] Custom domain; Meta domain verification for that domain
@@ -31,5 +31,7 @@ What must be true before paid traffic. Items marked **(backend)** wait for the s
 - [ ] CI green on `main`, and the Playwright suites (to be re-imported, see README) green
 - [ ] Visual review against the design screenshots (in the source repo `handoff/design`)
 - [ ] Real-device pass: docs/DEVICE-TESTING.md, all 7 rows
+- [ ] Meta Pixel on production, checked in Meta Events Manager → Test events (or the Meta Pixel Helper extension): a `/v1` visit sends one `PageView`, then `Lead` after the email step and `InitiateCheckout` when the checkout sheet opens
+- [ ] From an EU time zone (consent mode `eu`), nothing reaches Meta before **Accept** on the consent banner
 - [ ] Meta Events Manager → Test events: each event arrives once (Pixel + CAPI deduplicated)
 - [ ] A real card purchase and refund on production, then cancel
