@@ -203,4 +203,41 @@ describe("Player", () => {
     expect(screen.getByText("Logo")).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
+
+  it("the browser's Back (popstate) from the screen after a loader skips the loader", async () => {
+    const user = userEvent.setup();
+    reducedMotion(true);
+    const withLoader = BlockFunnelDefinitionSchema.parse({
+      version: 2,
+      start: "a",
+      nodes: {
+        a: plain("A"),
+        load: {
+          template: "loader_ring",
+          content: { heading: "Building", checklist: ["One"], durationMs: 1000, questions: [] },
+        },
+        b: plain("B"),
+      },
+      edges: [
+        { from: "a", exit: "next", to: "load" },
+        { from: "load", exit: "next", to: "b" },
+      ],
+    });
+    function Loader({ next }: SystemScreenProps) {
+      return (
+        <button type="button" onClick={() => next()}>
+          Loaded
+        </button>
+      );
+    }
+    render(<Player definition={withLoader} storageKey={KEY} system={{ loader_ring: Loader }} />);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: "Loaded" }));
+    await screen.findByRole("heading", { name: "B" });
+
+    act(() => window.history.back());
+    expect(await screen.findByRole("heading", { name: "A" })).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { path?: string[] };
+    expect(stored.path).toEqual(["a"]);
+  });
 });
