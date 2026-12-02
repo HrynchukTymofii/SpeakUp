@@ -79,9 +79,16 @@ export function Icon({
   );
 }
 
+/** The "Is this you?" quote marks. Colour from --quote-mark (themes set it); Cobalt Glow's blue otherwise. */
 export function QuoteMarks() {
   return (
-    <svg width="40" height="30" viewBox="0 0 34 26" fill="#1F4FD8" aria-hidden="true">
+    <svg
+      width="40"
+      height="30"
+      viewBox="0 0 34 26"
+      fill="var(--quote-mark, #1F4FD8)"
+      aria-hidden="true"
+    >
       <path d="M0 26V15.6C0 6.9 4.6 1.6 12.2 0l1.6 3.4C9.4 4.9 7.3 7.8 7.1 12H13v14zm20 0V15.6C20 6.9 24.6 1.6 32.2 0l1.6 3.4c-4.4 1.5-6.5 4.4-6.7 8.6H33v14z" />
     </svg>
   );
