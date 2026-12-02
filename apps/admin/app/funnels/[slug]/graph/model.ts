@@ -3,6 +3,7 @@ import {
   FUNNEL_TEMPLATES,
   funnelQuestions,
   isBlockScreen,
+  isRoutingOptions,
   isRouterNode,
   isRoutingNode,
   isScreenNode,
@@ -13,6 +14,8 @@ import {
   UNION_EXIT,
   UNION_INPUTS_MAX,
   UNION_INPUTS_MIN,
+  walkBlocks,
+  type BlockScreenContent,
   type FunnelDefinitionV2,
   type FunnelEdge,
   type FunnelNodeDef,
@@ -77,12 +80,36 @@ export function newNodeId(def: FunnelDefinitionV2, template: string): string {
 export type ExitInfo = { id: string; label: string };
 
 /**
+ * What a block screen's own exits are called: each option of the options block that routes by
+ * its text, each rule's exit by the options it names ("Calls or Talks"), and each exit button by
+ * its label.
+ */
+function blockExitLabels(content: BlockScreenContent): Map<string, string> {
+  const labels = new Map<string, string>();
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "button" && block.action.type === "exit") {
+      labels.set(block.action.exit, block.label);
+    }
+    if (block.type !== "options" || !isRoutingOptions(block)) return;
+    const optionLabel = new Map(block.options.map((option) => [option.id, option.label]));
+    if (block.mode === "single") for (const [id, label] of optionLabel) labels.set(id, label);
+    for (const rule of block.route?.rules ?? []) {
+      labels.set(rule.exit, rule.when.map((id) => optionLabel.get(id) ?? id).join(" or "));
+    }
+  });
+  return labels;
+}
+
+/**
  * A screen's exits with labels: the option's text on a choice that routes by answer, the picked
  * options of each rule ("Calls or Talks") and "Else" on a multiple choice that routes, otherwise
- * "Continue". The paywall has none.
+ * "Continue". A block screen's come from the shared rules (`nodeExits`), named the same way, and
+ * its exit buttons by their labels. The paywall has none.
  */
 export function exitsOf(node: FunnelNodeDef): ExitInfo[] {
-  const optionLabels = new Map<string, string>();
+  const optionLabels = isBlockScreen(node)
+    ? blockExitLabels(node.content)
+    : new Map<string, string>();
   if ((isSingleChoice(node) || isMultiChoice(node)) && Array.isArray(node.content.options)) {
     for (const option of node.content.options) optionLabels.set(option.id, option.label);
   }

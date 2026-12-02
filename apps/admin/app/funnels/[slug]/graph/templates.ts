@@ -1,5 +1,7 @@
 import {
   FUNNEL_OPTIONS,
+  blockScreenTitle,
+  isBlockScreen,
   type FunnelAnswerKey,
   type FunnelNodeDef,
   type FunnelOption,
@@ -52,9 +54,13 @@ const PERSONALIZER_TITLES = {
   symptomReflection: "Reflection on nerves",
 } as const;
 
-/** A screen's name on the canvas and in the library: its own name, its heading, else what it does. */
+/**
+ * A screen's name on the canvas and in the library: its own name, its heading (a block screen's
+ * first heading block), else what it does.
+ */
 export function nodeTitle(node: FunnelNodeDef): string {
   if (node.name) return node.name;
+  if (isBlockScreen(node)) return blockScreenTitle(node.content) ?? TEMPLATE_INFO.blocks.name;
   const { content } = node;
   if ("heading" in content && typeof content.heading === "string" && content.heading.trim()) {
     return content.heading;

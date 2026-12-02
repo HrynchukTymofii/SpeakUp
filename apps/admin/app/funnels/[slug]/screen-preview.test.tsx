@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
-import { DEFAULT_FUNNEL_DEFINITION, type FunnelStepDef } from "@speakup/shared";
+import {
+  DEFAULT_FUNNEL_DEFINITION,
+  DEFAULT_FUNNEL_THEME,
+  type FunnelDefinitionV2,
+  type FunnelStepDef,
+} from "@speakup/shared";
 import { act, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
+import { TEST_THEME, blockFunnel } from "./graph/block-test-funnel";
 import { testFunnel } from "./graph/graph-test-funnel";
 import { ScreenPreview } from "./screen-preview";
 
@@ -244,6 +250,51 @@ describe("ScreenPreview of a graph", () => {
       <ScreenPreview slug="spring" definition={testFunnel()} nodeId="intro" variant={null} />,
     );
     expect(within(content()).getByRole("heading", { name: "Let's start" })).toBeInTheDocument();
+  });
+
+  it("draws a block screen as visitors see it, in the funnel's theme", () => {
+    const { container } = render(
+      <ScreenPreview slug="spring" definition={blockFunnel()} nodeId="kind" fitHeight />,
+    );
+    const content = within(container).getByTestId("live-preview");
+    expect(content).toHaveAttribute("inert");
+    expect(within(content).queryByTestId("template-placeholder")).toBeNull();
+    expect(within(content).getByRole("heading", { name: "Which one are you?" })).toBeVisible();
+    expect(within(content).getByRole("radio", { name: "Introvert" })).toBeInTheDocument();
+    const themed = within(content).getByTestId("block-theme");
+    expect(themed.style.getPropertyValue("--fb-color-accent")).toBe(TEST_THEME.colors.accent);
+  });
+
+  it("draws a block screen in the default theme when the funnel has none", () => {
+    const { theme: _theme, ...plain } = blockFunnel();
+    void _theme;
+    const { container } = render(
+      <ScreenPreview slug="spring" definition={plain} nodeId="kind" fitHeight />,
+    );
+    const themed = within(container).getByTestId("block-theme");
+    expect(themed.style.getPropertyValue("--fb-color-accent")).toBe(
+      DEFAULT_FUNNEL_THEME.colors.accent,
+    );
+  });
+
+  it("shows a block screen's variation merged over its blocks; one that changes nothing is the base", () => {
+    const def = blockFunnel();
+    const { container, rerender } = render(
+      <ScreenPreview slug="spring" definition={def} nodeId="hello" variant="warm" />,
+    );
+    const content = () => within(container).getByTestId("live-preview");
+    expect(within(content()).getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+    const hello = def.nodes.hello;
+    if (hello?.template !== "blocks") throw new Error("hello");
+    const fresh: FunnelDefinitionV2 = {
+      ...def,
+      nodes: {
+        ...def.nodes,
+        hello: { ...hello, variants: [...(hello.variants ?? []), { id: "new", content: {} }] },
+      },
+    };
+    rerender(<ScreenPreview slug="spring" definition={fresh} nodeId="hello" variant="new" />);
+    expect(within(content()).getByRole("heading", { name: "Speak up today" })).toBeInTheDocument();
   });
 
   it("draws nothing for a screen the graph doesn't have", () => {

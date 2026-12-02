@@ -7,6 +7,7 @@ import { useState, type ReactElement } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { FunnelCanvas } from "./funnel-canvas";
 import { stubFlowLayout } from "./flow-test-dom";
+import { TEST_THEME, blockFunnel } from "./block-test-funnel";
 import { withLayout } from "./model";
 
 // Links on the board use the router.
@@ -116,6 +117,23 @@ describe("FunnelCanvas", () => {
     expect(within(pitch).getAllByText("Statement").length).toBeGreaterThan(0);
     expect(within(pitch).queryByText("Start")).not.toBeInTheDocument();
     expect(await card("Paywall")).toBeInTheDocument();
+  });
+
+  it("draws block screens in the funnel's theme, with their exits from the shared rules", async () => {
+    setup(null, blockFunnel());
+    // Called by its first heading, without the accent marks; by its name when it has one.
+    const hello = await card("Speak up today");
+    expect(within(hello).getAllByText("Block screen").length).toBeGreaterThan(0);
+    const thumbs = within(hello).getAllByTestId("block-theme");
+    expect(thumbs[0]?.style.getPropertyValue("--fb-color-accent")).toBe(TEST_THEME.colors.accent);
+    // Continue, and the exit button by its label.
+    expect(within(hello).getByRole("button", { name: "Connect exit “Continue”" })).toBeVisible();
+    expect(within(hello).getByRole("button", { name: "Connect exit “Skip it”" })).toBeVisible();
+    // A single choice that routes: one exit per option, named by the option.
+    const kind = await card("Which one are you?");
+    expect(within(kind).getByRole("button", { name: "Connect exit “Introvert”" })).toBeVisible();
+    expect(within(kind).getByRole("button", { name: "Connect exit “Extrovert”" })).toBeVisible();
+    expect(await card("Goodbye")).toBeInTheDocument();
   });
 
   it("has a wire handle per option and one for Continue, and one to connect into each screen", async () => {

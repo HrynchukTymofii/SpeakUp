@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  isBlockScreen,
   isScreenNode,
   pickVariant,
   toV2,
@@ -8,6 +9,7 @@ import {
   type FunnelStepDef,
 } from "@speakup/shared";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BlockScreenPicture } from "../_preview/block-screen-picture";
 import { TemplatePlaceholder } from "../_preview/template-placeholder";
 import { DEVICES, DeviceFrame, FRAME_SIZE } from "./device-frame";
 import { fitScale } from "./fit-scale";
@@ -54,8 +56,9 @@ type ScreenPreviewProps = { slug: string } & PreviewSource &
 /**
  * One screen of the funnel in the same frame as the test run, in the funnel's own column, laid out
  * at the device's real size. The screen is `definition.nodes[nodeId]` (with `variant`'s copy when
- * one is asked for), or a screen of a v1 list, as the chain it plays as. A template screen is drawn
- * as its placeholder (TemplatePlaceholder): its look lives in apps/web, not here.
+ * one is asked for), or a screen of a v1 list, as the chain it plays as. A block screen is drawn by
+ * the funnel renderer in the funnel's theme (BlockScreenPicture), as visitors see it; a template
+ * screen is drawn as its placeholder (TemplatePlaceholder): its look lives in apps/web, not here.
  *
  * - Phone: the 414×868 framed phone, scaled down as a whole to fit the box (by width, and by
  *   height too with `fitHeight`), so proportions and line breaks match a real phone.
@@ -165,6 +168,20 @@ function PreviewContent({
   // The variation being edited, else the one a visitor with no answers yet sees (the default).
   const variantId =
     variant ?? pickVariant(graph, nodeId, { answers: {}, path: pathTo(graph, nodeId) })?.id;
+  if (isBlockScreen(node)) {
+    // Full width: a block screen lays out its own column and padding from the theme.
+    return (
+      <div inert className="flex w-full flex-1 flex-col" data-testid="live-preview">
+        <BlockScreenPicture
+          key={`${nodeId}:${variant ?? ""}`}
+          nodeId={nodeId}
+          node={node}
+          variantId={variantId}
+          theme={graph.theme}
+        />
+      </div>
+    );
+  }
   return (
     <div
       inert

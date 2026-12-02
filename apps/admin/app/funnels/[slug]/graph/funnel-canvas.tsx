@@ -38,6 +38,7 @@ import {
   type FunnelDefinitionV2,
   type FunnelInsightsResponse,
   type FunnelScreenNodeDef,
+  type FunnelTheme,
   isMultiChoice,
   isSingleChoice,
 } from "@speakup/shared";
@@ -407,11 +408,13 @@ export function FunnelCanvas({
   const board = useMemo(
     () => ({
       slug,
+      // Block screens are drawn in the funnel's colours.
+      theme: definition.theme,
       openStacks,
       toggleStack: (id: string) =>
         setOpenStacks((was) => (was.has(id) ? without(was, id) : new Set([...was, id]))),
     }),
-    [slug, openStacks],
+    [slug, definition.theme, openStacks],
   );
 
   // Where a screen is drawn: its own card, else the node of the group it's collapsed in. Picking
@@ -656,9 +659,10 @@ const DELETE_KEYS = ["Delete", "Backspace"];
 /** What every screen on the board needs from the canvas: the slug, and which stacks are open. */
 const BoardContext = createContext<{
   slug: string;
+  theme: FunnelTheme | undefined;
   openStacks: ReadonlySet<string>;
   toggleStack: (id: string) => void;
-}>({ slug: "preview", openStacks: new Set(), toggleStack: () => {} });
+}>({ slug: "preview", theme: undefined, openStacks: new Set(), toggleStack: () => {} });
 
 /** A union's inputs, as the definition holds them (none for anything else). */
 function unionInputs(def: FunnelDefinitionV2, id: string) {
@@ -1128,7 +1132,7 @@ const STACK_OFFSET = 8;
  */
 const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<ScreenFlowNode>) {
   const { node, exits, options, variants, isStart, problems = [] } = data;
-  const { slug, openStacks, toggleStack } = use(BoardContext);
+  const { slug, theme, openStacks, toggleStack } = use(BoardContext);
   const root = useRef<HTMLDivElement>(null);
   const stacked = variants.length > 0;
   const open = stacked && openStacks.has(id);
@@ -1205,7 +1209,7 @@ const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<Sc
                   aria-label={`Connect to variation “${variant.id}”`}
                   onKeyDown={clickOnKey}
                 />
-                <ScreenThumb slug={slug} id={id} node={node} variantId={variant.id} />
+                <ScreenThumb slug={slug} id={id} node={node} variantId={variant.id} theme={theme} />
               </div>
             </li>
           ))}
@@ -1227,7 +1231,7 @@ const ScreenCard = memo(function ScreenCard({ id, data, selected }: NodeProps<Sc
             />
           ))}
           <div data-source-phone className={marks}>
-            <ScreenThumb slug={slug} id={id} node={node} variantId={shownVariant} />
+            <ScreenThumb slug={slug} id={id} node={node} variantId={shownVariant} theme={theme} />
             <ProblemBadge problems={problems} className="absolute -top-2 -right-2 shadow-soft-sm" />
             {stacked && (
               <span
