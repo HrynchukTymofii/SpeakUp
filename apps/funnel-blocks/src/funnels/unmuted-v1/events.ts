@@ -1,7 +1,7 @@
 import type { FunnelPlayerEvent } from "@speakup/funnel-renderer";
 import { UNMUTED_KEYS } from "@speakup/funnel-renderer/custom";
 import { fixEmailTypo } from "@/lib/email";
-import { update } from "@/lib/store";
+import { getState, update } from "@/lib/store";
 import { services } from "@/services";
 import { ANALYTICS_FUNNEL, trackLead } from "@/system/pixel";
 
@@ -17,7 +17,10 @@ export function onPlayerEvent(e: FunnelPlayerEvent): void {
   if (e.type === "screen_viewed") {
     event("v1_screen_viewed", { screen_id: e.nodeId, variant: e.variantId ?? null });
   } else if (e.type === "answer") {
-    if (e.nodeId === "hero" && e.key === UNMUTED_KEYS.gender) {
+    // Once a visit, as v1 (which sends it only while no gender is saved): Back to the hero and
+    // another pick is the same start.
+    if (e.nodeId === "hero" && e.key === UNMUTED_KEYS.gender && !getState().funnelStarted) {
+      update((s) => ({ ...s, funnelStarted: true }));
       event("v1_funnel_started", { gender: e.value });
     }
     event("v1_answer", { screen_id: e.nodeId, key: e.key, value: e.value });

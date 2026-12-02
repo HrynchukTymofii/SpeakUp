@@ -64,6 +64,8 @@ export interface VisitorState {
   variants: Variants;
   /** Cookie consent for measurement (Meta + analytics). null = not asked or not answered yet. */
   consent: Consent;
+  /** The funnel-start event was sent this visit (it goes once, however often the opener is answered). */
+  funnelStarted: boolean;
 }
 
 const DAY = 864e5;
@@ -91,6 +93,7 @@ export function emptyState(): VisitorState {
     attribution: { fbclid: null, fbc: null, fbp: null, utm: {}, landingUrl: null, referrer: null },
     variants: {},
     consent: null,
+    funnelStarted: false,
   };
 }
 
