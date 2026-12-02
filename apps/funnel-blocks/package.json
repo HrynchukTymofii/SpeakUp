@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@speakup/funnel-renderer": "workspace:*",
     "@speakup/shared": "workspace:*",
     "@stripe/react-stripe-js": "7.1.0",
     "@stripe/stripe-js": "10.3.0",

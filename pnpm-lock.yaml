@@ -130,6 +130,9 @@ importers:
 
   apps/funnel-blocks:
     dependencies:
+      '@speakup/funnel-renderer':
+        specifier: workspace:*
+        version: link:../../packages/funnel-renderer
       '@speakup/shared':
         specifier: workspace:*
         version: link:../../packages/shared
