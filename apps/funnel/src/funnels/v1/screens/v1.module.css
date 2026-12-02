@@ -841,7 +841,6 @@ img.breathe {
   animation: var(--f-rise) 520ms var(--ease) both;
 }
 .sheetTitle {
-  margin-top: 18px;
   font-size: 24px;
   font-weight: 700;
   line-height: 1.2;
@@ -1125,12 +1124,30 @@ img.breathe {
   flex-direction: column;
   gap: 6px;
 }
-.payClose {
-  margin-top: 12px;
-  width: 100%;
-  min-height: 44px;
-  font-size: 15px;
-  font-weight: 600;
+/* Pinned to the sheet's top edge (top: 0 is the scrollport edge, above the sheet's padding) so
+   the close button stays in reach while the Payment Element scrolls. The negative side margins
+   match .sheet's 20px padding, so the background covers the form as it passes under. */
+.sheetHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px -20px 0;
+  padding: 8px 12px 8px 20px;
+  background: var(--surface);
+}
+.sheetClose {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
   color: var(--muted);
 }
 
@@ -1336,50 +1353,6 @@ img.breathe {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
-}
-.weekCards {
-  margin: 24px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.weekCard {
-  padding: 14px 16px;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 4px;
-  animation: var(--f-rise) 480ms var(--ease) both;
-}
-.weekLabel {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cobalt);
-}
-.weekTitle {
-  font-size: 17px;
-  font-weight: 700;
-}
-.weekNote {
-  font-size: 14px;
-  color: var(--muted);
-}
-/* Each card's bar fills a quarter further, in the chart's amber → green. */
-.weekBar {
-  margin-top: 8px;
-  height: 6px;
-  border-radius: 9999px;
-  background: var(--chip);
-  overflow: hidden;
-}
-.weekBar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--chart-amber), var(--good));
 }
 /* "What you told us": one card split into cells (2 per row) by hairlines, habits as the last full row. */
 .factsCard {

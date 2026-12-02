@@ -265,20 +265,6 @@ export function scienceQuote(a: Answers): { quote: string; source: string } {
   return SCIENCE_QUOTES[key];
 }
 
-/** The plan's four cards as week ranges: the weeks split as evenly as possible, longer stages first. */
-export function planWeekBlocks(days: number): string[] {
-  const weeks = Math.max(4, Math.round(days / 7));
-  const base = Math.floor(weeks / 4);
-  const extra = weeks % 4;
-  let from = 1;
-  return [0, 1, 2, 3].map((i) => {
-    const to = from + base + (i < extra ? 1 : 0) - 1;
-    const label = from === to ? `Week ${from}` : `Weeks ${from}–${to}`;
-    from = to + 1;
-    return label;
-  });
-}
-
 const optLabel = (id: ScreenId, v: string | undefined) =>
   SCREEN[id].opts?.find((o) => o.v === v)?.t;
 
