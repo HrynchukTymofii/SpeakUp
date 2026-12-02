@@ -113,7 +113,19 @@ describe("new paywall: plans", () => {
   it("once the timer ends: regular prices, nothing struck through, no saving claimed", () => {
     const expired = PLANS.map((p) => ({ ...p, introAmount: p.strikeAmount!, strikeAmount: null }));
     const f = planRows(expired, "w4", "f", true);
-    expect(f.map((r) => r.label)).toEqual(["Regular price", "Regular price", "Regular price"]);
+    // Owner: the featured plans keep their names, only the saving goes; the plain plan reads "Regular price".
+    expect(f.map((r) => r.label)).toEqual(["Regular price", "Most popular", "Best value"]);
+    // G's bars and H's badges stay on the featured plans too.
+    expect(planRows(expired, "w4", "g", true).map((r) => r.label)).toEqual([
+      "",
+      "Most popular",
+      "Best value",
+    ]);
+    expect(planRows(expired, "w4", "h", true).map((r) => r.label)).toEqual([
+      "",
+      "Most popular",
+      "Best value",
+    ]);
     expect(f.every((r) => r.strike === "")).toBe(true);
     expect(planRows(expired, "w4", "g", true).map((r) => r.name)).toEqual([
       "4 weeks",

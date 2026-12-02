@@ -57,7 +57,7 @@ export interface PlanRow {
 
 /**
  * The plan cards. Pass plans already re-priced for an ended timer (no strikeAmount, `expired`): then no saving is
- * claimed and F labels every plan "Regular price".
+ * claimed, the featured plans keep "Most popular" / "Best value" without it, and F's other plans read "Regular price".
  */
 export function planRows(
   plans: PricePlan[],
@@ -71,15 +71,13 @@ export function planRows(
     const { name } = planLength(p);
     const day = (p.perDay / 100).toFixed(2);
     const label =
-      look === "f"
-        ? expired
-          ? "Regular price"
+      look !== "f"
+        ? top
+        : expired
+          ? top || "Regular price"
           : off
             ? `${top || "Intro offer ·"} ${off}% off`
-            : top
-        : look === "h" || off
-          ? top
-          : "";
+            : top;
     return {
       id: p.id,
       on: p.id === selected,
