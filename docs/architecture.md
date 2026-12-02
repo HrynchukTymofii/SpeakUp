@@ -30,7 +30,7 @@ flowchart LR
 | Part   | Code                                          | Job                                                                                                       |
 | ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Web    | [`apps/web`](../apps/web)                     | Pages, the funnel, the recorder; talks only to the API (and to Clerk/Paddle/S3 directly from the browser) |
-| Funnel | [`apps/funnel`](../apps/funnel)               | Public Unmuted funnels, hand-coded (quiz `/`, v1 `/v1`, v2 `/v2`); own Next.js app; backend calls mocked  |
+| Funnel | [`apps/funnel`](../apps/funnel)               | Public Unmuted funnels, hand-coded (quiz `/`, v1 `/v1`, v2 `/v2`, `/v2-*`); own Next.js app; mocked APIs  |
 | Blocks | [`apps/funnel-blocks`](../apps/funnel-blocks) | Plays funnels built from block screens (Unmuted v1 for now) with `packages/funnel-renderer`               |
 | Admin  | [`apps/admin`](../apps/admin)                 | Admin pages (plans) behind their own sign-in; its server is the only caller of the admin API for them     |
 | API    | [`apps/api`](../apps/api)                     | Auth, access rules, quotas, attempts, billing, webhooks. Stateless; scales 1–4 tasks                      |

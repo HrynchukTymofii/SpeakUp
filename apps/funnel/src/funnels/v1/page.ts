@@ -12,13 +12,21 @@ const BAR = { light: "#F5F5F4", dark: "#0F1B3D" } as const;
 interface Doc {
   documentElement: { classList: { toggle(name: string, on: boolean): unknown } };
   querySelector(sel: string): { setAttribute(name: string, value: string): void } | null;
+  /** The window, to read the funnel's theme (a v2 look re-maps --navy and --bg). */
+  defaultView?: {
+    getComputedStyle(el: never): { getPropertyValue(name: string): string };
+  } | null;
 }
 
 export function paintPage(doc: Doc, dark: boolean): void {
   doc.documentElement.classList.toggle(DARK_PAGE, dark);
+  const themed = doc.defaultView
+    ?.getComputedStyle(doc.documentElement as never)
+    .getPropertyValue(dark ? "--navy" : "--bg")
+    .trim();
   doc
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", dark ? BAR.dark : BAR.light);
+    ?.setAttribute("content", themed || (dark ? BAR.dark : BAR.light));
 }
 
 /** Scroll (px) after which the paywall timer slides in: a few px of rubber-band bounce don't count. */

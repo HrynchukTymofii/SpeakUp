@@ -1,6 +1,10 @@
 @import "./tokens.css";
 @import "./funnel.css";
 @import "./theme-lime.css";
+@import "./theme-green.css";
+@import "./theme-blue.css";
+@import "./theme-graphite.css";
+@import "./theme-violet.css";
 
 :root {
   --safe-top: env(safe-area-inset-top, 0px);

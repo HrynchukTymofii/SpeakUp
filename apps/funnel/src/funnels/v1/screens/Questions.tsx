@@ -167,7 +167,12 @@ export function SingleQ({ st, next }: V1Props) {
       <Title id={st.cur} />
       <div className={v.bottom}>
         <div
-          className={cx(ui.list, sh.options, opts.some((o) => o.art) && v.artList)}
+          className={cx(
+            ui.list,
+            sh.options,
+            // Picture rows only where a picture shows: v2 puts emojis in their place (funnels/v1/emoji.ts).
+            opts.some((o) => o.art && !optionEmoji(st.cur, o.v)) && v.artList,
+          )}
           role="radiogroup"
           aria-label={d.title}
         >
@@ -180,7 +185,7 @@ export function SingleQ({ st, next }: V1Props) {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                className={cx(ui.row, o.art && v.artRow, on && ui.rowOn)}
+                className={cx(ui.row, o.art && !emoji && v.artRow, on && ui.rowOn)}
                 style={{ animationDelay: `${i * 60}ms` }}
                 onClick={() => {
                   const select = () => setAnswer(k, o.v as never);

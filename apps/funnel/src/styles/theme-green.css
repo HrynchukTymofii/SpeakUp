@@ -1,0 +1,20 @@
+/* "Green": v2-green adds this on top of .theme-lime (v2's own look, which /v2 keeps as it is), for what the canvas
+   paywall board L does differently: pill buttons, and the lime look's tokens for the new paywall. */
+html.theme-green {
+  --r-btn: 9999px;
+  --glow-btn: 0 10px 24px rgba(35, 37, 31, 0.35);
+}
+html.theme-lime {
+  /* New paywall (screens/PaywallV2), board L. Only v2-green shows it; /v2 keeps the v1 paywall. */
+  --pw-main: #23251f;
+  --pw-deep: #1a1c17;
+  --pw-tint: #f4f9e2;
+  --pw-ring: #eef6cf;
+  --pw-idle-label: #6b7064;
+  --pw-tag: #c8ee52;
+  --pw-tag-ink: #1f211c;
+  --pw-accent-ink: inherit;
+  /* The plan sheet's top glow: light, so the graphite sheet stands out on the graphite header, and a third the size
+     of blue's dark one (owner). */
+  --pw-lift: 0 -2px 6px rgba(255, 255, 255, 0.3);
+}

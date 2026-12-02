@@ -31,9 +31,18 @@ describe("v2 option emojis (owner: emojis instead of the object pictures and ico
     }
   });
 
-  it("leave the personality pictures alone (owner: don't change the introvert option images)", () => {
-    expect(V2_EMOJI.personality).toBeUndefined();
+  it("swap the personality pictures for emojis too, in plain rows (owner, 2026-12-02: 'for now')", () => {
+    expect(Object.keys(V2_EMOJI.personality ?? {})).toEqual(["extrovert", "introvert", "both"]);
     bindV1Store("v2");
+    const out = render("personality");
+    for (const o of SCREEN.personality.opts!) expect(out).not.toContain(o.art!);
+    expect(count(out, v.emoji)).toBe(3);
+    // No big picture rows: the emoji sits in the normal row like on every other question.
+    expect(out).not.toContain(v.artRow);
+    expect(out).not.toContain(v.artList);
+  });
+
+  it("v1 keeps the personality pictures", () => {
     const out = render("personality");
     for (const o of SCREEN.personality.opts!) expect(out).toContain(`src="${o.art}"`);
     expect(count(out, v.emoji)).toBe(0);
@@ -41,24 +50,27 @@ describe("v2 option emojis (owner: emojis instead of the object pictures and ico
 
   const withEmoji = SCREENS.filter((s) => V2_EMOJI[s.id]).map((s) => s.id);
 
-  it("replace every object picture on an option row", () => {
-    const withPictures = SCREENS.filter((s) => s.kind !== "yesno" && s.opts?.some((o) => o.img));
+  it("replace every picture on an option row (objects and the personality art)", () => {
+    const withPictures = SCREENS.filter(
+      (s) => s.kind !== "yesno" && s.opts?.some((o) => o.img || o.art),
+    );
     expect(withPictures.map((s) => s.id).sort()).toEqual(Object.keys(V2_EMOJI).sort());
   });
 
-  it.each(withEmoji)("v2 %s shows an emoji per option and no object picture", (id) => {
+  it.each(withEmoji)("v2 %s shows an emoji per option and no picture", (id) => {
     bindV1Store("v2");
     const out = render(id);
     const n = SCREEN[id].opts!.length + (id === "situation" ? 1 : 0);
     expect(count(out, v.emoji)).toBe(n);
     expect(out).not.toContain("/img/objects/");
+    expect(out).not.toContain("/img/options/");
     for (const e of Object.values(V2_EMOJI[id]!)) expect(out).toContain(e);
   });
 
-  it.each(withEmoji)("v1 %s keeps its object pictures", (id) => {
+  it.each(withEmoji)("v1 %s keeps its pictures", (id) => {
     const out = render(id);
     expect(count(out, v.emoji)).toBe(0);
-    expect(out).toContain("/img/objects/");
+    expect(out).toMatch(/\/img\/(objects|options)\//);
   });
 
   const yesNo = SCREENS.filter((s) => s.kind === "yesno").map((s) => s.id);

@@ -4,7 +4,14 @@
  * (its paywall at /plan, /success, the legal pages).
  */
 import { STORAGE_KEY } from "../config/funnel.ts";
-import { STORAGE_KEYS } from "./v1/keys.ts";
+import { STORAGE_KEYS, V2_VARIANTS, type V2Variant } from "./v1/keys.ts";
+
+const VARIANT_NOTES: Record<V2Variant, string> = {
+  "v2-blue": "v2, blue look + paywall F v2",
+  "v2-green": "v2, graphite / lime look + paywall L",
+  "v2-graphite": "v2, graphite look + paywall G",
+  "v2-violet": "v2, violet look + paywall H",
+};
 
 export interface FunnelEntry {
   id: string;
@@ -39,6 +46,13 @@ export const FUNNELS: FunnelEntry[] = [
     note: "v1 in graphite / electric lime",
     storageKey: STORAGE_KEYS.v2,
   },
+  ...V2_VARIANTS.map((id) => ({
+    id,
+    name: `Unmuted ${id.replace("-", " ")}`,
+    href: `/${id}`,
+    note: VARIANT_NOTES[id],
+    storageKey: STORAGE_KEYS[id],
+  })),
 ];
 
 export function funnelAt(pathname: string): FunnelEntry {
