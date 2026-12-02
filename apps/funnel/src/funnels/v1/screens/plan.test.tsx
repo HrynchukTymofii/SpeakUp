@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ARCHETYPES, COPY } from "../content";
-import { archetype, planFacts, planWeekBlocks } from "../logic";
+import { archetype, planFacts } from "../logic";
 import { getV1 } from "../state";
 import type { Answers } from "../types";
 import { PlanReady } from "./Special";
@@ -32,11 +32,16 @@ describe("personal plan screen", () => {
     expect(at[0]).toBeLessThan(at[1]);
   });
 
-  it("splits the plan into four week cards", () => {
-    expect(planWeekBlocks(56)).toEqual(["Weeks 1–2", "Weeks 3–4", "Weeks 5–6", "Weeks 7–8"]);
-    expect(planWeekBlocks(28)).toEqual(["Week 1", "Week 2", "Week 3", "Week 4"]);
+  it("shows no weekly plan: the chart is followed directly by the profile", () => {
     const out = html();
-    for (const b of COPY.plan.blocks) expect(out).toContain(b.replace(/“|”/g, (q) => q));
+    expect(out).not.toContain('aria-label="Plan"');
+    // CSS module class names keep the source name (e.g. "_weekCard_x1y2"), so this catches the card class.
+    expect(out).not.toContain("weekCard");
+    const chart = out.indexOf(">Week 1<");
+    const profile = out.indexOf(COPY.plan.profileTitle);
+    expect(chart).toBeGreaterThanOrEqual(0);
+    expect(chart).toBeLessThan(profile);
+    expect(out.slice(chart, profile)).not.toContain("<ol");
   });
 
   it("then shows the profile card and one card of what the visitor told us, each with a corner visual", () => {
