@@ -228,6 +228,8 @@ describe("links", () => {
   it.each([
     "https://evil.example",
     "//evil.example",
+    // Browsers read a backslash as a slash: this is //evil.example.
+    "/\\evil.example",
     "javascript:alert(1)",
     "mailto:a@b.c",
     "terms",
@@ -253,6 +255,10 @@ describe("links", () => {
         label: "Terms",
         action: { type: "link", href: "/legal/terms#refunds" },
       }).success,
+    ).toBe(true);
+    expect(
+      FunnelBlockSchema.safeParse({ type: "text", id: "t", text: "Read the [Terms](/legal/terms)" })
+        .success,
     ).toBe(true);
   });
 });

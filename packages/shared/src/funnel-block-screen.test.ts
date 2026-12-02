@@ -113,6 +113,23 @@ describe("BlockScreenNodeSchema", () => {
     expect(result.error?.issues.map((i) => i.path)).toContainEqual(path);
   });
 
+  it("refuses a variant text that adds a link off the site", () => {
+    const result = BlockScreenNodeSchema.safeParse({
+      template: "blocks",
+      content: COPY_SCREEN,
+      variants: [{ id: "v", content: { blocks: { body: { text: "See [x](//evil.example)" } } } }],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.path)).toContainEqual([
+      "variants",
+      0,
+      "content",
+      "blocks",
+      "body",
+      "text",
+    ]);
+  });
+
   it("refuses variant fields that aren't copy or looks", () => {
     const result = BlockScreenNodeSchema.safeParse({
       template: "blocks",
