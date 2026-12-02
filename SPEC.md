@@ -220,8 +220,10 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
 - REST under `/v1`. Every route needs `Authorization: Bearer <Clerk token>` except `/health*`,
   the public billing plans, published funnel definitions (`GET /v1/funnels/:slug`, no auth),
   webhooks (signature instead) and the funnel routes (guest token instead). The first authenticated request creates our `User` row (lazy provisioning).
-- **Admin routes** (`/v1/admin/*`) also need the user's Clerk id in `ADMIN_CLERK_USER_IDS`,
-  otherwise `403 FORBIDDEN`.
+- **Admin routes** (`/v1/admin/*`) take one of two credentials: `Authorization: Admin <token>`
+  from the admin app's sign-in (`POST /v1/admin/session`, email in `ADMIN_EMAILS` + the shared
+  password), or a Clerk Bearer token whose user id is in `ADMIN_CLERK_USER_IDS` (another Clerk
+  user gets `403 FORBIDDEN`). Both are checked before the body is read.
 - **One error shape:** `{ "error": { "code", "message", "requestId" } }`. Statuses: 400
   validation, 401 unauthenticated, 402 paywall, 403 forbidden, 404 (also for someone else's
   resource), 409 wrong state, 429 rate-limited or over quota, 500.
@@ -230,7 +232,7 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
 
 ## 8. Payments
 
-- **Plans** (issue #71): a plan catalog (`BillingPlan`, admin page `/admin/plans`) names Paddle
+- **Plans** (issue #71): a plan catalog (`BillingPlan`, admin page `/plans` in the admin app, also `/admin/plans` in the web app) names Paddle
   prices. Billing period and free trial are the Paddle price's own; a paid intro is a Paddle
   discount on the plan. /pricing and in-app upgrades sell the plans flagged "show on /pricing", in
   order (the env price `PADDLE_PRICE_ID_PRO_MONTHLY` while none is); a funnel paywall may offer its
@@ -303,6 +305,24 @@ The full reference is [`docs/api.md`](./docs/api.md). The rules every endpoint f
   credentials, cookies, bodies, query strings, emails or IPs.
 - Logs never contain transcripts, audio URLs, tokens or emails, only ids. Redaction happens in the
   logger itself.
+- **Admin app sign-in** (no Clerk; [ADR 0011](./docs/adr/0011-admin-login-without-clerk.md)): an
+  email on the `ADMIN_EMAILS` list and one shared password, stored only as an scrypt hash
+  (`ADMIN_PASSWORD_HASH`) and compared in constant time. Only the admin app's server can sign in:
+  it sends `ADMIN_APP_SECRET`, which the API checks first (constant time, before the body is
+  read); without it the answer is the usual `401` and nothing is counted, so outsiders can't use
+  up the limits and lock admins out. Then rate limits are counted before the hash runs, per
+  15 minutes: 10 tries per visitor IP (forwarded by the admin app), 5 per email from one IP,
+  30 per email from all IPs and 200 overall (keys are SHA-256 hashes), then `429`; a try blocked at one limit doesn't count at the next,
+  and a correct password doesn't reset them. Unknown emails still run scrypt and every failure
+  is the same `401`, so neither the answer nor its timing tells who is an admin. The session is a
+  stateless token signed with `ADMIN_SESSION_SECRET` (HMAC-SHA256, checked in constant time) that
+  lasts 24 h with no refresh and carries a fingerprint of the password hash. The email is checked
+  against `ADMIN_EMAILS` on every request. Nothing is stored, so revoking means changing the list,
+  the password or the secret and restarting the API; signing out only clears the cookie on that
+  browser. The token never reaches the browser's JavaScript: the admin app's server keeps it in an
+  httpOnly, SameSite=Lax cookie (`__Host-` prefixed and Secure in production) and is the only
+  caller of the API; every state-changing call to it needs a same-origin `Origin` (and
+  `Sec-Fetch-Site: same-origin` when sent), and it forwards only plain admin API paths.
 - **LLM cost guardrails:** max audio length, max transcript length sent to the LLM, per-user
   quotas, and a spend limit set in the Anthropic console.
 - **Prompt injection:** the transcript is user content. It is wrapped in delimiters, delimiter
@@ -337,6 +357,12 @@ URL, including each funnel step, so back/forward and analytics work. All pages a
 The web app talks to the API through one typed client (`apps/web/lib/api.ts`) that attaches the
 Clerk token and validates responses with the shared schemas; TanStack Query holds server state.
 
+Admins also have their own Next.js app, `apps/admin` (`admin.speakup.fibipals.com`, port 3400
+locally), with its own sign-in (§9) and no Clerk. It holds the plans page (`/plans`).
+The browser only talks to that app; its server calls the API with the admin token
+([`apps/admin/README.md`](./apps/admin/README.md)). The web app's `/admin` pages (funnel editor,
+plans) still work for Clerk admins.
+
 The app host is an installable web app (PWA): a manifest, home-screen icons and a service worker
 on product pages only. It stays online-only: the worker caches nothing but an offline screen
 ("You're offline", with a Try again link) shown when a page can't load. Details:
@@ -354,8 +380,11 @@ on product pages only. It stays online-only: the worker caches nothing but an of
     definition (strict schemas: the web ships before the API); then check each block's `color`
     against the background it sits on (its card's, else the screen's) with that theme; make the
     graph code that reads `FunnelQuestionInfo.values` (answer checks, `savesTo`, rules) handle a
-    block screen's text questions (kind `text`, `values: null`); and save block funnels from an
-    admin app with a login limited to `ADMIN_EMAILS`;
+    block screen's text questions (kind `text`, `values: null`); move the funnel editor from the
+    web app into `apps/admin` (the admin app with its own login already exists, with the plans
+    page) and send the web app's `/admin/*` there with a redirect (3b); then edit and save block
+    screens and the funnel theme in the editor, refusing to publish a block whose color fails
+    contrast (3c);
   - phase 4: the API serves published block funnels to `apps/funnel-blocks` with ISR (instead of
     the definition in code), and draws A/B split branches on the server (the browser draws them
     until then);
@@ -510,6 +539,8 @@ One row per significant technical choice. The bigger ones also have a decision r
 | Block funnels play in their own app, `apps/funnel-blocks` (copied and trimmed from `apps/funnel`), which draws the loader and paywall itself as system screens; `apps/funnel` is not changed (#141)                                                                                                                                                                                                                                                                                                                                    | The hand-coded funnels keep running untouched while the block version is compared against them screen by screen                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Fold the displayer into `apps/funnel`; switch once block funnels replace the hand-coded ones                                                                                                             |
 | A/B splits of block funnels are drawn in the browser (`hash(sessionId:nodeId)` → `pickSplitBranch`), `?split=` only with `DEMO_TOOLS`, until the API serves block funnels (phase 4) (#141)                                                                                                                                                                                                                                                                                                                                             | No API serves block funnels yet; a stable per-session draw keeps a visitor on one branch                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Server-drawn branches in phase 4                                                                                                                                                                         |
 | Block screens stay out of `FunnelNodeSchema` and the stored definition until phase 3: the renderer reads block funnels with its own `BlockFunnelDefinitionSchema` (#141)                                                                                                                                                                                                                                                                                                                                                               | Nothing stored, served or edited changes while the renderer is built and checked against v1                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Register them in phase 3, with the admin save                                                                                                                                                            |
+| Admin app with its own email allowlist and shared password, token kept on the server (#145, [ADR 0011](./docs/adr/0011-admin-login-without-clerk.md)): `ADMIN_EMAILS` + one scrypt-hashed password, a stateless 24 h HMAC token held in the admin app's httpOnly cookie, the API called only from the admin app's server                                                                                                                                                                                                               | Growth partners get admin access without a Clerk account in the product, the admin app runs with no Clerk at all, and nothing new is stored (no users table, no sessions table)                                                                                                                                                                                                                                                                                                                                                                                  | Per-admin passwords or an identity provider (SSO) once there are more admins or they need different rights; a sessions table if one session must be revoked without signing everyone out                 |
+| Clerk admin access kept alongside (`ADMIN_CLERK_USER_IDS`, owner's decision, #145)                                                                                                                                                                                                                                                                                                                                                                                                                                                     | The owner keeps using the web app's `/admin` pages with the Clerk session they already have; both credentials reach the same `requireAdmin` scope                                                                                                                                                                                                                                                                                                                                                                                                                | Drop it if the Clerk path is no longer used once the editor lives in the admin app                                                                                                                       |
 | v2 variants (blue, green, graphite, violet) = the v2 screens with a look per funnel (theme classes on `<html>` re-mapping the colour, font and button tokens) and one new paywall component with three layouts (canvas boards F v2 / L, G, H)                                                                                                                                                                                                                                                                                          | Four looks and three paywall boards share one flow, so a variant is a theme file plus a layout key, and v1, /v2 and the questions stay untouched. Colours stay tokens, so the paywall follows whichever look it sits in                                                                                                                                                                                                                                                                                                                                          | Four copied funnels or paywalls (four places to fix every change); restyling /v2 itself (the owner keeps it as it is)                                                                                    |
 
 ---

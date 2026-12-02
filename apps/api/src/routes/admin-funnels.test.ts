@@ -6,11 +6,12 @@ import {
   type FunnelDefinitionV2,
 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
-import { buildTestServer, FakeDb } from "../testing/fakes.js";
+import { adminHeaders, adminLoginEnv, buildTestServer, FakeDb } from "../testing/fakes.js";
 
-const ADMIN = { authorization: "Bearer valid:user_admin" };
+// Admin app sessions; Clerk admins (ADMIN_CLERK_USER_IDS) are covered in admin-session.test.ts.
+const ADMIN = adminHeaders("admin@example.com");
 const NOT_ADMIN = { authorization: "Bearer valid:user_someone" };
-const env = { ADMIN_CLERK_USER_IDS: ["user_admin"] };
+const env = { ...adminLoginEnv(), ADMIN_CLERK_USER_IDS: ["user_admin"] };
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -166,10 +167,12 @@ describe("admin access", () => {
     ]);
   });
 
-  it("403 for everyone when no admins are configured", async () => {
+  it("nobody gets in when no admins are configured", async () => {
     const app = await buildTestServer({ db: setup() });
-    const res = await app.inject({ method: "GET", url: "/v1/admin/funnels", headers: ADMIN });
-    expect(res.statusCode).toBe(403);
+    const list = (headers: Record<string, string>) =>
+      app.inject({ method: "GET", url: "/v1/admin/funnels", headers });
+    expect((await list(ADMIN)).statusCode).toBe(401);
+    expect((await list({ authorization: "Bearer valid:user_admin" })).statusCode).toBe(403);
   });
 });
 

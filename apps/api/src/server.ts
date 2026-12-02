@@ -35,6 +35,8 @@ import { adminFunnelPresenceRoutes } from "./routes/admin-funnel-presence.js";
 import { adminScreenRoutes } from "./routes/admin-screens.js";
 import { adminPlanRoutes } from "./routes/admin-plans.js";
 import { adminAssetRoutes } from "./routes/admin-assets.js";
+import { adminLoginRoutes, adminSessionRoutes } from "./routes/admin-session.js";
+import { createAdminSessionTokens } from "./services/admin-session.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import type { AnalysisQueue } from "./services/analysis-queue.js";
 import type { AuthProvider } from "./services/auth-provider.js";
@@ -201,23 +203,50 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         legacyPriceId,
         webAppUrl: env.WEB_APP_URL,
       });
+    },
+    { prefix: "/v1" },
+  );
 
-      // Admin-only routes: a nested scope, so the admin check runs after the auth hook above.
-      await authed.register(async (admin) => {
-        requireAdmin(admin, env.ADMIN_CLERK_USER_IDS);
-        await admin.register(adminFunnelRoutes, { db: deps.db });
-        await admin.register(adminFunnelInsightsRoutes, {
-          db: deps.db,
-          insights: deps.funnelInsights ?? createPrismaFunnelInsightsRepo(deps.db),
-        });
-        await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
-        await admin.register(adminScreenRoutes, { db: deps.db });
-        await admin.register(adminPlanRoutes, { db: deps.db, payments: deps.payments });
-        await admin.register(adminAssetRoutes, {
-          db: deps.db,
-          storage: deps.storage,
-          rateLimiter: deps.rateLimiter,
-        });
+  // Admin routes: their own scope, outside requireAuth. Admins come in with an admin app
+  // session (no Clerk) or as a Clerk user on ADMIN_CLERK_USER_IDS (plugins/admin.ts).
+  const adminLogin =
+    env.ADMIN_PASSWORD_HASH && env.ADMIN_SESSION_SECRET && env.ADMIN_APP_SECRET
+      ? {
+          emails: new Set(env.ADMIN_EMAILS),
+          passwordHash: env.ADMIN_PASSWORD_HASH,
+          appSecret: env.ADMIN_APP_SECRET,
+          tokens: createAdminSessionTokens({
+            secret: env.ADMIN_SESSION_SECRET,
+            passwordHash: env.ADMIN_PASSWORD_HASH,
+          }),
+        }
+      : null;
+  // The sign-in itself: outside requireAdmin, for the admin app's server only (its secret).
+  await app.register(adminLoginRoutes, {
+    prefix: "/v1",
+    login: adminLogin,
+    rateLimiter: deps.rateLimiter,
+  });
+  await app.register(
+    async (admin) => {
+      requireAdmin(admin, {
+        auth: deps.auth,
+        adminClerkUserIds: env.ADMIN_CLERK_USER_IDS,
+        login: adminLogin,
+      });
+      await admin.register(adminSessionRoutes);
+      await admin.register(adminFunnelRoutes, { db: deps.db });
+      await admin.register(adminFunnelInsightsRoutes, {
+        db: deps.db,
+        insights: deps.funnelInsights ?? createPrismaFunnelInsightsRepo(deps.db),
+      });
+      await admin.register(adminFunnelPresenceRoutes, { db: deps.db, auth: deps.auth });
+      await admin.register(adminScreenRoutes, { db: deps.db });
+      await admin.register(adminPlanRoutes, { db: deps.db, payments: deps.payments });
+      await admin.register(adminAssetRoutes, {
+        db: deps.db,
+        storage: deps.storage,
+        rateLimiter: deps.rateLimiter,
       });
     },
     { prefix: "/v1" },

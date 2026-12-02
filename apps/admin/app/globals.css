@@ -1,0 +1,490 @@
+@import "tailwindcss";
+
+/*
+ * The admin app's copy of apps/web/app/globals.css: the Glow tokens, base styles, component
+ * classes (btn, card…) and the mascot's motion, so admin screens look like the rest of SpeakUp
+ * (docs/design-system.md). Change a token in both files.
+ *
+ * Design tokens: the "Glow" theme (mobile design 11), shared by the site and the app. A near-white
+ * page with one soft lavender glow, white cards with a little depth, black for anything you press.
+ * Components use these through Tailwind (bg-card, text-muted, border-line…), never hex.
+ */
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --page: #f7f7fa;
+  --bg: #f7f7fa;
+  --card: #ffffff;
+  --card-2: #f1f1f5;
+  --line: #e8e8ee;
+  --line-2: #dcdce4;
+
+  /* text */
+  --ink: #0e0e12;
+  --muted: #6b6b77; /* 5:1 on the page */
+  --dim: #9a9aa6;
+
+  /* accents: one lavender, plus soft pastels for meaning (sage = good, rose = fix, butter = note) */
+  --peach: #e4ddff; /* the accent surface: lavender wash */
+  --peach-2: #d6ccff;
+  --orange: #a996ff;
+  --butter: #fff1c7;
+  --sage: #dcf4e5;
+  --sky: #e2edfb;
+  --lav: #f1edff;
+  --rose: #ffe2e7;
+  --on-pastel: #0e0e12;
+  --on-pastel-muted: #4a4a55; /* ≥ 6:1 on every pastel */
+  --danger: #b4233f;
+
+  /* mascot body: the "Sky" blob from the Genesis funnel */
+  --mascot-light: #f4fcff;
+  --mascot-mid: #aeddf7;
+  --mascot-deep: #5ba6df;
+
+  /* "depth": a light top edge, a tight contact shadow and a soft drop */
+  --shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(14, 14, 18, 0.04),
+    0 1px 2px rgba(30, 20, 80, 0.06), 0 4px 8px -4px rgba(30, 20, 80, 0.1),
+    0 18px 32px -18px rgba(30, 20, 80, 0.38);
+  --shadow-sm:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(30, 20, 80, 0.06),
+    0 10px 20px -14px rgba(30, 20, 80, 0.35);
+  --shadow-peach: 0 10px 20px -10px rgba(106, 77, 240, 0.6);
+  --shadow-ink:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.4),
+    0 2px 3px rgba(0, 0, 0, 0.18), 0 24px 40px -20px rgba(14, 14, 18, 0.6);
+
+  /* accent for text, links, focus rings and small highlights */
+  --brand: #6a4df0; /* 5.3:1 on the page */
+  --glow: #e4ddff;
+  /* graph-paper lines and the dotted path background: off in Glow (no patterns) */
+  --grid: transparent;
+  --dot: transparent;
+  /* the "ledge" under raised path nodes */
+  --edge: #dcdce4;
+  /*
+   * Good / so-so / bad marks in charts (the Energy bars). Checked with a colour-blind simulator:
+   * every pair stays apart (worst ΔE 8.6). chart-warn is 2.2:1 on card-2, so it is always shown
+   * with a text legend, never alone.
+   */
+  --chart-good: #1f8f6b;
+  --chart-warn: #d99a00;
+  --chart-bad: #e5484d;
+}
+
+/*
+ * The app (everything under the (product) layout, which renders `.app-theme`) uses the same Glow
+ * tokens as the site (ADR 0010). `.app-theme` stays as a hook for app-only rules.
+ */
+
+@theme inline {
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: var(--page);
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-peach: var(--peach);
+  --color-peach-2: var(--peach-2);
+  --color-orange: var(--orange);
+  --color-butter: var(--butter);
+  --color-sage: var(--sage);
+  --color-sky: var(--sky);
+  --color-lav: var(--lav);
+  --color-rose: var(--rose);
+  --color-on-pastel: var(--on-pastel);
+  --color-on-pastel-muted: var(--on-pastel-muted);
+  --color-danger: var(--danger);
+  --color-brand: var(--brand);
+  --color-edge: var(--edge);
+  --color-chart-good: var(--chart-good);
+  --color-chart-warn: var(--chart-warn);
+  --color-chart-bad: var(--chart-bad);
+
+  --shadow-soft: var(--shadow);
+  --shadow-soft-sm: var(--shadow-sm);
+  --shadow-peach: var(--shadow-peach);
+  --shadow-ink: var(--shadow-ink);
+}
+
+@layer base {
+  html {
+    background: var(--page);
+  }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--peach);
+    color: var(--on-pastel);
+  }
+}
+
+/* Kit components: pill buttons, rounded cards, pastel surfaces. */
+@layer components {
+  .btn {
+    @apply inline-flex min-h-13 items-center justify-center gap-2 rounded-full px-6 text-base font-extrabold transition-[transform,opacity,background-color] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35 disabled:active:scale-100;
+  }
+  /* primary: the black pill (same look as btn-ink, below) */
+  .btn-primary {
+    @apply bg-ink text-page hover:opacity-90;
+  }
+  /* upgrade / checkout: the one lavender pill */
+  .btn-peach {
+    @apply bg-brand text-white shadow-peach hover:opacity-90;
+  }
+  /* secondary: a white pill with a little depth */
+  .btn-secondary {
+    @apply bg-card text-ink shadow-soft-sm hover:bg-card-2;
+  }
+  .btn-sm {
+    @apply min-h-10 px-4 text-sm;
+  }
+  .card {
+    @apply rounded-[28px] bg-card p-5 shadow-soft;
+    background-image: linear-gradient(
+      180deg,
+      var(--card),
+      color-mix(in srgb, var(--card-2) 35%, var(--card))
+    );
+  }
+  .eyebrow {
+    @apply text-[11.5px] font-extrabold tracking-[0.12em] text-muted uppercase;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-extrabold tracking-[0.02em];
+  }
+  .link {
+    @apply text-muted underline-offset-4 hover:text-ink hover:underline;
+  }
+  /* Graph paper (SAT Learner look): faint lines on pastel cards. */
+  .paper {
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  /* Dotted canvas behind the lesson path. */
+  .dots {
+    background-image: radial-gradient(var(--dot) 1.3px, transparent 1.6px);
+    background-size: 24px 24px;
+  }
+  /* A raised, pressable round button (the path nodes): a solid ledge underneath. */
+  .raised {
+    box-shadow:
+      0 6px 0 var(--edge),
+      var(--shadow-sm);
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.12s ease;
+  }
+  .raised:active {
+    transform: translateY(4px);
+    box-shadow:
+      0 2px 0 var(--edge),
+      var(--shadow-sm);
+  }
+  /* Glow (marketing): white card with a slight top-to-bottom gradient; shadow-soft adds the depth. */
+  .surface {
+    background-image: linear-gradient(
+      180deg,
+      var(--card),
+      color-mix(in srgb, var(--card-2) 35%, var(--card))
+    );
+  }
+  /* The "continue" card: white fading into the lavender glow (design 11's lesson card). */
+  .surface-glow {
+    background-image: linear-gradient(150deg, var(--card) 30%, var(--glow) 100%);
+  }
+  /* The one dark card: a raised black tile with a light top edge. */
+  .surface-ink {
+    background-image: linear-gradient(160deg, #34333d 0%, #16161b 45%, #0b0b0e 100%);
+    box-shadow: var(--shadow-ink);
+    color: #ffffff;
+  }
+  /* Black pill buttons get the same gentle gradient and top highlight, so they look pressable. */
+  .btn-ink,
+  .btn-primary {
+    background-image: linear-gradient(180deg, #2e2d36, #0e0e12 60%);
+    color: #ffffff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 2px 3px rgba(0, 0, 0, 0.2),
+      0 16px 26px -14px rgba(14, 14, 18, 0.6);
+  }
+  .btn-ink:hover,
+  .btn-primary:hover {
+    opacity: 0.92;
+  }
+  /*
+   * Styled native slider (funnel self-rating). The input box is 44 px tall so the whole row is a
+   * touch target; the visible track stays 8 px. WebKit fills the track from --range-fill (set
+   * inline from the value); Firefox uses ::-moz-range-progress. The unfilled track is line-2, not
+   * card-2: card-2 is ~1.1:1 on the white card, so at value 1 only the thumb was visible. No
+   * transitions: the thumb must follow the finger.
+   */
+  .range {
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      90deg,
+      var(--brand) var(--range-fill, 50%),
+      var(--line-2) var(--range-fill, 50%)
+    );
+  }
+  .range::-moz-range-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--line-2);
+  }
+  .range::-moz-range-progress {
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--brand);
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    margin-top: -10px; /* (8px track - 28px thumb) / 2: centre the thumb on the track */
+    border: 3px solid var(--card);
+    border-radius: 9999px;
+    background: var(--brand);
+    box-shadow: var(--shadow-sm);
+  }
+  .range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    border: 3px solid var(--card);
+    border-radius: 9999px;
+    background: var(--brand);
+    box-shadow: var(--shadow-sm);
+  }
+  /*
+   * Contrast Themes (forced colors) drop our backgrounds, which would leave no visible track.
+   * Hand the slider back to the native control there; min-height keeps the 44 px target.
+   */
+  @media (forced-colors: active) {
+    .range {
+      appearance: auto;
+    }
+  }
+  /* Pastel surfaces keep dark ink (kit rule). */
+  .pastel {
+    @apply text-on-pastel;
+  }
+}
+
+/* Dialog entrance (components/dialog.tsx); off for reduced motion via `motion-safe:`. */
+@keyframes funnel-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Mascot (components/mascot.tsx): gentle idle motion, livelier per mood. */
+.mascot * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* The Genesis blob's border-radius morph, as SVG paths (browsers without CSS `d` keep shape 1). */
+@keyframes mascot-morph {
+  0%,
+  100% {
+    d: path(
+      "M56.6 16C81.7 16 102 33.3 102 54.6C102 79.7 82.4 100 58.3 100C36.1 100 18 81.9 18 59.7C18 35.6 35.3 16 56.6 16Z"
+    );
+  }
+  33% {
+    d: path(
+      "M63.4 16C84.7 16 102 37.1 102 63C102 83.5 85.5 100 65 100C39.1 100 18 79.7 18 54.6C18 33.3 38.3 16 63.4 16Z"
+    );
+  }
+  66% {
+    d: path(
+      "M60 16C83.2 16 102 34.8 102 58C102 81.2 80.9 100 55 100C34.5 100 18 83.5 18 63C18 37.1 36.8 16 60 16Z"
+    );
+  }
+}
+.mascot-morph {
+  animation: mascot-morph 7s ease-in-out infinite;
+}
+.mascot-listening .mascot-morph {
+  animation-duration: 3s;
+}
+@keyframes mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes mascot-bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-6px) scale(1.02, 0.98);
+  }
+}
+@keyframes mascot-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes mascot-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes mascot-wave {
+  0% {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(4px);
+  }
+}
+@keyframes mascot-talk {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.55);
+  }
+}
+@keyframes mascot-glance {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(2px, -1.5px);
+  }
+}
+@keyframes mascot-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes mascot-sparkle {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.7) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1) rotate(20deg);
+  }
+}
+.mascot-bob {
+  animation: mascot-bob 4.2s ease-in-out infinite;
+}
+.mascot-happy .mascot-bob {
+  animation: mascot-bounce 1.1s ease-in-out infinite;
+}
+.mascot-listening .mascot-bob {
+  animation-duration: 2.2s;
+}
+.mascot-glow {
+  animation: mascot-glow 4.4s ease-in-out infinite;
+}
+.mascot-listening .mascot-glow {
+  animation-duration: 1.3s;
+}
+.mascot-blink {
+  animation: mascot-blink 5.5s infinite;
+}
+.mascot-wave {
+  animation: mascot-wave 1.4s ease-out infinite;
+}
+.mascot-wave-2 {
+  animation-delay: 0.35s;
+}
+.mascot-mouth-talk {
+  animation: mascot-talk 0.9s ease-in-out infinite;
+}
+.mascot-glance {
+  animation: mascot-glance 2.4s ease-in-out infinite;
+}
+.mascot-dot {
+  animation: mascot-dot 1.2s ease-in-out infinite;
+}
+.mascot-dot-2 {
+  animation-delay: 0.2s;
+}
+.mascot-dot-3 {
+  animation-delay: 0.4s;
+}
+.mascot-sparkle {
+  animation: mascot-sparkle 1.6s ease-in-out infinite;
+}
+.mascot-sparkle-2 {
+  animation-delay: 0.5s;
+}
+.mascot-sparkle-3 {
+  animation-delay: 0.9s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .mascot * {
+    animation: none !important;
+  }
+}

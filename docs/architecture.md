@@ -8,6 +8,8 @@ chosen, see [`adr/`](./adr/README.md) and `SPEC.md` §14. For operating it, see 
 ```mermaid
 flowchart LR
   user([Browser]) -->|HTTPS| web[Web app<br/>Next.js on Vercel]
+  user -->|HTTPS, admins| admin[Admin app<br/>Next.js on Vercel]
+  admin -->|server to server<br/>Admin token| alb
   user -->|API calls with Clerk token<br/>or guest token| alb[Load balancer]
   user -->|direct upload<br/>pre-signed POST| s3[(S3 recordings)]
   user -.->|sign-in widgets| clerk[Clerk]
@@ -30,6 +32,7 @@ flowchart LR
 | Web    | [`apps/web`](../apps/web)                     | Pages, the funnel, the recorder; talks only to the API (and to Clerk/Paddle/S3 directly from the browser) |
 | Funnel | [`apps/funnel`](../apps/funnel)               | Public Unmuted funnels, hand-coded (quiz `/`, v1 `/v1`, v2 `/v2`, `/v2-*`); own Next.js app; mocked APIs  |
 | Blocks | [`apps/funnel-blocks`](../apps/funnel-blocks) | Plays funnels built from block screens (Unmuted v1 for now) with `packages/funnel-renderer`               |
+| Admin  | [`apps/admin`](../apps/admin)                 | Admin pages (plans) behind their own sign-in; its server is the only caller of the admin API for them     |
 | API    | [`apps/api`](../apps/api)                     | Auth, access rules, quotas, attempts, billing, webhooks. Stateless; scales 1–4 tasks                      |
 | Worker | [`apps/worker`](../apps/worker)               | Slow work: speech-to-text, audio analysis, LLM feedback; daily cleanup. Scales 1–25 tasks on queue depth  |
 | Shared | [`packages/shared`](../packages/shared)       | Zod schemas and constants used by web, API and worker (API contracts, queue payloads, analysis shapes)    |
@@ -270,6 +273,46 @@ sequenceDiagram
   course list (to show locks) and the lesson/attempt endpoints (to enforce them) use the same function.
 - **Ownership:** someone else's attempt returns the same 404 as a missing one, so ids can't be probed.
 
+### Admins
+
+The admin API (`/v1/admin/*`, one `requireAdmin` scope in `apps/api/src/plugins/admin.ts`, checked
+before the body is read) has two ways in, side by side:
+
+- **The admin app** (`apps/admin`, `admin.speakup.fibipals.com`): an email on `ADMIN_EMAILS` and
+  one shared password. Why and the trade-offs: [ADR 0011](./adr/0011-admin-login-without-clerk.md).
+- **A Clerk session** whose user id is in `ADMIN_CLERK_USER_IDS` (the web app's `/admin` pages).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Admin app server
+  participant API
+  participant R as Redis
+  B->>A: POST /api/session {email, password} (same-origin Origin)
+  A->>API: POST /v1/admin/session + X-Admin-App-Secret, X-Admin-Client-Ip
+  API->>API: app secret matches? (else 401, nothing counted)
+  API->>R: count the try (per IP, per email + IP, per email, all)
+  API->>API: scrypt + constant-time compare, email in ADMIN_EMAILS?
+  API-->>A: {token, email, expiresAt} (24 h)
+  A-->>B: Set-Cookie (httpOnly, SameSite=Lax, __Host- + Secure in prod); body {email, expiresAt}
+  B->>A: /api/admin/<path> (cookie)
+  A->>API: /v1/admin/<path> with Authorization: Admin <token>
+  API->>API: check HMAC, expiry, password fingerprint, email still listed
+```
+
+- **The token** is stateless: HMAC-SHA256 with `ADMIN_SESSION_SECRET` over the email, issue and
+  expiry times (24 h, no refresh) and a fingerprint of the password hash. Revoking means removing
+  the email, changing the password or rotating the secret, then restarting the API; signing out
+  clears only the cookie. See [`runbook.md`](./runbook.md#admin-access).
+- **The browser never sees it.** The admin app's server holds it in an httpOnly cookie and
+  forwards `/api/admin/<path>` to `${API_URL}/v1/admin/<path>`: plain path segments only, no
+  browser cookies or headers but Content-Type, bodies up to 100 KB, a same-origin `Origin` for
+  every change, answers never cached, and a `401` clears the cookie. The API's CORS doesn't list
+  the admin app; the recordings bucket's CORS does (`speakup:adminOrigin`), for media uploads.
+- **Who an admin is** in stored rows (`FunnelPresence.adminKey`, `FunnelAsset.createdBy`): the
+  email for an admin app session, the Clerk user id for a Clerk admin. Presence shows an email
+  admin by the email's local part; the email itself is never in a response.
+
 ## Billing
 
 ```mermaid
@@ -348,7 +391,9 @@ erDiagram
   session's id copied, keeps the visit counted once. They're deleted with their funnel
   (`ON DELETE CASCADE`). A hop holds graph ids and an opaque id only.
 - `FunnelPresence` records which admins have a funnel open in the editor: one row per funnel and
-  Clerk user id (the primary key), with the display name looked up from Clerk and `lastSeenAt`,
+  admin key (the primary key; `adminKey`, stored in the column `clerkUserId`): the email for an
+  admin app session, the Clerk user id for a Clerk admin. It keeps the display name (an email
+  admin's local part, a Clerk admin's name from Clerk) and `lastSeenAt`,
   which the editor's heartbeat touches. Rows older than the 75 s TTL (`FUNNEL_PRESENCE_TTL_MS` in
   `packages/shared`) are filtered out on read and deleted lazily by the next heartbeat, so no cron
   job cleans the table. Rows are deleted with their funnel (`ON DELETE CASCADE`). Heartbeats never
@@ -364,7 +409,7 @@ erDiagram
 - `FunnelAsset` is an image or video admins uploaded for funnel screens (issue #72): kind, type,
   size, the S3 key under `funnel-assets/` (random, unique), `pending` until the upload is
   completed (the API checks the file is there at the declared size) then `ready`, the file name,
-  the width and height the editor measured, and the Clerk id of the uploader. Definitions store
+  the width and height the editor measured, and the uploader's admin key (email or Clerk id). Definitions store
   only the id; visitors load the file through `GET /v1/assets/:id`, a redirect to a pre-signed GET
   of the private bucket. Rows are never deleted: published versions keep pointing at them.
 - `WebhookEvent` exists only for webhook idempotency.
@@ -400,7 +445,8 @@ mid-job loses its lock, and BullMQ hands the job to another worker.
 ## Security
 
 The full list of requirements is `SPEC.md` §9. In short: Zod validation at every boundary, a
-verified Clerk token as the only source of identity, Redis-backed rate limits (per IP, per user,
+verified Clerk token as the only source of identity (admins may instead use the admin app's
+signed session token, see [Admins](#admins)), Redis-backed rate limits (per IP, per user,
 per IP per day for the funnel), Turnstile before any anonymous analysis, a private encrypted
 bucket with short-lived pre-signed URLs, logs redacted by the logger itself, helmet, a CORS
 allowlist and a 100 KB body limit.
