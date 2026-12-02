@@ -23,6 +23,21 @@ describe("parseServerEnv", () => {
     }
   });
 
+  it("in production, needs https for the API (the admin token travels in every call)", () => {
+    const prod = (API_URL: string) =>
+      parseServerEnv({ API_URL, ADMIN_APP_SECRET: SECRET, NODE_ENV: "production" });
+    expect(() => prod("http://api.example.com")).toThrow(/API_URL/);
+    expect(prod("https://api.example.com").API_URL).toBe("https://api.example.com");
+    // A local production build (next start) against a local API is fine.
+    for (const local of ["http://localhost:4000", "http://127.0.0.1:4000", "http://[::1]:4000"]) {
+      expect(prod(local).API_URL).toBe(local);
+    }
+    // Development allows plain http anywhere (e.g. an API on another machine in the LAN).
+    expect(
+      parseServerEnv({ API_URL: "http://192.168.1.5:4000", ADMIN_APP_SECRET: SECRET }).API_URL,
+    ).toBe("http://192.168.1.5:4000");
+  });
+
   it("needs the API's ADMIN_APP_SECRET, 32+ characters", () => {
     expect(() => parseServerEnv({ API_URL: "http://localhost:4000" })).toThrow(/ADMIN_APP_SECRET/);
     expect(() =>

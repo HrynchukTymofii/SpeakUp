@@ -99,6 +99,7 @@ describe("POST /api/session", () => {
 
   it("in production the cookie is __Host- prefixed and Secure", async () => {
     vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("API_URL", "https://api.test");
     fetchMock.mockResolvedValue(
       apiAnswer({ token: "tok", email: "a@example.com", expiresAt: EXPIRES }),
     );
