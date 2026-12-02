@@ -118,6 +118,20 @@ export function freshen(s: VisitorState, now = Date.now()): VisitorState {
   return age > RESUME_TTL_DAYS ? restart(s, now) : s;
 }
 
+/**
+ * freshen, and when the visit starts over, every funnel run it saved goes too (the player would
+ * otherwise resume answers of a visit that no longer exists).
+ */
+export function freshenVisit(
+  s: VisitorState,
+  now: number,
+  st: Pick<Storage, "length" | "key" | "removeItem"> | null | undefined,
+): VisitorState {
+  const next = freshen(s, now);
+  if (next !== s && st) clearProgress(st);
+  return next;
+}
+
 /** Removes every funnel's saved answers and path (keys under PROGRESS_KEY_PREFIX). */
 export function clearProgress(st: Pick<Storage, "length" | "key" | "removeItem">) {
   const keys: string[] = [];
@@ -163,7 +177,7 @@ function load(): VisitorState {
   }
   const now = Date.now();
   if (!state.sessionId) state = { ...state, sessionId: uid(), startedAt: now, updatedAt: now };
-  state = freshen(state, now);
+  state = freshenVisit(state, now, store);
   // Ad context and forced variants from the URL win (a new ad click).
   const ctx = readCtx();
   state = {

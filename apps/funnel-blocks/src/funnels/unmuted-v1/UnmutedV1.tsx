@@ -3,7 +3,7 @@
 import { Player } from "@speakup/funnel-renderer";
 import { ConsentContext, customBlocks, type ConsentAdapter } from "@speakup/funnel-renderer/custom";
 import { useMemo } from "react";
-import { PROGRESS_KEY_PREFIX } from "@/config/funnel";
+import { PROGRESS_KEY_PREFIX, RESUME_TTL_DAYS } from "@/config/funnel";
 import { consentRequired, setConsent } from "@/lib/consent";
 import { useFunnel, useHydrated } from "@/lib/store";
 import { services, type PricePlan } from "@/services";
@@ -13,6 +13,8 @@ import { onLead, onPlayerEvent } from "./events";
 
 /** Where the player saves this funnel's run: under the app's prefix, so "start over" clears it. */
 export const UNMUTED_V1_STORAGE_KEY = `${PROGRESS_KEY_PREFIX}unmuted-v1`;
+/** An unfinished run untouched this long starts over, as the visitor record does (and as v1). */
+export const UNMUTED_V1_MAX_AGE_MS = RESUME_TTL_DAYS * 864e5;
 
 /** The renderer's consent banner, backed by this app's consent (lib/consent.ts, the visitor store). */
 function useConsent(): ConsentAdapter {
@@ -51,6 +53,7 @@ export function UnmutedV1({ plans }: { plans: PricePlan[] }) {
         <Player
           definition={UNMUTED_V1}
           storageKey={UNMUTED_V1_STORAGE_KEY}
+          maxAgeMs={UNMUTED_V1_MAX_AGE_MS}
           custom={customBlocks}
           system={systemScreens}
           onEvent={onPlayerEvent}

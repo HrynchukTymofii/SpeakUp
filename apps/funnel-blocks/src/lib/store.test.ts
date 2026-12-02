@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { PROGRESS_KEY_PREFIX, PURCHASE_TTL_DAYS, RESUME_TTL_DAYS } from "@/config/funnel";
-import { clearProgress, emptyState, freshen, restart, type VisitorState } from "./store";
+import {
+  clearProgress,
+  emptyState,
+  freshen,
+  freshenVisit,
+  restart,
+  type VisitorState,
+} from "./store";
 
 const DAY = 864e5;
 const NOW = Date.UTC(2026, 11, 2);
@@ -85,5 +92,21 @@ describe("visitor store", () => {
     };
     clearProgress(storage);
     expect([...data.keys()]).toEqual(["unrelated"]);
+  });
+
+  it("a visit that starts over also drops the funnel runs it saved; a kept one doesn't", () => {
+    const data = new Map<string, string>([[`${PROGRESS_KEY_PREFIX}unmuted-v1`, "{}"]]);
+    const storage = {
+      get length() {
+        return data.size;
+      },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      removeItem: (k: string) => void data.delete(k),
+    };
+    expect(freshenVisit(visitor(), NOW, storage).email).toBe("a@b.co");
+    expect(data.size).toBe(1);
+    const stale = visitor({ updatedAt: NOW - (RESUME_TTL_DAYS + 1) * DAY });
+    expect(freshenVisit(stale, NOW, storage).email).toBeNull();
+    expect(data.size).toBe(0);
   });
 });
