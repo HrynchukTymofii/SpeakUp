@@ -328,6 +328,15 @@ describe("FunnelEditor", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Edit as JSON" })).toBeInTheDocument();
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
+
+    // It changes nothing yet, and the draft still saves (publishing is what refuses it).
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
+    expect(sent.nodes.bye?.variants).toContainEqual({ id: "variation", content: {} });
   });
 
   it("edits the copy of a variation just made the default on its Default tab", async () => {
