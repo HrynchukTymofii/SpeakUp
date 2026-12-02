@@ -1,4 +1,4 @@
-import type { FunnelDefinitionV2 } from "@speakup/shared";
+import { DEFAULT_FUNNEL_THEME, type FunnelDefinitionV2 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { adminHeaders, adminLoginEnv, buildTestServer, FakeDb } from "../testing/fakes.js";
 
@@ -106,7 +106,44 @@ describe("GET /v1/admin/screens", () => {
       nodeId: "welcome",
       node: MAIN.nodes.welcome,
       starred: false,
+      label: "Welcome screen",
     });
+    // Unnamed template screens: the editor calls them by their heading itself.
+    expect(body.screens[2]).not.toHaveProperty("label");
+  });
+
+  it("calls an unnamed block screen by its first heading, and sends its funnel's theme", async () => {
+    const db = setup();
+    const spring = db.funnels[1];
+    if (!spring) throw new Error("setup");
+    const theme = { ...DEFAULT_FUNNEL_THEME, font: "manrope" as const };
+    spring.draftDefinition = {
+      version: 2,
+      start: "intro",
+      theme,
+      nodes: {
+        intro: {
+          template: "blocks",
+          content: {
+            blocks: [
+              { type: "text", id: "chip", text: "3-minute quiz" },
+              { type: "heading", id: "title", text: "You’re smarter *than you sound.*" },
+              { type: "button", id: "go", label: "Start", action: { type: "next" } },
+            ],
+          },
+        },
+      },
+      edges: [],
+    };
+    const { list } = await server(db);
+    const body = (await list()).json();
+    expect(body.screens[2]).toMatchObject({
+      nodeId: "intro",
+      label: "You’re smarter than you sound.",
+      theme,
+    });
+    // A funnel without a theme sends none: the editor draws it in the default theme.
+    expect(body.screens[0]).not.toHaveProperty("theme");
   });
 
   it("puts starred screens first", async () => {

@@ -3,6 +3,8 @@ import {
   AdminScreensResponseSchema,
   ErrorCode,
   ScreenStarParamsSchema,
+  blockScreenTitle,
+  isBlockScreen,
   isScreenNode,
   type AdminScreen,
   type AdminScreensResponse,
@@ -18,6 +20,12 @@ const isMissingTable = (err: unknown) =>
 /** A funnel's current graph, as the editor opens it: the draft, else what visitors see. */
 function currentGraph(row: { definition: unknown; draftDefinition: unknown }) {
   return row.draftDefinition === null ? readGraph(row.definition) : readGraph(row.draftDefinition);
+}
+
+/** What the library calls a screen: its name, else a block screen's first heading, else nothing. */
+function screenLabel(node: AdminScreen["node"]): string | undefined {
+  if (node.name) return node.name;
+  return isBlockScreen(node) ? blockScreenTitle(node.content) : undefined;
 }
 
 /**
@@ -62,11 +70,15 @@ export const adminScreenRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
         }
         for (const [nodeId, node] of Object.entries(graph.nodes)) {
           if (!isScreenNode(node)) continue;
+          const label = screenLabel(node);
           screens.push({
             funnel: { slug: funnel.slug, name: funnel.name },
             nodeId,
             node,
             starred: starred.has(`${funnel.id}/${nodeId}`),
+            ...(label === undefined ? {} : { label }),
+            // A block screen is drawn in its funnel's colours, wherever the library shows it.
+            ...(graph.theme === undefined ? {} : { theme: graph.theme }),
           });
         }
       }
