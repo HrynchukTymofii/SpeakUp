@@ -228,7 +228,8 @@ app):
   through the session's draw.
 - **Skipped screens:** a screen whose `showIf` is false is passed through `else` (a routing
   multiple choice) or its first exit.
-- **Exits:** the exit button pressed on the screen (`WalkState.pressed`), else the one the answer
+- **Exits:** the exit button pressed on the screen (`WalkState.pressed`; on a system screen, the
+  exit it passes to `next`, if the template has it), else the one the answer
   picks, else `next`. A screen whose routing answer is missing goes nowhere.
 - **Variations** follow `pickBlockVariant`: the wire the visitor came through, then the union with
   the most inputs whose options they all picked on their path, then a `when` rule, then the
