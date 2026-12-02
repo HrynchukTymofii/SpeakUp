@@ -6,6 +6,7 @@ import { Icon, QuoteMarks, type IconName } from "@/components/ui/Icon";
 import { CheckBadge, Img, PrimaryButton, Rich, cx, fill, obj, ui } from "@/components/ui/ui";
 import { COMPANY } from "@/content/legal";
 import { COPY, SCREEN } from "../content";
+import { optionEmoji } from "../emoji";
 import { optionsFor, toggle } from "../logic";
 import { getV1, setAnswer, trackV1 } from "../state";
 import type { Answers, Gender, Option } from "../types";
@@ -144,6 +145,15 @@ export function Age({ st, next }: V1Props) {
   );
 }
 
+/** v2's option emoji, in the slot of v1's object picture (funnels/v1/emoji.ts). Decorative: the label says it. */
+function Emoji({ char }: { char: string }) {
+  return (
+    <span className={v.emoji} aria-hidden="true">
+      {char}
+    </span>
+  );
+}
+
 /** Option rows with object tiles; single choice auto-advances, an answer with a drawer opens it first. */
 export function SingleQ({ st, next }: V1Props) {
   const d = SCREEN[st.cur];
@@ -163,6 +173,7 @@ export function SingleQ({ st, next }: V1Props) {
         >
           {opts.map((o, i) => {
             const on = cur === o.v;
+            const emoji = optionEmoji(st.cur, o.v);
             return (
               <button
                 key={o.v}
@@ -177,7 +188,9 @@ export function SingleQ({ st, next }: V1Props) {
                   else pick(select);
                 }}
               >
-                {o.art ? (
+                {emoji ? (
+                  <Emoji char={emoji} />
+                ) : o.art ? (
                   <span className={v.art} aria-hidden="true">
                     <Img src={o.art} />
                   </span>
@@ -298,6 +311,7 @@ export function MultiQ({ st, next }: V1Props) {
         <div className={cx(ui.list, sh.optionsTight)} role="group" aria-label={d.title}>
           {d.opts!.map((o, i) => {
             const on = cur.includes(o.v);
+            const emoji = optionEmoji(st.cur, o.v);
             return (
               <button
                 key={o.v}
@@ -308,10 +322,14 @@ export function MultiQ({ st, next }: V1Props) {
                 style={{ animationDelay: `${i * 50}ms` }}
                 onClick={() => set(o.v)}
               >
-                {o.img && (
-                  <span className={cx(ui.tile, v.bareTile)} aria-hidden="true">
-                    <Img src={obj(o.img)} />
-                  </span>
+                {emoji ? (
+                  <Emoji char={emoji} />
+                ) : (
+                  o.img && (
+                    <span className={cx(ui.tile, v.bareTile)} aria-hidden="true">
+                      <Img src={obj(o.img)} />
+                    </span>
+                  )
                 )}
                 <span className={ui.rowLabel}>{o.t}</span>
                 <span className={cx(ui.box, on && ui.boxOn)}>
