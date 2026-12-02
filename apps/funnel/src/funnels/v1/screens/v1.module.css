@@ -1290,7 +1290,8 @@ img.breathe {
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-/* "What you told us": one card split into cells (2 per row) by hairlines, habits in the bottom-right cell. */
+/* "What you told us": one card split into cells (2 per row) by hairlines, habits in the bottom-right cell. Each
+   cell: label on top, picture and value centred below it (owner). */
 .factsCard {
   padding: 0;
   overflow: hidden;
@@ -1301,12 +1302,12 @@ img.breathe {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .fact {
-  min-height: 92px;
+  min-height: 112px;
   margin: 0;
-  padding: 12px 10px;
+  padding: 12px 10px 14px;
   display: flex;
-  flex-direction: row;
-  align-items: center;
+  flex-direction: column;
+  justify-content: flex-start;
   gap: 8px;
   box-shadow:
     inset -1px 0 0 var(--line),
@@ -1315,26 +1316,33 @@ img.breathe {
 .fact:nth-child(2n) {
   box-shadow: inset 0 -1px 0 var(--line);
 }
-.factText {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+/* The cell's label, pinned to its top. */
 .fact dt {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+  text-align: center;
   color: var(--muted);
 }
-.fact dd {
+/* Picture over value, centred in the space under the label. */
+.factBody {
+  flex: 1;
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+/* Every value, the habits included: plain body text. */
+.factValue {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
 }
-/* Visual to the left of the text: a line icon, an object or the personality illustration. */
+/* A line icon, an object or the personality illustration. */
 .factVisual {
   width: 44px;
   height: 44px;
@@ -1349,37 +1357,22 @@ img.breathe {
   height: 44px;
   object-fit: contain;
 }
-/* Habits to change first: the grid's bottom-right cell (after the five facts), label over its pills. */
+/* From the second row on: picture and value side by side, the pair centred under the label. */
+.factRow .factBody {
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  text-align: left;
+}
+.factRow .factValue {
+  min-width: 0;
+}
+/* Habits to change first: the grid's bottom-right cell (after the five facts), its two habits one per line. */
 .factHabitsCell {
   grid-column: 2;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
 }
-.factHabitsCell dd {
-  margin-top: 0;
-  gap: 6px;
-}
-/* Half a card wide: smaller outline pills that may wrap to two lines, so rounded boxes rather than capsules. */
-.factHabitsCell .habitOutline.habitOutline {
-  min-height: 28px;
-  padding: 4px 8px 4px 4px;
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.25;
-  gap: 6px;
-}
-.factHabitsCell .habitOutline > span {
-  flex: none;
-}
-/* Habits to change first: outline pills on the white card. Doubled: beats the shared chip's fill. The number
-   badge keeps its shape but takes the tint, since its white fill would vanish without the pill's. */
-.habitOutline.habitOutline {
-  background: none;
-  border: 1.5px solid var(--work-border);
-}
-.habitOutline.habitOutline > span {
-  background: var(--work-tint);
+.factHabitsCell .factBody {
+  gap: 4px;
 }
 
 /* ---------- Loader question sheet ---------- */

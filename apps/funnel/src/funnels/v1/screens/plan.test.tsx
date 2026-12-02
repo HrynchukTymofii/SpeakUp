@@ -97,26 +97,59 @@ describe("personal plan screen", () => {
   });
 });
 
-describe("What you told us: visuals on the left", () => {
-  const css = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
-  const block = (sel: string) => {
-    const at = css.indexOf(`\n${sel} {`);
-    return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+describe("What you told us: label on top, picture and value centred below (owner, 2026-12-02)", () => {
+  const cells = () => {
+    const out = html();
+    const dl = out.slice(out.indexOf("<dl"), out.indexOf("</dl>"));
+    return dl.split(`class="${v.fact}`).slice(1);
   };
 
-  it("puts each cell's visual before its text, in a left column", () => {
-    const out = html();
-    const cell = out.slice(out.indexOf(">Personality<") - 400, out.indexOf(">A bit of both<"));
-    expect(cell.indexOf("ambivert.webp")).toBeLessThan(cell.indexOf(">Personality<"));
-    expect(block(".fact")).toMatch(/flex-direction: row/);
+  it("opens each cell with its label, then the picture, then the value", () => {
+    const cell = cells().find((c) => c.includes(">Personality<"))!;
+    const label = cell.indexOf(">Personality<");
+    expect(label).toBeGreaterThanOrEqual(0);
+    expect(cell.indexOf("ambivert.webp")).toBeGreaterThan(label);
+    expect(cell.indexOf(">A bit of both<")).toBeGreaterThan(cell.indexOf("ambivert.webp"));
   });
 
-  it("draws the habit pills as outlines with their number badges, no fill", () => {
-    const out = html();
-    const card = out.slice(out.indexOf(v.factsCard));
-    expect(card.match(new RegExp(`class="[^"]*${v.habitOutline}`, "g"))).toHaveLength(2);
-    const pill = block(".habitOutline.habitOutline");
-    expect(pill).toMatch(/background: none/);
-    expect(pill).toMatch(/border: 1\.5px solid var\(--work-border\)/);
+  it("pins the label to the top and centres the picture and value in the space below", () => {
+    expect(block(".fact")).toMatch(/flex-direction: column/);
+    expect(block(".fact")).toMatch(/justify-content: flex-start/);
+    const body = block(".factBody");
+    expect(body).toMatch(/flex: 1/);
+    expect(body).toMatch(/align-items: center/);
+    expect(body).toMatch(/justify-content: center/);
+    expect(body).toMatch(/text-align: center/);
+  });
+
+  it("from the second row on, sets picture and value side by side under the label (owner); habits stay stacked", () => {
+    const by = (label: string) => cells().find((c) => c.includes(`>${label}<`))!;
+    for (const l of ["Situation", "Hardest part"]) expect(by(l), l).not.toContain(v.factRow);
+    for (const l of ["Personality", "Goal voice", "Daily practice"])
+      expect(by(l).startsWith(` ${v.factRow}`), l).toBe(true);
+    expect(by(COPY.profile.habits)).not.toContain(v.factRow);
+    const row = block(".factRow .factBody");
+    expect(row).toMatch(/flex-direction: row/);
+    expect(row).toMatch(/justify-content: center/);
+  });
+
+  it("lays out the habits cell the same way: label on top, then its two habits", () => {
+    const cell = cells().find((c) => c.includes(COPY.profile.habits))!;
+    expect(cell.startsWith(` ${v.factHabitsCell}`)).toBe(true);
+    expect(cell).toContain(`class="${v.factBody}"`);
+    const habits = ARCHETYPES[archetype(ANSWERS)].habits;
+    for (const h of habits)
+      expect(cell.indexOf(h.replace(/&/g, "&amp;"))).toBeGreaterThan(
+        cell.indexOf(COPY.profile.habits),
+      );
+  });
+
+  it("writes the habits as plain text in the values' style: no pills, number badges or outlines", () => {
+    const cell = cells().find((c) => c.includes(COPY.profile.habits))!;
+    expect(cell).not.toContain("habitChip");
+    expect(cell).not.toContain("habitNum");
+    expect(cell).not.toContain("habitOutline");
+    expect(cell.match(new RegExp(`class="${v.factValue}"`, "g"))).toHaveLength(2);
+    expect(cssSrc).not.toContain(".habitOutline");
   });
 });

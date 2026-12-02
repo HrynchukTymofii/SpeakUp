@@ -524,30 +524,30 @@ export function PlanReady({ st, next }: V1Props) {
       <h2 className={v.planH2}>{P.factsTitle}</h2>
       <section className={cx(ui.card, v.factsCard)} aria-label={P.factsTitle}>
         <dl className={v.facts}>
-          {facts.map((f) => (
-            <div key={f.label} className={v.fact}>
-              <span className={v.factVisual} aria-hidden="true">
-                {f.art ? (
-                  <Img src={f.art} className={v.factArt} />
-                ) : f.img ? (
-                  <Img src={f.img} className={v.factImg} />
-                ) : f.icon ? (
-                  <Icon name={f.icon} size={26} stroke={2} />
-                ) : null}
-              </span>
-              <span className={v.factText}>
-                <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
-              </span>
+          {/* First row: picture over value; from the second row on, side by side (owner). */}
+          {facts.map((f, i) => (
+            <div key={f.label} className={cx(v.fact, i >= 2 && v.factRow)}>
+              <dt>{f.label}</dt>
+              <dd className={v.factBody}>
+                <span className={v.factVisual} aria-hidden="true">
+                  {f.art ? (
+                    <Img src={f.art} className={v.factArt} />
+                  ) : f.img ? (
+                    <Img src={f.img} className={v.factImg} />
+                  ) : f.icon ? (
+                    <Icon name={f.icon} size={26} stroke={2} />
+                  ) : null}
+                </span>
+                <span className={v.factValue}>{f.value}</span>
+              </dd>
             </div>
           ))}
           {/* Last cell, bottom right: with the five facts the grid closes as three full rows. */}
           <div className={cx(v.fact, v.factHabitsCell)}>
             <dt>{COPY.profile.habits}</dt>
-            <dd className={resultCss.habits}>
-              {A.habits.map((h, i) => (
-                <span key={h} className={cx(sh.habitChip, resultCss.habit, v.habitOutline)}>
-                  <span className={resultCss.habitNum}>{i + 1}</span>
+            <dd className={v.factBody}>
+              {A.habits.map((h) => (
+                <span key={h} className={v.factValue}>
                   {h}
                 </span>
               ))}
