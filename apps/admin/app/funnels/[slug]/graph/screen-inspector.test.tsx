@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { FunnelDefinitionV2 } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { blockFunnel } from "./block-test-funnel";
 import { testFunnel } from "./graph-test-funnel";
 import { ScreenInspector } from "./screen-inspector";
 
@@ -12,6 +13,19 @@ import { ScreenInspector } from "./screen-inspector";
 vi.mock("@/lib/use-admin-api", () => ({
   useApi: () => ({ getAdminAssets: async () => ({ assets: [] }) }),
 }));
+
+// jsdom has no showModal()/close() ("Edit as JSON" is a native <dialog>): these toggle `open`.
+beforeAll(() => {
+  const proto = HTMLDialogElement.prototype;
+  proto.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  proto.close ??= function (this: HTMLDialogElement) {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
 
 /** The inspector inside a page that keeps the definition, as the editor will. */
 function setup(selectedId: string | null, definition: FunnelDefinitionV2 = testFunnel()) {
@@ -185,5 +199,62 @@ describe("ScreenInspector", () => {
     // Only its name in the library can be changed.
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(screen.getByRole("textbox", { name: "Name in the library" })).toBeInTheDocument();
+  });
+});
+
+describe("ScreenInspector: a block screen", () => {
+  it("lists its blocks, read only, and still names it for the library", async () => {
+    const { last, user } = setup("hello", blockFunnel());
+    expect(screen.getByRole("heading", { name: "Block screen" })).toBeInTheDocument();
+    const blocks = screen.getByRole("list", { name: "Blocks" });
+    const items = within(blocks).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "HeadingSpeak up *today*",
+      "ButtonSkip it → exit “skip”",
+      "ButtonLet's go → Continue",
+    ]);
+    // Nothing to type into but the name: the blocks are edited as JSON until the block inspector.
+    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    await user.type(screen.getByRole("textbox", { name: "Name in the library" }), "Hello");
+    expect(last()?.nodes.hello?.name).toBe("Hello");
+  });
+
+  it("names each question's key and its options", () => {
+    setup("kind", blockFunnel());
+    const blocks = screen.getByRole("list", { name: "Blocks" });
+    expect(blocks).toHaveTextContent("One answer, “kind”, routes by answer: Introvert, Extrovert");
+  });
+
+  it("edits the funnel as JSON, checked by the shared schema with each error's path", async () => {
+    const { last, user } = setup("kind", blockFunnel());
+    await user.click(screen.getByRole("button", { name: "Edit as JSON" }));
+    const dialog = screen.getByRole("dialog", { name: "Funnel JSON" });
+    const text = within(dialog).getByRole("textbox", { name: "The draft, as JSON" });
+    const json = JSON.parse((text as HTMLTextAreaElement).value) as FunnelDefinitionV2;
+    expect(json.theme).toEqual(blockFunnel().theme);
+
+    // A heading can't be empty: refused, with where it is.
+    const broken = structuredClone(json);
+    const kind = broken.nodes.kind;
+    if (kind?.template !== "blocks") throw new Error("kind");
+    const [heading] = kind.content.blocks;
+    if (heading?.type !== "heading") throw new Error("heading");
+    heading.text = "";
+    fireEvent.change(text, { target: { value: JSON.stringify(broken) } });
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      /^nodes\.kind\.content\.blocks\.0\.text: /,
+    );
+    expect(last()).toBeUndefined();
+
+    heading.text = "Which are you?";
+    fireEvent.change(text, { target: { value: JSON.stringify(broken) } });
+    await user.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const applied = last()?.nodes.kind;
+    expect(applied?.template === "blocks" && applied.content.blocks[0]).toMatchObject({
+      text: "Which are you?",
+    });
+    expect(last()?.theme).toEqual(blockFunnel().theme);
   });
 });

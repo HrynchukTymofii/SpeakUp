@@ -3,6 +3,7 @@
 import {
   ELSE_EXIT,
   NEXT_EXIT,
+  isBlockScreen,
   isScreenNode,
   type FunnelDefinitionV2,
   type FunnelEdge,
@@ -13,6 +14,7 @@ import {
 import { useId, useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { ScreenPreview } from "../screen-preview";
+import { EditAsJson } from "./block-summary";
 import type { GraphEditorProps } from "./editor-props";
 import { addVariant, removeVariant, setDefaultVariant } from "./model";
 import { OtherErrors, slotOf, useNodeDraft } from "./node-form";
@@ -87,7 +89,8 @@ export function ScreenDialog({
   // The tab shown: the one picked, while the screen still has it, else the default.
   const current = variants.find((v) => v.id === tab) ?? variants.find((v) => v.default);
   const editing = current && !current.default ? current : undefined;
-  const canVary = SLOTS[node.template].some((slot) => slot.variant);
+  // A block screen's variations change its blocks' copy and looks (edited as JSON for now).
+  const canVary = isBlockScreen(node) || SLOTS[node.template].some((slot) => slot.variant);
   const graph: GraphEditorProps = {
     definition,
     onChange,
@@ -169,7 +172,14 @@ export function ScreenDialog({
               </div>
             </div>
           )}
-          {editing ? (
+          {editing && isBlockScreen(node) ? (
+            <BlockVariation
+              definition={definition}
+              onChange={onChange}
+              nodeId={nodeId}
+              variant={editing}
+            />
+          ) : editing ? (
             <VariationFields
               key={editing.id}
               definition={definition}
@@ -180,12 +190,15 @@ export function ScreenDialog({
           ) : (
             <>
               <ScreenInspector {...graph} wiring={optionWiring(definition, nodeId)} />
-              <section aria-labelledby={`${ids}-question`} className="flex flex-col gap-4">
-                <h3 id={`${ids}-question`} className="text-base font-bold">
-                  Question and routing
-                </h3>
-                <QuestionSettings {...graph} />
-              </section>
+              {/* A block screen's questions and routing are in its blocks, listed above. */}
+              {!isBlockScreen(node) && (
+                <section aria-labelledby={`${ids}-question`} className="flex flex-col gap-4">
+                  <h3 id={`${ids}-question`} className="text-base font-bold">
+                    Question and routing
+                  </h3>
+                  <QuestionSettings {...graph} />
+                </section>
+              )}
             </>
           )}
         </div>
@@ -202,6 +215,39 @@ export function ScreenDialog({
         Done
       </button>
     </Dialog>
+  );
+}
+
+/**
+ * What one variation of a block screen changes, read only until the block inspector (phase 3c):
+ * how many blocks it changes (none yet: it shows the screen as it is), its problems, and the
+ * funnel's JSON to edit it in.
+ */
+function BlockVariation({
+  definition,
+  onChange,
+  nodeId,
+  variant,
+}: Pick<GraphEditorProps, "definition" | "onChange"> & {
+  nodeId: string;
+  variant: FunnelVariantDef;
+}) {
+  const draft = useNodeDraft({ definition, selectedId: nodeId, onChange });
+  if (!draft) return null;
+  const index = (draft.node.variants ?? []).findIndex((v) => v.id === variant.id);
+  const content = variant.content as { blocks?: object; screen?: object };
+  const changed = Object.keys(content.blocks ?? {}).length;
+  const background = Object.keys(content.screen ?? {}).length > 0;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">
+        {changed === 0 && !background
+          ? "This variation changes nothing yet: it shows the screen as it is. Change its blocks’ copy and looks in the JSON, under this screen’s variants."
+          : `This variation changes ${changed} ${changed === 1 ? "block" : "blocks"}${background ? " and the background" : ""}. Edit it in the JSON, under this screen’s variants.`}
+      </p>
+      <OtherErrors errors={draft.errorsIn(`variants.${index}`)} />
+      <EditAsJson definition={definition} onChange={onChange} />
+    </div>
   );
 }
 

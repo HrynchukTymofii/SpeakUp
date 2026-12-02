@@ -2,6 +2,7 @@
 
 import {
   FunnelMascotMoodSchema,
+  isBlockScreen,
   isScreenNode,
   type FunnelMascotMood,
   type FunnelNodeDef,
@@ -10,6 +11,7 @@ import {
   isSingleChoice,
 } from "@speakup/shared";
 import { useId } from "react";
+import { BlockSummary } from "./block-summary";
 import type { GraphEditorProps } from "./editor-props";
 import { uniqueId } from "./model";
 import {
@@ -184,6 +186,7 @@ const PERSONALIZERS = [
 /**
  * The selected screen's content as form fields, one per slot of its template, with the schema's
  * errors inline. Every valid edit goes to the page at once, so the preview follows as you type.
+ * A block screen's blocks are listed read only, with "Edit as JSON" (BlockSummary).
  */
 export function ScreenInspector({
   definition,
@@ -217,7 +220,12 @@ export function ScreenInspector({
         placeholder={nodeTitle(withName(node, ""))}
         error={draft.errorAt("name")}
       />
-      {slots.length === 0 ? (
+      {isBlockScreen(node) ? (
+        <div key={draft.id} className="flex flex-col gap-3">
+          <BlockSummary content={node.content} definition={definition} onChange={onChange} />
+          <OtherErrors errors={draft.errorsIn("content")} />
+        </div>
+      ) : slots.length === 0 ? (
         <>
           <p className="text-sm text-muted">
             This screen&apos;s copy is built in: there&apos;s nothing to edit here

@@ -14,6 +14,7 @@ import { ApiClientError } from "@/lib/api";
 import { FunnelEditor } from "./funnel-editor";
 import AdminFunnelEditorPage from "./page";
 import { stubFlowLayout } from "./graph/flow-test-dom";
+import { blockFunnel } from "./graph/block-test-funnel";
 import { testFunnel } from "./graph/graph-test-funnel";
 import { LIBRARY_DRAG_TYPE } from "./graph/library";
 import { COLUMN_GAP, phonesOverlap } from "./graph/model";
@@ -302,6 +303,29 @@ describe("FunnelEditor", () => {
     await userEvent.click(within(tabs).getByRole("button", { name: "pitch" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove variation" }));
     expect(within(tabs).queryByRole("button", { name: "pitch" })).toBeNull();
+    expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
+  });
+
+  it("adds a block screen variation that changes nothing yet, previewed as the screen", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), blockFunnel()));
+    renderEditor();
+    await open("Goodbye");
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    // Its blocks, read only; its questions and routing are in its blocks too.
+    expect(within(dialog).getByRole("list", { name: "Blocks" })).toHaveTextContent("See you");
+    expect(within(dialog).queryByRole("heading", { name: "Question and routing" })).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add variation" }));
+    const tabs = within(dialog).getByRole("group", { name: "Variations" });
+    expect(within(tabs).getByRole("button", { name: "variation" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(dialog).getByText(/This variation changes nothing yet/)).toBeInTheDocument();
+    expect(
+      within(within(dialog).getByTestId("live-preview")).getByRole("heading", { name: "See you" }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Edit as JSON" })).toBeInTheDocument();
     expect(screen.getByText(/You have unsaved changes/)).toBeInTheDocument();
   });
 
