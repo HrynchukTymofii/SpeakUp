@@ -478,12 +478,7 @@ function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
     const others = earlier.filter((other) => other.nodeId !== info.nodeId);
     const onOnePath = (other: FunnelQuestionInfo) =>
       reaches(other.nodeId, info.nodeId) || reaches(info.nodeId, other.nodeId);
-    if (others.some((other) => other.kind !== info.kind)) {
-      issue(
-        [...info.path, "key"],
-        `Question "${key}" is asked by another screen with another kind of answer`,
-      );
-    } else if (others.some(onOnePath)) {
+    if (others.some((other) => other.kind !== info.kind || onOnePath(other))) {
       issue([...info.path, "key"], `Question "${key}" is asked by another screen too`);
     }
     askedBy.set(key, [...earlier, info]);

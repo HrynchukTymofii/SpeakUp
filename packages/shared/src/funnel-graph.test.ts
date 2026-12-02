@@ -322,13 +322,12 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
     const answers = sessionAnswersSchema(branches);
     expect(answers.safeParse({ kind: "fast" }).success).toBe(true);
     expect(answers.safeParse({ kind: "slow" }).success).toBe(false);
+    // Not as another kind of answer.
     branches.nodes.interview = {
       template: "slider",
       content: { heading: "How fast?", lowLabel: "Slow", highLabel: "Fast", question: q("kind") },
     };
-    expect(issues(branches)).toContain(
-      'Question "kind" is asked by another screen with another kind of answer',
-    );
+    expect(issues(branches)).toContain('Question "kind" is asked by another screen too');
 
     const sameField = branching();
     sameField.nodes.interview = choice("interview-type", ["meetings"], {
