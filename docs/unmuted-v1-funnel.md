@@ -170,6 +170,8 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 ### SECTION 2: HOW YOU SOUND
 
+Screens 9–11 are headed "Is this you?" in the loader drawer's question style (22 px bold, sentence case, ink colour), the same label the quiz funnel's statement screens use.
+
 #### 9. "Is this you?" quote 1 (Q-yesno + drawer)
 
 - **Card:** a quote bubble: "I sound smarter when I write than when I talk."
@@ -318,7 +320,6 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 
 - **Headline:** "Your personal Unmuted plan is ready!"
 - **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
-- **Four week cards** (`planWeekBlocks`: the weeks split evenly, e.g. Weeks 1–2 … 7–8): Slowing down and pausing · Fewer "ums" · Breathing · Staying clear under pressure, each with a one-line note and a bar filling a quarter further
 - **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
 - **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), inspired by (the leader's photo, rounded square), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row: outline pills (border, no fill) with their number badges
 - Then the sticky "Get my plan"
@@ -350,7 +351,7 @@ Screen numbers are stable IDs (other docs and code refer to them); the order bel
 2. **Video creative** at the top (`COPY.paywall.video`; a placeholder until the clip exists), then the title and **plan recap:** Profile · Focus · Daily time
 3. **"Your plan: <topic>"** (topic from the main goal, e.g. "Public speaking"; "Communication" without one) with three tabs that rotate every 4.5 s until tapped, each with its own animation: **Daily plan** (drills slide in and tick off), **Progress** (weekly bars grow, example numbers), **Community** (a streak board where "You" climbs to #1, example names)
 4. **Plan picker #1** (3 plans; see the prices below)
-5. **CTA #1:** "Get my plan" opens the checkout sheet: Stripe's **Payment Element** (Google Pay / Apple Pay / PayPal / card as an accordion of radio rows, like VocalImage). The final charge is **mocked** until the checkout endpoint exists: details are validated, nothing is charged, and the sheet says so
+5. **CTA #1:** "Get my plan" opens the checkout sheet: Stripe's **Payment Element** (Google Pay / Apple Pay / PayPal / card as an accordion of radio rows, like VocalImage). The final charge is **mocked** until the checkout endpoint exists: details are validated, nothing is charged, and the sheet says so. The sheet closes from the X pinned to its top (it stays in view while the form scrolls), by tapping outside it, or with Escape
 6. **Fine print** under the CTA (renewal terms; required)
 7. **Social proof:** rating, user count and 3 reviews. The current reviews are **drafts written for layout**: they show only on local and preview builds (`DEMO_TOOLS`) and never in production until real reviews replace them and `reviewsDraft` is set to false (invented reviews are illegal to publish, FTC 16 CFR 465)
 8. **Science block** (one study line)
@@ -427,14 +428,18 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 
 ### 6.3 Meta Pixel + Conversions API (ads)
 
-- Pixel in the browser **and** the Conversions API server-side, with the **same `event_id`** so events are counted once
-- **Events:**
-  - `PageView` (first screen)
-  - `ViewContent` (screen 1 tapped / quiz started)
-  - `Lead` (email submitted, screen 26)
-  - `InitiateCheckout` (paywall CTA tapped)
-  - `AddPaymentInfo` (optional)
-  - `Purchase` {value, currency}, **from the Stripe webhook via CAPI**
+- Pixel in the browser **and** the Conversions API server-side (still a mock transport), with the **same `event_id`**
+  so events are counted once. Nothing is sent before measurement consent (`lib/consent.ts`); events wait in memory and
+  go out on accept
+- **Events v1 sends now** (`apps/funnel/src/funnels/v1/pixel.ts`):
+  - `PageView`: once per page load
+  - `Lead` (email submitted, screen 26): `content_name: "v1"`, `event_id` `lead.<v1 sessionId>`, hashed email;
+    the email also goes to Pixel advanced matching
+  - `InitiateCheckout` (checkout sheet opened from a paywall CTA, once per opening): `value` (intro price in the
+    currency's main unit), `currency`, `content_ids: [planId]`, `content_type: "product"`, `num_items: 1`,
+    `event_id` `checkout.<v1 sessionId>.<time>`
+- **Not sent yet:** `ViewContent` and `AddPaymentInfo`; `Purchase` {value, currency} waits for the real Stripe
+  checkout and goes **from the Stripe webhook via CAPI**, since v1 payment is still mocked
 - Pass hashed email + `fbp`/`fbc` cookies to CAPI for better matching
 - Capture and store UTM parameters + `fbclid` on the first screen
 
@@ -459,7 +464,7 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 
 ### 6.5 Other
 
-- **Cookie consent banner** (screen 1), required for the EU
+- **Cookie consent banner** (screen 1, in the page flow, and screen 31 paywall, fixed at the bottom), required for the EU
 - **Feature flags / A/B testing** (e.g. Amplitude Experiment, PostHog, GrowthBook) so we can run funnel variations fast
 - **Error monitoring** (Sentry)
 - **Email sending** for the magic link and plan email (Resend / Postmark / SendGrid)

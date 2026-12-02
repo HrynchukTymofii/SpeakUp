@@ -3,6 +3,7 @@
 import { usePlans } from "../plans";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConsentBanner } from "@/components/funnel/ConsentBanner";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
 import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
@@ -12,6 +13,7 @@ import type { PlanId, PricePlan } from "@/services";
 import { ARCHETYPES, COPY, PLAN_TOPIC } from "../content";
 import { archetype } from "../logic";
 import { timerShown } from "../page";
+import { trackInitiateCheckout } from "../pixel";
 import { TIMER_MS, updateV1, trackV1 } from "../state";
 import { Frame, type V1Props } from "./parts";
 import { goalLabel } from "./Special";
@@ -104,6 +106,7 @@ export function Paywall({ st }: V1Props) {
       plan: plan.id,
       price: plan.introAmount,
     });
+    trackInitiateCheckout(plan, st);
     setCheckout(true);
   };
   const fine = fill(P.fine, {
@@ -236,13 +239,16 @@ export function Paywall({ st }: V1Props) {
           © {new Date().getFullYear()} {LEGAL_LINE}
         </span>
       </footer>
+      <ConsentBanner placement="floating" at="paywall" />
 
       {checkout && (
         <Sheet label={P.payTitle} onClose={() => setCheckout(false)}>
-          <CheckoutBody plan={plan} stripeKey={STRIPE_KEY} email={st.email ?? ""} />
-          <button type="button" className={v.payClose} onClick={() => setCheckout(false)}>
-            {P.close}
-          </button>
+          <CheckoutBody
+            plan={plan}
+            stripeKey={STRIPE_KEY}
+            email={st.email ?? ""}
+            onClose={() => setCheckout(false)}
+          />
         </Sheet>
       )}
     </Frame>
@@ -474,16 +480,28 @@ export function CheckoutBody({
   plan,
   stripeKey,
   email,
+  onClose,
 }: {
   plan: PricePlan;
   stripeKey: string | undefined;
   email: string;
+  onClose: () => void;
 }) {
   const P = COPY.paywall;
+  // The Payment Element makes the sheet scroll on a phone, so the way out sits in a pinned
+  // header rather than below the form.
+  const head = (title: string) => (
+    <div className={v.sheetHead}>
+      <h2 className={v.sheetTitle}>{title}</h2>
+      <button type="button" className={v.sheetClose} aria-label={P.close} onClick={onClose}>
+        <Icon name="close" size={22} stroke={2.2} />
+      </button>
+    </div>
+  );
   if (!stripeKey)
     return (
       <>
-        <h2 className={v.sheetTitle}>{P.checkoutTitle}</h2>
+        {head(P.checkoutTitle)}
         <p className={cx(ui.body, v.sheetBody)}>
           <Rich text={fill(P.checkoutBody, { plan: plan.name, price: money(plan.introAmount) })} />
         </p>
@@ -491,7 +509,7 @@ export function CheckoutBody({
     );
   return (
     <>
-      <h2 className={v.sheetTitle}>{P.payTitle}</h2>
+      {head(P.payTitle)}
       <p className={cx(ui.small, v.payPlan)}>
         {plan.name} · <b>{money(plan.introAmount)}</b> {plan.introLabel}
       </p>

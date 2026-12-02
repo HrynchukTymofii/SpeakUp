@@ -2,10 +2,11 @@
 
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { cx } from "@/components/ui/ui";
 import { COOKIES } from "@/content/paywall";
 import { consentRequired, setConsent } from "@/lib/consent";
-import { useFunnel, useHydrated } from "@/lib/store";
+import { useFunnel, useHydrated, type Consent } from "@/lib/store";
 import { services } from "@/services";
 import s from "./ConsentBanner.module.css";
 
@@ -27,21 +28,46 @@ function useReopened() {
   );
 }
 
+type Placement = "inline" | "floating";
+/** Where the visitor is in a funnel: its opener, its paywall, or neither. */
+export type BannerSpot = "entry" | "paywall" | null;
+
+/** The quiz funnel's spots, read from the route and its store. The v1 funnel (/v1, /v2) passes its own. */
+export function quizSpot(path: string, cur: string): BannerSpot {
+  if (path === "/") return cur === "Q1" ? "entry" : null;
+  return path === "/plan" ? "paywall" : null;
+}
+
+/**
+ * The inline card belongs on the opener, the floating one on the paywall. Either shows while the visitor hasn't
+ * decided, or again after "Cookie settings" reopened it.
+ */
+export function bannerVisible(o: {
+  placement: Placement;
+  at: BannerSpot;
+  consent: Consent;
+  reopened: boolean;
+}): boolean {
+  const here = o.at === (o.placement === "inline" ? "entry" : "paywall");
+  return here && (o.consent === null || o.reopened);
+}
+
 /**
  * Non-blocking cookie banner for measurement consent (lib/consent.ts decides who is asked). Never covers answers:
  *  - "inline": on the opener, in the page flow under the portrait tiles (the opener renders it);
- *  - "floating": on the paywall (Boot renders it), fixed at the bottom with a spacer so the footer stays reachable.
+ *  - "floating": on the paywall, fixed at the bottom with a spacer so the footer stays reachable. Boot renders it
+ *    for the quiz (/plan); the v1 paywall renders its own, since Boot can't see v1 screens.
+ * `at` overrides the quiz's route-based spot: v1 sets it because all its screens share one route.
  * Events from before the decision are held in memory and sent only if the visitor accepts.
  */
-export function ConsentBanner({ placement }: { placement: "inline" | "floating" }) {
+export function ConsentBanner({ placement, at }: { placement: Placement; at?: BannerSpot }) {
   const st = useFunnel();
   const path = usePathname();
   const hydrated = useHydrated();
   const again = useReopened();
   if (!hydrated || !consentRequired()) return null;
-  const here = placement === "inline" ? path === "/" && st.cur === "Q1" : path !== "/";
-  const undecided = st.consent === null && (placement === "inline" || path === "/plan");
-  if (!here || (!undecided && !again)) return null;
+  const spot = at === undefined ? quizSpot(path, st.cur) : at;
+  if (!bannerVisible({ placement, at: spot, consent: st.consent, reopened: again })) return null;
 
   const decide = (v: "granted" | "denied") => {
     reopened = false;
@@ -52,6 +78,7 @@ export function ConsentBanner({ placement }: { placement: "inline" | "floating" 
   const card = (
     <aside
       className={cx(s.banner, placement === "floating" ? s.floating : s.inline)}
+      data-consent={placement}
       role="region"
       aria-label={COOKIES.title}
     >
@@ -69,10 +96,11 @@ export function ConsentBanner({ placement }: { placement: "inline" | "floating" 
     </aside>
   );
   if (placement === "inline") return card;
+  // On <body>: a v1 screen's slide-in transform would pin a fixed card to the column, not the window.
   return (
     <>
       <div className={s.spacer} aria-hidden="true" />
-      {card}
+      {createPortal(card, document.body)}
     </>
   );
 }

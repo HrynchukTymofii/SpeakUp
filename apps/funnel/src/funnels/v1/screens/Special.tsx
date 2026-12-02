@@ -21,15 +21,8 @@ import { addDays, fmt, iso } from "@/lib/quiz/logic";
 import type { Answers as QuizAnswers } from "@/lib/quiz/types";
 import { DEMO_TOOLS } from "@/config/funnel";
 import { ARCHETYPES, COPY, GOAL_PHRASE, MOMENT_PHRASE, VOICE_GOAL, VOICE_NOW } from "../content";
-import {
-  archetype,
-  momentDate,
-  planDays,
-  planEnd,
-  planFacts,
-  planWeekBlocks,
-  planWeeks,
-} from "../logic";
+import { archetype, momentDate, planEnd, planFacts, planWeeks } from "../logic";
+import { trackLead } from "../pixel";
 import { setAnswer, updateV1, trackV1 } from "../state";
 import { GrowthChart } from "./GrowthChart";
 import { Frame, type V1Props } from "./parts";
@@ -371,7 +364,8 @@ export function MicroQuestionBody({
 
 /**
  * 26 · Email gate (RiseGuide): one input with the domain dropdown, privacy line and bonus box; the button sits at
- * the bottom. Typos are fixed on submit. No password, no sign-in. The lead isn't sent anywhere yet (services are mocked for v1).
+ * the bottom. Typos are fixed on submit. No password, no sign-in. Submitting sends the Meta Lead event; the lead itself
+ * isn't saved to a backend yet.
  */
 export function EmailGate({ st, next }: V1Props) {
   const E = COPY.email;
@@ -388,6 +382,7 @@ export function EmailGate({ st, next }: V1Props) {
     setBusy(true);
     updateV1((s) => ({ ...s, email: val }));
     trackV1("v1_email_submitted", { domain: val.split("@")[1] });
+    trackLead(st, val);
     inputRef.current?.blur();
     next();
   };
@@ -467,8 +462,8 @@ export const goalLabel = (a: Parameters<typeof planEnd>[0]) =>
   label(VOICE_GOAL, a.voice_goal, "Clear");
 
 /**
- * 28 · Your plan (RiseGuide "plan is ready"): confidence chart (Now → After N weeks), four week cards, the speaking
- * profile card, a grid of what the visitor told us, and the habits to change first. Replaces the separate profile
+ * 28 · Your plan (RiseGuide "plan is ready"): confidence chart (Now → After N weeks), the speaking profile card,
+ * a grid of what the visitor told us, and the habits to change first. Replaces the separate profile
  * screen.
  */
 export function PlanReady({ st, next }: V1Props) {
@@ -476,7 +471,6 @@ export function PlanReady({ st, next }: V1Props) {
   const a = st.answers;
   const A = ARCHETYPES[archetype(a)];
   const weeks = planWeeks(a);
-  const blocks = planWeekBlocks(planDays(a));
   const facts = planFacts(a);
   const axis = [...new Set([1, Math.round(weeks / 3), Math.round((2 * weeks) / 3), weeks])]
     .filter((n) => n >= 1)
@@ -493,19 +487,6 @@ export function PlanReady({ st, next }: V1Props) {
           axis={axis}
         />
       </div>
-
-      <ol className={v.weekCards} aria-label="Plan">
-        {P.blocks.map((b, i) => (
-          <li key={b} className={cx(ui.card, v.weekCard)} style={{ animationDelay: `${i * 90}ms` }}>
-            <span className={v.weekLabel}>{blocks[i]}</span>
-            <span className={v.weekTitle}>{b}</span>
-            <span className={v.weekNote}>{P.blockNotes[i]}</span>
-            <span className={v.weekBar} aria-hidden="true">
-              <span style={{ width: `${((i + 1) / P.blocks.length) * 100}%` }} />
-            </span>
-          </li>
-        ))}
-      </ol>
 
       <h2 className={v.planH2}>{P.profileTitle}</h2>
       <section className={cx(ui.navy, resultCss.hero)}>

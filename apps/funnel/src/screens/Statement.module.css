@@ -1,10 +1,12 @@
+/* Mirrors Loader .microTitle so "Is this you?" reads as the same question as the loader drawer;
+   no colour, so it inherits the body ink (and the v1 dark theme) like the drawer does. */
 .isYou {
+  display: block;
   margin-top: 30px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--cobalt);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 .quoteWrap {
   margin-top: 14px;
