@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildTestServer, FakeDb } from "../testing/fakes.js";
+import { adminHeaders, adminLoginEnv, buildTestServer, FakeDb } from "../testing/fakes.js";
 
-const ADMIN = { authorization: "Bearer valid:user_admin" };
-const env = { ADMIN_CLERK_USER_IDS: ["user_admin"] };
+// Admin app sessions; Clerk admins (ADMIN_CLERK_USER_IDS) are covered in admin-session.test.ts.
+const ADMIN = adminHeaders("admin@example.com");
+const env = { ...adminLoginEnv(), ADMIN_CLERK_USER_IDS: ["user_admin"] };
 const LOADED = "2026-11-01T10:00:00.000Z";
 
 const IMG = "cimage000000000000000001";

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { parseAdminPasswordHash } from "./services/admin-password.js";
 
 /** "http://a.com,http://b.com" → ["http://a.com", "http://b.com"] */
 const commaSeparatedUrls = z
@@ -21,6 +22,22 @@ const optionalUrl = z.preprocess(emptyAsUndefined, z.url().optional());
 /** Cloudflare's documented Turnstile test secret: every token passes. Dev/test only. */
 export const TURNSTILE_TEST_SECRET = "1x0000000000000000000000000000000AA";
 const DEV_IP_HASH_SECRET = "dev-only-ip-hash-secret-change-me";
+/** The local-dev example in .env.example. Production refuses it. */
+export const DEV_ADMIN_SESSION_SECRET = "dev-only-admin-session-secret-change-me";
+
+/** " A@x.com, b@x.com,a@x.com" → ["a@x.com", "b@x.com"] (the login lowercases too). */
+const commaSeparatedEmails = z
+  .string()
+  .default("")
+  .transform((value) => [
+    ...new Set(
+      value
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ])
+  .pipe(z.array(z.email().max(254)));
 
 /**
  * Env is validated once at boot. If anything is missing or malformed the process exits
@@ -105,6 +122,26 @@ export const EnvSchema = z
       )
       .pipe(z.array(z.string().regex(/^user_[A-Za-z0-9]+$/, "must be a Clerk user id (user_…)"))),
 
+    // Admin app login (no Clerk): who may sign in, the shared password's scrypt hash, and the
+    // HMAC key for session tokens. All three or none; none = the login answers 503. The hash is
+    // parsed (and its cost capped) here, so a typo stops the boot instead of every login.
+    ADMIN_EMAILS: z.preprocess(emptyAsUndefined, commaSeparatedEmails),
+    ADMIN_PASSWORD_HASH: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .transform((value, ctx) => {
+          try {
+            return parseAdminPasswordHash(value);
+          } catch (err) {
+            ctx.addIssue({ code: "custom", message: (err as Error).message });
+            return z.NEVER;
+          }
+        })
+        .optional(),
+    ),
+    ADMIN_SESSION_SECRET: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
+
     // Load testing only (docs/load-testing.md): also accept HMAC-signed tokens for
     // `loadtest_*` users, so k6 can sign in thousands of users without Clerk.
     LOAD_TEST_AUTH_SECRET: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
@@ -112,7 +149,36 @@ export const EnvSchema = z
     LOAD_TEST_STACK: z.preprocess(emptyAsUndefined, z.enum(["true", "false"]).default("false")),
   })
   .superRefine((env, ctx) => {
+    const adminSet = {
+      ADMIN_EMAILS: env.ADMIN_EMAILS.length > 0,
+      ADMIN_PASSWORD_HASH: env.ADMIN_PASSWORD_HASH !== undefined,
+      ADMIN_SESSION_SECRET: env.ADMIN_SESSION_SECRET !== undefined,
+    };
+    if (Object.values(adminSet).some(Boolean)) {
+      for (const [key, isSet] of Object.entries(adminSet)) {
+        if (!isSet) {
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "admin login needs ADMIN_EMAILS, ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET",
+          });
+        }
+      }
+    }
+
     if (env.NODE_ENV !== "production") return;
+    if (
+      env.ADMIN_SESSION_SECRET !== undefined &&
+      [DEV_ADMIN_SESSION_SECRET, DEV_IP_HASH_SECRET, env.IP_HASH_SECRET].includes(
+        env.ADMIN_SESSION_SECRET,
+      )
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_SESSION_SECRET"],
+        message: "set its own random secret in production",
+      });
+    }
     if (env.LOAD_TEST_AUTH_SECRET && env.LOAD_TEST_STACK !== "true") {
       ctx.addIssue({
         code: "custom",

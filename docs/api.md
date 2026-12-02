@@ -13,7 +13,8 @@ describes them, but the schemas are the source of truth.
 | Scheme           | Header                                                             | Used by                           |
 | ---------------- | ------------------------------------------------------------------ | --------------------------------- |
 | Clerk session    | `Authorization: Bearer <Clerk session token>`                      | everything marked **user**        |
-| Admin            | a Clerk session whose user id is in `ADMIN_CLERK_USER_IDS`         | everything marked **admin**       |
+| Admin session    | `Authorization: Admin <token from POST /v1/admin/session>`         | everything marked **admin**       |
+| Admin (Clerk)    | a Clerk session whose user id is in `ADMIN_CLERK_USER_IDS`         | everything marked **admin**       |
 | Guest token      | `Authorization: Guest <token from POST /v1/funnel/sessions>`       | funnel endpoints marked **guest** |
 | Paddle signature | `Paddle-Signature` header, checked against `PADDLE_WEBHOOK_SECRET` | the webhook                       |
 
@@ -64,6 +65,8 @@ and quote `requestId` to support.
 | `POST /v1/attempts` | 10 / minute                | user                                          |
 | New funnel analyses | 3 / day (UTC)              | hashed client IP                              |
 | Analyses per plan   | Free 3 / day, Pro 50 / day | user                                          |
+| Admin sign-in tries | 5 / 15 minutes             | the email (hashed)                            |
+| Admin sign-in tries | 50 / 15 minutes            | all emails together                           |
 
 Health checks and the webhook are exempt from the per-IP limit. Values come from the API's env vars
 (`RATE_LIMIT_PER_MINUTE`, `ATTEMPTS_PER_MINUTE`, `FUNNEL_IP_DAILY_LIMIT`, `FREE_DAILY_ANALYSES`,
@@ -274,11 +277,37 @@ minutes, well inside the link's life; the response has `Cross-Origin-Resource-Po
 cross-origin` so the web app's pages can embed it. An unknown asset, or one still uploading,
 answers `404` with `no-store`; an id that isn't one, `400`.
 
+## Admin sign-in
+
+The admin app (`apps/admin`) has its own login, without Clerk: an email on `ADMIN_EMAILS` and one
+shared password, stored only as an scrypt hash (`ADMIN_PASSWORD_HASH`). The admin app's server
+keeps the token in an httpOnly cookie and sends it as `Authorization: Admin <token>`; the browser
+never sees it.
+
+| Method | Path                | Auth  | Description                                                                                                     |
+| ------ | ------------------- | ----- | --------------------------------------------------------------------------------------------------------------- |
+| POST   | `/v1/admin/session` | —     | Body `{ email, password }` (email trimmed and lowercased, password 1–200 chars) → `{ token, email, expiresAt }` |
+| GET    | `/v1/admin/session` | admin | `{ email, expiresAt }` of the admin app session. `404` for a Clerk admin (no admin app session)                 |
+
+- **Errors.** Any wrong email or password: `401 UNAUTHENTICATED` "Wrong email or password", the
+  same answer for an email that isn't an admin. scrypt runs for unknown emails too, so the timing
+  doesn't tell either. Too many tries: `429 RATE_LIMITED` with `Retry-After`, counted before scrypt
+  runs (5 per email and 50 overall per 15 minutes, in Redis; a correct password counts too).
+  Login not configured (`ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET` unset):
+  `503 NOT_CONFIGURED`. Responses are `Cache-Control: no-store`.
+- **Token.** HMAC-SHA256 (`ADMIN_SESSION_SECRET`) over `{ v, aud: "speakup-admin", sub: email,
+iat, exp, pv }`, valid 24 h with no refresh. `pv` is taken from the password hash, so changing
+  the password (or the secret) signs every admin out. Nothing is stored: the email is checked
+  against `ADMIN_EMAILS` on every request, so removing an email locks that admin out once the API
+  runs with the new list (a restart or redeploy).
+- The password, the token and the email are never logged.
+
 ## Funnel admin
 
-Admins only: a Clerk session whose user id is in `ADMIN_CLERK_USER_IDS`. Anyone else signed in
-gets `403 FORBIDDEN` (checked before the body is read); signed out, `401`. Responses are
-`Cache-Control: no-store`.
+Admins only: an admin app session (`Authorization: Admin <token>`, see above) or a Clerk session
+whose user id is in `ADMIN_CLERK_USER_IDS` (kept alongside the admin app). Missing, invalid or
+expired credentials → `401`; a Clerk user who isn't an admin → `403 FORBIDDEN`. Both are checked
+before the body is read. Responses are `Cache-Control: no-store`.
 
 | Method | Path                                   | Auth  | Description                                                                                                                                                                                                                                                               |
 | ------ | -------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -385,12 +414,13 @@ those stricter checks never take a live funnel down.
 **Presence.** The editor sends a heartbeat when it opens and every 30 s
 (`FUNNEL_PRESENCE_HEARTBEAT_MS`). An entry is listed for 75 s after its last heartbeat
 (`FUNNEL_PRESENCE_TTL_MS`, enough for a throttled background tab); older ones are left out of the
-list and deleted by the next heartbeat. The name comes from Clerk on the server (first name, else
-username, else "An admin"), never from the client, so the heartbeat body must be empty (`400`
-otherwise). It's stored without control or format characters (bidi overrides and isolates,
+list and deleted by the next heartbeat. The name is set on the server, never by the client, so the
+heartbeat body must be empty (`400` otherwise): for a Clerk admin it comes from Clerk (first name,
+else username, else "An admin"); for an admin app session it's the email's local part
+(`mira.k@example.com` → `mira.k`), never the whole email. It's stored without control or format characters (bidi overrides and isolates,
 zero-width spaces, word joiners, BOMs), except ZWNJ and ZWJ, which Persian and Indic names and emoji
 sequences need; then it's trimmed and capped at 80 characters, and a name with nothing visible left
-is "An admin". The response never contains Clerk user ids: `isYou` marks the caller's own entry, which
+is "An admin". The response never contains Clerk user ids or emails: `isYou` marks the caller's own entry, which
 means another tab or device of theirs. When the page is closed, the editor sends the leave as a
 `fetch` with `keepalive: true` and the last bearer token (a beacon can't carry `Authorization`);
 if it's lost, the entry simply expires. On unmount, the editor sends the leave only after its heartbeats

@@ -1,7 +1,13 @@
 import { Writable } from "node:stream";
 import { DEFAULT_FUNNEL_DEFINITION, FUNNEL_PRESENCE_TTL_MS } from "@speakup/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildTestServer, FakeAuth, FakeDb } from "../testing/fakes.js";
+import {
+  adminHeaders,
+  adminLoginEnv,
+  buildTestServer,
+  FakeAuth,
+  FakeDb,
+} from "../testing/fakes.js";
 
 const TIM = { authorization: "Bearer valid:user_tim" };
 const ANA = { authorization: "Bearer valid:user_ana" };
@@ -53,6 +59,47 @@ async function server(opts: { logStream?: Writable } = {}) {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("funnel presence: admin app sessions", () => {
+  it("shows an email admin by the email's local part, never the email", async () => {
+    const { db, auth } = setup();
+    const email = "mira.k@example.com";
+    const app = await buildTestServer({ db, auth, env: { ...env, ...adminLoginEnv([email]) } });
+    const MIRA = adminHeaders(email);
+    for (const headers of [MIRA, TIM]) {
+      const res = await app.inject({ method: "PUT", url: PRESENCE, headers, payload: {} });
+      expect(res.statusCode).toBe(204);
+    }
+    // Clerk is only asked about Clerk admins.
+    expect(auth.nameLookups).toBe(1);
+    expect(db.funnelPresences.map((row) => row.adminKey).sort()).toEqual([email, "user_tim"]);
+
+    for (const [headers, miraIsYou] of [
+      [MIRA, true],
+      [TIM, false],
+    ] as const) {
+      const res = await app.inject({ method: "GET", url: LIST, headers });
+      expect(res.json()).toEqual({
+        funnels: [
+          {
+            slug: "main",
+            editors: [
+              { name: "mira.k", isYou: miraIsYou },
+              { name: "Tim", isYou: !miraIsYou },
+            ],
+          },
+        ],
+      });
+      expect(res.body).not.toContain("example.com");
+      expect(res.body).not.toContain("user_tim");
+    }
+
+    // Leaving removes only Mira's entry.
+    const left = await app.inject({ method: "DELETE", url: PRESENCE, headers: MIRA });
+    expect(left.statusCode).toBe(204);
+    expect(db.funnelPresences.map((row) => row.adminKey)).toEqual(["user_tim"]);
+  });
 });
 
 describe("funnel presence: access", () => {
@@ -149,10 +196,10 @@ describe("PUT /v1/admin/funnels/:slug/presence (heartbeat)", () => {
 
     vi.setSystemTime(Date.now() + FUNNEL_PRESENCE_TTL_MS + 1);
     expect((await list(TIM)).json()).toEqual({ funnels: [] });
-    expect(db.funnelPresences.map((row) => row.clerkUserId)).toEqual(["user_ana"]);
+    expect(db.funnelPresences.map((row) => row.adminKey)).toEqual(["user_ana"]);
 
     await heartbeat(TIM);
-    expect(db.funnelPresences.map((row) => row.clerkUserId)).toEqual(["user_tim"]);
+    expect(db.funnelPresences.map((row) => row.adminKey)).toEqual(["user_tim"]);
   });
 
   it("looks the Clerk name up once while the entry stays fresh, again once it expired", async () => {
