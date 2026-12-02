@@ -16,4 +16,12 @@ describe("QuoteMarks", () => {
     expect(block).toMatch(/--quote-mark:\s*#[0-9a-fA-F]{6};/);
     expect(block).not.toMatch(/--quote-mark:\s*#1F4FD8/i);
   });
+
+  it("is green in v2, the same green as the answers' check mark (owner)", () => {
+    const tokens = readFileSync(join(__dirname, "../../styles/tokens.css"), "utf8");
+    const good = tokens.match(/--good:\s*(#[0-9a-fA-F]{6});/)?.[1];
+    expect(good).toBeDefined();
+    const css = readFileSync(join(__dirname, "../../styles/theme-lime.css"), "utf8");
+    expect(css).toMatch(new RegExp(`--quote-mark:\\s*${good};`, "i"));
+  });
 });
