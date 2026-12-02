@@ -5,3 +5,5 @@ export * from "./core/theme";
 export * from "./core/text";
 export * from "./core/markup";
 export * from "./core/Inline";
+export * from "./core/walk";
+export * from "./core/session";
