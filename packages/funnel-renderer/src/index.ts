@@ -2,3 +2,6 @@
 // and the player. Custom block components live behind "@speakup/funnel-renderer/custom".
 export * from "./core/graph";
 export * from "./core/theme";
+export * from "./core/text";
+export * from "./core/markup";
+export * from "./core/Inline";
