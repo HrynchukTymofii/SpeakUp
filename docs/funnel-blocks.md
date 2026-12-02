@@ -405,7 +405,7 @@ works with block screens as follows:
     labels, hints and pictures, the screen's background); edits go into
     `variants[].content.blocks[blockId]` (or `screen.background`), and clearing one goes back to
     the screen's. The inspector's list of what may change is a copy of the schema's, which a test
-    checks against the schema.
+    checks against the schema for every field its block change has, so a new one fails the test.
   - **Edit as JSON** stays for what the forms don't reach: route rules naming several options,
     reactions, date picks, savesTo, block ids.
 - **Theme** has its own panel (see "Theme" above).

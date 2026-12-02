@@ -1,6 +1,7 @@
 import {
   BLOCKS_MAX,
   BlockScreenNodeSchema,
+  BlockVariantContentSchema,
   FunnelNodeSchema,
   SCREEN_QUESTIONS_MAX,
   STACK_MAX_ITEMS,
@@ -287,6 +288,7 @@ describe("blocks-model: options", () => {
 describe("blocks-model: variations", () => {
   it("says which fields each block type's variation may change, as the schema does", () => {
     const base = helloNode();
+    // A valid value for each field a variation's block change may hold.
     const samples: Record<string, unknown> = {
       text: "New",
       color: "accent",
@@ -295,6 +297,10 @@ describe("blocks-model: variations", () => {
       label: "New",
       options: {},
     };
+    // Every field the schema's block change has is tried: a new one fails here until it has a
+    // sample (and OVERRIDABLE says which types may change it).
+    const fields = Object.keys(BlockVariantContentSchema.shape.blocks.unwrap().valueType.shape);
+    expect(Object.keys(samples).sort()).toEqual([...fields].sort());
     // Every block of every type, each field tried alone in a variation.
     const blocks: Record<FunnelBlockType, FunnelBlock> = Object.fromEntries(
       ADDABLE_TYPES.map((type) => [
@@ -303,7 +309,7 @@ describe("blocks-model: variations", () => {
       ]),
     ) as Record<FunnelBlockType, FunnelBlock>;
     for (const type of ADDABLE_TYPES) {
-      for (const field of Object.keys(samples)) {
+      for (const field of fields) {
         const n: BlockScreenNode = {
           ...base,
           content: { blocks: [blocks[type], ...base.content.blocks] },
