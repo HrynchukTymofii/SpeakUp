@@ -1469,3 +1469,22 @@ img.breathe {
     filter: blur(4px);
   }
 }
+
+/* ---------- v2 option emojis (funnels/v1/emoji.ts), in the slot of v1's 44px object picture ---------- */
+.emoji {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  font-size: 30px;
+  line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+/* On the agree scale the emoji shares the rows with 24px icons: same box, so every label starts at the same x. */
+.yesNoBtn .emoji {
+  width: 24px;
+  height: 24px;
+  font-size: 22px;
+}

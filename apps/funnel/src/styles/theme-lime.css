@@ -35,6 +35,8 @@ html.theme-lime {
   --chart-gold: #9dbb2e;
   --chart-amber: #c8ee52;
   --chart-gold-ink: #4e5c14;
+  /* "Is this you?" quote marks (decorative): the theme's lime (--cobalt-bright), owner's call. */
+  --quote-mark: #c8ee52;
 
   --object-tile: #f1f2ec;
   --navy-body: #e6e8e0;
