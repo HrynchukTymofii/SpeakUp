@@ -19,3 +19,12 @@ describe("v1", () => {
     expect(funnelAt("/v10").id).toBe("quiz");
   });
 });
+
+describe("v2", () => {
+  it("owns /v2 with its own saved run", () => {
+    expect(funnelAt("/v2").id).toBe("v2");
+    expect(funnelAt("/v2/anything").id).toBe("v2");
+    expect(funnelAt("/v20").id).toBe("quiz");
+    expect(new Set(FUNNELS.map((f) => f.storageKey)).size).toBe(FUNNELS.length);
+  });
+});

@@ -2,11 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Header, Img, PrimaryButton, Rich, Sheet, cx, obj, ui } from "@/components/ui/ui";
-import { services } from "@/services";
 import { COPY, SCREEN, SECTIONS } from "../content";
 import { sectionFill, showsLogo } from "../logic";
 import { paintPage } from "../page";
-import { goBack, type V1State } from "../state";
+import { goBack, type V1State, trackV1 } from "../state";
 import type { Option, ScreenId } from "../types";
 import sh from "@/screens/shared/shared.module.css";
 import v from "./v1.module.css";
@@ -114,7 +113,7 @@ export function Continue({
 /** The bottom sheet some answers open before moving on (spec rule 9). */
 export function Drawer({ o, onContinue }: { o: Option; onContinue: () => void }) {
   const d = o.drawer!;
-  useEffect(() => services.tracking.event("v1_drawer_shown", { title: d.title }), [d.title]);
+  useEffect(() => trackV1("v1_drawer_shown", { title: d.title }), [d.title]);
   return (
     <Sheet label={d.title}>
       <figure className={cx(ui.scene, sh.sheetFig, sh.sheetObj)}>

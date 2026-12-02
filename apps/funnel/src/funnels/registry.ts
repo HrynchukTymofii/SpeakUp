@@ -4,7 +4,7 @@
  * (its paywall at /plan, /success, the legal pages).
  */
 import { STORAGE_KEY } from "../config/funnel.ts";
-import { V1_STORAGE_KEY } from "./v1/keys.ts";
+import { STORAGE_KEYS } from "./v1/keys.ts";
 
 export interface FunnelEntry {
   id: string;
@@ -30,7 +30,14 @@ export const FUNNELS: FunnelEntry[] = [
     name: "Unmuted v1",
     href: "/v1",
     note: "From unmuted_v1_funnel_spec.md",
-    storageKey: V1_STORAGE_KEY,
+    storageKey: STORAGE_KEYS.v1,
+  },
+  {
+    id: "v2",
+    name: "Unmuted v2",
+    href: "/v2",
+    note: "Copy of v1, for paywall experiments",
+    storageKey: STORAGE_KEYS.v2,
   },
 ];
 
