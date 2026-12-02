@@ -1,9 +1,9 @@
 /**
- * Unmuted v2's option emojis: on these screens v2 shows an emoji where v1 shows an object picture (/img/objects)
- * (owner's call, after the RiseGuide and VocalImage funnels). Native emoji, so each platform draws its own set.
- * Screens not listed keep v1's look in v2 too: yes / no answers keep their check / cross / dash icons, the agree
- * scale only swaps its thumbs for emojis (V2_ANSWER_EMOJI), and the personality pictures stay (all owner's calls);
- * chips, age photos and the minutes dials have no option art.
+ * Unmuted v2's option emojis: on these screens v2 shows an emoji where v1 shows a picture (an object from
+ * /img/objects, or the extrovert / introvert / ambivert art) (owner's call, after the RiseGuide and VocalImage
+ * funnels). Native emoji, so each platform draws its own set. Screens not listed keep v1's look in v2 too: yes / no
+ * answers keep their check / cross / dash icons and the agree scale only swaps its thumbs for emojis
+ * (V2_ANSWER_EMOJI) (owner's calls); chips, age photos and the minutes dials have no option art.
  */
 import { isV2Family } from "./keys.ts";
 import { boundFunnel } from "./state.ts";
@@ -21,6 +21,8 @@ export const V2_EMOJI: Partial<Record<ScreenId, Record<string, string>>> = {
     dating: "💘",
     other: "💬",
   },
+  /** In place of the kind pictures "for now" (owner, 2026-12-02); faces as on the RiseGuide board. */
+  personality: { extrovert: "😊", introvert: "😌", both: "🤔" },
   difficulties: {
     words: "🧩",
     fast: "⏩",
