@@ -35,8 +35,8 @@ html.theme-lime {
   --chart-gold: #9dbb2e;
   --chart-amber: #c8ee52;
   --chart-gold-ink: #4e5c14;
-  /* "Is this you?" quote marks (decorative): olive-lime, like the charts. */
-  --quote-mark: #9dbb2e;
+  /* "Is this you?" quote marks (decorative): the check green (--good), as the owner asked. */
+  --quote-mark: #15803d;
 
   --object-tile: #f1f2ec;
   --navy-body: #e6e8e0;
