@@ -4,11 +4,14 @@ import {
   AdminSessionResponseSchema,
   ApiErrorSchema,
   ArchivePlanBodySchema,
+  BillingPlansResponseSchema,
+  PAYWALL_PLANS_MAX,
   CreatePlanBodySchema,
   UpdatePlanBodySchema,
   type AdminPlanResponse,
   type AdminPlansResponse,
   type AdminSessionResponse,
+  type BillingPlansResponse,
   type CreatePlanBody,
   type UpdatePlanBody,
 } from "@speakup/shared";
@@ -64,6 +67,25 @@ export function createAdminApi(fetchImpl: Fetch = (url, init) => fetch(url, init
     JSON.stringify(schema.parse(value));
 
   return {
+    /**
+     * What the given plans cost now (Stripe, as the API works it out), through
+     * app/api/billing-plans/route.ts; the API takes a few ids per call, so larger lists are split.
+     */
+    getPlanPricing: async (ids: readonly string[]): Promise<BillingPlansResponse> => {
+      const batches: string[][] = [];
+      for (let i = 0; i < ids.length; i += PAYWALL_PLANS_MAX) {
+        batches.push(ids.slice(i, i + PAYWALL_PLANS_MAX));
+      }
+      const answers = await Promise.all(
+        batches.map(async (batch) =>
+          BillingPlansResponseSchema.parse(
+            await send(`/api/billing-plans?ids=${encodeURIComponent(batch.join(","))}`),
+          ),
+        ),
+      );
+      return { plans: answers.flatMap((answer) => answer.plans) };
+    },
+
     /** Who is signed in, and until when. */
     getSession: (): Promise<AdminSessionResponse> =>
       request("/session", AdminSessionResponseSchema),

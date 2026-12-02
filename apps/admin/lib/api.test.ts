@@ -55,3 +55,27 @@ describe("createAdminApi", () => {
     await expect(api.getAdminPlans()).rejects.toThrow();
   });
 });
+
+describe("getPlanPricing", () => {
+  it("asks for at most four plans per call and joins the answers", async () => {
+    const sellable = (id: string) => ({
+      id,
+      name: id,
+      label: null,
+      priceId: `price_${id}00000000`,
+      discountId: null,
+      pricing: null,
+    });
+    const fetchImpl = vi.fn(async (url: string) => {
+      const ids = decodeURIComponent(url.split("ids=")[1]!).split(",");
+      return json({ plans: ids.map(sellable) });
+    });
+    const api = createAdminApi(fetchImpl);
+    const { plans } = await api.getPlanPricing(["a", "b", "c", "d", "e"]);
+    expect(plans.map((p) => p.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      "/api/billing-plans?ids=a%2Cb%2Cc%2Cd",
+      "/api/billing-plans?ids=e",
+    ]);
+  });
+});
