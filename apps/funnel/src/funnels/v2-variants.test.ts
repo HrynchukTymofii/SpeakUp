@@ -22,7 +22,7 @@ describe("v2 variants", () => {
 
   it("each have a look; green is v2's graphite + lime", () => {
     expect(THEMES["v2-blue"]).toBe("theme-blue");
-    expect(THEMES["v2-green"]).toBe("theme-lime");
+    expect(THEMES["v2-green"]).toBe("theme-lime theme-green");
     expect(THEMES["v2-graphite"]).toBe("theme-graphite");
     expect(THEMES["v2-violet"]).toBe("theme-violet");
   });

@@ -217,7 +217,7 @@
   box-shadow: var(--glow-btn-navy);
 }
 .busy {
-  background: #3d63d9;
+  background: var(--btn-busy, #3d63d9);
 }
 .spinner {
   width: 18px;

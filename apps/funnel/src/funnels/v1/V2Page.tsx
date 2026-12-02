@@ -1,6 +1,6 @@
 import { PRICE_SETS } from "@/config/funnel";
 import { loadStripePlans, stripeKey } from "@/lib/stripe-plans";
-import { THEMES, type V1Funnel } from "./keys";
+import { themeClasses, type V1Funnel } from "./keys";
 import { V1App } from "./V1App";
 
 /**
@@ -9,13 +9,13 @@ import { V1App } from "./V1App";
  */
 export async function V2Page({ funnel }: { funnel: Exclude<V1Funnel, "v1"> }) {
   const plans = await loadStripePlans(stripeKey(), PRICE_SETS.control);
-  const theme = THEMES[funnel];
+  const classes = themeClasses(funnel);
   return (
     <>
-      {theme && (
+      {classes.length > 0 && (
         <script
           dangerouslySetInnerHTML={{
-            __html: `document.documentElement.classList.add(${JSON.stringify(theme)})`,
+            __html: `document.documentElement.classList.add(...${JSON.stringify(classes)})`,
           }}
         />
       )}

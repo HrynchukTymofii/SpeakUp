@@ -19,14 +19,15 @@ export const STORAGE_KEYS: Record<V1Funnel, string> = {
 export const V1_STORAGE_KEY = STORAGE_KEYS.v1;
 
 /**
- * Class each funnel puts on <html> to pick its look (styles/theme-*.css); null keeps Cobalt Glow. Green is v2's own
- * graphite + electric lime look (the canvas board L is "the v2 funnel theme").
+ * Classes (space-separated) each funnel puts on <html> to pick its look (styles/theme-*.css); null keeps Cobalt Glow.
+ * Green is v2's own graphite + electric lime look (the canvas board L is "the v2 funnel theme") plus theme-green for
+ * what L does differently, so /v2 itself stays as it is.
  */
 export const THEMES: Record<V1Funnel, string | null> = {
   v1: null,
   v2: "theme-lime",
   "v2-blue": "theme-blue",
-  "v2-green": "theme-lime",
+  "v2-green": "theme-lime theme-green",
   "v2-graphite": "theme-graphite",
   "v2-violet": "theme-violet",
 };
@@ -42,6 +43,9 @@ export const PAYWALL_LOOK: Partial<Record<V1Funnel, PaywallLook>> = {
   "v2-graphite": "g",
   "v2-violet": "h",
 };
+
+/** The classes of a funnel's look, for classList.add / remove. */
+export const themeClasses = (f: V1Funnel): string[] => THEMES[f]?.split(" ") ?? [];
 
 /** v2 and its variants: option emojis instead of v1's object pictures. */
 export const isV2Family = (f: V1Funnel): boolean => f !== "v1";

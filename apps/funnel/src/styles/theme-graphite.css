@@ -1,0 +1,64 @@
+/* "Graphite": the v2-graphite funnel's look, from the canvas paywall board G (near-black #18181B on white, warm
+   cream panels, chunky buttons with a solid shadow underneath, Manrope). The page puts .theme-graphite on <html>. */
+html.theme-graphite {
+  --font:
+    var(--font-manrope), "Manrope", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #18181b;
+  --muted: #52525b;
+  --subtle: #a1a1aa;
+  --line: #e4e4e7;
+  --border: #d4d4d8;
+  --chip: #f4f4f5;
+
+  --cobalt: #18181b;
+  --cobalt-hover: #000000;
+  --cobalt-bright: #ffffff;
+  --cobalt-rec: #f4f4f5;
+  --cobalt-tint: #f4f4f5;
+  --glow-rgb: 24, 24, 27;
+  --on-cobalt: #ffffff;
+  --on-bright: #18181b;
+
+  --navy: #18181b;
+  --navy-muted: #a1a1aa;
+  --navy-tile: rgba(255, 255, 255, 0.08);
+  --navy-icon: #fbf8f1;
+  --navy-body: #e4e4e7;
+  --navy-bubble: #3f3f46;
+  --navy-light: radial-gradient(closest-side, rgba(251, 248, 241, 0.18), rgba(251, 248, 241, 0));
+
+  --stage-pill: rgba(255, 255, 255, 0.1);
+  --wave-mid: #71717a;
+  --wave-loud: #fbf8f1;
+  --glow-wave: none;
+
+  --chart-gold-ink: #8a5d00;
+  --quote-mark: #18181b;
+  --object-tile: #fbf8f1;
+  --backdrop-warm: radial-gradient(90% 80% at 50% 30%, #fbf8f1 0%, #f7f5f0 45%, #efede8 100%);
+  --backdrop-portrait: radial-gradient(85% 75% at 50% 32%, #fbf8f1 0%, #f7f5f0 45%, #efede8 100%);
+  --backdrop-cool: radial-gradient(90% 85% at 50% 35%, #fafafa 0%, #f4f4f5 55%, #e4e4e7 100%);
+  --scrim: rgba(24, 24, 27, 0.45);
+  --accent-mark: linear-gradient(transparent 60%, #f1e6cc 60%, #f1e6cc 92%, transparent 92%);
+
+  /* Chunky buttons: rounded, with a solid black edge below instead of a glow. */
+  --btn-busy: #3f3f46;
+  --r-btn: 18px;
+  --glow-btn: 0 5px 0 #000000;
+  --glow-btn-navy: 0 5px 0 #a1a1aa;
+
+  /* New paywall (screens/PaywallV2). */
+  --pw-main: #18181b;
+  --pw-deep: #18181b;
+  --pw-tint: #fbf8f1;
+  --pw-ring: #f4f4f5;
+  --pw-idle-label: #a1a1aa;
+  --pw-tag: #ffffff;
+  --pw-tag-ink: #18181b;
+  --pw-accent-ink: inherit;
+
+  background: var(--bg);
+}

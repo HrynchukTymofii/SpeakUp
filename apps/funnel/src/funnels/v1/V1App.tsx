@@ -9,7 +9,7 @@ import { createElement, useEffect, useRef, useState, type ComponentType } from "
 import { videos } from "@/lib/preload";
 import { SCREEN } from "./content";
 import { advance, bindV1Store, listenV1History, navDirection, useV1, trackV1 } from "./state";
-import { THEMES, type V1Funnel } from "./keys";
+import { themeClasses, type V1Funnel } from "./keys";
 import { clipsInOrder } from "./logic";
 import type { ScreenId } from "./types";
 import {
@@ -68,10 +68,10 @@ export function V1App({ plans, funnel = "v1" }: { plans?: PricePlan[]; funnel?: 
 
   // The funnel's look (v2: lime). The page also sets it before paint; this covers client-side hops.
   useEffect(() => {
-    const theme = THEMES[funnel];
-    if (!theme) return;
-    document.documentElement.classList.add(theme);
-    return () => document.documentElement.classList.remove(theme);
+    const classes = themeClasses(funnel);
+    if (!classes.length) return;
+    document.documentElement.classList.add(...classes);
+    return () => document.documentElement.classList.remove(...classes);
   }, [funnel]);
 
   // Download the clips once the first screen has painted, so video screens play without buffering.
