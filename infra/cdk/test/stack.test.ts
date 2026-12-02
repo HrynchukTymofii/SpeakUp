@@ -457,6 +457,21 @@ describe("error tracking (Sentry)", () => {
     expect(env(synth().template, "api").ADMIN_CLERK_USER_IDS).toBeUndefined();
   }, 60_000);
 
+  it("lets the admin origin upload to the recordings bucket, but not call the API cross-origin", () => {
+    const t = synth({ "speakup:adminOrigin": "https://admin.speakup.test" }).template;
+    t.hasResourceProperties("AWS::S3::Bucket", {
+      CorsConfiguration: {
+        CorsRules: [
+          Match.objectLike({
+            AllowedOrigins: ["https://app.speakup.test", "https://admin.speakup.test"],
+          }),
+        ],
+      },
+    });
+    // The admin app calls the API from its own server (a proxy), never from the browser.
+    expect(env(t, "api").CORS_ORIGINS).toBe("https://app.speakup.test");
+  }, 60_000);
+
   it("never reports from the load-test stack (it fails jobs on purpose)", () => {
     const t = synth({
       "speakup:loadTest": "true",
@@ -740,5 +755,14 @@ describe("config", () => {
   it("rejects a web origin with a path", () => {
     const app = new cdk.App({ context: { "speakup:webOrigins": "https://speakup.app/start" } });
     expect(() => readConfig(app.node, repoRoot)).toThrow(/must be an origin/);
+  });
+
+  it("rejects an admin origin that isn't an origin", () => {
+    for (const adminOrigin of ["https://admin.speakup.app/login", "admin.speakup.app"]) {
+      const app = new cdk.App({
+        context: { "speakup:webOrigins": "https://a.test", "speakup:adminOrigin": adminOrigin },
+      });
+      expect(() => readConfig(app.node, repoRoot)).toThrow(/adminOrigin/);
+    }
   });
 });

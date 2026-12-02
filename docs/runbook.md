@@ -167,6 +167,10 @@ All three must exist in the secret before a deploy: ECS won't start an API task 
 lacks a key it names. Clerk admins (`speakup:adminClerkUserIds` in `cdk.json`) keep working
 alongside.
 
+Admins upload funnel media from the browser straight to the recordings bucket, so the admin app's
+origin must be in `speakup:adminOrigin` (`cdk.json`), which adds it to that bucket's CORS only.
+The API's CORS (`speakup:webOrigins`) doesn't need it: the admin app calls the API from its server.
+
 Every change below is an edit of `speakup/app` (as in [Rotating a secret](#rotating-a-secret),
 step 2) followed by a new API deployment, since running tasks keep the old values:
 
@@ -260,6 +264,7 @@ worker tasks run.
 | API tasks keep restarting                              | bad config: the API exits at boot when an env var is invalid                  | API logs right after start show the validation message.                                                                                                                                                                                                                                                                      |
 | API tasks never start after a deploy                   | `speakup/app` lacks a key the task names                                      | ECS → Api service → Events / stopped tasks show `ResourceInitializationError` naming the key. Add it to the secret (e.g. the [admin keys](#admin-access)), then force a new deployment.                                                                                                                                      |
 | Admin app: "Wrong email or password" for everyone      | email not in `ADMIN_EMAILS`, wrong hash, or tasks still on old values         | Check the secret ([Admin access](#admin-access)); after editing it, force a new API deployment.                                                                                                                                                                                                                              |
+| Admin app: media uploads fail with a CORS error        | admin origin not allowed on the recordings bucket                             | `speakup:adminOrigin` in `cdk.json` must be the admin app's exact origin (e.g. `https://admin.speakup.fibipals.com`); redeploy the stack.                                                                                                                                                                                    |
 
 ## Costs
 

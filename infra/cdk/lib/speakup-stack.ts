@@ -161,7 +161,11 @@ export class SpeakUpStack extends cdk.Stack {
       cors: [
         {
           allowedMethods: [s3.HttpMethods.POST, s3.HttpMethods.GET, s3.HttpMethods.HEAD],
-          allowedOrigins: config.webOrigins,
+          // The admin app uploads funnel media here too (presigned POSTs from the browser).
+          allowedOrigins: [
+            ...config.webOrigins,
+            ...(config.adminOrigin ? [config.adminOrigin] : []),
+          ],
           allowedHeaders: ["*"],
           exposedHeaders: ["ETag"],
           maxAge: 3000,
