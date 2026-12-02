@@ -561,16 +561,17 @@ function CardF({ r, onPick }: CardProps) {
 }
 
 function CardG({ r, onPick }: CardProps) {
+  // The whole card is the button, label bar included: a tap on "Most popular" picks the plan too.
   return (
-    <div className={cx(s.cardG, r.on && s.on)}>
-      {r.label && <div className={s.labelBarG}>{r.label}</div>}
-      <button
-        type="button"
-        role="radio"
-        aria-checked={r.on}
-        className={s.cardGBtn}
-        onClick={onPick}
-      >
+    <button
+      type="button"
+      role="radio"
+      aria-checked={r.on}
+      className={cx(s.cardG, r.on && s.on)}
+      onClick={onPick}
+    >
+      {r.label && <span className={s.labelBarG}>{r.label}</span>}
+      <span className={s.cardGRow}>
         <span className={s.check} aria-hidden="true">
           <TickIcon size={15} />
         </span>
@@ -581,8 +582,8 @@ function CardG({ r, onPick }: CardProps) {
           </span>
         </span>
         <PerDay r={r} />
-      </button>
-    </div>
+      </span>
+    </button>
   );
 }
 

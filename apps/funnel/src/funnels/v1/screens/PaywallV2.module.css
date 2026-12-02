@@ -521,6 +521,10 @@
 
 /* G: chunky card (solid edge below), a full-width label bar for the featured plans, a check circle. */
 .cardG {
+  width: 100%;
+  display: block;
+  padding: 0;
+  text-align: left;
   overflow: hidden;
   background: var(--surface);
   border: 2px solid var(--line);
@@ -534,6 +538,7 @@
   color: var(--ink);
 }
 .labelBarG {
+  display: block;
   padding: 9px;
   background: var(--pw-idle-label);
   color: #fff;
@@ -546,15 +551,11 @@
 .cardG.on .labelBarG {
   background: var(--pw-main);
 }
-.cardGBtn {
-  width: 100%;
+.cardGRow {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 18px;
-  text-align: left;
-  background: none;
-  color: inherit;
 }
 .cardG .planName {
   font-size: 17px;
@@ -648,7 +649,7 @@
   border-color: var(--pw-main);
 }
 .cardF:focus-visible,
-.cardGBtn:focus-visible,
+.cardG:focus-visible,
 .cardH:focus-visible {
   outline: 3px solid var(--pw-deep);
   outline-offset: 2px;

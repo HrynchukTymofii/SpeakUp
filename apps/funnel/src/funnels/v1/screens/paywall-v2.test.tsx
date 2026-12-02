@@ -146,6 +146,16 @@ describe("new paywall: what differs per board", () => {
     expect(out).toContain("Ready to sound calm and clear?");
   });
 
+  it("G: the label bar is part of the plan you tap (owner: tapping 'Most popular' did nothing)", () => {
+    const out = render("g");
+    const inside = out
+      .split('role="radio"')
+      .slice(1)
+      .map((b) => b.slice(0, b.indexOf("</button>")))
+      .filter((b) => b.includes(s.labelBarG));
+    expect(inside).toHaveLength(4);
+  });
+
   it("H (violet): badges, 'Cancel anytime' and one review at a time", () => {
     const out = render("h", true);
     expect(count(out, `class="${s.badgeH}`)).toBe(4);
