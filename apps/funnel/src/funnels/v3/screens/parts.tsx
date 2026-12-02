@@ -11,7 +11,7 @@ import {
 import { Img, cx } from "@/components/ui/ui";
 import { actFill, visible } from "../engine";
 import { goBack, type V3State } from "../state";
-import type { Ctx, FunnelDef, Step } from "../types";
+import type { Ctx, FunnelDef, Step, Tone } from "../types";
 import s from "./v3.module.css";
 
 export interface V3Props<S extends Step = Step> {
@@ -26,14 +26,15 @@ export interface V3Props<S extends Step = Step> {
 const NO_BACK = new Set<Step["kind"]>(["loader", "paywall"]);
 const NO_RAIL = new Set<Step["kind"]>(["email", "result", "paywall"]);
 
-/** Class on <html> while a peak screen is shown (styles/theme-v3-gap.css paints the window with it). */
-const BEAT_PAGE = "v3-beat";
+/** A full-colour tone (styles/theme-v3-gap.css paints the window from data-v3-beat on <html>). */
+export type Beat = Exclude<Tone, "light">;
 
 /** The window and the browser bar take the screen's colour, in the same frame as the screen. */
-function usePagePaint(beat: boolean) {
+function usePagePaint(beat: Beat | undefined) {
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle(BEAT_PAGE, beat);
+    if (beat) root.dataset.v3Beat = beat;
+    else delete root.dataset.v3Beat;
     const colour = getComputedStyle(root)
       .getPropertyValue(beat ? "--v3-beat-bg" : "--bg")
       .trim();
@@ -41,7 +42,7 @@ function usePagePaint(beat: boolean) {
     const before = meta?.getAttribute("content") ?? null;
     if (colour) meta?.setAttribute("content", colour);
     return () => {
-      root.classList.remove(BEAT_PAGE);
+      delete root.dataset.v3Beat;
       if (before) meta?.setAttribute("content", before);
     };
   }, [beat]);
@@ -85,19 +86,19 @@ function Rail({ st, def }: { st: V3State; def: FunnelDef }) {
   );
 }
 
-/** Header (back, the act's name or the logo) + the rail. `beat` = a full-colour peak screen. */
+/** Header (back, the act's name or the logo) + the rail. `beat` = a full-colour reflection, in that tone. */
 export function Shell({
   st,
   def,
   step,
-  beat = false,
+  beat,
   className,
   children,
 }: {
   st: V3State;
   def: FunnelDef;
   step: Step;
-  beat?: boolean;
+  beat?: Beat;
   className?: string;
   children: ReactNode;
 }) {
@@ -128,10 +129,9 @@ export function Shell({
           <Img
             priority
             className={s.logo}
-            src="/img/brand/unmuted-logo.webp"
+            src="/img/brand/unmuted-logo-mono.svg"
             alt="Unmuted"
-            width={353}
-            height={72}
+            height={24}
           />
         ) : (
           <span className={s.act}>{def.acts[step.act - 1]}</span>

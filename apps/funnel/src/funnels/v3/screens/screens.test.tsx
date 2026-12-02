@@ -47,11 +47,9 @@ describe("v3 funnels in the app", () => {
     }
     // Their headline fonts load only where used (no preload on every page).
     const layout = readFileSync(join(__dirname, "../../../app/layout.tsx"), "utf8");
-    expect(layout).toMatch(
-      /Bricolage_Grotesque\(\{[^}]*variable: "--font-bricolage"[^}]*preload: false/s,
-    );
-    expect(layout).toMatch(/Sora\(\{[^}]*variable: "--font-sora"[^}]*preload: false/s);
-    expect(layout).toContain("${bricolage.variable} ${sora.variable}");
+    expect(layout).toMatch(/Red_Hat_Display\(\{[^}]*variable: "--font-redhat"[^}]*preload: false/s);
+    expect(layout).toMatch(/Lexend\(\{[^}]*variable: "--font-lexend"[^}]*preload: false/s);
+    expect(layout).toContain("${redHat.variable} ${lexend.variable}");
     // The older funnels keep their addresses.
     expect(funnelAt("/v2").id).toBe("v2");
     expect(funnelAt("/").id).toBe("quiz");
@@ -63,6 +61,19 @@ describe("v3 funnels in the app", () => {
     const gap = renderToStaticMarkup(<V3App funnel="v3-gap" />);
     expect(gap).toContain("Where does speaking matter most to you right now?");
     expect(gap).toContain("What they hear");
+    // The Moment opens on a picture.
+    expect(moment).toContain("/img/scenes/call-man-neg.webp");
+  });
+
+  it("keep both looks on the app's own colours", () => {
+    for (const f of V3_FUNNELS) {
+      const theme = readFileSync(join(__dirname, `../../../styles/${v3Theme(f)}.css`), "utf8");
+      // The first v3 palettes (highlighter yellow, amber) are gone.
+      expect(theme).not.toMatch(/#ffe14d|#ffc857/i);
+    }
+    // The Moment re-maps none of the app's colours; it only adds its own marks.
+    const moment = readFileSync(join(__dirname, "../../../styles/theme-v3-moment.css"), "utf8");
+    expect(moment).not.toMatch(/^\s*--(bg|surface|ink|cobalt|navy):/m);
   });
 
   it("resume a saved run only while every screen in it still exists and it is fresh", () => {
@@ -110,13 +121,17 @@ describe("v3 paywalls", () => {
     expect(out).toContain("In the meeting, your mind went blank.");
     expect(out).toContain("You say it once, calm.");
     expect(out).toContain("“My mind went blank”");
+    // The scene as it went and the one ahead, from the answers.
+    expect(out).toContain("/img/scenes/meeting-neg.webp");
+    expect(out).toContain("/img/scenes/call-man-pos.webp");
     expect(html(MOMENT, {}, "")).toContain("This is the plan for the moments that matter.");
   });
 
   it("The Gap: shows the score, the target and the weeks", () => {
     const out = html(GAP, { ...RUN, share: 10, interrupt: "stopped" });
     expect(out).toContain("Your plan to close the gap.");
-    expect(out).toContain("Heard today");
+    expect(out).toContain("heard today");
+    expect(out).toContain("/img/scenes/meeting-pos.webp");
     expect(out).toContain("Week 4");
     expect(out).toContain("Presence");
   });

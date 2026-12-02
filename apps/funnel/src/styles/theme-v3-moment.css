@@ -1,48 +1,23 @@
-/* "The Moment" (/v3-moment): cool paper, deep ink, one highlighter. Answers are marked the way an actor marks
-   their lines in a script, so the yellow is only ever on the visitor's own words. The page puts .theme-v3-moment
-   on <html>; shared parts (sheets, the email field, the checkout) read the re-mapped tokens. */
+/* "The Moment" (/v3-moment): the app's own light look. Colours come straight from tokens.css (cobalt, navy, the
+   warm grey page); this file only adds the headline font and the v3 marks. The page puts .theme-v3-moment on
+   <html>; shared parts (sheets, the email field, the checkout) read the same tokens. */
 html.theme-v3-moment {
   --font:
     var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
-  --v3-display: var(--font-bricolage), "Bricolage Grotesque", var(--font);
+  --v3-display: var(--font-redhat), "Red Hat Display", var(--font);
+  --v3-display-weight: 800;
 
-  --bg: #f3f4f8;
-  --surface: #ffffff;
-  --ink: #0d1230;
-  --muted: #50566f;
-  --subtle: #7b8098;
-  --line: #dfe2ec;
-  --border: #c9cddb;
-  --chip: #e9ebf2;
-
-  --cobalt: #0d1230;
-  --cobalt-hover: #000522;
-  --cobalt-bright: #ffe14d;
-  --cobalt-rec: #0d1230;
-  --cobalt-tint: #fff6c2;
-  --glow-rgb: 13, 18, 48;
-  --on-cobalt: #ffffff;
-  --on-bright: #0d1230;
-  --scrim: rgba(13, 18, 48, 0.5);
-
-  --r-btn: 14px;
-  --glow-btn: none;
-  --glow-btn-navy: none;
-  --btn-busy: #3a4063;
+  --r-btn: 999px;
+  --btn-busy: var(--cobalt-hover);
 
   /* v3 only */
-  --v3-mark: #ffe14d;
-  --v3-mark-ink: #0d1230;
-  --v3-select: #0d1230;
-  --v3-beat-bg: #0d1230;
-  --v3-beat-ink: #ffffff;
-  --v3-beat-muted: #b9bed6;
-  --v3-beat-btn: #ffe14d;
-  --v3-beat-on-btn: #0d1230;
-  --v3-beat-mark: #ffe14d;
-  --v3-beat-mark-ink: #0d1230;
-  --v3-track: #dfe2ec;
-  --v3-r: 14px;
+  --v3-mark: #d9e3ff;
+  --v3-mark-ink: var(--navy);
+  --v3-select: var(--cobalt);
+  --v3-accent: var(--cobalt);
+  --v3-track: var(--line);
+  --v3-tile: linear-gradient(160deg, #f3f6ff, #dfe7fd);
+  --v3-r: 16px;
 
   background: var(--bg);
 }

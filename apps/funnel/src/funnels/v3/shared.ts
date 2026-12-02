@@ -26,13 +26,13 @@ export const TRIED_GAP: Record<string, string> = {
 };
 
 export const NEXT: Opt[] = [
-  { v: "meeting", t: "A meeting where I need to speak up" },
-  { v: "presentation", t: "A presentation or talk" },
-  { v: "interview", t: "A job interview" },
-  { v: "hard", t: "A hard conversation" },
-  { v: "date", t: "A date" },
-  { v: "social", t: "Meeting new people" },
-  { v: "none", t: "Nothing set, I just want to be ready" },
+  { v: "meeting", t: "A meeting", pic: "laptop-call" },
+  { v: "presentation", t: "A presentation or talk", pic: "podium" },
+  { v: "interview", t: "A job interview", pic: "handshake" },
+  { v: "hard", t: "A hard conversation", pic: "bubble-bolt" },
+  { v: "date", t: "A date", pic: "bubble-heart" },
+  { v: "social", t: "Meeting new people", pic: "bubbles-two" },
+  { v: "none", t: "Nothing set, I just want to be ready", pic: "target" },
 ];
 
 /** "When is {the meeting}?" */
@@ -133,6 +133,7 @@ export function closingSteps(act: number): Step[] {
       act,
       kind: "single",
       key: "next",
+      look: "cards",
       title: "What’s the next moment you want to be ready for?",
       opts: NEXT,
     },

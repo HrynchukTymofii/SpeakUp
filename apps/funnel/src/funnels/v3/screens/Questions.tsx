@@ -2,11 +2,12 @@
 
 import { useState, type CSSProperties } from "react";
 import { ConsentBanner } from "@/components/funnel/ConsentBanner";
-import { Sheet, cx } from "@/components/ui/ui";
+import { Img, Sheet, cx, obj } from "@/components/ui/ui";
 import { list, num, optsOf, resolve, str } from "../engine";
 import { setAnswer } from "../state";
 import type { MultiStep, Opt, RapidStep, SingleStep, SliderStep, StatementStep } from "../types";
 import { Btn, Cta, Shell, Title, usePick, type V3Props } from "./parts";
+import { ArtView, Voices } from "./Visuals";
 import s from "./v3.module.css";
 
 /** An answer row. The label sits in its own span so the highlighter can sweep across the words only. */
@@ -41,22 +42,19 @@ function Row({
   );
 }
 
-/** The Gap's opener picture: what you mean (every bar lit) against what gets heard (some of them). */
-function HeardMeter() {
-  const bars = Array.from({ length: 28 }, (_, i) => 30 + ((i * 53 + (i % 4) * 19) % 70));
+/** An answer as a picture card: the object on a soft tile, the label under it. */
+function Card({ o, on, i, onClick }: { o: Opt; on: boolean; i: number; onClick: () => void }) {
   return (
-    <div className={s.meter} aria-hidden="true">
-      {(["What you mean", "What they hear"] as const).map((label, row) => (
-        <div key={label} className={s.meterRow}>
-          <span>{label}</span>
-          <div className={cx(s.meterBars, row === 1 && s.meterHeard)}>
-            {bars.map((h, i) => (
-              <i key={i} style={{ height: `${h}%`, "--i": i } as CSSProperties} />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+    <li style={{ "--i": i } as CSSProperties}>
+      <button type="button" className={cx(s.card, on && s.on)} aria-pressed={on} onClick={onClick}>
+        {o.pic && (
+          <span className={s.cardPic}>
+            <Img src={obj(o.pic)} />
+          </span>
+        )}
+        <span className={s.cardT}>{o.t}</span>
+      </button>
+    </li>
   );
 }
 
@@ -84,18 +82,34 @@ export function Single({ st, def, step, c, next }: V3Props<SingleStep>) {
               </span>
             ))}
           </h1>
-          {def.id === "v3-gap" && <HeardMeter />}
+          {step.art && (
+            <div className={s.heroArt}>
+              {step.art.kind === "voices" ? (
+                <Voices labels={step.art.labels} mode="missing" />
+              ) : (
+                <ArtView art={step.art} />
+              )}
+            </div>
+          )}
           {sub && <p className={s.heroSub}>{sub}</p>}
           <h2 className={s.ask}>{step.ask}</h2>
         </div>
       ) : (
         <Title title={title} sub={sub} />
       )}
-      <ul className={cx(s.opts, step.look === "segments" && s.segments)}>
-        {optsOf(step, c.a).map((o, i) => (
-          <Row key={o.v} o={o} i={i} on={cur === o.v} onClick={() => choose(o)} />
-        ))}
-      </ul>
+      {step.look === "cards" ? (
+        <ul className={s.cards}>
+          {optsOf(step, c.a).map((o, i) => (
+            <Card key={o.v} o={o} i={i} on={cur === o.v} onClick={() => choose(o)} />
+          ))}
+        </ul>
+      ) : (
+        <ul className={cx(s.opts, step.look === "segments" && s.segments)}>
+          {optsOf(step, c.a).map((o, i) => (
+            <Row key={o.v} o={o} i={i} on={cur === o.v} onClick={() => choose(o)} />
+          ))}
+        </ul>
+      )}
       {hero && (
         <>
           <ConsentBanner placement="inline" at="entry" />

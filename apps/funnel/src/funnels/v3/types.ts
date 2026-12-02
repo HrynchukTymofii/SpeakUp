@@ -26,7 +26,27 @@ export interface Opt {
   d?: string;
   /** A short sheet that reacts to this answer before moving on. */
   react?: { title: string; body: string };
+  /** A picture for the answer (an object from public/img/objects, by name); used by the `cards` look. */
+  pic?: string;
 }
+
+/** A picture on a screen. Every kind is drawn by screens/Visuals.tsx. */
+export type Art =
+  /** An illustration from public/img/scenes, by name. */
+  | { kind: "scene"; name: string }
+  /** An object from public/img/objects, by name. */
+  | { kind: "object"; name: string }
+  /** A silent looping clip (a /public path). */
+  | { kind: "video"; src: string }
+  /** A year as twelve columns of dots: `perMonth` dots in each. */
+  | { kind: "year"; perMonth: number }
+  /** The practice loop as the app shows it: a take, its waveform, what you get back. */
+  | { kind: "demo" }
+  /** Two waveforms: the voice in your head and the one in the room. */
+  | { kind: "voices"; labels: [string, string] };
+
+/** The colour of a reflection: the page's own (light) or one of the three full-colour tones. */
+export type Tone = "light" | "navy" | "cobalt" | "stage";
 
 interface Base {
   id: string;
@@ -36,16 +56,21 @@ interface Base {
   showIf?: (a: Answers) => boolean;
 }
 
-/** One pick, moves on at once. `hero` renders it as the funnel's opener; `segments` as a row of big cells. */
+/**
+ * One pick, moves on at once. `hero` renders it as the funnel's opener; `segments` as a row of big cells; `cards`
+ * as a grid of picture cards (each option's `pic`).
+ */
 export interface SingleStep extends Base {
   kind: "single";
   key: string;
   title: Text;
   sub?: Text;
   opts: Opt[] | ((a: Answers) => Opt[]);
-  look?: "hero" | "segments";
+  look?: "hero" | "segments" | "cards";
   /** Hero only: the question under the headline. */
   ask?: string;
+  /** Hero only: the picture between the headline and the question. */
+  art?: Art;
 }
 
 /** Several picks and a Continue. `none` is the value of the option that clears the others. */
@@ -99,25 +124,31 @@ export interface HoldStep extends Base {
   done: string;
 }
 
-/** A line of the visitor's moment read back; `mark` highlights it. */
+/** A line of the visitor's moment read back; `mark` highlights it. `label` names it on a timeline. */
 export interface ScriptLine {
   text: string;
   mark?: boolean;
+  label?: string;
 }
 
 /** A reflection between questions. */
 export interface InfoStep extends Base {
   kind: "info";
-  /** dark = a full-colour beat (the peaks); light = a calm one. */
-  tone: "light" | "dark";
+  tone: Tone;
+  /** A peak of the story: the visitor's own answers read back. Two peaks never sit next to each other. */
+  peak?: boolean;
   title: Text;
   body?: Text;
+  /** The picture at the top. */
+  art?: (c: Ctx) => Art | null;
   /** Lines that land one by one above the title (the visitor's own answers). */
   lines?: (c: Ctx) => ScriptLine[];
+  /** How the lines are set: captions under a picture (default) or a labelled timeline. */
+  linesAs?: "captions" | "timeline";
   /** A big figure above the title ("48"). */
   figure?: (c: Ctx) => string | null;
-  /** A numbered sequence under the body (a real order of steps only). */
-  sequence?: [string, string][];
+  /** A numbered sequence under the body (a real order of steps only), a few words each. */
+  sequence?: string[];
   /** Two of the four readings, shown as a first look (The Gap). */
   readings?: boolean;
   source?: string;

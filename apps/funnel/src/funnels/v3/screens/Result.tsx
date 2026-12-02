@@ -2,49 +2,27 @@
 
 import { cap } from "../engine";
 import { READINGS, readings, score, target } from "../gap/score";
-import { lastNext } from "../plan";
 import { fmtDate, minutes, nextYour, planDate, soundGoal } from "../shared";
 import type { Answers, ResultStep } from "../types";
 import { ReadingBar, useCountUp } from "./Beats";
+import { GrowthChart } from "../../v1/screens/GrowthChart";
 import { Cta, Shell, type V3Props } from "./parts";
+import { BeforeAfter, Ring } from "./Visuals";
 import s from "./v3.module.css";
 
-/** The Moment's before / after pair, in the visitor's own terms (also heads its paywall). */
-export function LastNext({ a }: { a: Answers }) {
-  const pair = lastNext(a);
-  return (
-    <dl className={s.pair}>
-      <div>
-        <dt>Last time</dt>
-        <dd>{pair.last}</dd>
-      </div>
-      <div className={s.pairNext}>
-        <dt>By {fmtDate(planDate(a))}</dt>
-        <dd>
-          <span>{pair.next}</span>
-        </dd>
-      </div>
-    </dl>
-  );
-}
-
-/** The Gap's headline figure: the score now and the target, counted up once. */
+/** The Gap's headline figure: the score now on a gauge that runs on to the target. */
 export function ScoreNow({ a }: { a: Answers }) {
   const now = useCountUp(score(a), 1200);
   const goal = useCountUp(target(a), 1200, 700);
   return (
     <div className={s.scores}>
-      <div>
+      <Ring value={now} target={goal}>
         <p className={s.scoreNum}>{now}</p>
-        <p className={s.scoreLabel}>Heard today</p>
-      </div>
-      <svg className={s.scoreArrow} viewBox="0 0 48 24" aria-hidden="true">
-        <path d="M2 12h40M34 4l9 8-9 8" />
-      </svg>
-      <div className={s.scoreGoal}>
-        <p className={s.scoreNum}>{goal}</p>
-        <p className={s.scoreLabel}>Target by {fmtDate(planDate(a))}</p>
-      </div>
+        <p className={s.scoreLabel}>heard today</p>
+      </Ring>
+      <p className={s.scoreGoal}>
+        Target <b>{goal}</b> by {fmtDate(planDate(a))}
+      </p>
     </div>
   );
 }
@@ -56,15 +34,17 @@ function MomentResult({ st, def, step, c, next }: V3Props<ResultStep>) {
       <h1 className={s.resultTitle}>
         {c.name ? `${c.name}, your plan is ready.` : "Your plan is ready."}
       </h1>
-      <LastNext a={a} />
+      <BeforeAfter a={a} />
+      <GrowthChart
+        tone="predict"
+        start="Today"
+        end={cap(soundGoal(a))}
+        axis={["Today", fmtDate(planDate(a))]}
+      />
       <dl className={s.facts}>
         <div>
           <dt>Every day</dt>
           <dd>{minutes(a)} minutes</dd>
-        </div>
-        <div>
-          <dt>Your voice</dt>
-          <dd>{cap(soundGoal(a))}</dd>
         </div>
         <div>
           <dt>Built for</dt>

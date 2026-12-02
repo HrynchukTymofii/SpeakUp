@@ -22,11 +22,13 @@ import { cap } from "../engine";
 import { READINGS, readings, targets } from "../gap/score";
 import { gapWeeks, momentRows } from "../plan";
 import { nextYour } from "../shared";
+import { scenes } from "../art";
 import { trackV3, updateV3 } from "../state";
 import type { Answers, PaywallStep } from "../types";
 import { ReadingBar } from "./Beats";
 import { Btn, Shell, type V3Props } from "./parts";
-import { LastNext, ScoreNow } from "./Result";
+import { ScoreNow } from "./Result";
+import { BeforeAfter, Scene } from "./Visuals";
 import s from "./v3.module.css";
 
 /** What differs between the two paywalls in words; the structure (below) is shared. */
@@ -207,13 +209,14 @@ export function Paywall({
         <>
           <h1 className={s.resultTitle}>Your plan to close the gap.</h1>
           <ScoreNow a={a} />
+          <Scene name={scenes(a).pos} />
         </>
       ) : (
         <>
           <h1 className={s.resultTitle}>
             {c.name ? `${c.name}, this` : "This"} is the plan for {nextYour(a)}.
           </h1>
-          <LastNext a={a} />
+          <BeforeAfter a={a} />
         </>
       )}
 
