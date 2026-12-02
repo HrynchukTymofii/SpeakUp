@@ -1482,3 +1482,9 @@ img.breathe {
   line-height: 1;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
+/* On the agree scale the emoji shares the rows with 24px icons: same box, so every label starts at the same x. */
+.yesNoBtn .emoji {
+  width: 24px;
+  height: 24px;
+  font-size: 22px;
+}
