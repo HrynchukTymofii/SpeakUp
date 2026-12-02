@@ -53,14 +53,15 @@ enum FunnelStatus {
 }
 
 model User {
-  id             String          @id @default(cuid())
-  clerkUserId    String          @unique
-  email          String?
-  onboarding     Json? // quiz answers
-  createdAt      DateTime        @default(now())
-  attempts       Attempt[]
-  subscriptions  Subscription[]
-  funnelSessions FunnelSession[]
+  id               String          @id @default(cuid())
+  clerkUserId      String          @unique
+  email            String?
+  onboarding       Json? // quiz answers
+  dailyGoalMinutes Int? // the Path daily goal in minutes; null = not chosen (default depends on plan)
+  createdAt        DateTime        @default(now())
+  attempts         Attempt[]
+  subscriptions    Subscription[]
+  funnelSessions   FunnelSession[]
 }
 
 model Course {
