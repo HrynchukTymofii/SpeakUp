@@ -36,7 +36,7 @@ export const FUNNELS: FunnelEntry[] = [
     id: "v2",
     name: "Unmuted v2",
     href: "/v2",
-    note: "Copy of v1, for paywall experiments",
+    note: "v1 in graphite / electric lime",
     storageKey: STORAGE_KEYS.v2,
   },
 ];
