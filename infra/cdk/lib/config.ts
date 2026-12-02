@@ -10,6 +10,13 @@ export interface SpeakUpConfig {
   repoRoot: string;
   /** Web app origins: CORS on the API and on the recordings bucket, and Clerk's authorized parties. */
   webOrigins: string[];
+  /**
+   * Origin of the admin app (e.g. https://admin.speakup.fibipals.com). Added to the recordings
+   * bucket's CORS only, because admins upload funnel media there straight from the browser with
+   * presigned POSTs. Not added to the API's CORS: the admin app calls the API from its own server.
+   * Empty = no admin uploads from another origin.
+   */
+  adminOrigin?: string;
   /** ACM certificate for the API's domain (same region as the stack). Empty = HTTP only. */
   certificateArn?: string;
   paddleEnv: "sandbox" | "production";
@@ -52,6 +59,9 @@ export interface SpeakUpConfig {
   monthlyBudgetUsd: number;
 }
 
+/** Scheme and host (and port), nothing after: what browsers send in the Origin header. */
+const ORIGIN = /^https?:\/\/[^/]+$/;
+
 export function readConfig(node: Node, repoRoot: string): SpeakUpConfig {
   const get = (key: string): string => {
     const value: unknown = node.tryGetContext(`speakup:${key}`);
@@ -63,11 +73,18 @@ export function readConfig(node: Node, repoRoot: string): SpeakUpConfig {
     .map((origin) => origin.trim())
     .filter(Boolean);
   for (const origin of webOrigins) {
-    if (!/^https?:\/\/[^/]+$/.test(origin)) {
+    if (!ORIGIN.test(origin)) {
       throw new Error(`speakup:webOrigins: "${origin}" must be an origin like https://speakup.app`);
     }
   }
   if (webOrigins.length === 0) throw new Error("speakup:webOrigins is required");
+
+  const adminOrigin = get("adminOrigin") || undefined;
+  if (adminOrigin && !ORIGIN.test(adminOrigin)) {
+    throw new Error(
+      `speakup:adminOrigin: "${adminOrigin}" must be an origin like https://admin.speakup.app`,
+    );
+  }
 
   const paddleEnv = get("paddleEnv") || "sandbox";
   if (paddleEnv !== "sandbox" && paddleEnv !== "production") {
@@ -77,6 +94,7 @@ export function readConfig(node: Node, repoRoot: string): SpeakUpConfig {
   return {
     repoRoot,
     webOrigins,
+    adminOrigin,
     certificateArn: get("certificateArn") || undefined,
     paddleEnv,
     appSecretName: get("appSecretName") || "speakup/app",

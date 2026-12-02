@@ -42,6 +42,15 @@ The public Unmuted funnels (the quiz at `/`, v1 at `/v1`, v2 at `/v2`) are a sep
 [`apps/funnel/README.md`](../apps/funnel/README.md). Unmuted v1 rebuilt from block screens plays in
 `apps/funnel-blocks` ([`funnel-blocks.md`](./funnel-blocks.md)).
 
+The admin app (`apps/admin`) is a separate site on `admin.speakup.fibipals.com` (port 3400
+locally), never indexed by search engines:
+
+| Route    | Who      | What                                                                                 |
+| -------- | -------- | ------------------------------------------------------------------------------------ |
+| `/login` | everyone | Admin sign-in (below)                                                                |
+| `/plans` | admins   | Plans (below), with Stripe's prices; "Sign out"                                      |
+| `/`      | admins   | Goes to `/plans`; any page without a session goes to `/login` first, then back to it |
+
 ## Installing the app (`/install`)
 
 The app host is an installable web app (see [`architecture.md`](./architecture.md)). `/install`
@@ -299,9 +308,28 @@ problem) in `learn/catalog.ts`.
   id and, after sign-up, the account id. Never emails, recordings or transcripts
   ([`analytics.md`](./analytics.md)).
 
-## Plans (`/admin/plans`)
+## Admin sign-in (admin app, `/login`)
 
-Admins only (linked from the funnels page: "Plans: what the paywalls sell"). The plan catalog
+An email and a password, no Clerk account. The email must be on the API's `ADMIN_EMAILS` list and
+the password is the one shared admin password (security rules: SPEC §9,
+[ADR 0011](./adr/0011-admin-login-without-clerk.md)).
+
+- A wrong email and a wrong password get the same message: "That email and password don't match.
+  Check both and try again."
+- After 10 tries from one connection, 5 tries for one email from one connection, 30 tries for
+  one email from anywhere, or 200 tries in all within 15 minutes: "Too many sign-in attempts. Please try again later." A correct password doesn't
+  reset the count.
+- A session lasts 24 hours from sign-in, then the next page or call asks to sign in again. Any
+  `401` from the API (expired session, email taken off the list, password changed) does the
+  same.
+- **Sign out** (on the plans page) ends the session on this browser only.
+
+## Plans (`/admin/plans`, admin app `/plans`)
+
+Admins only (linked from the funnels page: "Plans: what the paywalls sell"). The admin app has
+the same catalog at `/plans` (add, edit, archive, sell again), but without Paddle: each card's
+**Price now** is Stripe's price and terms (through the API's public `/v1/billing/plans`), and the
+form asks for a price id and an optional Stripe coupon id. The description below is the web page's. The plan catalog
 (SPEC §8): the subscriptions /pricing, Billing and funnel paywalls sell. Each plan card shows its
 schedule as Paddle had it when the plan was saved ("Every week · 3 days free"), **Paddle now**
 (the live, localized price and terms), the price id, the intro discount and badge if any, and

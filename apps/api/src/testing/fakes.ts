@@ -6,10 +6,13 @@
  */
 import { Prisma, type Attempt, type DbClient, type Subscription, type User } from "@speakup/db";
 import type { PresignedUpload } from "@speakup/shared";
+import { scryptSync } from "node:crypto";
 import type { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseEnv, type Env } from "../env.js";
 import { buildServer } from "../server.js";
+import { parseAdminPasswordHash, type AdminPasswordHash } from "../services/admin-password.js";
+import { createAdminSessionTokens } from "../services/admin-session.js";
 import type { AnalysisQueue } from "../services/analysis-queue.js";
 import { createInMemoryKeyedLock } from "../services/user-lock.js";
 import type { AuthProvider } from "../services/auth-provider.js";
@@ -35,6 +38,46 @@ export const testEnv: Env = parseEnv({
   PRO_DAILY_ANALYSES: "50",
   PADDLE_PRICE_ID_PRO_MONTHLY: "pri_test_monthly",
 });
+
+/** The admin app's shared password in tests. */
+export const TEST_ADMIN_PASSWORD = "test-admin-password";
+
+/**
+ * An ADMIN_PASSWORD_HASH for `password` at a tiny scrypt cost (N=16), so login tests stay fast.
+ * Same format and code path as a real hash, only cheaper.
+ */
+export function testAdminPasswordHash(password: string): AdminPasswordHash {
+  const salt = Buffer.alloc(16, 7);
+  const key = scryptSync(password, salt, 32, { N: 16, r: 1, p: 1 });
+  return parseAdminPasswordHash(
+    ["scrypt", 16, 1, 1, salt.toString("base64"), key.toString("base64")].join("$"),
+  );
+}
+
+/** What the admin app's server sends as X-Admin-App-Secret in tests. */
+export const TEST_ADMIN_APP_SECRET = "test-admin-app-secret-of-at-least-32";
+
+/** Env values that turn the admin login on (as parseEnv outputs them). */
+export function adminLoginEnv(emails: string[] = ["admin@example.com"]) {
+  return {
+    ADMIN_EMAILS: emails,
+    ADMIN_PASSWORD_HASH: testAdminPasswordHash(TEST_ADMIN_PASSWORD),
+    ADMIN_SESSION_SECRET: "test-admin-session-secret-of-32-chars",
+    ADMIN_APP_SECRET: TEST_ADMIN_APP_SECRET,
+  };
+}
+
+/** `Authorization: Admin <token>` for `email`, signed as the server built with `env` would. */
+export function adminHeaders(
+  email: string,
+  env: ReturnType<typeof adminLoginEnv> = adminLoginEnv([email]),
+) {
+  const tokens = createAdminSessionTokens({
+    secret: env.ADMIN_SESSION_SECRET,
+    passwordHash: env.ADMIN_PASSWORD_HASH,
+  });
+  return { authorization: `Admin ${tokens.sign(email).token}` };
+}
 
 function fakeExercise(slug: string, type: "read_aloud" | "free_speech") {
   return {
@@ -571,7 +614,7 @@ export class FakeDb {
   /** Who has which funnel open in the editor (FunnelPresence rows). */
   funnelPresences: {
     funnelId: string;
-    clerkUserId: string;
+    adminKey: string;
     displayName: string;
     lastSeenAt: Date;
   }[] = [];
@@ -591,9 +634,9 @@ export class FakeDb {
     }
   }
 
-  private findPresence(key: { funnelId: string; clerkUserId: string }) {
+  private findPresence(key: { funnelId: string; adminKey: string }) {
     return this.funnelPresences.find(
-      (row) => row.funnelId === key.funnelId && row.clerkUserId === key.clerkUserId,
+      (row) => row.funnelId === key.funnelId && row.adminKey === key.adminKey,
     );
   }
 
@@ -603,7 +646,7 @@ export class FakeDb {
       where,
       data,
     }: {
-      where: { funnelId: string; clerkUserId: string; lastSeenAt: { gte: Date } };
+      where: { funnelId: string; adminKey: string; lastSeenAt: { gte: Date } };
       data: { lastSeenAt: Date };
     }) => {
       this.presenceGuard();
@@ -613,7 +656,7 @@ export class FakeDb {
       return { count: 1 };
     },
     upsert: async (args: {
-      where: { funnelId_clerkUserId: { funnelId: string; clerkUserId: string } };
+      where: { funnelId_adminKey: { funnelId: string; adminKey: string } };
       create: FakeDb["funnelPresences"][number];
       update: { displayName: string; lastSeenAt: Date };
     }) => {
@@ -623,7 +666,7 @@ export class FakeDb {
         this.funnelPresences.push({ ...args.create, lastSeenAt: new Date(0) });
         throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
       }
-      const existing = this.findPresence(args.where.funnelId_clerkUserId);
+      const existing = this.findPresence(args.where.funnelId_adminKey);
       if (existing) Object.assign(existing, args.update);
       else this.funnelPresences.push({ ...args.create });
     },
@@ -631,23 +674,23 @@ export class FakeDb {
       where,
       data,
     }: {
-      where: { funnelId_clerkUserId: { funnelId: string; clerkUserId: string } };
+      where: { funnelId_adminKey: { funnelId: string; adminKey: string } };
       data: { displayName: string; lastSeenAt: Date };
     }) => {
       this.presenceGuard();
-      const row = this.findPresence(where.funnelId_clerkUserId);
+      const row = this.findPresence(where.funnelId_adminKey);
       if (!row) throw Object.assign(new Error("Record not found"), { code: "P2025" });
       Object.assign(row, data);
     },
     deleteMany: async ({
       where,
     }: {
-      where: { funnelId?: string; clerkUserId?: string; lastSeenAt?: { lt: Date } };
+      where: { funnelId?: string; adminKey?: string; lastSeenAt?: { lt: Date } };
     }) => {
       this.presenceGuard();
       const doomed = (row: FakeDb["funnelPresences"][number]) =>
         (where.funnelId === undefined || row.funnelId === where.funnelId) &&
-        (where.clerkUserId === undefined || row.clerkUserId === where.clerkUserId) &&
+        (where.adminKey === undefined || row.adminKey === where.adminKey) &&
         (where.lastSeenAt === undefined || row.lastSeenAt < where.lastSeenAt.lt);
       const before = this.funnelPresences.length;
       this.funnelPresences = this.funnelPresences.filter((row) => !doomed(row));
@@ -662,7 +705,7 @@ export class FakeDb {
           const funnel = this.funnels.find((f) => this.funnelRow(f).id === row.funnelId);
           if (!funnel) throw new Error("presence row references a missing funnel");
           return {
-            clerkUserId: row.clerkUserId,
+            adminKey: row.adminKey,
             displayName: row.displayName,
             funnel: { slug: funnel.slug },
           };

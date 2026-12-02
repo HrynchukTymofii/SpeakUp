@@ -17,6 +17,7 @@ decision table in `SPEC.md` §14; these records cover the decisions made while b
 | [0008](./0008-app-theme-sat-learner.md)         | The app gets its own light theme; the site stays dark      | Superseded by 0009, 0010   |
 | [0009](./0009-marketing-site-glow-theme.md)     | The marketing site moves to a light "Glow" theme           | Accepted                   |
 | [0010](./0010-app-glow-theme.md)                | The app joins the Glow theme, light only, no emoji         | Accepted                   |
+| [0011](./0011-admin-login-without-clerk.md)     | The admin app signs in without Clerk                       | Accepted                   |
 
 ## Template
 

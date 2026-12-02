@@ -1,9 +1,20 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { buildTestServer, FakeDb, FakeRateLimiter, FakeStorage } from "../testing/fakes.js";
+import {
+  adminHeaders,
+  adminLoginEnv,
+  buildTestServer,
+  FakeDb,
+  FakeRateLimiter,
+  FakeStorage,
+} from "../testing/fakes.js";
 
+/** A Clerk admin; `OPS` signs in through the admin app. */
 const ADMIN = { authorization: "Bearer valid:user_admin" };
+const OPS_EMAIL = "ops@example.com";
+const OPS = adminHeaders(OPS_EMAIL);
 const NOT_ADMIN = { authorization: "Bearer valid:user_someone" };
-const env = { ADMIN_CLERK_USER_IDS: ["user_admin"] };
+const env = { ...adminLoginEnv([OPS_EMAIL]), ADMIN_CLERK_USER_IDS: ["user_admin"] };
 const MB = 1024 * 1024;
 
 const image = { name: "coach.png", contentType: "image/png", sizeBytes: 200_000 };
@@ -90,12 +101,39 @@ describe("starting an upload", () => {
     expect(storage.uploads).toEqual([]);
   });
 
-  it("limits how many uploads an admin starts per minute", async () => {
-    const { send, rateLimiter } = await server();
-    rateLimiter.counts.set("assets:user_1", 30);
+  it("limits how many uploads each admin starts per minute", async () => {
+    const { app, send, rateLimiter } = await server();
+    for (let i = 0; i < 30; i++) {
+      expect((await send("POST", "/admin/assets", image)).statusCode).toBe(201);
+    }
     const res = await send("POST", "/admin/assets", image);
     expect(res.statusCode).toBe(429);
     expect(res.json().error.code).toBe("RATE_LIMITED");
+
+    // Another admin has their own budget.
+    const ops = () =>
+      app.inject({ method: "POST", url: "/v1/admin/assets", headers: OPS, payload: image });
+    expect((await ops()).statusCode).toBe(201);
+    // Counted per admin key, hashed: no email (or Clerk id) in Redis keys.
+    const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+    expect([...rateLimiter.counts.keys()].sort()).toEqual(
+      [`assets:admin:${sha256("user_admin")}`, `assets:admin:${sha256(OPS_EMAIL)}`].sort(),
+    );
+  });
+
+  it("records an admin app upload under the admin's email, and never sends it back", async () => {
+    const { app, db } = await server();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/admin/assets",
+      headers: OPS,
+      payload: image,
+    });
+    expect(res.statusCode).toBe(201);
+    expect(db.funnelAssets[0]?.createdBy).toBe(OPS_EMAIL);
+    expect(res.body).not.toContain(OPS_EMAIL);
+    const list = await app.inject({ method: "GET", url: "/v1/admin/assets", headers: OPS });
+    expect(list.body).not.toContain(OPS_EMAIL);
   });
 });
 
