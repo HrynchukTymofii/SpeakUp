@@ -1,0 +1,56 @@
+/* The player's root: the theme's font and colours for everything inside (themeVars sets the
+   --fb-* variables on it). Screen motion from apps/funnel v1 (motion.ts, v1.module.css). */
+
+.player {
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: var(--fb-font);
+  font-weight: var(--fb-weight-body);
+  color: var(--fb-color-text);
+  background: var(--fb-color-background);
+  -webkit-font-smoothing: antialiased;
+}
+.player *,
+.player *::before,
+.player *::after {
+  box-sizing: border-box;
+}
+
+/* The next screen slides in 24px from the right (left going back) and fades in. */
+.enterFwd {
+  animation: inRight 320ms ease both;
+}
+.enterBack {
+  animation: inLeft 320ms ease both;
+}
+/* Forward only: the current screen fades and drifts left before the next one comes in. */
+.leaving {
+  animation: out 160ms ease-in both;
+  pointer-events: none;
+}
+@keyframes inRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes inLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes out {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enterFwd,
+  .enterBack,
+  .leaving {
+    animation: none;
+  }
+}
