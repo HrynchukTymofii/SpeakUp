@@ -22,9 +22,9 @@ describe("proxy", () => {
     expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("sends / to the plans page", () => {
-    expect(visit("/", "speakup_admin=tok").headers.get("location")).toBe(`${ORIGIN}/plans`);
-    expect(visit("/").headers.get("location")).toBe(`${ORIGIN}/login?next=%2Fplans`);
+  it("sends / to the funnels list", () => {
+    expect(visit("/", "speakup_admin=tok").headers.get("location")).toBe(`${ORIGIN}/funnels`);
+    expect(visit("/").headers.get("location")).toBe(`${ORIGIN}/login?next=%2Ffunnels`);
   });
 
   it.each(["/login", "/api/session", "/api/admin/plans", "/_next/static/x.js", "/favicon.ico"])(

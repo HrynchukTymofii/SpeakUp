@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { loginPath } from "./lib/local-path";
 import { sessionCookieName } from "./lib/session-cookie";
 
-/** Where "/" goes (phase 3b changes it to the funnels list). */
-const HOME = "/plans";
+/** Where "/" goes: the funnels list (the plans page is linked from it). */
+const HOME = "/funnels";
 
 /**
  * Next.js 16 "proxy" (formerly middleware.ts): runs before every page. A visitor without the
