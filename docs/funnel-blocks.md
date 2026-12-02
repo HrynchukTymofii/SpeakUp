@@ -303,7 +303,7 @@ As built in
 | science                              | dark, video, `science_quote` (situation, else difficulties)                                                                                |
 | personality                          | single list with art images, routes to the matching personality-fit variation                                                              |
 | personality_fit                      | dark, video, heading, text; three variations and a default                                                                                 |
-| q_write, q_repeat, q_fillers, native | "Is this you?" label + quote + yes/no options with icons; "That's me" opens a reaction (without v1's picture)                              |
+| q_write, q_repeat, q_fillers, native | "Is this you?" label + the statement as the heading + yes/no options with icons; "That's me" opens a reaction (without v1's picture)       |
 | own_voice                            | `own_voice_figure` + heading + accent text                                                                                                 |
 | group, talked_over                   | single list with tile images; talked_over's "stop" and "give" open a reaction                                                              |
 | quiet                                | single list, routes "never" to quiet_never and the other counts to quiet_cost (v1's `visible`)                                             |

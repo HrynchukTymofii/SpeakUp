@@ -220,7 +220,8 @@ export const COMMIT_SLIDES = [
 function statement(key: string, says: string, options: Json[]) {
   return screen(SECTIONS.sound, [
     text("is-you", "Is this you?", { style: "label", color: "mutedText" }),
-    text("statement", says, { style: "quote" }),
+    // The statement is the screen's title (its h1), so it names the yes / no answers.
+    heading("statement", says, { size: "lg" }),
     {
       type: "options",
       id: "answer",
@@ -260,7 +261,10 @@ function ageScreen(gender: "man" | "woman") {
 
 function situationScreen(gender: "man" | "woman") {
   return screen(SECTIONS.profile, [
+    // A lead-in at the title's size (v1 Title), but an h2: the h1 below names the question.
     heading("lead", "Think about the last time speaking didn’t go as you wanted.", {
+      level: 2,
+      size: "xl",
       color: "mutedText",
     }),
     heading("title", "What was the situation?", { margin: { top: 0 } }),
