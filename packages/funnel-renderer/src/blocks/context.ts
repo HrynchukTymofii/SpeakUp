@@ -53,7 +53,8 @@ export const colorVar = (token: ThemeColorToken) => `var(--fb-color-${token})`;
 
 /**
  * The text colours that read on `background` (none: the screen's default background):
- * `--fb-on` (text), `--fb-on-muted` and `--fb-on-accent` (`*accent*` words). Blocks use these
+ * `--fb-on` (text), `--fb-on-muted`, `--fb-on-accent` (`*accent*` words) and `--fb-on-error`
+ * (an input's error: danger where danger reads, else the plain tone). Blocks use these
  * instead of fixed tokens, so the same heading reads on a light screen, a dark screen and a dark
  * card. The pairs come from the shared `blockTone`, so publishing's contrast check
  * (blockContrastIssues) checks exactly the colours drawn here.
@@ -64,6 +65,7 @@ export function toneVars(background: ThemeColorToken | undefined): Record<string
     "--fb-on": colorVar(tone.on),
     "--fb-on-muted": colorVar(tone.muted),
     "--fb-on-accent": colorVar(tone.accent),
+    "--fb-on-error": colorVar(tone.error),
   };
 }
 

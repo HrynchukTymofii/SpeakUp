@@ -186,6 +186,105 @@ describe("blockContrastIssues", () => {
     expect(blockContrastIssues(def)).toEqual([]);
   });
 
+  describe("text that takes its colour from what it sits on", () => {
+    // A pale primary makes primaryText dark, and dark on the (dark) accent card doesn't read,
+    // while the theme's own pairs still pass: any tone-coloured text on that card is an issue.
+    const pale: FunnelTheme = {
+      ...DEFAULT_FUNNEL_THEME,
+      colors: { ...DEFAULT_FUNNEL_THEME.colors, primary: "#C7D2FE", primaryText: "#18181B" },
+    };
+    const onAccentCard = (block: FunnelBlock) =>
+      blockContrastIssues(
+        funnel([{ type: "stack", id: "card", background: "accent", blocks: [block] }], {
+          theme: pale,
+        }),
+      );
+    const at = (...rest: (string | number)[]) => [
+      "nodes",
+      "intro",
+      "content",
+      "blocks",
+      0,
+      "blocks",
+      0,
+      ...rest,
+    ];
+
+    it("checks an input's label", () => {
+      const issues = onAccentCard({ type: "input", id: "mail", kind: "email", label: "Email" });
+      expect(issues.map((issue) => issue.path)).toContainEqual(at("label"));
+      expect(issues.find((i) => i.path.at(-1) === "label")?.message).toMatch(/^Input label/);
+    });
+
+    it("checks the date pick's label on an options block", () => {
+      const issues = onAccentCard({
+        type: "options",
+        id: "when",
+        mode: "single",
+        question: { key: "when" },
+        options: [
+          { id: "now", label: "Now", value: "now" },
+          { id: "later", label: "Pick a date", value: "later", pickDate: true },
+        ],
+      } as FunnelBlock);
+      expect(issues.map((issue) => issue.path)).toEqual([at("options", 1, "label")]);
+    });
+
+    it("checks an email input's error text in the error colour of what it sits on", () => {
+      // The error colour is danger on light backgrounds; a pale danger doesn't read there.
+      const paleDanger: FunnelTheme = {
+        ...DEFAULT_FUNNEL_THEME,
+        colors: { ...DEFAULT_FUNNEL_THEME.colors, danger: "#FCA5A5" },
+      };
+      const email = { type: "input", id: "mail", kind: "email" } as const;
+      const issues = blockContrastIssues(funnel([email], { theme: paleDanger }));
+      expect(issues.map((issue) => issue.path)).toEqual([
+        ["nodes", "intro", "content", "blocks", 0, "kind"],
+      ]);
+      expect(issues[0]?.message).toMatch(/^Error text "danger" on "background"/);
+      // A text input shows no error, so there is nothing to read.
+      const text = {
+        type: "input",
+        id: "name",
+        kind: "text",
+        question: { key: "name" },
+        maxLength: 40,
+      } as const;
+      expect(blockContrastIssues(funnel([text], { theme: paleDanger }))).toEqual([]);
+    });
+
+    it("reads an email error on a dark screen in the dark tone, so the default theme passes", () => {
+      const email = { type: "input", id: "mail", kind: "email", label: "Email" } as const;
+      expect(blockContrastIssues(funnel([email], { background: "dark" }))).toEqual([]);
+    });
+
+    it("checks a chart's axis labels and caption", () => {
+      const issues = onAccentCard({
+        type: "chart",
+        id: "growth",
+        kind: "growth",
+        startLabel: "Now",
+        endLabel: "Later",
+        axisLabels: ["Week 1", "Week 4"],
+        caption: "Most people improve",
+      });
+      expect(issues.map((issue) => issue.path)).toEqual([at("axisLabels"), at("caption")]);
+    });
+
+    it("checks a progress block's items, done and to come, and the ring's percentage", () => {
+      const items = { id: "load", items: ["Reading"], durationMs: 3000 } as const;
+      expect(
+        onAccentCard({ type: "progress", style: "bar", ...items }).map((i) => i.message),
+      ).toEqual([
+        expect.stringMatching(/^Progress items to come "primaryText"/),
+        expect.stringMatching(/^Progress items done "primaryText"/),
+      ]);
+      expect(
+        onAccentCard({ type: "progress", style: "ring", ...items }).map((i) => i.path),
+      ).toContainEqual(at("style"));
+    });
+  });
+
   it("ignores template screens", () => {
     const def = {
       version: 2,

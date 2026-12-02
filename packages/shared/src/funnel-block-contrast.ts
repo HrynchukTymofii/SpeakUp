@@ -17,9 +17,11 @@ import {
  * funnel's theme (else DEFAULT_FUNNEL_THEME), at WCAG AA (4.5:1). A draft may break it; publishing
  * can't (apps/api admin-funnels, docs/funnel-blocks.md "Contrast").
  *
- * Options, inputs, charts and primary/secondary buttons draw on fixed surfaces (surface, primary)
- * with fixed text tokens, which the theme already checks, so only text that takes its colour from
- * the block or from what it sits on is checked here.
+ * Checked here is text that takes its colour from the block or from what it sits on: headings,
+ * text, ghost buttons, input labels and the date pick's label, an email input's error, a chart's
+ * axis labels and caption, a progress block's items and its ring's percentage. Option cards, the
+ * input box, the chart's tags and primary/secondary buttons draw fixed text tokens on fixed
+ * surfaces (surface, primary), which the theme already checks.
  */
 
 export interface BlockContrastIssue {
@@ -32,6 +34,8 @@ interface Tone {
   on: ThemeColorToken;
   muted: ThemeColorToken;
   accent: ThemeColorToken;
+  /** Error text ("Check the email address"): danger where it reads, else the plain text tone. */
+  error: ThemeColorToken;
 }
 
 /**
@@ -43,14 +47,19 @@ export function blockTone(background: ThemeColorToken): Tone {
   switch (background) {
     case "dark":
     case "text":
-      return { on: "darkText", muted: "darkMutedText", accent: "darkAccent" };
+      return { on: "darkText", muted: "darkMutedText", accent: "darkAccent", error: "darkText" };
     case "primary":
     case "accent":
     case "success":
     case "danger":
-      return { on: "primaryText", muted: "primaryText", accent: "primaryText" };
+      return {
+        on: "primaryText",
+        muted: "primaryText",
+        accent: "primaryText",
+        error: "primaryText",
+      };
     default:
-      return { on: "text", muted: "mutedText", accent: "accent" };
+      return { on: "text", muted: "mutedText", accent: "accent", error: "danger" };
   }
 }
 
@@ -62,8 +71,11 @@ interface Reading {
   blockId: string;
   /** Path from the screen content to the block. */
   at: (string | number)[];
-  /** The block field that sets (or would set) this colour. */
-  field: string;
+  /**
+   * The block field that sets (or would set) this colour, or holds the text read: "color",
+   * "label", ["options", 1, "label"]…
+   */
+  field: string | (string | number)[];
   /** What is read: "Heading", "Accent words in text"… */
   what: string;
   color: ThemeColorToken;
@@ -72,7 +84,7 @@ interface Reading {
 
 function readingsOf(block: FunnelBlock, background: ThemeColorToken): Omit<Reading, "at">[] {
   const tone = blockTone(background);
-  const read = (field: string, what: string, color: ThemeColorToken) => ({
+  const read = (field: Reading["field"], what: string, color: ThemeColorToken) => ({
     blockId: block.id,
     field,
     what,
@@ -96,6 +108,27 @@ function readingsOf(block: FunnelBlock, background: ThemeColorToken): Omit<Readi
     }
     case "button":
       return block.variant === "ghost" ? [read("variant", "Ghost button", tone.accent)] : [];
+    case "input":
+      return [
+        ...(block.label ? [read("label", "Input label", tone.on)] : []),
+        // Only an email is checked as typed, so only an email shows an error.
+        ...(block.kind === "email" ? [read("kind", "Error text", tone.error)] : []),
+      ];
+    case "options": {
+      const pick = block.options.findIndex((option) => option.pickDate);
+      return pick === -1 ? [] : [read(["options", pick, "label"], "Date pick label", tone.on)];
+    }
+    case "chart":
+      return [
+        read("axisLabels", "Chart axis labels", tone.muted),
+        ...(block.caption ? [read("caption", "Chart caption", tone.muted)] : []),
+      ];
+    case "progress":
+      return [
+        read("items", "Progress items to come", tone.muted),
+        read("items", "Progress items done", tone.on),
+        ...(block.style === "ring" ? [read("style", "Progress percentage", tone.on)] : []),
+      ];
     default:
       return [];
   }
@@ -122,7 +155,9 @@ function screenReadings(content: BlockScreenContent): Reading[] {
   return found;
 }
 
-const readingKey = (r: Reading) => `${r.blockId}|${r.field}|${r.color}|${r.background}`;
+const fieldPath = (r: Reading) => (typeof r.field === "string" ? [r.field] : r.field);
+const readingKey = (r: Reading) =>
+  `${r.blockId}|${fieldPath(r).join(".")}|${r.color}|${r.background}`;
 
 /**
  * Text on block screens that doesn't reach 4.5:1 against what it sits on, with paths into the
@@ -146,7 +181,10 @@ export function blockContrastIssues(
     const base = screenReadings(node.content).filter(fails);
     const known = new Set(base.map(readingKey));
     for (const r of base) {
-      issues.push({ path: ["nodes", id, "content", ...r.at, r.field], message: message(r) });
+      issues.push({
+        path: ["nodes", id, "content", ...r.at, ...fieldPath(r)],
+        message: message(r),
+      });
     }
     node.variants?.forEach((variant, i) => {
       const at = ["nodes", id, "variants", i, "content"];
@@ -155,9 +193,10 @@ export function blockContrastIssues(
         if (known.has(readingKey(r))) continue;
         // Point at what the variation changed: the block's own field, else the screen's background.
         const override = changes.blocks?.[r.blockId];
+        const [field = ""] = fieldPath(r);
         const where =
-          override && r.field in override
-            ? ["blocks", r.blockId, r.field]
+          override && field in override
+            ? ["blocks", r.blockId, field]
             : changes.screen?.background !== undefined
               ? ["screen", "background"]
               : override

@@ -96,12 +96,22 @@ the nearest card's `background` (a `stack` with one), else the screen's `backgro
   take the muted tone);
 - `*accent*` words in a heading or text, in the accent tone (`accent`, `darkAccent` or
   `primaryText`);
-- a `ghost` button's label, in the accent tone.
+- a `ghost` button's label, in the accent tone;
+- an input's `label` and an options block's date pick label (the `pickDate` option's `label`,
+  shown over the date field), in the text tone;
+- an `email` input's error ("Check the email address"), in the error tone: `danger` on light
+  backgrounds, `darkText` on `dark`/`text`, `primaryText` on `primary`/`accent`/`success`/`danger`
+  (the renderer draws it with `--fb-on-error`, so a dark email screen never shows red on navy);
+- a chart's axis labels and caption, in the muted tone;
+- a progress block's items, in the muted tone (to come) and the text tone (current and done), and
+  a ring's percentage, in the text tone.
 
-Options, inputs, charts and primary/secondary buttons draw on fixed surfaces with fixed text
-tokens, which the theme's own pairs already cover. Each issue has a path into the definition
-where to fix it, `["nodes", id, "content", "blocks", 0, "color"]` (the `text` field for accent
-words, `variant` for a ghost button), and a message naming both tokens and the ratio. A variation
+Option cards, the input box, the chart's tags and primary/secondary buttons draw fixed text tokens
+on fixed surfaces, which the theme's own pairs already cover. Each issue has a path into the
+definition where to fix it, `["nodes", id, "content", "blocks", 0, "color"]` (the `text` field for
+accent words, `variant` for a ghost button, `label` for an input's label, `["options", i,
+"label"]` for a date pick, `kind` for an email's error, `axisLabels`/`caption` for a chart,
+`items`/`style` for a progress block), and a message naming both tokens and the ratio. A variation
 is reported at what it changed (`["nodes", id, "variants", i, "content", "blocks", blockId,
 "color"]`, or `…, "screen", "background"]`); a problem the base already has is reported once, at
 the base. A draft may fail it; publishing can't (`422 LOW_CONTRAST`, [`api.md`](./api.md#funnel-admin)).

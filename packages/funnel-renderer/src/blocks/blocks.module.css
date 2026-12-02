@@ -1,7 +1,7 @@
 /* Block looks. Values from apps/funnel (components/ui/ui.module.css, funnels/v1/screens/
    v1.module.css, styles/tokens.css), expressed through the theme's --fb-* variables. Text takes
-   the tone of what it sits on: --fb-on, --fb-on-muted and --fb-on-accent (set by the screen and
-   by cards). Every control shows a focus ring; every motion stops under reduced motion. */
+   the tone of what it sits on: --fb-on, --fb-on-muted, --fb-on-accent and --fb-on-error (set by
+   the screen and by cards). Every control shows a focus ring; every motion stops under reduced motion. */
 
 /* ---------- Inline marks ---------- */
 .bold {
@@ -414,7 +414,7 @@
   margin: 0;
   font-size: var(--fb-size-sm);
   line-height: 1.45;
-  color: var(--fb-color-danger);
+  color: var(--fb-on-error);
 }
 
 /* ---------- Chart ---------- */
