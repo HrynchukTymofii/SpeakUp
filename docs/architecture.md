@@ -32,7 +32,7 @@ flowchart LR
 | Web    | [`apps/web`](../apps/web)                     | Pages, the funnel, the recorder; talks only to the API (and to Clerk/Paddle/S3 directly from the browser) |
 | Funnel | [`apps/funnel`](../apps/funnel)               | Public Unmuted funnels, hand-coded (quiz `/`, v1 `/v1`, v2 `/v2`, `/v2-*`); own Next.js app; mocked APIs  |
 | Blocks | [`apps/funnel-blocks`](../apps/funnel-blocks) | Plays funnels built from block screens (Unmuted v1 for now) with `packages/funnel-renderer`               |
-| Admin  | [`apps/admin`](../apps/admin)                 | Admin pages (plans) behind their own sign-in; its server is the only caller of the admin API for them     |
+| Admin  | [`apps/admin`](../apps/admin)                 | Funnel editor, test run and plans behind their own sign-in; its server calls the admin API for them       |
 | API    | [`apps/api`](../apps/api)                     | Auth, access rules, quotas, attempts, billing, webhooks. Stateless; scales 1–4 tasks                      |
 | Worker | [`apps/worker`](../apps/worker)               | Slow work: speech-to-text, audio analysis, LLM feedback; daily cleanup. Scales 1–25 tasks on queue depth  |
 | Shared | [`packages/shared`](../packages/shared)       | Zod schemas and constants used by web, API and worker (API contracts, queue payloads, analysis shapes)    |
@@ -70,10 +70,10 @@ Why each was chosen, and when we'd switch: `SPEC.md` §14 and [`adr/`](./adr/REA
 
 The web app is one Next.js project on Vercel with two domains attached:
 
-| Host                       | Serves                                                                                                   | Route group                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `speakup.fibipals.com`     | landing, `/privacy`, `/terms`, `/refund`                                                                 | `apps/web/app/(marketing)`                           |
-| `app.speakup.fibipals.com` | `/start`, `/f`, `/sign-in`, `/sign-up`, `/app`, `/results`, `/pricing`, `/install`, `/offline`, `/admin` | `apps/web/app/(product)` (`/offline`: `app/offline`) |
+| Host                       | Serves                                                                                         | Route group                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `speakup.fibipals.com`     | landing, `/privacy`, `/terms`, `/refund`                                                       | `apps/web/app/(marketing)`                           |
+| `app.speakup.fibipals.com` | `/start`, `/f`, `/sign-in`, `/sign-up`, `/app`, `/results`, `/pricing`, `/install`, `/offline` | `apps/web/app/(product)` (`/offline`: `app/offline`) |
 
 - `proxy.ts` asks `routeForHost` (`apps/web/lib/hosts.ts`) on every request. A product route on
   the site host gets a **308** to the app host (path and query kept, so old links such as
@@ -82,6 +82,10 @@ The web app is one Next.js project on Vercel with two domains attached:
   `/` on the app host is a **307** to `/app` (which sends signed-out visitors to sign-in).
   Static files (including `/sw.js`, `/speakup.webmanifest` and `/icons/*`) skip the proxy, so
   both hosts serve them unchanged.
+- `/admin` and `/admin/<rest>` (old links to the funnel editor) get a **308** to
+  `<ADMIN_APP_URL>/<rest>`, query kept, before Clerk runs (`routeAdmin` in `lib/hosts.ts`).
+  `ADMIN_APP_URL` is server-side only (never `NEXT_PUBLIC_`), https (http only for localhost);
+  unset, `/admin` is a 404. The web app has no admin pages of its own.
 - Every response on the app host carries `X-Robots-Tag: noindex`: only the marketing site is meant
   for search results.
 - Links that cross hosts use `appHref()` / `siteHref()` (`apps/web/lib/links.ts`).
@@ -218,8 +222,12 @@ the visitor's variation into it (`pickVariant`: the wire they came through, a un
 picked, a rule, else the default) and draws it with the template's renderer. Nodes without UI are
 passed through: a union to the screen it points at, a router through its first rule that holds, an
 A/B split through the branch the API drew for the session when it was created. Each step forward
-reports the wires walked with the answers PATCH (`FunnelHop`), which the editor's Insights count. The
-runtime, the editor's preview and the test run all draw screens this way. `/start` passes the bundled
+reports the wires walked with the answers PATCH (`FunnelHop`), which the editor's Insights count.
+The runtime draws only template screens: a funnel with block screens is a 404 at `/f/<slug>` (`main`
+falls back to the bundled funnel) until block funnels are served to `apps/funnel-blocks` (`SPEC.md`
+§12). The admin editor doesn't use this runtime: it draws block screens with the funnel renderer
+and template screens as placeholders ([`funnel-blocks.md`](./funnel-blocks.md#in-the-admin-editor)).
+`/start` passes the bundled
 default funnel `main` (`packages/shared/src/funnel-default.ts`) and never calls the API for it.
 `/f/<slug>` loads the live definition once per visit in the server layout
 (`app/(product)/f/[slug]/layout.tsx` → `apps/web/funnel/load-funnel.ts`: `GET /v1/funnels/:slug`,
@@ -280,7 +288,8 @@ before the body is read) has two ways in, side by side:
 
 - **The admin app** (`apps/admin`, `admin.speakup.fibipals.com`): an email on `ADMIN_EMAILS` and
   one shared password. Why and the trade-offs: [ADR 0011](./adr/0011-admin-login-without-clerk.md).
-- **A Clerk session** whose user id is in `ADMIN_CLERK_USER_IDS` (the web app's `/admin` pages).
+- **A Clerk token** whose user id is in `ADMIN_CLERK_USER_IDS`: kept alongside for direct API
+  calls; no page uses it, since the web app has no admin pages.
 
 ```mermaid
 sequenceDiagram
