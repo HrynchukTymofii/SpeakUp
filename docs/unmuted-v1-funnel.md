@@ -459,7 +459,7 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 
 ### 6.5 Other
 
-- **Cookie consent banner** (screen 1), required for the EU
+- **Cookie consent banner** (screen 1, in the page flow, and screen 31 paywall, fixed at the bottom), required for the EU
 - **Feature flags / A/B testing** (e.g. Amplitude Experiment, PostHog, GrowthBook) so we can run funnel variations fast
 - **Error monitoring** (Sentry)
 - **Email sending** for the magic link and plan email (Resend / Postmark / SendGrid)

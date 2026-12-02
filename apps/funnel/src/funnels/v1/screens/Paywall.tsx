@@ -3,6 +3,7 @@
 import { usePlans } from "../plans";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ConsentBanner } from "@/components/funnel/ConsentBanner";
 import { Icon } from "@/components/ui/Icon";
 import { Img, PrimaryButton, Rich, Sheet, cx, fill, obj, ui } from "@/components/ui/ui";
 import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
@@ -236,6 +237,7 @@ export function Paywall({ st }: V1Props) {
           © {new Date().getFullYear()} {LEGAL_LINE}
         </span>
       </footer>
+      <ConsentBanner placement="floating" at="paywall" />
 
       {checkout && (
         <Sheet label={P.payTitle} onClose={() => setCheckout(false)}>
