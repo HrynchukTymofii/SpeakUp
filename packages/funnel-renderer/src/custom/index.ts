@@ -8,6 +8,18 @@ import type { ComponentType } from "react";
 import type { z } from "zod";
 import type { FunnelPlayerEvent } from "../core/session";
 import type { ScreenNode } from "../core/walk";
+import { CommitSlides } from "./unmuted/CommitSlides";
+import { ConsentBanner } from "./unmuted/ConsentBanner";
+import { FriendSays } from "./unmuted/FriendSays";
+import { MinutesDials } from "./unmuted/MinutesDials";
+import { OwnVoiceFigure } from "./unmuted/OwnVoiceFigure";
+import { PlanSummary } from "./unmuted/PlanSummary";
+import { PredictSummary } from "./unmuted/PredictSummary";
+import { QuietCostCounter } from "./unmuted/QuietCostCounter";
+import { ScienceQuote } from "./unmuted/ScienceQuote";
+
+export { ConsentContext, type ConsentAdapter } from "./unmuted/ConsentBanner";
+export { UNMUTED_KEYS, type UnmutedKeys } from "./unmuted/logic";
 
 /**
  * The contract between the player and code it doesn't own: custom blocks (CUSTOM_BLOCKS, written
@@ -48,5 +60,19 @@ export type SystemScreenProps = PlayerSession & {
 /** System screens by template id (e.g. "loader_ring", "paywall"), given by the app. */
 export type SystemScreens = Partial<Record<string, ComponentType<SystemScreenProps>>>;
 
-/** The renderer's own custom blocks. Empty until the Unmuted blocks land (issue #141, S3). */
-export const customBlocks: Partial<CustomBlockComponents> = {};
+/**
+ * The renderer's own custom blocks: Unmuted's, ported from the v1 funnel. They read answers by
+ * the keys their props name, else by UNMUTED_KEYS (the keys the Unmuted block definition uses).
+ * The consent banner draws only inside a ConsentContext the app provides.
+ */
+export const customBlocks: CustomBlockComponents = {
+  science_quote: ScienceQuote,
+  own_voice_figure: OwnVoiceFigure,
+  quiet_cost_counter: QuietCostCounter,
+  friend_says: FriendSays,
+  minutes_dials: MinutesDials,
+  predict_summary: PredictSummary,
+  plan_summary: PlanSummary,
+  commit_slides: CommitSlides,
+  consent_banner: ConsentBanner,
+};
