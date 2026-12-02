@@ -82,12 +82,18 @@ describe("load order", () => {
     ["funnel-block-screen first", ["./funnel-block-screen.js", "./funnel-templates.js"]],
     ["funnel-templates first", ["./funnel-templates.js", "./funnel-blocks.js"]],
     ["funnel-graph first", ["./funnel-graph.js", "./funnel-block-screen.js"]],
-  ])("works with %s (no import cycle)", async (_, order) => {
-    vi.resetModules();
-    for (const path of order) await import(/* @vite-ignore */ path);
-    const { FunnelNodeSchema: Fresh } = await import("./funnel-templates.js");
-    expect(Fresh.safeParse(textScreen()).success).toBe(true);
-  });
+  ])(
+    "works with %s (no import cycle)",
+    async (_, order) => {
+      vi.resetModules();
+      for (const path of order) await import(/* @vite-ignore */ path);
+      const { FunnelNodeSchema: Fresh } = await import("./funnel-templates.js");
+      expect(Fresh.safeParse(textScreen()).success).toBe(true);
+      // After resetModules the first case transforms the modules from cold: ~15 ms alone, but past
+      // the 5 s default once when the whole repo's suites ran in parallel.
+    },
+    20_000,
+  );
 });
 
 describe("a block screen in the graph", () => {
