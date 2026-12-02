@@ -12,10 +12,12 @@ The schemas live in `packages/shared`:
 | [`funnel-blocks.ts`](../packages/shared/src/funnel-blocks.ts)             | Every block type, the spacing model, the limits, `BlockScreenContentSchema`, `CUSTOM_BLOCKS` |
 | [`funnel-block-screen.ts`](../packages/shared/src/funnel-block-screen.ts) | `BlockScreenNodeSchema` (`template: "blocks"`), variants, questions and exits helpers        |
 
-> **Not accepted in a funnel definition yet.** `BlockScreenNodeSchema` is not part of
-> `FunnelNodeSchema`, and the theme is not a field of the definition. Nothing stored, served or
-> edited changes. Registering them, and a new displayer app that draws them, are later phases
-> (`SPEC.md` §12). The hard-coded funnels in `apps/funnel` are not changed by any of this.
+> **Not accepted in a stored funnel definition yet.** `BlockScreenNodeSchema` is not part of
+> `FunnelNodeSchema`, and the theme is not a field of the stored definition. Nothing stored,
+> served or edited changes. The renderer (`packages/funnel-renderer`, below) reads block funnels
+> with its own schema; registering block screens and the theme in the stored definition is a
+> later phase (`SPEC.md` §12). The hard-coded funnels in `apps/funnel` are not changed by any of
+> this.
 
 ## Rules that hold for every block screen
 
@@ -196,36 +198,134 @@ position?, group? }`: the same screen fields as a template node.
   change, and checks the merged screen again. `blockVariantContent(node, id)` merges by block and
   option id. Since only copy and looks change, questions and exits are the same for every variant.
 
+## Renderer and player
+
+`packages/funnel-renderer` (`@speakup/funnel-renderer`, issue #141) draws block funnels. It is
+TypeScript source with no build step: an app lists it in Next's `transpilePackages` and imports
+`@speakup/funnel-renderer` (the core, the blocks, the block screen and the player) or
+`@speakup/funnel-renderer/custom` (the custom block contract). It is plain React: ESLint refuses
+imports of `next`, `@clerk/*` and anything under `apps/`, so the app passes in what it needs
+(consent, Stripe, tracking) through props.
+
+The pure core, in `src/core/` (Node tests next to each file):
+
+| File                                                                 | What it does                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`graph.ts`](../packages/funnel-renderer/src/core/graph.ts)          | `BlockFunnelDefinitionSchema`: the v2 graph whose nodes may also be block screens, plus an optional `theme`. Checks the structure (start, edges between existing nodes out of real exits, one edge per exit, wired variations exist). `pickBlockVariant`, `blockAppAnswers` |
+| [`theme.ts`](../packages/funnel-renderer/src/core/theme.ts)          | `themeVars(theme)`: every token as a `--fb-*` CSS variable (`--fb-color-<token>`, `--fb-size-<step>`, `--fb-font`, `--fb-weight-heading`/`-body`, `--fb-radius`, `--fb-screen-padding`, `--fb-block-gap`); `isReadable(fg, bg)`, the 4.5:1 check                            |
+| [`markup.ts`](../packages/funnel-renderer/src/core/markup.ts)        | `parseInline`: `[label](/path)` links first (exact form, site paths only), then `**bold**`, then `*accent*`; placeholders are kept whole                                                                                                                                    |
+| [`Inline.tsx`](../packages/funnel-renderer/src/core/Inline.tsx)      | `<Inline text fill links? />`: draws the parsed copy and fills each plain piece afterwards, so an answer is always plain text                                                                                                                                               |
+| [`text.ts`](../packages/funnel-renderer/src/core/text.ts)            | `fillText`: `{{q:key}}` (option labels, `questionLabels(def)`), `{{answer:field}}`, `{{count}}`, `{{days}}`, `{{date}}`, in one pass                                                                                                                                        |
+| [`walk.ts`](../packages/funnel-renderer/src/core/walk.ts)            | `startScreen`, `nextScreen`, `arrivedVia`, `shownVariant`, `previousScreen`, `pathAt`, `progressOf`                                                                                                                                                                         |
+| [`session.ts`](../packages/funnel-renderer/src/core/session.ts)      | `newSessionId`, `drawSplits` / `splitRoll`, `StoredSessionSchema` / `readStoredSession`, the `FunnelPlayerEvent` type                                                                                                                                                       |
+| [`custom/index.ts`](../packages/funnel-renderer/src/custom/index.ts) | `CustomBlockComponents` (one component per `CUSTOM_BLOCKS` id, typed by its props schema), `SystemScreenProps` / `SystemScreens` (screens the app draws itself, by template id), the `customBlocks` registry                                                                |
+
+How a visitor moves (as `apps/web/funnel/engine.ts`, ported, since the renderer never imports an
+app):
+
+- **Logic nodes** are passed straight through, never shown: a union through `out`, a router
+  through the exit its rules pick from the answers on the path so far (`routerExit`), a split
+  through the session's draw.
+- **Skipped screens:** a screen whose `showIf` is false is passed through `else` (a routing
+  multiple choice) or its first exit.
+- **Exits:** the exit button pressed on the screen (`WalkState.pressed`), else the one the answer
+  picks, else `next`. A screen whose routing answer is missing goes nowhere.
+- **Variations** follow `pickBlockVariant`: the wire the visitor came through, then the union with
+  the most inputs whose options they all picked on their path, then a `when` rule, then the
+  default.
+- **Back** goes to the previous screen on the path, skipping loaders: a loader template, or a block
+  screen with a `progress` block that advances when done.
+- **Progress** counts screens on the path against those plus the longest way on; logic nodes
+  never count, nor screens whose `showIf` fails.
+- Every walk is bounded by the node count, so a definition with a loop can't hang the page.
+
+**A/B splits** are drawn in the browser until the API serves block funnels (`SPEC.md` §12):
+`splitRoll(sessionId, nodeId)` hashes the pair to 0–99 and `pickSplitBranch` turns that into a
+branch by weight, so the same session always gets the same branch. An override (the app's
+`?split=` demo tool) wins only if it names a branch of that split.
+
+### Blocks, screen and player
+
+- **Blocks** (`src/blocks/`): one component per block type (`BLOCK_COMPONENTS`, an exhaustive map),
+  styled from the theme's `--fb-*` variables. Options are buttons with the radio (single) or
+  checkbox (multi) role, in a group named by the screen's first heading; visible focus rings, line
+  icons only.
+- **`BlockScreen`** (`src/screen/`): the screen's background, header and blocks in a column that
+  fills the screen (so `margin.top: "auto"` pins a block to the bottom). The header has Back and,
+  for a screen in a **chapter** (its node's `section`), the chapter's name and a rail across the
+  funnel's chapters (`chapterOf` in `walk.ts`: chapters in the order the graph reaches them, the
+  fill counting only that chapter's screens); the app's logo takes the name's place where given.
+  A funnel without chapters shows one progress bar instead. The screen carries
+  `data-tone="dark" | "light"`, so the app can paint the window to match. A pick's `reaction`
+  opens a drawer before the screen moves on.
+- **`Player`** (`src/player/`) plays a definition one screen at a time. Props:
+
+  | Prop             | What it is                                                                                                                  |
+  | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | `definition`     | The block funnel (`BlockFunnelDefinitionSchema`)                                                                            |
+  | `storageKey`     | Where the run (session id, answers, path, pressed exits) is saved in `localStorage`; the app starts it with its own prefix  |
+  | `custom`         | Custom block components (the renderer's `customBlocks`)                                                                     |
+  | `system`         | Screens the app draws itself, by template id (`SystemScreens`: `loader_ring`, `paywall`...), drawn bare, without the header |
+  | `onEvent`        | `screen_viewed` (with the variation), `answer` (each question of a submitted screen) and `exit` events                      |
+  | `onLead`         | `(email, sessionId)` when a screen with an email input is submitted                                                         |
+  | `onEnd`          | The visitor left a screen with no edge out                                                                                  |
+  | `splitOverrides` | Split branches forced by the app's demo tools                                                                               |
+  | `maxAgeMs`       | A saved run untouched longer than this starts over (apps/funnel-blocks: `RESUME_TTL_DAYS`, as the visitor record)           |
+  | `logo`           | Shown on the start screen and on screens outside a chapter                                                                  |
+  | `assetUrl`       | Where an uploaded asset loads from                                                                                          |
+
+  One browser-history entry per screen (the phone's Back goes back a screen; a loader is replaced,
+  not pushed, so Back skips it); a 160 ms leave animation going forward, none with reduced motion.
+  The server renders the start screen; the stored run takes over on the client. A stored run is
+  stamped `updatedAt` on each change; on load it is replayed from the start with the walk and cut
+  where it no longer follows the graph (a published change), so the visitor resumes where they can.
+
+- **Custom blocks** (`@speakup/funnel-renderer/custom`): Unmuted's, ported from v1. They read
+  answers under `UNMUTED_KEYS` (or the keys their props name), the one set of keys the Unmuted
+  definition asks under and the app's loader and paywall read too; `archetype` and `readAnswers`
+  are exported for them. The consent banner draws only inside a `ConsentContext` the app provides.
+
+`apps/funnel-blocks` plays Unmuted v1 at `/` from `src/funnels/unmuted-v1/definition.ts`, saved
+under `unmuted-blocks:progress:unmuted-v1`, with its loader and paywall as system screens
+(`apps/funnel-blocks/INTEGRATION.md`). With `DEMO_TOOLS` on (local and previews) it reads
+`?split=node:branch,…` (`src/lib/split.ts`, checked with `SessionSplitsSchema`) as the
+player's `splitOverrides`.
+
 ## Unmuted v1 coverage
 
-How each v1 screen maps to blocks. Four are rebuilt as test fixtures in
-[`funnel-blocks-unmuted.test.ts`](../packages/shared/src/funnel-blocks-unmuted.test.ts).
+As built in
+[`apps/funnel-blocks/src/funnels/unmuted-v1/definition.ts`](../apps/funnel-blocks/src/funnels/unmuted-v1/definition.ts)
+(29 v1 screens, 31 nodes; a test walks it for v1's answer sets and gets v1's screen order).
 
-| v1 screen                            | As blocks                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| hero                                 | heading + text + options grid (2 columns, card images), legal text links, `consent_banner`, `routeByAnswer` for the gendered age variations |
-| age                                  | options grid with card images; variations override the images                                                                               |
-| situation                            | Gap: the dating option is added and placed by gender. A custom block or a later rule                                                        |
-| difficulties                         | multi list + bottom button (the pick-count placeholder is a small gap)                                                                      |
-| science                              | dark background, video, `science_quote`                                                                                                     |
-| personality                          | single, art images, `routeByAnswer` (fixture)                                                                                               |
-| personality_fit                      | Full (fixture): dark, video, heading, text, three variations and a default                                                                  |
-| q_write, q_repeat, q_fillers, native | Full (q_write is a fixture): label + quote + yes/no options with icons and a reaction                                                       |
-| own_voice                            | `own_voice_figure`, stacks for the cards                                                                                                    |
-| group, talked_over, quiet            | single list with tile images, reactions; quiet routes by answer                                                                             |
-| quiet_cost                           | dark + image + `quiet_cost_counter` + text + button                                                                                         |
-| quiet_never, voice_perception        | Full                                                                                                                                        |
-| voice_now                            | chips with `max: 2` + `friend_says`                                                                                                         |
-| voice_goal                           | Full                                                                                                                                        |
-| leaders                              | grid, 3 columns, round images                                                                                                               |
-| leader_line                          | heading + video + text, nine variations                                                                                                     |
-| minutes                              | `minutes_dials`                                                                                                                             |
-| predict                              | heading + text with `{{date}}` + growth chart; the plan-end date via `predict_summary`                                                      |
-| loader                               | Stays the `loader_ring` template                                                                                                            |
-| email                                | Full (fixture): `*accent*` heading, email input, privacy text with a lock, submit pinned with `margin.top: "auto"`                          |
-| plan                                 | `plan_summary`                                                                                                                              |
-| commit                               | `commit_slides`                                                                                                                             |
-| paywall                              | Stays the `paywall` template                                                                                                                |
+| v1 screen                            | As blocks                                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| hero                                 | label with icon + heading + text + options grid (2 columns, card images, routes by gender), `consent_banner`, company line and legal links |
+| age                                  | two nodes, `age-man` and `age-woman`: options grid with each gender's portraits                                                            |
+| situation                            | two nodes, `situation-man` and `situation-woman`: the dating option worded and placed for the gender (variations can't add an option)      |
+| difficulties                         | multi list with tile images + Continue                                                                                                     |
+| science                              | dark, video, `science_quote` (situation, else difficulties)                                                                                |
+| personality                          | single list with art images, routes to the matching personality-fit variation                                                              |
+| personality_fit                      | dark, video, heading, text; three variations and a default                                                                                 |
+| q_write, q_repeat, q_fillers, native | "Is this you?" label + the statement as the heading + yes/no options with icons; "That's me" opens a reaction (without v1's picture)       |
+| own_voice                            | `own_voice_figure` + heading + accent text                                                                                                 |
+| group, talked_over                   | single list with tile images; talked_over's "stop" and "give" open a reaction                                                              |
+| quiet                                | single list, routes "never" to quiet_never and the other counts to quiet_cost (v1's `visible`)                                             |
+| quiet_cost                           | dark, image, `quiet_cost_counter` (count and dots above the line, where v1 puts the line beside the count)                                 |
+| quiet_never, voice_perception        | dark, image, heading, text                                                                                                                 |
+| voice_now                            | `friend_says` + chips (`max: 2`) + Continue                                                                                                |
+| voice_goal                           | chips (`max: 2`) + Continue                                                                                                                |
+| leaders                              | grid, 3 columns, round images; routes to the leader's leader_line variation                                                                |
+| leader_line                          | heading + video + text; nine variations and a default                                                                                      |
+| minutes                              | `minutes_dials` + Continue (v1 moves on with the pick)                                                                                     |
+| predict                              | heading + `predict_summary` (the date, the curve and the caption)                                                                          |
+| loader                               | `loader_ring` node drawn by the app (system screen)                                                                                        |
+| email                                | heading with accent, email input, privacy and bonus lines, button pinned to the bottom                                                     |
+| plan                                 | heading + `plan_summary` + "Get my plan"                                                                                                   |
+| commit                               | dark, `commit_slides`                                                                                                                      |
+| paywall                              | `paywall` node drawn by the app (system screen, Stripe)                                                                                    |
 
-v1 saves q_write's answer as `q_write_vs_talk`. Funnel question keys are `[a-z0-9-]`, so the
-fixture uses `write-vs-talk`, as the v2 Unmuted definition (`funnel-unmuted.ts`) already does.
+Email, plan and commit sit outside the chapters (no `section`), so they show the logo and no rail,
+like v1. Question keys are `UNMUTED_KEYS` (`write-vs-talk`, `group-talk`, `minutes`...), plus
+`age-range` and `native-speaker`, which nothing reads; option values are v1's. The fixtures in
+[`funnel-blocks-unmuted.test.ts`](../packages/shared/src/funnel-blocks-unmuted.test.ts) still
+rebuild four screens as schema checks.
