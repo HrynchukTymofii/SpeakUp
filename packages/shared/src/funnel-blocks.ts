@@ -613,6 +613,8 @@ export const BlockScreenContentSchema = z
     const questionKeys = new Set<string>();
     const routing: { at: (string | number)[]; block: OptionsBlock; exits: Set<string> }[] = [];
     const selfAdvancing: (string | number)[][] = [];
+    /** Blocks the visitor answers (questions and the email input), in screen order. */
+    const answered: { at: (string | number)[]; block: FunnelBlock }[] = [];
     const nextButtons: (string | number)[][] = [];
     const exitButtons: { at: (string | number)[]; exit: string }[] = [];
 
@@ -621,6 +623,9 @@ export const BlockScreenContentSchema = z
       if (blockIds.has(block.id)) issue([...at, "id"], `Block id "${block.id}" is used twice`);
       blockIds.add(block.id);
 
+      if (blockQuestion(block) || (block.type === "input" && block.kind === "email")) {
+        answered.push({ at, block });
+      }
       const asked = blockQuestion(block);
       if (asked) {
         questions += 1;
@@ -658,17 +663,30 @@ export const BlockScreenContentSchema = z
       issue(["blocks"], `A screen asks at most ${SCREEN_QUESTIONS_MAX} questions`);
     }
     const router = routing[0];
-    // On a routing screen a next button submits the answer: the answer still picks the exit.
-    // Without a way to submit, the visitor would be stuck; a progress that moves on by itself
-    // would leave before the answer exists.
+    // Every answer needs a way to be submitted, or the visitor is stuck: a next button (on a
+    // routing screen it submits, and the answer still picks the exit), or, for a single choice
+    // only, leaving on the pick. Leaving on the pick is refused when the screen asks anything
+    // else, which would be left unanswered. An exit button leaves without submitting.
+    const submits = nextButtons.length > 0;
+    for (const { at, block } of answered) {
+      if (block.type === "options" && block.mode === "single" && block.autoAdvance) {
+        if (answered.length > 1) {
+          issue(
+            [...at, "autoAdvance"],
+            "This screen asks something else too: leaving on the pick would skip it",
+          );
+        }
+      } else if (!submits) {
+        issue(
+          at,
+          block.type === "options" && block.mode === "single"
+            ? "Leave on the pick (autoAdvance) or add a Continue button to submit it"
+            : "Add a Continue button to submit the answer",
+        );
+      }
+    }
+    // A progress that moves on by itself would leave before there is an answer to route by.
     if (router) {
-      const submits = nextButtons.length > 0;
-      if (router.block.mode === "single" && !router.block.autoAdvance && !submits) {
-        issue(router.at, "Leaves on the pick (autoAdvance) or add a Continue button to submit it");
-      }
-      if (router.block.mode === "multi" && !submits) {
-        issue(router.at, "Add a Continue button to submit the picks");
-      }
       for (const at of selfAdvancing) {
         issue(
           [...at, "advanceWhenDone"],

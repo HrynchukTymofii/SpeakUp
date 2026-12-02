@@ -160,9 +160,17 @@ Each takes small, strict props. Adding one is a code change, never data:
 
 - Block ids, option ids (across the screen) and question keys are unique.
 - At most one options block routes (single with `routeByAnswer`, or multi with `route`).
-- A routing screen can always be left. On a routing screen a `next` button **submits** the
-  answer, and the answer still picks the exit. So a routing single choice needs `autoAdvance` or a
-  `next` button, and a routing multi choice needs a `next` button.
+- Every answer can be submitted, so no screen traps the visitor:
+  - a single choice needs `autoAdvance` (leave on the pick) or a `next` button;
+  - a multiple choice, a text input, an email input and `minutes_dials` need a `next` button
+    (`minutes_dials` has no auto-advance: the visitor may turn the dials more than once);
+  - an exit button doesn't count: it leaves without submitting;
+  - `autoAdvance` is refused on a screen that asks anything else (another question or the email),
+    which would be left unanswered.
+
+  On a routing screen the `next` button **submits** the answer, and the answer still picks the
+  exit. A screen with no questions and no buttons (an end screen) is valid.
+
 - A `progress` with `advanceWhenDone` isn't allowed on a routing screen: it would leave before
   there is an answer to route by.
 - An exit button's exit is not `next`, `else` or one of the routing block's exits.

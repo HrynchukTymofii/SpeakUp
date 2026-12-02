@@ -312,8 +312,8 @@ describe("limits", () => {
 
   it(`allows ${SCREEN_QUESTIONS_MAX} questions on a screen, not more`, () => {
     const questions = (n: number) => Array.from({ length: n }, (_, i) => choice(`c${i}`));
-    expect(issuesOf(screen(questions(SCREEN_QUESTIONS_MAX)))).toEqual([]);
-    expect(screen(questions(SCREEN_QUESTIONS_MAX + 1)).success).toBe(false);
+    expect(issuesOf(screen([...questions(SCREEN_QUESTIONS_MAX), nextButton()]))).toEqual([]);
+    expect(screen([...questions(SCREEN_QUESTIONS_MAX + 1), nextButton()]).success).toBe(false);
   });
 
   it(`takes text answers up to ${TEXT_INPUT_MAX_LENGTH} characters`, () => {
@@ -456,7 +456,7 @@ describe("screen rules", () => {
     };
     const result = screen([choice("a", { routeByAnswer: true, autoAdvance: true }), progress]);
     expect(paths(result)).toContainEqual(["blocks", 1, "advanceWhenDone"]);
-    expect(issuesOf(screen([choice("a"), progress]))).toEqual([]);
+    expect(issuesOf(screen([choice("a"), progress, nextButton()]))).toEqual([]);
   });
 
   it("refuse an exit button whose exit is reserved or an option's", () => {
@@ -519,5 +519,57 @@ describe("minutes_dials on a screen", () => {
   it("its key can't clash with an options block's", () => {
     const result = screen([choice("a"), dials({ question: { key: "q-a" }, minutes: [5, 10] })]);
     expect(paths(result)).toContainEqual(["blocks", 1, "props", "question", "key"]);
+  });
+});
+
+describe("every question can be answered and left", () => {
+  const input = (kind: "text" | "email") =>
+    kind === "text"
+      ? { type: "input", id: "nick", kind, question: { key: "nick" }, maxLength: 20 }
+      : { type: "input", id: "mail", kind };
+  const dials = {
+    type: "custom",
+    id: "dials",
+    component: "minutes_dials",
+    props: { question: { key: "minutes" }, minutes: [5, 10] },
+  };
+
+  it.each([
+    ["a single choice", choice("a")],
+    ["a multiple choice", choice("a", { mode: "multi" })],
+    ["a text input", input("text")],
+    ["an email input", input("email")],
+    ["minutes dials", dials],
+  ])("refuses %s with no Continue button", (_, block) => {
+    expect(paths(screen([block]))).toContainEqual(["blocks", 0]);
+    expect(issuesOf(screen([block, nextButton()]))).toEqual([]);
+  });
+
+  it("lets a single choice leave on the pick instead", () => {
+    expect(issuesOf(screen([choice("a", { autoAdvance: true })]))).toEqual([]);
+  });
+
+  it("an exit button alone doesn't submit the answer", () => {
+    const skip = {
+      type: "button",
+      id: "skip",
+      label: "Skip",
+      action: { type: "exit", exit: "skip" },
+    };
+    expect(paths(screen([choice("a", { mode: "multi" }), skip]))).toContainEqual(["blocks", 0]);
+  });
+
+  it("refuses leaving on the pick when the screen asks something else too", () => {
+    const result = screen([choice("a", { autoAdvance: true }), input("email"), nextButton()]);
+    expect(paths(result)).toContainEqual(["blocks", 0, "autoAdvance"]);
+    expect(
+      paths(screen([choice("a", { autoAdvance: true }), choice("b"), nextButton()])),
+    ).toContainEqual(["blocks", 0, "autoAdvance"]);
+  });
+
+  it("keeps end screens (no questions, no buttons) valid", () => {
+    expect(issuesOf(screen([heading("bye"), { type: "text", id: "t", text: "See you" }]))).toEqual(
+      [],
+    );
   });
 });

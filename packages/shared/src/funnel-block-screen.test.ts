@@ -39,6 +39,7 @@ const COPY_SCREEN = {
     { type: "video", id: "clip", src: "/video/a.mp4", alt: "" },
     { ...single, options: single.options.map((o) => ({ ...o, hint: "old" })) },
     { type: "button", id: "skip", label: "Skip", action: { type: "exit", exit: "skip" } },
+    { type: "button", id: "go", label: "Continue", action: { type: "next" } },
   ],
 };
 
@@ -205,6 +206,7 @@ describe("questions and exits", () => {
           component: "minutes_dials",
           props: { question: { key: "minutes" }, minutes: [5, 10, 15] },
         },
+        { type: "button", id: "go", label: "Continue", action: { type: "next" } },
       ],
     });
     expect(blockScreenQuestions("s", screen)).toEqual([
@@ -319,5 +321,51 @@ describe("variant checks on a broken base", () => {
     ]);
     expect(withVariants.length).toBeGreaterThan(0);
     expect(withVariants).toEqual(issues());
+  });
+});
+
+describe("variant checks on a broken base, still", () => {
+  const broken = {
+    blocks: [
+      { type: "heading", id: "same", text: "One" },
+      { type: "heading", id: "same", text: "Two" },
+    ],
+  };
+  const paths = (variants: unknown[]) => {
+    const result = BlockScreenNodeSchema.safeParse({
+      template: "blocks",
+      content: broken,
+      variants,
+    });
+    return result.success ? [] : result.error.issues.map((i) => i.path);
+  };
+
+  it("still names unknown blocks and fields the block can't change", () => {
+    expect(paths([{ id: "v", content: { blocks: { nope: { text: "Hi" } } } }])).toContainEqual([
+      "variants",
+      0,
+      "content",
+      "blocks",
+      "nope",
+    ]);
+    expect(paths([{ id: "v", content: { blocks: { same: { label: "Hi" } } } }])).toContainEqual([
+      "variants",
+      0,
+      "content",
+      "blocks",
+      "same",
+      "label",
+    ]);
+  });
+
+  it("doesn't throw on a base that isn't a screen at all", () => {
+    const run = () =>
+      BlockScreenNodeSchema.safeParse({
+        template: "blocks",
+        content: { blocks: [{ type: "row", id: "r", blocks: "not a list" }] },
+        variants: [{ id: "v", content: { blocks: { r: { text: "Hi" } } } }],
+      });
+    expect(run).not.toThrow();
+    expect(run().success).toBe(false);
   });
 });
