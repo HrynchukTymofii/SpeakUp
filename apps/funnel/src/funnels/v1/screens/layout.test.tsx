@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SCREEN } from "../content";
 import { getV1 } from "../state";
 import type { ScreenId } from "../types";
-import { Age, ChipsQ, Leaders, Minutes, MultiQ, SingleQ, YesNoQ } from "./Questions";
+import { Age, ChipsQ, Minutes, MultiQ, SingleQ, YesNoQ } from "./Questions";
 import v from "./v1.module.css";
 
 const idOf = (kind: string) =>
@@ -19,7 +19,6 @@ describe("v1 question screens", () => {
     ["yes/no", YesNoQ, idOf("yesno")],
     ["multi", MultiQ, idOf("multi")],
     ["chips", ChipsQ, idOf("chips")],
-    ["leaders", Leaders, "leaders"],
     ["minutes", Minutes, "minutes"],
   ] as const)("%s puts its options in the bottom block", (_, C, id) => {
     const out = html(C, id as ScreenId);

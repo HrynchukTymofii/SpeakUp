@@ -115,10 +115,9 @@ describe("big-moment screens", () => {
 });
 
 describe("end of the funnel (owner's order, 2026-12-01)", () => {
-  it("runs voice goal → leaders → learn-from-the-best → minutes → prediction → loader → email → plan → commit → paywall", () => {
+  it("runs voice goal → learn-from-the-best → minutes → prediction → loader → email → plan → commit → paywall", () => {
     const path = [
       "voice_goal",
-      "leaders",
       "leader_line",
       "minutes",
       "predict",
@@ -136,9 +135,14 @@ describe("end of the funnel (owner's order, 2026-12-01)", () => {
     expect(Object.keys(SCREEN)).not.toContain("profile");
   });
 
-  it("puts leaders in the 'Your plan' chapter", () => {
-    expect(SCREEN.leaders.section).toBe(4);
+  it("has no leaders pick (owner, 2026-12-02); learn-from-the-best stays in 'Your plan'", () => {
+    expect(Object.keys(SCREEN)).not.toContain("leaders");
     expect(SCREEN.leader_line.section).toBe(4);
+  });
+
+  it("starts over runs saved on the removed leaders or own-voice screens", () => {
+    expect(restorable({ cur: "leaders", hist: ["hero", "age"] })).toBe(false);
+    expect(restorable({ cur: "group", hist: ["hero", "own_voice"] })).toBe(false);
   });
 });
 

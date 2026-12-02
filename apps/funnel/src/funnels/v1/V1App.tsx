@@ -14,8 +14,8 @@ import { clipsInOrder } from "./logic";
 import type { ScreenId } from "./types";
 import {
   Commit,
+  Honest,
   LeaderLine,
-  OwnVoice,
   PersonalityFit,
   QuietCost,
   QuietNever,
@@ -24,7 +24,7 @@ import {
 } from "./screens/Reflections";
 import { Paywall } from "./screens/Paywall";
 import type { V1Props } from "./screens/parts";
-import { Age, ChipsQ, Hero, Leaders, Minutes, MultiQ, SingleQ, YesNoQ } from "./screens/Questions";
+import { Age, ChipsQ, Hero, Minutes, MultiQ, SingleQ, YesNoQ } from "./screens/Questions";
 import { EmailGate, Loader, PlanReady } from "./screens/Special";
 import { Predict } from "./screens/Predict";
 
@@ -34,9 +34,8 @@ const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   age: Age,
   science: Science,
   personality_fit: PersonalityFit,
-  leaders: Leaders,
   leader_line: LeaderLine,
-  own_voice: OwnVoice,
+  honest: Honest,
   voice_perception: VoicePerception,
   quiet_cost: QuietCost,
   quiet_never: QuietNever,

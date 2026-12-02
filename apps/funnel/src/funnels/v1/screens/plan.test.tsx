@@ -14,7 +14,6 @@ const ANSWERS: Answers = {
   situation: "work",
   difficulties: ["fast", "nervous", "words"],
   personality: "both",
-  role_models: ["jobs"],
   voice_goal: ["calm", "clear"],
   minutes_per_day: "10",
 };
@@ -55,7 +54,6 @@ describe("personal plan screen", () => {
       },
       { label: "Hardest part", value: "Speaking too fast · Feeling nervous", icon: "stutter" },
       { label: "Personality", value: "A bit of both", art: "/img/options/kind/ambivert.webp?v=1" },
-      { label: "Inspired by", value: "Steve Jobs", photo: "/img/leaders/jobs.webp?v=1" },
       { label: "Goal voice", value: "Calm & Clear", icon: "trendUp" },
       { label: "Daily practice", value: "10 min a day", icon: "clock" },
     ]);
@@ -66,7 +64,7 @@ describe("personal plan screen", () => {
       expect(out).toContain(`>${f.value.replace(/&/g, "&amp;")}<`);
     }
     expect(out).toContain('src="/img/options/kind/ambivert.webp?v=1"');
-    expect(out).toContain('src="/img/leaders/jobs.webp?v=1"');
+    expect(out).not.toContain("/img/leaders/");
   });
 
   it("puts the habits to change first as the card's last row", () => {
@@ -100,12 +98,6 @@ describe("What you told us: visuals on the left", () => {
     const cell = out.slice(out.indexOf(">Personality<") - 400, out.indexOf(">A bit of both<"));
     expect(cell.indexOf("ambivert.webp")).toBeLessThan(cell.indexOf(">Personality<"));
     expect(block(".fact")).toMatch(/flex-direction: row/);
-  });
-
-  it("shows the leader as a big rounded square, not a circle", () => {
-    const photo = block(".factPhoto");
-    expect(photo).not.toMatch(/9999px/);
-    expect(photo).toMatch(/width: 44px/);
   });
 
   it("draws the habit pills as outlines with their number badges, no fill", () => {

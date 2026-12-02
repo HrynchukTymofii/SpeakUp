@@ -511,8 +511,6 @@ export function PlanReady({ st, next }: V1Props) {
               <span className={v.factVisual} aria-hidden="true">
                 {f.art ? (
                   <Img src={f.art} className={v.factArt} />
-                ) : f.photo ? (
-                  <Img src={f.photo} className={v.factPhoto} />
                 ) : f.img ? (
                   <Img src={f.img} className={v.factImg} />
                 ) : f.icon ? (

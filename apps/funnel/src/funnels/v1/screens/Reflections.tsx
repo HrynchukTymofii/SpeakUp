@@ -2,16 +2,15 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { Bars, Img, PrimaryButton, Rich, cx, fill, obj, speechWave, ui } from "@/components/ui/ui";
+import { Img, PrimaryButton, cx, fill, obj, ui } from "@/components/ui/ui";
 import { MONTHS_LONG } from "@/lib/quiz/logic";
 import { useCountUp } from "@/screens/shared/parts";
 import { videos } from "@/lib/preload";
-import { COPY, LEADERS } from "../content";
+import { COPY } from "../content";
 import { commitDates, quietPerYear, scienceQuote } from "../logic";
 import type { Answers } from "../types";
 import { Continue, Frame, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
-import own from "@/screens/I6OwnVoice.module.css";
 import v from "./v1.module.css";
 
 /** 5 · Science reflection (dark): short clip, then a line picked from screen 3 with the research it's based on. */
@@ -138,13 +137,12 @@ export function ConfidenceChart() {
   );
 }
 
-/** 22b · Learn from the best (RiseGuide): title, a short clip, then the habit of the leader they picked. */
+/** 22b · Learn from the best (RiseGuide), navy: title, a short clip, then why the plan follows top performers. */
 export function LeaderLine({ st, next }: V1Props) {
   const L = COPY.leaderLine;
-  const first = LEADERS.find((l) => l.v === st.answers.role_models?.[0]);
   return (
-    <Frame st={st}>
-      <h1 className={cx(ui.title, ui.balance, v.bestTitle)}>{L.title}</h1>
+    <Frame st={st} dark>
+      <h1 className={cx(v.darkTitle, v.bestTitle)}>{L.title}</h1>
       {L.video ? (
         <video
           className={v.bestVideo}
@@ -164,71 +162,25 @@ export function LeaderLine({ st, next }: V1Props) {
           {L.videoPlaceholder}
         </div>
       )}
-      <p className={cx(ui.body, v.bestBody)}>
-        {first ? (
-          <>
-            <Rich text={fill(L.body, { name: first.name })} /> {first.line}
-          </>
-        ) : (
-          L.fallback
-        )}
-      </p>
-      <Continue next={next} />
+      <p className={cx(v.darkSub, v.bestBody)}>{L.body}</p>
+      <Continue next={next} onNavy />
     </Frame>
   );
 }
 
-const INNER = Array.from({ length: 10 }, (_, i) =>
-  Math.round(14 + 22 * Math.pow(Math.sin(Math.PI * (0.08 + (0.84 * i) / 9)), 1.4)),
-);
-const OUTER = speechWave(16, 44, 4, 4, 0.6, 0.4);
-
-/** 12 · You've never really heard your own voice: inside your head vs through the air. Two lines of text. */
-export function OwnVoice({ st, next }: V1Props) {
-  const O = COPY.ownVoice;
+/** 12d · Thanks for being honest (navy), after the three agree / disagree statements. */
+export function Honest({ st, next }: V1Props) {
+  const H = COPY.honest;
   return (
-    <Frame st={st}>
-      <figure className={own.hearGrid} role="img" aria-label={O.figure}>
-        <div className={cx(own.hearCard, own.hearInner)}>
-          <span className={cx(own.hearPill, own.pillInner)}>
-            <i />
-            {O.inner.pill}
-          </span>
-          <Img src={obj("larynx")} className={own.larynx} />
-          <span className={cx(own.hearCap, own.capInner)}>{O.inner.cap}</span>
-          <div className={own.waveSlot}>
-            <Bars
-              heights={INNER}
-              colors="#E0A526"
-              width={6}
-              gap={4}
-              delay={200}
-              step={40}
-              className={own.innerWave}
-            />
-          </div>
-          <span className={cx(own.hearFoot, own.footInner)}>{O.inner.foot}</span>
-        </div>
-        <div className={cx(own.hearCard, own.hearOuter)}>
-          <span className={cx(own.hearPill, own.pillOuter)}>
-            <i />
-            {O.outer.pill}
-          </span>
-          <Img src={obj("mouth-waves")} className={own.mouth} />
-          <span className={own.travelSlot} aria-hidden="true">
-            <span className={own.travel} />
-          </span>
-          <Img src={obj("ear-waves")} className={own.ear} />
-          <span className={cx(own.hearCap, own.capOuter)}>{O.outer.cap}</span>
-          <div className={own.waveSlot}>
-            <Bars heights={OUTER} colors="var(--cobalt)" delay={300} />
-          </div>
-          <span className={cx(own.hearFoot, own.cobalt)}>{O.outer.foot}</span>
-        </div>
-      </figure>
-      <h1 className={cx(ui.title, sh.titleAfterFigure)}>{O.title}</h1>
-      <p className={cx(ui.kicker, ui.cobalt, sh.lead)}>{O.body}</p>
-      <Continue next={next} />
+    <Frame st={st} dark>
+      <div className={v.perceiveArt}>
+        <Img src={obj(H.art)} className={v.perceiveImg} priority />
+      </div>
+      <div className={v.perceiveText}>
+        <h1 className={v.darkTitle}>{H.title}</h1>
+        <p className={v.darkSub}>{H.body}</p>
+      </div>
+      <Continue next={next} onNavy />
     </Frame>
   );
 }
