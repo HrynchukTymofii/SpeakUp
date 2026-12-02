@@ -40,14 +40,7 @@ export function Header({
           </button>
         )}
         {logo ? (
-          <Img
-            priority
-            className={s.logo}
-            src={logoSrc}
-            alt="Unmuted"
-            width={353}
-            height={72}
-          />
+          <Img priority className={s.logo} src={logoSrc} alt="Unmuted" width={353} height={72} />
         ) : (
           stage && <span className={s.stageTitle}>{stage.label}</span>
         )}
