@@ -23,6 +23,7 @@ import type { FunnelPlayerEvent } from "../core/session";
 import { fillText, questionLabels } from "../core/text";
 import { themeVars } from "../core/theme";
 import {
+  chapterOf,
   exitOf,
   isLoaderScreen,
   nextScreen,
@@ -298,6 +299,13 @@ export function Player({
 
   const theme = useMemo(() => themeVars(def.theme ?? DEFAULT_FUNNEL_THEME), [def.theme]);
   const node = current === undefined ? undefined : screenOf(def, current);
+  // Chapters (screens' `section`) head their screens with a rail; the logo heads the first
+  // screen and any outside a chapter. A funnel with chapters shows no bar outside them.
+  const chapter = current === undefined ? undefined : chapterOf(def, session.path, current, walk);
+  const chaptered = useMemo(
+    () => Object.values(def.nodes).some((n) => "section" in n && n.section),
+    [def.nodes],
+  );
   if (current === undefined || !node) return null;
 
   let screen: ReactNode = null;
@@ -315,8 +323,9 @@ export function Player({
         custom={custom}
         assetUrl={assetUrl}
         onBack={previous === undefined ? undefined : back}
-        progress={progressOf(def, session.path, current, walk)}
-        logo={logo}
+        progress={chaptered ? undefined : progressOf(def, session.path, current, walk)}
+        chapter={chapter}
+        logo={current === def.start || !chapter ? logo : undefined}
       />
     );
   } else {

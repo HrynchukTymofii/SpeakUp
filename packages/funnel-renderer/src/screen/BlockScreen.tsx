@@ -19,6 +19,7 @@ import { LineIcon } from "../blocks/icons";
 import { Blocks } from "../blocks/index";
 import { EMAIL_PATTERN } from "../blocks/Input";
 import type { FunnelPlayerEvent } from "../core/session";
+import type { Chapter } from "../core/walk";
 import type { CustomBlockComponents } from "../custom";
 import s from "./screen.module.css";
 
@@ -50,8 +51,10 @@ export interface BlockScreenProps {
   assetUrl?: (id: string) => string;
   /** Goes back a screen; no Back button without it (or when the screen turns it off). */
   onBack?: () => void;
-  /** 0..1 for the header's bar; no bar without it. */
+  /** 0..1 for the header's bar; no bar without it (nor with a chapter, whose rail replaces it). */
   progress?: number;
+  /** The chapter the screen is in: its name heads the screen and a rail shows every chapter. */
+  chapter?: Chapter;
   /** The app's logo, in the middle of the header. */
   logo?: ReactNode;
 }
@@ -96,6 +99,44 @@ function firstHeading(content: BlockScreenContent): string | undefined {
     if (!found && block.type === "heading") found = block.id;
   });
   return found;
+}
+
+const isDarkTone = (background: BlockScreenContent["background"]) =>
+  background === "dark" || background === "text";
+
+/**
+ * One rail across the funnel's chapters with a circle at each boundary (v1's header): passed
+ * chapters filled, the one being worked towards ringed, the rail filled to here.
+ */
+function ChapterRail({ chapter }: { chapter: Chapter }) {
+  const { label, index, count, fill } = chapter;
+  const at = index + Math.min(1, fill);
+  return (
+    <div
+      className={s.rail}
+      role="progressbar"
+      aria-label="Progress"
+      aria-valuemin={0}
+      aria-valuemax={count}
+      aria-valuenow={Math.round(at * 100) / 100}
+      aria-valuetext={`Stage ${index + 1} of ${count}: ${label}`}
+    >
+      <span className={s.railTrack}>
+        <span className={s.railFill} style={{ transform: `scaleX(${at / count})` }} />
+      </span>
+      {Array.from({ length: count + 1 }, (_, k) => {
+        const state = k <= index ? "done" : k === index + 1 ? "now" : "next";
+        return (
+          <span
+            key={k}
+            data-chapter-node={state}
+            className={cx(s.railNode, state === "done" && s.railDone, state === "now" && s.railNow)}
+            style={{ left: `${(k * 100) / count}%` }}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 interface Reaction {
@@ -156,6 +197,7 @@ export function BlockScreen({
   assetUrl = defaultAssetUrl,
   onBack,
   progress,
+  chapter,
   logo,
 }: BlockScreenProps) {
   const [email, setEmail] = useState("");
@@ -211,7 +253,7 @@ export function BlockScreen({
   return (
     <BlockContext.Provider value={context}>
       <div
-        className={s.screen}
+        className={cx(s.screen, isDarkTone(content.background) && s.onDark)}
         data-node-id={nodeId}
         style={{
           ...toneVars(content.background),
@@ -223,7 +265,7 @@ export function BlockScreen({
           <img src={imageSrc} alt={image.alt} className={s.backgroundImage} decoding="async" />
         )}
         <div className={cx(s.column, content.width === "full" && s.full)}>
-          {header && (back || progress !== undefined || logo) && (
+          {header && (back || progress !== undefined || logo || chapter) && (
             <div className={s.header}>
               <div className={s.headerRow}>
                 {back && (
@@ -231,19 +273,27 @@ export function BlockScreen({
                     <LineIcon name="back" size={24} />
                   </button>
                 )}
-                {logo && <div className={s.logo}>{logo}</div>}
+                {logo ? (
+                  <div className={s.logo}>{logo}</div>
+                ) : (
+                  chapter && <span className={s.chapterTitle}>{chapter.label}</span>
+                )}
               </div>
-              {progress !== undefined && (
-                <div
-                  role="progressbar"
-                  aria-label="Progress"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(progress * 100)}
-                  className={s.track}
-                >
-                  <span className={s.trackFill} style={{ transform: `scaleX(${progress})` }} />
-                </div>
+              {chapter ? (
+                <ChapterRail chapter={chapter} />
+              ) : (
+                progress !== undefined && (
+                  <div
+                    role="progressbar"
+                    aria-label="Progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(progress * 100)}
+                    className={s.track}
+                  >
+                    <span className={s.trackFill} style={{ transform: `scaleX(${progress})` }} />
+                  </div>
+                )
               )}
             </div>
           )}

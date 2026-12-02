@@ -115,4 +115,26 @@ describe("block screen layout", () => {
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
+
+  it("a chapter shows its name and a rail with a circle per chapter boundary", () => {
+    draw([text("t", "Hi")], {
+      onBack: vi.fn(),
+      chapter: { label: "How you sound", index: 1, count: 4, fill: 0.5 },
+    });
+    expect(screen.getByText("How you sound")).toBeInTheDocument();
+    const rail = screen.getByRole("progressbar");
+    expect(rail).toHaveAttribute("aria-valuetext", "Stage 2 of 4: How you sound");
+    expect(rail.querySelectorAll("[data-chapter-node]")).toHaveLength(5);
+    expect(rail.querySelectorAll("[data-chapter-node='done']")).toHaveLength(2);
+  });
+
+  it("the logo takes the chapter name's place", () => {
+    draw([text("t", "Hi")], {
+      logo: <span>Logo</span>,
+      chapter: { label: "Profile", index: 0, count: 4, fill: 0 },
+    });
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    expect(screen.queryByText("Profile")).not.toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  });
 });

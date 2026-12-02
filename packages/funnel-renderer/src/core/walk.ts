@@ -290,3 +290,57 @@ export function progressOf(
   };
   return done / (done + remainingFrom(currentId, 0));
 }
+
+/** Where a screen sits in the funnel's chapters (the screens' `section`), for the header's rail. */
+export interface Chapter {
+  /** The chapter's name (the screen's `section`). */
+  label: string;
+  /** Its place among the funnel's chapters, from 0, in the order the graph reaches them. */
+  index: number;
+  count: number;
+  /** 0..1 through the chapter: 0 on its first screen, 1 on its last (the longest way on). */
+  fill: number;
+}
+
+/** The funnel's chapters in the order a walk from the start reaches them (breadth first). */
+function chapters(def: BlockFunnelDefinition): string[] {
+  const order: string[] = [];
+  const seen = new Set<string>([def.start]);
+  const queue = [def.start];
+  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+    const section = screenOf(def, id)?.section;
+    if (section && !order.includes(section)) order.push(section);
+    for (const edge of def.edges) {
+      if (edge.from === id && !seen.has(edge.to)) {
+        seen.add(edge.to);
+        queue.push(edge.to);
+      }
+    }
+  }
+  return order;
+}
+
+/**
+ * The chapter screen `currentId` is in, or undefined outside every chapter (a screen with no
+ * `section`). How far into it follows `progressOf`, counting only the chapter's screens.
+ */
+export function chapterOf(
+  def: BlockFunnelDefinition,
+  path: readonly string[],
+  currentId: string,
+  state: WalkState,
+): Chapter | undefined {
+  const label = screenOf(def, currentId)?.section;
+  if (!label) return undefined;
+  const all = chapters(def);
+  const inChapter = (_: string, node: ScreenNode) => node.section === label;
+  const share = progressOf(def, path, currentId, state, inChapter);
+  const done = pathAt(path, currentId).filter((id) => screenOf(def, id)?.section === label).length;
+  const total = share > 0 ? Math.round(done / share) : done;
+  return {
+    label,
+    index: Math.max(0, all.indexOf(label)),
+    count: Math.max(1, all.length),
+    fill: total > 1 ? Math.min(1, (done - 1) / (total - 1)) : 0,
+  };
+}

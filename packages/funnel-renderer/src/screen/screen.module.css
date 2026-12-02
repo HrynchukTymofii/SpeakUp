@@ -96,6 +96,68 @@
   transition: transform 300ms ease;
 }
 
+/* The logo is dark artwork: white on a dark screen (v1: .dark header img). */
+.onDark .logo img {
+  filter: brightness(0) invert(1);
+}
+.chapterTitle {
+  max-width: 100%;
+  padding: 0 44px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+/* The chapter rail (v1 ui.module.css .track/.rail/.node): inset by a circle's radius. */
+.rail {
+  position: relative;
+  height: 14px;
+  margin: 6px 7px 0;
+  color: var(--fb-on);
+}
+.railTrack {
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--fb-on) 14%, transparent);
+  overflow: hidden;
+}
+.railFill {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 300ms ease;
+}
+.railNode {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 9999px;
+  border: 2.5px solid color-mix(in srgb, var(--fb-on) 14%, var(--fb-color-surface));
+  background: var(--fb-color-surface);
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease;
+}
+.onDark .railNode {
+  background: var(--fb-color-dark);
+  border-color: color-mix(in srgb, var(--fb-on) 30%, var(--fb-color-dark));
+}
+.onDark .railNode.railDone,
+.railDone {
+  border-color: currentColor;
+  background: currentColor;
+}
+.onDark .railNode.railNow,
+.railNow {
+  border-color: currentColor;
+}
+
 /* ---------- Reaction drawer ---------- */
 .sheetWrap {
   position: fixed;
@@ -178,6 +240,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .railFill,
+  .railNode,
   .trackFill {
     transition: none;
   }

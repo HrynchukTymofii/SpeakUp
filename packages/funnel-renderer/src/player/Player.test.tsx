@@ -175,4 +175,32 @@ describe("Player", () => {
     expect(onLead).toHaveBeenCalledWith("ana@example.com", stored.sessionId);
     expect(await screen.findByRole("heading", { name: "Thanks" })).toBeInTheDocument();
   });
+
+  it("shows the logo on the first screen and outside chapters; a chapter's name elsewhere", async () => {
+    const user = userEvent.setup();
+    reducedMotion(true);
+    const chaptered = BlockFunnelDefinitionSchema.parse({
+      version: 2,
+      start: "a",
+      nodes: {
+        a: plain("A", { section: "Profile" }),
+        b: plain("B", { section: "Profile" }),
+        c: plain("C"),
+      },
+      edges: [
+        { from: "a", exit: "next", to: "b" },
+        { from: "b", exit: "next", to: "c" },
+      ],
+    });
+    render(<Player definition={chaptered} storageKey={KEY} logo={<span>Logo</span>} />);
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { name: "B" });
+    expect(screen.queryByText("Logo")).not.toBeInTheDocument();
+    expect(screen.getByText("Profile")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { name: "C" });
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
 });

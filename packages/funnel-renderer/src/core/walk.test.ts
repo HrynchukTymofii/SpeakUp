@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BlockFunnelDefinitionSchema, type BlockFunnelDefinition } from "./graph";
 import {
+  chapterOf,
   isLoaderScreen,
   nextScreen,
   pathAt,
@@ -242,5 +243,36 @@ describe("walk", () => {
     const walk = state({ answers: { "main-goal": "meetings" }, splits: { ab: "a" } });
     expect(progressOf(def, ["kind", "goal", "tip-a"], "tip-a", walk)).toBeCloseTo(3 / 4);
     expect(progressOf(def, ["kind", "goal", "pitch", "loader", "end"], "end", walk)).toBe(1);
+  });
+});
+
+describe("chapterOf", () => {
+  // a, b in "One"; c in "Two"; d outside any chapter.
+  const def = BlockFunnelDefinitionSchema.parse({
+    version: 2,
+    start: "a",
+    nodes: {
+      a: plain("A", { section: "One" }),
+      b: plain("B", { section: "One" }),
+      c: plain("C", { section: "Two" }),
+      d: plain("D"),
+    },
+    edges: [
+      { from: "a", exit: "next", to: "b" },
+      { from: "b", exit: "next", to: "c" },
+      { from: "c", exit: "next", to: "d" },
+    ],
+  });
+  const at = (path: string[]) =>
+    chapterOf(def, path, path.at(-1) ?? "", { answers: {}, path, splits: {} });
+
+  it("names the chapter, where it is among the funnel's chapters and how far into it", () => {
+    expect(at(["a"])).toEqual({ label: "One", index: 0, count: 2, fill: 0 });
+    expect(at(["a", "b"])).toEqual({ label: "One", index: 0, count: 2, fill: 1 });
+    expect(at(["a", "b", "c"])).toEqual({ label: "Two", index: 1, count: 2, fill: 0 });
+  });
+
+  it("has none on a screen outside every chapter", () => {
+    expect(at(["a", "b", "c", "d"])).toBeUndefined();
   });
 });
