@@ -28,6 +28,7 @@ import {
   type AdminFunnel,
   type FunnelDefinitionV2,
   type FunnelDraftDefinition,
+  type StoredFunnelDefinition,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -63,6 +64,13 @@ const isUniqueViolation = (err: unknown) =>
   typeof err === "object" && err !== null && "code" in err && err.code === "P2002";
 
 const slugParams = z.object({ slug: FunnelSlugSchema });
+
+/**
+ * A parsed definition as a JSON column value. It is JSON (the schemas only accept JSON), but a
+ * block screen's custom block types its props as `unknown`, which Prisma's JSON type can't take.
+ */
+const asJson = (definition: StoredFunnelDefinition | FunnelDefinitionV2) =>
+  definition as Prisma.InputJsonValue;
 
 /**
  * Whether visitors can miss sign-up: "none" when the funnel has no sign-up screen, "some" when
@@ -420,7 +428,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     // so the row equals `Funnel.definition`.
     const definition = StoredFunnelDefinitionSchema.parse(funnel.definition);
     try {
-      await db.funnelVersion.create({ data: { ...key, definition } });
+      await db.funnelVersion.create({ data: { ...key, definition: asJson(definition) } });
     } catch (err) {
       if (!isUniqueViolation(err)) throw err; // another request wrote it meanwhile: same content
     }
@@ -464,11 +472,13 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     try {
       const created = await db.$transaction(async (tx) => {
         const row = await tx.funnel.create({
-          data: { slug, name, status: "draft", version: 1, definition },
+          data: { slug, name, status: "draft", version: 1, definition: asJson(definition) },
           select: FUNNEL_SELECT,
         });
         if (screenCount(definition) > 0) {
-          await tx.funnelVersion.create({ data: { funnelId: row.id, version: 1, definition } });
+          await tx.funnelVersion.create({
+            data: { funnelId: row.id, version: 1, definition: asJson(definition) },
+          });
         }
         return row;
       });
@@ -533,7 +543,9 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       publishedDefinition(await findFunnel(slug));
       // Stored as a graph whatever the editor sent, so everything written from now on is v2.
       const draft = toV2(definition);
-      const detail = await writeIfUnchanged(slug, expectedUpdatedAt, { draftDefinition: draft });
+      const detail = await writeIfUnchanged(slug, expectedUpdatedAt, {
+        draftDefinition: asJson(draft),
+      });
       request.log.info({ slug }, "funnel draft saved");
       return detail;
     },
@@ -588,7 +600,8 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       await assertSplitsStorable(toV2(draft.data));
       // Publishes exactly the draft this admin saw (a v1 draft saved before graphs goes live as
       // the graph it plays as); two publishes at once bump the version once.
-      const detail = await publishVersion(slug, request.body.expectedUpdatedAt, toV2(draft.data), {
+      const graph = asJson(toV2(draft.data));
+      const detail = await publishVersion(slug, request.body.expectedUpdatedAt, graph, {
         draftDefinition: Prisma.DbNull,
       });
       request.log.info({ slug, version: detail.funnel.version }, "funnel published");
@@ -662,7 +675,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       await assertSplitsStorable(graph);
 
       // Published as a graph, even when the old version was stored as a v1 list.
-      const detail = await publishVersion(slug, expectedUpdatedAt, graph);
+      const detail = await publishVersion(slug, expectedUpdatedAt, asJson(graph));
       request.log.info(
         { slug, from: version, version: detail.funnel.version },
         "funnel rolled back",
