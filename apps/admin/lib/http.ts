@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
@@ -22,6 +23,16 @@ export function isSameOrigin(request: NextRequest): boolean {
   const site = request.headers.get("sec-fetch-site");
   if (site !== null && site !== "same-origin") return false;
   return request.headers.get("origin") === request.nextUrl.origin;
+}
+
+/**
+ * The visitor's IP, for the API's per-IP sign-in limit: the first X-Forwarded-For entry (Vercel
+ * sets it to the client's address), else X-Real-IP. Null unless it is an actual IP address.
+ */
+export function clientIp(request: NextRequest): string | null {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = forwarded || request.headers.get("x-real-ip")?.trim();
+  return ip && isIP(ip) ? ip : null;
 }
 
 export class BodyTooLargeError extends Error {}

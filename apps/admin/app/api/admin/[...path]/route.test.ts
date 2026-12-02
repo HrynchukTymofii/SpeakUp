@@ -36,6 +36,7 @@ const send = (request: NextRequest, rawPath?: string) => {
 const fetchMock = vi.fn();
 beforeEach(() => {
   vi.stubEnv("API_URL", "http://api.test");
+  vi.stubEnv("ADMIN_APP_SECRET", "the-admin-app-secret-of-32-chars-or-more");
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockImplementation(
     async () =>

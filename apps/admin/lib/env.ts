@@ -13,6 +13,9 @@ const ServerEnvSchema = z.object({
       return !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
     }, "must be an origin like https://api.example.com (no path, query or credentials)")
     .transform((value) => new URL(value).origin),
+  // The API's ADMIN_APP_SECRET: sent with every sign-in so the API knows it comes from this app's
+  // server (it refuses sign-ins without it before counting any try). Never sent to the browser.
+  ADMIN_APP_SECRET: z.string().min(32, "must be the API's ADMIN_APP_SECRET (32+ characters)"),
 });
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
@@ -29,6 +32,9 @@ let cached: ServerEnv | undefined;
 
 /** The validated server env (parsed once per server process). */
 export function serverEnv(): ServerEnv {
-  cached ??= parseServerEnv({ API_URL: process.env.API_URL });
+  cached ??= parseServerEnv({
+    API_URL: process.env.API_URL,
+    ADMIN_APP_SECRET: process.env.ADMIN_APP_SECRET,
+  });
   return cached;
 }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE, POST } from "./route";
 
 const ORIGIN = "http://localhost:3400";
+const APP_SECRET = "the-admin-app-secret-of-32-chars-or-more";
 const EXPIRES = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 
 function login(body: unknown, headers: Record<string, string> = { origin: ORIGIN }) {
@@ -20,6 +21,7 @@ const fetchMock = vi.fn();
 
 beforeEach(() => {
   vi.stubEnv("API_URL", "http://api.test");
+  vi.stubEnv("ADMIN_APP_SECRET", APP_SECRET);
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -54,6 +56,45 @@ describe("POST /api/session", () => {
     expect(maxAge).toBeGreaterThan(24 * 3600 - 60);
     expect(maxAge).toBeLessThanOrEqual(24 * 3600);
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("signs in as the admin app: the app secret and the visitor's IP go to the API, never back", async () => {
+    fetchMock.mockResolvedValue(
+      apiAnswer({ token: "tok", email: "a@example.com", expiresAt: EXPIRES }),
+    );
+    const res = await POST(
+      login(
+        { email: "a@example.com", password: "pw" },
+        { origin: ORIGIN, "x-forwarded-for": "203.0.113.9, 10.0.0.1", "x-real-ip": "10.0.0.2" },
+      ),
+    );
+    const headers = new Headers(fetchMock.mock.calls[0]![1].headers);
+    expect(headers.get("x-admin-app-secret")).toBe(APP_SECRET);
+    expect(headers.get("x-admin-client-ip")).toBe("203.0.113.9");
+    // Nothing from the browser besides the body is passed on.
+    expect(headers.get("cookie")).toBeNull();
+    expect(headers.get("x-forwarded-for")).toBeNull();
+    // The secret never reaches the browser.
+    expect(await res.text()).not.toContain(APP_SECRET);
+    expect([...res.headers.values()].join(" ")).not.toContain(APP_SECRET);
+  });
+
+  it("falls back to x-real-ip, and sends no client IP when there is no valid one", async () => {
+    for (const [incoming, expected] of [
+      [{ "x-real-ip": "2001:db8::1" }, "2001:db8::1"],
+      [{ "x-forwarded-for": "not-an-ip" }, null],
+      [{ "x-forwarded-for": "203.0.113.9:443" }, null],
+      [{}, null],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(
+        apiAnswer({ token: "tok", email: "a@example.com", expiresAt: EXPIRES }),
+      );
+      await POST(
+        login({ email: "a@example.com", password: "pw" }, { origin: ORIGIN, ...incoming }),
+      );
+      const headers = new Headers(fetchMock.mock.lastCall![1].headers);
+      expect(headers.get("x-admin-client-ip")).toBe(expected);
+    }
   });
 
   it("in production the cookie is __Host- prefixed and Secure", async () => {

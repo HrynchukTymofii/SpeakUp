@@ -6,7 +6,7 @@ editor moves here from `apps/web` in phase 3b. No Clerk: admins sign in with an 
 `ADMIN_EMAILS` list and the shared admin password (checked by the API, `POST /v1/admin/session`).
 
 ```bash
-cp apps/admin/.env.example apps/admin/.env.local   # API_URL
+cp apps/admin/.env.example apps/admin/.env.local   # API_URL, ADMIN_APP_SECRET
 pnpm --filter @speakup/admin dev                   # http://localhost:3400
 ```
 
@@ -14,7 +14,10 @@ pnpm --filter @speakup/admin dev                   # http://localhost:3400
 
 The browser only ever calls this app; this app's server calls the API.
 
-- `POST /api/session` (app/api/session/route.ts) sends the email and password to the API and
+- `POST /api/session` (app/api/session/route.ts) sends the email and password to the API, with
+  `X-Admin-App-Secret` (`ADMIN_APP_SECRET`: the API refuses sign-ins without it, so only this
+  server can spend the admins' tries) and the visitor's IP as `X-Admin-Client-Ip` (the first
+  `X-Forwarded-For` entry, else `X-Real-IP`, only if it is an IP) for the API's per-IP limit. It
   keeps the 24 h admin token in an httpOnly cookie (`__Host-speakup_admin` in production,
   `speakup_admin` on localhost; SameSite=Strict, Secure in production). The page gets back the
   email and expiry, never the token. `DELETE /api/session` clears the cookie.

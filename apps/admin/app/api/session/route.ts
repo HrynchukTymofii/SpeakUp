@@ -1,7 +1,7 @@
 import { AdminLoginBodySchema, AdminLoginResponseSchema, ApiErrorSchema } from "@speakup/shared";
 import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@/lib/env";
-import { BodyTooLargeError, isSameOrigin, jsonError, readBody } from "@/lib/http";
+import { BodyTooLargeError, clientIp, isSameOrigin, jsonError, readBody } from "@/lib/http";
 import { clearSessionCookie, setSessionCookie } from "@/lib/session-cookie";
 
 /** A login body is two short fields; anything bigger is refused before it is parsed. */
@@ -9,7 +9,9 @@ const MAX_BODY_BYTES = 4 * 1024;
 
 /**
  * POST /api/session: sign in. The email and password go to the API (POST /v1/admin/session),
- * which checks them, rate-limits and answers with a 24 h token. The token goes into the httpOnly
+ * which checks them, rate-limits and answers with a 24 h token. The API only takes sign-ins that
+ * carry ADMIN_APP_SECRET (so outsiders can't spend the admins' tries) and limits them per visitor
+ * IP, which this server passes on. The token goes into the httpOnly
  * session cookie only; the page gets back who signed in and until when, never the token.
  */
 export async function POST(request: NextRequest) {
@@ -33,11 +35,20 @@ export async function POST(request: NextRequest) {
   const body = AdminLoginBodySchema.safeParse(json);
   if (!body.success) return jsonError(400, "VALIDATION_ERROR", "Enter an email and a password");
 
+  const env = serverEnv();
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    "X-Admin-App-Secret": env.ADMIN_APP_SECRET,
+  });
+  const ip = clientIp(request);
+  if (ip) headers.set("X-Admin-Client-Ip", ip);
+
   let res: Response;
   try {
-    res = await fetch(`${serverEnv().API_URL}/v1/admin/session`, {
+    res = await fetch(`${env.API_URL}/v1/admin/session`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers,
       body: JSON.stringify(body.data),
       cache: "no-store",
       redirect: "manual",
