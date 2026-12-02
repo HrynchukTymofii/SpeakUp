@@ -48,7 +48,7 @@ stack) with simulated AI providers. The method and results are in
 - Drive interactions with `@testing-library/user-event` (real click/keyboard sequences), not
   `fireEvent`.
 - Not covered yet: full pages that need Clerk or the API. Visual checks (375 px screenshots) are
-  done by hand or by the agent with Playwright; see [`design-system.md`](./design-system.md) §8.
+  done by hand or by the agent with Playwright; see [`design-system.md`](./design-system.md) §9.
 
 ## Rules
 

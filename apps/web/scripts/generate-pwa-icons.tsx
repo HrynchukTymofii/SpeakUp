@@ -1,7 +1,7 @@
 /**
- * Generates the app icons (public/icons) from the Mascot and the theme tokens in globals.css:
+ * Generates the app icons (public/icons) from the brand mark and the theme tokens in globals.css:
  *   pnpm --filter @speakup/web icons
- * Re-run it after changing the Mascot or the Glow tokens and commit the result; a test fails while
+ * Re-run it after changing the brand mark or the Glow tokens and commit the result; a test fails while
  * the committed icon.svg is out of date. The output is deterministic (same input → same bytes).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

@@ -49,3 +49,14 @@ export const themeClasses = (f: V1Funnel): string[] => THEMES[f]?.split(" ") ?? 
 
 /** v2 and its variants: option emojis instead of v1's object pictures. */
 export const isV2Family = (f: V1Funnel): boolean => f !== "v1";
+
+/** v1's colour logo (also the quiz's). */
+export const LOGO_COLOUR = "/img/brand/unmuted-logo.webp";
+/**
+ * The one-colour logo (owner's pick from the logo canvas, #166): drawn white by a filter on dark screens it keeps
+ * its waves, where the colour one turns into a blob. Its name still contains "unmuted-logo" for the .dark rule.
+ */
+export const LOGO_MONO = "/img/brand/unmuted-logo-mono.svg";
+
+/** The logo a funnel's header shows: the v2 family the one-colour one, v1 its colour one. */
+export const logoFor = (f: V1Funnel): string => (isV2Family(f) ? LOGO_MONO : LOGO_COLOUR);

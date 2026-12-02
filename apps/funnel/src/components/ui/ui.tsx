@@ -18,6 +18,7 @@ export function Header({
   fill,
   checks,
   logo,
+  logoSrc = "/img/brand/unmuted-logo.webp",
 }: {
   onBack?: (() => void) | null;
   /** Chapter title (centred) + rail with chapter circles. Omit to hide (email, result, plan…). */
@@ -27,6 +28,8 @@ export function Header({
   checks?: boolean;
   /** Brand logo: only on a funnel's first screen, so later screens stay focused on the question. */
   logo?: boolean;
+  /** Which logo file (353×72): the colour one unless the funnel has its own. */
+  logoSrc?: string;
 }) {
   return (
     <>
@@ -37,14 +40,7 @@ export function Header({
           </button>
         )}
         {logo ? (
-          <Img
-            priority
-            className={s.logo}
-            src="/img/brand/unmuted-logo.webp"
-            alt="Unmuted"
-            width={353}
-            height={72}
-          />
+          <Img priority className={s.logo} src={logoSrc} alt="Unmuted" width={353} height={72} />
         ) : (
           stage && <span className={s.stageTitle}>{stage.label}</span>
         )}

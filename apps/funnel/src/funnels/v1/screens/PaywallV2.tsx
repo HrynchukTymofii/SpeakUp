@@ -8,7 +8,7 @@ import { DEMO_TOOLS, LEGAL_LINE, SUPPORT_EMAIL } from "@/config/funnel";
 import { prefersReducedMotion } from "@/lib/device";
 import type { PlanId } from "@/services";
 import { COPY } from "../content";
-import { PAYWALL_LOOK, type PaywallLook, type V1Funnel } from "../keys";
+import { LOGO_MONO, PAYWALL_LOOK, type PaywallLook, type V1Funnel } from "../keys";
 import {
   POPULAR_PLAN,
   PW2,
@@ -36,7 +36,6 @@ import {
 } from "./Paywall";
 import s from "./PaywallV2.module.css";
 
-const LOGO = "/img/brand/unmuted-logo.webp";
 /** The guarantee seal: 24 tips round the dashed circle (r 33) at its centre. */
 const SEAL = starburst(50, 50, 48, 42, 24);
 
@@ -285,7 +284,7 @@ function Hero({ look }: { look: PaywallLook }) {
           />
         ))}
       </span>
-      <img className={s.logo} src={LOGO} alt="Unmuted" height={24} />
+      <img className={s.logo} src={LOGO_MONO} alt="Unmuted" height={24} />
       <a href="#plans-top" className={s.tagLink} aria-label={PW2.tag}>
         <span className={s.tagSwing}>{look === "f" ? <PriceTag /> : <TicketTag />}</span>
       </a>
