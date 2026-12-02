@@ -29,6 +29,7 @@ choices live in the decision log (`SPEC.md` §14) and [`adr/`](./adr/README.md).
 | [`design-system.md`](./design-system.md)         | Web UI: color tokens, fonts, components, the mascot, third-party theming             |
 | [`funnel-reference.md`](./funnel-reference.md)   | How the reference (Holy Hush) funnel works and what SpeakUp does differently         |
 | [`unmuted-v1-funnel.md`](./unmuted-v1-funnel.md) | The Unmuted v1 funnel spec: screens, paywall and integrations (epic #92)             |
+| [`funnel-blocks.md`](./funnel-blocks.md)         | Funnel block screens: theme tokens, blocks, spacing, limits, variants, v1 coverage   |
 
 **Kept outside the repo**
 
