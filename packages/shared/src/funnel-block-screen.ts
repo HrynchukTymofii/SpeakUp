@@ -1,0 +1,368 @@
+import { z } from "zod";
+import { FunnelAssetIdSchema } from "./funnel-assets.js";
+import {
+  BlockIdSchema,
+  BlockScreenContentSchema,
+  CUSTOM_BLOCKS,
+  isContainerBlock,
+  isRoutingOptions,
+  walkBlocks,
+  type BlockScreenContent,
+  type FunnelBlock,
+  type FunnelBlockType,
+  type OptionsBlock,
+} from "./funnel-blocks.js";
+import { FunnelRuleSchema, TemplateTextSchema } from "./funnel-definition.js";
+import type { FunnelQuestionInfo } from "./funnel-graph.js";
+import type { FunnelSessionAnswers } from "./funnel.js";
+import {
+  ELSE_EXIT,
+  FunnelImageSchema,
+  FunnelSectionSchema,
+  FunnelTemplateOptionSchema,
+  NEXT_EXIT,
+  ScreenNameSchema,
+  VariantIdSchema,
+} from "./funnel-templates.js";
+import { ThemeColorTokenSchema } from "./funnel-theme.js";
+
+/**
+ * A block screen as a funnel node (issue #137): `{ template: "blocks", content, variants? }` with
+ * the same screen fields as a template node (funnel-templates.ts). Not in FunnelNodeSchema yet:
+ * registering it there (and the theme on the definition) is a later phase (SPEC §12), so nothing
+ * stored or served changes now.
+ */
+export const BLOCKS_TEMPLATE = "blocks";
+
+// Mirrors funnel-templates.ts (not exported there; kept identical so the node reads the same).
+const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
+const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+const VIDEO_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:mp4|webm)$/i;
+const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
+
+// ---------- Variants ----------
+
+/** What a variant may change on one option: its copy and picture, never its id or value. */
+const OptionOverrideSchema = z.strictObject({
+  label: FunnelTemplateOptionSchema.shape.label.optional(),
+  image: FunnelImageSchema.optional(),
+  hint: FunnelTemplateOptionSchema.shape.hint,
+  reaction: FunnelTemplateOptionSchema.shape.reaction,
+});
+
+/** A whole new video source for a video block (replaces src/asset, poster and alt). */
+const VideoOverrideSchema = z.strictObject({
+  src: z.string().max(300).regex(VIDEO_PATH, "Use a video path on this site").optional(),
+  asset: FunnelAssetIdSchema.optional(),
+  poster: z
+    .union([FunnelAssetIdSchema, z.string().max(300).regex(IMAGE_PATH, "Use an image path")])
+    .optional(),
+  alt: FunnelImageSchema.shape.alt,
+});
+
+/**
+ * One block's changes. Which fields a block type takes is OVERRIDABLE; the node checks it, since
+ * only the node knows each id's block.
+ */
+const BlockOverrideSchema = z.strictObject({
+  text: TemplateTextSchema.optional(),
+  color: ThemeColorTokenSchema.optional(),
+  image: FunnelImageSchema.optional(),
+  video: VideoOverrideSchema.optional(),
+  label: FunnelTemplateOptionSchema.shape.label.max(40).optional(),
+  options: z.record(z.string().min(1).max(64), OptionOverrideSchema).optional(),
+});
+type BlockOverride = z.infer<typeof BlockOverrideSchema>;
+
+/** Copy and looks only: never options, questions, actions or layout, so exits can't change. */
+const OVERRIDABLE: Record<FunnelBlockType, readonly (keyof BlockOverride)[]> = {
+  heading: ["text", "color"],
+  text: ["text", "color"],
+  image: ["image"],
+  video: ["video"],
+  button: ["label"],
+  options: ["options"],
+  input: [],
+  chart: [],
+  progress: [],
+  spacer: [],
+  custom: [],
+  row: [],
+  stack: [],
+};
+
+/** A variant: changes per block id (and per option id inside), and the screen's background. */
+export const BlockVariantContentSchema = z.strictObject({
+  blocks: z.record(BlockIdSchema, BlockOverrideSchema).optional(),
+  screen: z.strictObject({ background: ThemeColorTokenSchema.optional() }).optional(),
+});
+export type BlockVariantContent = z.infer<typeof BlockVariantContentSchema>;
+
+const changes = (content: BlockVariantContent) =>
+  Object.keys(content.blocks ?? {}).length + Object.keys(content.screen ?? {}).length;
+
+/** As funnel-templates.ts variantEntry: the default has no rule; any other changes something. */
+const BlockVariantEntrySchema = z
+  .strictObject({
+    id: VariantIdSchema,
+    when: FunnelRuleSchema.optional(),
+    default: z.literal(true).optional(),
+    content: BlockVariantContentSchema,
+  })
+  .superRefine((variant, ctx) => {
+    if (variant.default && variant.when) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["when"],
+        message: "The default variation has no rule: it shows when nothing else is picked",
+      });
+    }
+    if (!variant.default && changes(variant.content) === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "A variant changes at least one thing",
+      });
+    }
+  });
+
+function mergeBlock(block: FunnelBlock, override: BlockOverride | undefined): FunnelBlock {
+  if (!override) return block;
+  const { options, video, ...copy } = override;
+  let merged = { ...block, ...copy } as FunnelBlock;
+  if (video && merged.type === "video") {
+    const { src: _src, asset: _asset, poster: _poster, ...rest } = merged;
+    merged = { ...rest, ...video };
+  }
+  if (options && merged.type === "options") {
+    merged = {
+      ...merged,
+      options: merged.options.map((option) => ({ ...option, ...options[option.id] })),
+    };
+  }
+  return merged;
+}
+
+function mergeBlocks(
+  blocks: readonly FunnelBlock[],
+  overrides: Record<string, BlockOverride>,
+): FunnelBlock[] {
+  return blocks.map((block) => {
+    const merged = mergeBlock(block, overrides[block.id]);
+    return isContainerBlock(merged)
+      ? { ...merged, blocks: mergeBlocks(merged.blocks, overrides) }
+      : merged;
+  });
+}
+
+function mergeVariant(base: BlockScreenContent, variant: BlockVariantContent): BlockScreenContent {
+  return {
+    ...base,
+    ...variant.screen,
+    blocks: mergeBlocks(base.blocks, variant.blocks ?? {}),
+  };
+}
+
+const blocksById = (content: BlockScreenContent) => {
+  const byId = new Map<string, { block: FunnelBlock; path: (string | number)[] }>();
+  walkBlocks(content.blocks, (block, path) => byId.set(block.id, { block, path }));
+  return byId;
+};
+
+/** A content path ("blocks", 2, "blocks", 0, "text") as the variant's ("title", "text"). */
+function variantPath(content: BlockScreenContent, path: readonly PropertyKey[]) {
+  let blocks: readonly FunnelBlock[] | undefined = content.blocks;
+  let found: { block: FunnelBlock; rest: PropertyKey[] } | undefined;
+  for (let i = 0; i + 1 < path.length && blocks; i += 2) {
+    if (path[i] !== "blocks" || typeof path[i + 1] !== "number") break;
+    const block: FunnelBlock | undefined = blocks[path[i + 1] as number];
+    if (!block) break;
+    found = { block, rest: path.slice(i + 2) };
+    blocks = isContainerBlock(block) ? block.blocks : undefined;
+  }
+  if (!found) return [...path];
+  const { block, rest } = found;
+  if (block.type === "options" && rest[0] === "options" && typeof rest[1] === "number") {
+    const option = block.options[rest[1]];
+    if (option) return ["blocks", block.id, "options", option.id, ...rest.slice(2)];
+  }
+  return ["blocks", block.id, ...rest];
+}
+
+// ---------- Node ----------
+
+export const BlockScreenNodeSchema = z
+  .strictObject({
+    template: z.literal(BLOCKS_TEMPLATE),
+    name: ScreenNameSchema.optional(),
+    content: BlockScreenContentSchema,
+    variants: z.array(BlockVariantEntrySchema).min(1).max(10).optional(),
+    showIf: FunnelRuleSchema.optional(),
+    section: FunnelSectionSchema.optional(),
+    position: PositionSchema.optional(),
+    group: GroupIdSchema.optional(),
+  })
+  .superRefine((node, ctx) => {
+    const byId = blocksById(node.content);
+    node.variants?.forEach((variant, i) => {
+      const at = ["variants", i, "content"];
+      let wrong = false;
+      const issue = (path: PropertyKey[], message: string) => {
+        wrong = true;
+        ctx.addIssue({ code: "custom", path: [...at, ...path], message });
+      };
+      for (const [blockId, override] of Object.entries(variant.content.blocks ?? {})) {
+        const found = byId.get(blockId);
+        if (!found) {
+          issue(["blocks", blockId], `No block "${blockId}" on this screen`);
+          continue;
+        }
+        const { block } = found;
+        const allowed = OVERRIDABLE[block.type];
+        for (const field of Object.keys(override) as (keyof BlockOverride)[]) {
+          if (!allowed.includes(field)) {
+            issue(["blocks", blockId, field], `A ${block.type} block can't change "${field}"`);
+          }
+        }
+        if (override.options && block.type === "options") {
+          const ids = new Set(block.options.map((option) => option.id));
+          for (const optionId of Object.keys(override.options)) {
+            if (!ids.has(optionId)) {
+              issue(["blocks", blockId, "options", optionId], `No option "${optionId}" here`);
+            }
+          }
+        }
+      }
+      if (wrong) return;
+      // The merged screen must still be a valid screen (a heading's length, a link's target...).
+      const merged = BlockScreenContentSchema.safeParse(
+        mergeVariant(node.content, variant.content),
+      );
+      if (merged.success) return;
+      for (const problem of merged.error.issues) {
+        issue(variantPath(node.content, problem.path), problem.message);
+      }
+    });
+  });
+export type BlockScreenNode = z.infer<typeof BlockScreenNodeSchema>;
+
+export const isBlockScreen = <N extends { template: string }>(
+  node: N | undefined,
+): node is Extract<N, { template: typeof BLOCKS_TEMPLATE }> =>
+  node !== undefined && node.template === BLOCKS_TEMPLATE;
+
+/**
+ * The content a block screen shows with variation `variantId`: that variation's changes merged
+ * by block id and option id over the base (the base for none or an unknown id).
+ */
+export function blockVariantContent(
+  node: Pick<BlockScreenNode, "content" | "variants">,
+  variantId: string | undefined,
+): BlockScreenContent {
+  const variant = node.variants?.find((v) => v.id === variantId);
+  return variant ? mergeVariant(node.content, variant.content) : node.content;
+}
+
+// ---------- Questions and exits ----------
+
+/** As FunnelQuestionInfo, plus `text` for a typed answer (any short string, so no values). */
+export type BlockScreenQuestionInfo = Omit<FunnelQuestionInfo, "kind"> & {
+  kind: FunnelQuestionInfo["kind"] | "text";
+};
+
+/** Every question a block screen asks, in screen order. */
+export function blockScreenQuestions(
+  nodeId: string,
+  node: Pick<BlockScreenNode, "content">,
+): BlockScreenQuestionInfo[] {
+  const questions: BlockScreenQuestionInfo[] = [];
+  walkBlocks(node.content.blocks, (block, path) => {
+    const at = (...rest: (string | number)[]) => ["nodes", nodeId, "content", ...path, ...rest];
+    if (block.type === "options") {
+      questions.push({
+        nodeId,
+        question: block.question,
+        kind: block.mode,
+        values: block.options.map((option) => option.value),
+        path: at("question"),
+      });
+    } else if (block.type === "input" && block.question) {
+      questions.push({
+        nodeId,
+        question: block.question,
+        kind: "text",
+        values: null,
+        path: at("question"),
+      });
+    } else if (block.type === "custom" && block.component === "minutes_dials") {
+      const props = CUSTOM_BLOCKS.minutes_dials.parse(block.props);
+      questions.push({
+        nodeId,
+        question: props.question,
+        kind: "single",
+        values: props.minutes.map(String),
+        path: at("props", "question"),
+      });
+    }
+  });
+  return questions;
+}
+
+function routingBlock(content: BlockScreenContent): OptionsBlock | undefined {
+  let found: OptionsBlock | undefined;
+  walkBlocks(content.blocks, (block) => {
+    if (!found && isRoutingOptions(block)) found = block;
+  });
+  return found;
+}
+
+function exitButtonExits(content: BlockScreenContent): string[] {
+  const exits: string[] = [];
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "button" && block.action.type === "exit") exits.push(block.action.exit);
+  });
+  return exits;
+}
+
+/**
+ * A block screen's exits: one per option of a single choice that routes, or the rules' exits and
+ * "else" of a multiple choice that routes, else "next"; then each exit button's exit.
+ */
+export function blockScreenExits(content: BlockScreenContent): string[] {
+  const routing = routingBlock(content);
+  const exits = !routing
+    ? [NEXT_EXIT]
+    : routing.mode === "single"
+      ? routing.options.map((option) => option.id)
+      : [...(routing.route?.rules.map((rule) => rule.exit) ?? []), ELSE_EXIT];
+  for (const exit of exitButtonExits(content)) if (!exits.includes(exit)) exits.push(exit);
+  return exits;
+}
+
+/**
+ * The exit the visitor takes: the exit button they pressed, else the routing answer's exit (as
+ * exitTaken in funnel-templates.ts), else "next". Undefined when the answer it needs is missing
+ * or the pressed exit isn't one of this screen's buttons.
+ */
+export function blockScreenExitTaken(
+  content: BlockScreenContent,
+  answers: FunnelSessionAnswers,
+  pressedExit?: string,
+): string | undefined {
+  if (pressedExit !== undefined) {
+    return exitButtonExits(content).includes(pressedExit) ? pressedExit : undefined;
+  }
+  const routing = routingBlock(content);
+  if (!routing) return NEXT_EXIT;
+  const answer = answers[routing.question.key];
+  if (routing.mode === "single") {
+    return routing.options.find((option) => option.value === answer)?.id;
+  }
+  if (!Array.isArray(answer) || answer.length === 0) return undefined;
+  const picked = new Set(
+    routing.options.filter((option) => answer.includes(option.value)).map((option) => option.id),
+  );
+  return (
+    routing.route?.rules.find((rule) => rule.when.some((id) => picked.has(id)))?.exit ?? ELSE_EXIT
+  );
+}
