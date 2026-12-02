@@ -18,4 +18,17 @@ describe("SiteHeader", () => {
     expect(row?.className).toContain("env(safe-area-inset-left)");
     expect(row?.className).toContain("env(safe-area-inset-right)");
   });
+
+  it("shows the Unmuted logo (mark + wordmark, one colour) as the home link", () => {
+    // Owner, 2026-12-02 (#166): the one-colour logo replaces the mascot + "unmuted" text.
+    const { container } = render(
+      <SiteHeader homeHref="/">
+        <span />
+      </SiteHeader>,
+    );
+    const home = screen.getByRole("link", { name: "Unmuted" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.querySelector("svg[role=img]")?.getAttribute("fill")).toBe("currentColor");
+    expect(container.querySelector(".mascot")).toBeNull();
+  });
 });

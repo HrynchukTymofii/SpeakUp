@@ -1,8 +1,8 @@
 /**
- * The app icons in `public/icons`, generated from the Mascot by
+ * The app icons in `public/icons`, generated from the brand mark (components/brand-logo.tsx) by
  * `pnpm --filter @speakup/web icons` (scripts/generate-pwa-icons.tsx).
  * - `any`: the manifest's regular icons (Android/desktop launchers).
- * - `maskable`: the manifest's maskable icon; the mascot stays in the central safe zone so
+ * - `maskable`: the manifest's maskable icon; the mark stays in the central safe zone so
  *   launchers can crop it to any shape.
  * - `apple`: the `apple-touch-icon` for iOS home screens (not listed in the manifest).
  */
