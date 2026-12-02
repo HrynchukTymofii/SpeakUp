@@ -29,7 +29,7 @@ export const FUNNELS: FunnelEntry[] = [
     id: "v1",
     name: "Unmuted v1",
     href: "/v1",
-    note: "From unmuted_v1_funnel_spec.md",
+    note: "From docs/unmuted-v1-funnel.md",
     storageKey: STORAGE_KEYS.v1,
   },
   {

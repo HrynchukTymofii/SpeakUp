@@ -25,7 +25,7 @@ import v from "./v1.module.css";
 /** Publishable key only (safe in the browser); unset = the checkout sheet explains it isn't connected. */
 const STRIPE_KEY = publishableKey();
 
-/** Spec §4.31: the 4-week plan is "Most popular" and preselected. */
+/** Spec §4.31: the middle plan (slot `w4`, 3 months) is "Most popular" and preselected. */
 const POPULAR: PlanId = "w4";
 
 /** Discount prices until the timer ends; then the real full price (spec: "This must be real, not fake"). */

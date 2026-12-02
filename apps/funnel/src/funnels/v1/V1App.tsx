@@ -57,7 +57,7 @@ function screenFor(id: ScreenId): ComponentType<V1Props> {
 }
 
 /**
- * Unmuted v1 funnel (unmuted_v1_funnel_spec.md): one screen at a time from its own store, no route changes.
+ * Unmuted v1 funnel (docs/unmuted-v1-funnel.md): one screen at a time from its own store, no route changes.
  * Also renders v2 (same screens for now) with its own saved run and analytics tag.
  */
 export function V1App({ plans, funnel = "v1" }: { plans?: PricePlan[]; funnel?: V1Funnel }) {
