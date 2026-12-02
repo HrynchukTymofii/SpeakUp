@@ -60,9 +60,11 @@ describe("v2 option emojis (owner: emojis instead of the object pictures and ico
   });
 
   const yesNo = SCREENS.filter((s) => s.kind === "yesno").map((s) => s.id);
+  const agree = yesNo.filter((id) => id.startsWith("agree_"));
+  const plainYesNo = yesNo.filter((id) => !id.startsWith("agree_"));
 
-  it.each(yesNo)(
-    "v2 %s keeps the check / cross / thumb icons (owner: no emojis on yes / no)",
+  it.each(plainYesNo)(
+    "v2 %s keeps the check / cross / dash icons (owner: no emojis on yes / no)",
     (id) => {
       bindV1Store("v2");
       const out = render(id);
@@ -70,6 +72,25 @@ describe("v2 option emojis (owner: emojis instead of the object pictures and ico
       expect(count(out, v.ynIcon)).toBe(SCREEN[id].opts!.length);
     },
   );
+
+  it.each(agree)(
+    "v2 %s: 👎 / 👍 on the 'somewhat' answers, cross / check icons on the 'strongly' ones (owner)",
+    (id) => {
+      bindV1Store("v2");
+      const out = render(id);
+      expect(count(out, v.emoji)).toBe(2);
+      expect(count(out, v.ynIcon)).toBe(2);
+      expect(out.indexOf("👎")).toBeGreaterThan(out.indexOf("Strongly disagree"));
+      expect(out.indexOf("👍")).toBeGreaterThan(out.indexOf("Somewhat disagree"));
+      expect(out.indexOf("👍")).toBeLessThan(out.indexOf("Strongly agree"));
+    },
+  );
+
+  it.each(agree)("v1 %s keeps all four icons", (id) => {
+    const out = render(id);
+    expect(count(out, v.emoji)).toBe(0);
+    expect(count(out, v.ynIcon)).toBe(4);
+  });
 });
 
 describe("v2 loader quick question", () => {

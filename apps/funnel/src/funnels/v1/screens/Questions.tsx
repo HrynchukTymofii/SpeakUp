@@ -145,7 +145,7 @@ export function Age({ st, next }: V1Props) {
   );
 }
 
-/** v2's option emoji, in the slot of v1's object picture (funnels/v1/emoji.ts). Decorative: the label says it. */
+/** v2's option emoji, in the slot of v1's object picture or icon (funnels/v1/emoji.ts). Decorative: the label says it. */
 function Emoji({ char }: { char: string }) {
   return (
     <span className={v.emoji} aria-hidden="true">
@@ -258,6 +258,7 @@ export function YesNoQ({ st, next }: V1Props) {
         >
           {d.opts!.map((o, i) => {
             const on = cur === o.v;
+            const emoji = optionEmoji(st.cur, o.v);
             return (
               <button
                 key={o.v}
@@ -278,14 +279,18 @@ export function YesNoQ({ st, next }: V1Props) {
                   else pick(select);
                 }}
               >
-                <span className={v.ynIcon} data-icon={YN_ICON[o.v] ?? "minus"} aria-hidden="true">
-                  <Icon
-                    name={YN_ICON[o.v] ?? "minus"}
-                    size={24}
-                    // The thumbs are outlines: the heavy stroke of the plain symbols would fill them in.
-                    stroke={YN_ICON[o.v]?.startsWith("thumb") ? 2 : 2.8}
-                  />
-                </span>
+                {emoji ? (
+                  <Emoji char={emoji} />
+                ) : (
+                  <span className={v.ynIcon} data-icon={YN_ICON[o.v] ?? "minus"} aria-hidden="true">
+                    <Icon
+                      name={YN_ICON[o.v] ?? "minus"}
+                      size={24}
+                      // The thumbs are outlines: the heavy stroke of the plain symbols would fill them in.
+                      stroke={YN_ICON[o.v]?.startsWith("thumb") ? 2 : 2.8}
+                    />
+                  </span>
+                )}
                 <span className={ui.rowLabel}>{o.t}</span>
               </button>
             );

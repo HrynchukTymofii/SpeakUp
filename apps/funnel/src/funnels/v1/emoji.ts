@@ -1,8 +1,9 @@
 /**
  * Unmuted v2's option emojis: on these screens v2 shows an emoji where v1 shows an object picture (/img/objects)
  * (owner's call, after the RiseGuide and VocalImage funnels). Native emoji, so each platform draws its own set.
- * Screens not listed keep v1's look in v2 too: yes / no and agree answers keep their check / cross / thumb icons,
- * and the personality pictures stay (both owner's calls); chips, age photos and the minutes dials have no option art.
+ * Screens not listed keep v1's look in v2 too: yes / no answers keep their check / cross / dash icons, the agree
+ * scale only swaps its thumbs for emojis (V2_ANSWER_EMOJI), and the personality pictures stay (all owner's calls);
+ * chips, age photos and the minutes dials have no option art.
  */
 import { boundFunnel } from "./state.ts";
 import type { ScreenId } from "./types.ts";
@@ -41,7 +42,14 @@ export const V2_EMOJI: Partial<Record<ScreenId, Record<string, string>>> = {
   },
 };
 
-/** The emoji v2 shows for this option, or undefined (v1, or a screen that keeps its pictures). */
+/** By answer, on any screen: the agree scale's middle answers (its "strongly" ends keep the cross / check icons). */
+export const V2_ANSWER_EMOJI: Record<string, string> = {
+  somewhat_disagree: "👎",
+  somewhat_agree: "👍",
+};
+
+/** The emoji v2 shows for this option, or undefined (v1, or an option that keeps its picture or icon). */
 export function optionEmoji(screen: ScreenId, value: string): string | undefined {
-  return boundFunnel() === "v2" ? V2_EMOJI[screen]?.[value] : undefined;
+  if (boundFunnel() !== "v2") return undefined;
+  return V2_EMOJI[screen]?.[value] ?? V2_ANSWER_EMOJI[value];
 }
