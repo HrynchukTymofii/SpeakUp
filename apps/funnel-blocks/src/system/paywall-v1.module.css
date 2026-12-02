@@ -1,0 +1,395 @@
+/* Paywall extras (system screen): the rules of apps/funnel/src/funnels/v1/screens/v1.module.css it uses
+   (timer bar, video, "Your plan" tabs, reviews, checkout sheet). Separate from paywall.module.css: both have a .plan. */
+.sciPlay {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--cobalt-bright);
+  color: var(--navy-text);
+}
+@keyframes sciFade {
+  from {
+    opacity: 0;
+  }
+}
+.review {
+  margin: 0;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.review blockquote {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+.review figcaption {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.stars {
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: #a16207;
+}
+.reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.proofStrip {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+/* ---------- Paywall extras ---------- */
+/* Full width, pinned to the top of the window, slides in once the visitor scrolls (page.ts). */
+.timerBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: calc(10px + var(--safe-top)) 20px 10px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: 0 2px 12px rgba(15, 27, 61, 0.18);
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition:
+    transform 240ms var(--ease),
+    visibility 0s linear 240ms;
+}
+.timerShown {
+  transform: none;
+  visibility: visible;
+  transition: transform 240ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .timerBar,
+  .timerShown {
+    transition: none;
+  }
+}
+.timerBar b {
+  font-variant-numeric: tabular-nums;
+  color: var(--wave-loud);
+}
+.timerOff {
+  background: var(--chip);
+  color: var(--muted);
+}
+.payLine {
+  text-align: center;
+}
+.sheetTitle {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.sheetBody {
+  margin: 10px 0 22px;
+}
+/* ---------- Paywall: video on top and the "Your plan" tabs ---------- */
+.payVideo {
+  margin-top: 12px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-card);
+  object-fit: cover;
+  background: var(--chip);
+  animation: var(--f-rise) 520ms var(--ease) both;
+}
+.payVideoEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.plan {
+  margin-top: 20px;
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.planTitle {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.planTitle span {
+  color: var(--cobalt);
+}
+.planSub {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.planTabs {
+  margin-top: 4px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.planTab {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cobalt);
+  background: var(--cobalt-tint);
+  transition:
+    background-color var(--t-tap) ease-out,
+    color var(--t-tap) ease-out;
+}
+.planTabOn {
+  background: var(--cobalt);
+  color: var(--surface);
+}
+.planPanel {
+  margin-top: 6px;
+  width: 100%;
+  min-height: 236px;
+  display: flex;
+  align-items: stretch;
+  animation: sciFade 300ms var(--ease) both;
+}
+.planPanel > * {
+  width: 100%;
+}
+.planPanel figcaption {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Daily plan: drills slide in, then tick off one by one. */
+.daily {
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--navy);
+  color: var(--navy-text);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+.dailyHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--navy-muted);
+}
+.dailyHead b {
+  color: var(--navy-text);
+  font-size: 16px;
+}
+.drillRow {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--navy-tile);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  animation: var(--f-rise) 420ms var(--ease) both;
+}
+.drillCheck {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--good-on-stage);
+  color: var(--navy);
+  animation: var(--f-pop) 380ms var(--ease) both;
+}
+.dailyStart {
+  margin-top: 2px;
+  min-height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--cobalt-bright);
+}
+/* Progress: weekly bars grow in turn, the last one in green. */
+.progress {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bars {
+  height: 190px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+.barCol {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.barCol b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  animation: sciFade 300ms var(--ease) both;
+}
+.barCol small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.bar {
+  width: 100%;
+  max-height: 140px;
+  border-radius: 10px 10px 4px 4px;
+  background: var(--cobalt-tint);
+  transform-origin: bottom;
+  animation: grow 700ms var(--ease) both;
+}
+.barLast {
+  background: var(--good);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* Community: the board fills in and "You" climbs to the top. */
+.board {
+  margin: 0;
+}
+.board ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.boardRow {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--chip);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  text-align: left;
+  animation: var(--f-rise) 380ms var(--ease) both;
+}
+.boardYou {
+  background: var(--cobalt-tint);
+  box-shadow: inset 0 0 0 1.5px var(--cobalt);
+  animation: climb 900ms var(--ease) both;
+}
+.boardRank {
+  width: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.boardYou .boardRank {
+  color: var(--cobalt);
+}
+.boardName {
+  flex: 1;
+  font-weight: 600;
+}
+.boardScore {
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes climb {
+  from {
+    transform: translateY(162px);
+    opacity: 0.4;
+  }
+}
+/* ---------- Paywall checkout sheet (Stripe Payment Element) ---------- */
+.payPlan {
+  margin: 4px 0 14px;
+}
+.stripePay {
+  min-height: 220px;
+}
+.payBtn {
+  margin-top: 16px;
+}
+.payErr {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--danger);
+}
+.payNote {
+  margin-top: 10px;
+  text-align: center;
+}
+.payDone {
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--good-tint);
+  color: var(--good-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* Pinned to the sheet's top edge (top: 0 is the scrollport edge, above the sheet's padding) so
+   the close button stays in reach while the Payment Element scrolls. The negative side margins
+   match .sheet's 20px padding, so the background covers the form as it passes under. */
+.sheetHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px -20px 0;
+  padding: 8px 12px 8px 20px;
+  background: var(--surface);
+}
+.sheetClose {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: var(--muted);
+}

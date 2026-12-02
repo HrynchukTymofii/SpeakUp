@@ -1,0 +1,850 @@
+/*
+ * Unmuted's custom blocks. Values from apps/funnel (v1.module.css, GrowthChart.module.css,
+ * I6OwnVoice, Time, Chips, Result and ConsentBanner CSS), colours only through the theme's
+ * --fb-* variables so a theme restyles them too. Science quote, quiet cost and commit slides are
+ * drawn for a dark screen; the rest for a light one.
+ */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- science_quote (dark) ---------- */
+.sciQuote {
+  margin: 0;
+  font-size: 31px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  color: var(--fb-color-darkText);
+}
+.sciSource {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--fb-color-darkMutedText);
+}
+
+/* ---------- own_voice_figure ---------- */
+.hearGrid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hearCard {
+  height: 300px;
+  border-radius: 22px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: fbRise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.hearInner {
+  background: color-mix(in srgb, var(--fb-color-mutedText) 10%, var(--fb-color-surface));
+}
+.hearOuter {
+  background: color-mix(in srgb, var(--fb-color-primary) 12%, var(--fb-color-surface));
+  box-shadow: 0 0 0 2px var(--fb-color-primary);
+  animation-delay: 80ms;
+}
+.hearPill {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.hearPill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+}
+.pillInner {
+  background: var(--fb-color-surface);
+  color: var(--fb-color-text);
+}
+.pillInner i {
+  background: var(--fb-color-mutedText);
+}
+.pillOuter {
+  background: var(--fb-color-primary);
+  color: var(--fb-color-primaryText);
+}
+.pillOuter i {
+  background: var(--fb-color-primaryText);
+}
+.larynx {
+  margin-top: 14px;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+}
+.mouth {
+  margin-top: 10px;
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+.ear {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+.travelSlot {
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+.travel {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--fb-color-primary);
+  animation: fbTravel 1400ms ease-in-out 2;
+}
+.hearCap {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.capInner {
+  margin-top: 6px;
+  color: var(--fb-color-text);
+}
+.capOuter {
+  margin-top: 4px;
+  color: var(--fb-color-primary);
+}
+.hearFoot {
+  font-size: 12px;
+  font-weight: 600;
+}
+.footInner {
+  color: var(--fb-color-mutedText);
+}
+.footOuter {
+  color: var(--fb-color-primary);
+}
+.waveSlot {
+  margin-top: auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+}
+.wave {
+  display: flex;
+  align-items: center;
+}
+.wave span {
+  border-radius: 9999px;
+  transform-origin: center;
+  animation: fbBar 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.waveInner span {
+  background: var(--fb-color-mutedText);
+}
+.waveOuter span {
+  background: var(--fb-color-primary);
+}
+
+/* ---------- quiet_cost_counter (dark) ---------- */
+.costNum {
+  margin: 0;
+  font-size: 88px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--fb-color-darkAccent);
+  font-variant-numeric: tabular-nums;
+}
+.dotGrid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 6px;
+}
+.dotGrid i {
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--fb-color-darkAccent);
+  animation: fbPop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------- friend_says ---------- */
+.friend {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.friendPic {
+  position: relative;
+  width: 88px;
+  height: 93px;
+  flex: none;
+  border-radius: 22px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fb-color-primary) 10%, var(--fb-color-surface));
+}
+.friendPic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+}
+.friendSays {
+  margin: 0 0 18px;
+  flex: 1;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--fb-color-surface);
+  box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--fb-color-dark) 40%, transparent);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fb-color-mutedText);
+  transform-origin: left bottom;
+  animation: fbPop 520ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+.friendSays em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--fb-color-accent);
+}
+
+/* ---------- minutes_dials ---------- */
+.timeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.timeTile {
+  height: 204px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fb-color-surface);
+  box-shadow: inset 0 0 0 1px var(--fb-color-border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  color: var(--fb-color-text);
+  text-align: left;
+  cursor: pointer;
+  animation: fbRise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 120ms ease-out;
+}
+.timeTile:active {
+  transform: scale(0.985);
+}
+.timeTile:focus-visible,
+.consentButton:focus-visible,
+.consentText a:focus-visible {
+  outline: 3px solid var(--fb-color-primary);
+  outline-offset: 2px;
+}
+.timeMedia {
+  flex: 1;
+  margin: 6px 6px 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--fb-color-primary) 10%, var(--fb-color-surface));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.timeOn {
+  background: color-mix(in srgb, var(--fb-color-primary) 10%, var(--fb-color-surface));
+  box-shadow: inset 0 0 0 2px var(--fb-color-primary);
+}
+.timeOn .timeMedia {
+  background: var(--fb-color-surface);
+}
+.ring {
+  position: relative;
+  width: 104px;
+  height: 104px;
+}
+.ring svg {
+  transform: rotate(-90deg);
+}
+.track {
+  stroke: var(--fb-color-surface);
+}
+.timeOn .track {
+  stroke: color-mix(in srgb, var(--fb-color-primary) 10%, var(--fb-color-surface));
+}
+.ringArc {
+  stroke: var(--fb-color-primary);
+  animation: fbRingIn 600ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+}
+.ringNum {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.ringNum b {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ringNum span {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fb-color-mutedText);
+}
+.timeLabel {
+  height: 48px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--fb-color-primary);
+}
+.timeLabel b {
+  font-weight: 600;
+  color: var(--fb-color-text);
+}
+.checkBadge {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: var(--fb-color-primary);
+  color: var(--fb-color-primaryText);
+}
+
+/* ---------- growth chart (predict_summary, plan_summary) ---------- */
+.chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chartCaption {
+  text-align: center;
+  font-size: 14px;
+  color: var(--fb-color-mutedText);
+}
+.plot {
+  position: relative;
+  padding-top: 30px;
+}
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--fb-color-border);
+  stroke-width: 1;
+}
+.stem {
+  stroke: var(--fb-color-primary);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+.stemEnd {
+  stroke: var(--fb-color-success);
+  animation: fbFade 400ms ease 1300ms both;
+}
+.planTone .stem {
+  stroke: var(--fb-color-mutedText);
+}
+.band {
+  animation: fbFade 700ms ease 1000ms both;
+}
+.line {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: fbDraw 1200ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+.dot {
+  stroke-width: 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  stroke: var(--fb-color-surface);
+  animation: fbPop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dotStart {
+  fill: var(--fb-color-primary);
+}
+.dotEnd {
+  fill: var(--fb-color-success);
+  animation-delay: 1400ms;
+}
+.planTone .dotStart {
+  fill: var(--fb-color-surface);
+  stroke: var(--fb-color-mutedText);
+}
+.planTone .dotEnd {
+  fill: var(--fb-color-surface);
+  stroke: var(--fb-color-success);
+}
+.tag {
+  position: absolute;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: fbFade 400ms ease both;
+}
+.tag::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  border: 6px solid transparent;
+}
+/* The dots sit at (24,140) and (296,36) of the 320×180 viewBox, under 30px of padding. */
+.tagStart {
+  left: calc(24 / 320 * 100%);
+  top: calc(30px + 140 / 180 * (100% - 30px) - 46px);
+  transform: translateX(-50%);
+  background: var(--fb-color-primary);
+  color: var(--fb-color-primaryText);
+  animation-delay: 200ms;
+}
+.tagStart::after {
+  left: calc(50% - 6px);
+  border-top-color: var(--fb-color-primary);
+}
+.tagEnd {
+  right: -4px;
+  top: calc(30px + 36 / 180 * (100% - 30px) - 48px);
+  background: var(--fb-color-text);
+  color: var(--fb-color-surface);
+  animation-delay: 1500ms;
+}
+.tagEnd::after {
+  right: 18px;
+  border-top-color: var(--fb-color-text);
+}
+.planTone .tagStart {
+  background: var(--fb-color-text);
+  color: var(--fb-color-surface);
+}
+.planTone .tagStart::after {
+  border-top-color: var(--fb-color-text);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fb-color-text);
+}
+.axis span:first-child {
+  color: var(--fb-color-primary);
+}
+.planTone .axis {
+  font-weight: 500;
+}
+.planTone .axis span {
+  color: var(--fb-color-mutedText);
+}
+
+/* ---------- predict_summary ---------- */
+.predictSub {
+  margin: 0 0 16px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--fb-color-primary);
+  text-wrap: balance;
+}
+.predictNote {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--fb-color-mutedText);
+}
+
+/* ---------- plan_summary ---------- */
+.planH2 {
+  margin: 28px 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fb-color-text);
+}
+.profile {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 20px 0;
+  min-height: 206px;
+  border-radius: 22px;
+  background: var(--fb-color-dark);
+  color: var(--fb-color-darkText);
+}
+.portrait {
+  position: absolute;
+  right: -10px;
+  bottom: 0;
+  width: 170px;
+  height: auto;
+  /* Fade the photo's left and top edges into the card, so the text beside it stays on the card. */
+  mask-image:
+    linear-gradient(to right, transparent, var(--fb-color-text) 45%),
+    linear-gradient(to bottom, transparent, var(--fb-color-text) 18%);
+  mask-composite: intersect;
+  animation: fbBreathe 6s ease-in-out infinite;
+}
+.profileText {
+  position: relative;
+  max-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 22px;
+}
+.youre {
+  font-size: 13px;
+  color: var(--fb-color-darkMutedText);
+}
+.profileName {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.profileTag {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--fb-color-darkMutedText);
+}
+.factsCard {
+  overflow: hidden;
+  border-radius: var(--fb-radius);
+  background: var(--fb-color-surface);
+  box-shadow: inset 0 0 0 1px var(--fb-color-border);
+}
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fact {
+  min-height: 92px;
+  margin: 0;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  box-shadow:
+    inset -1px 0 0 var(--fb-color-border),
+    inset 0 -1px 0 var(--fb-color-border);
+}
+.factVisual {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--fb-color-primary);
+}
+.factArt,
+.factImg {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.factPhoto {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.factText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.factText dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fb-color-mutedText);
+}
+.factText dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--fb-color-text);
+  overflow-wrap: anywhere;
+}
+.factHabits {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.factHabitsLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fb-color-mutedText);
+}
+.habits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.habit {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--fb-color-border);
+  color: var(--fb-color-text);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.habitNum {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--fb-color-primary) 10%, var(--fb-color-surface));
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- commit_slides (dark) ---------- */
+.landing {
+  min-height: 60dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-bottom: 60px;
+}
+/* Each slide is one line of copy: its plain words read as the lead, **bold** as the main line,
+   *accent* as the line under it, each on its own row. */
+.landLine {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--fb-color-darkMutedText);
+}
+.landLine strong {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--fb-color-darkText);
+}
+.landLine em {
+  font-size: 30px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--fb-color-darkAccent);
+}
+.landLine a {
+  color: inherit;
+}
+.landIn {
+  animation: fbLand 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.landOut {
+  animation: fbLandOut 350ms ease-in both;
+}
+
+/* ---------- consent_banner ---------- */
+/* Both choices equally easy to tap (required for valid consent). */
+.consent {
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  background: var(--fb-color-surface);
+  box-shadow: inset 0 0 0 1px var(--fb-color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: fbRise 360ms cubic-bezier(0.22, 1, 0.36, 1) 600ms both;
+}
+.consentText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fb-color-mutedText);
+}
+.consentText a {
+  color: var(--fb-color-mutedText);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.consentActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.consentButton {
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+.consentButton:active {
+  transform: scale(0.98);
+}
+.accept {
+  background: var(--fb-color-text);
+  color: var(--fb-color-surface);
+}
+.decline {
+  background: var(--fb-color-surface);
+  box-shadow: inset 0 0 0 1.5px var(--fb-color-border);
+  color: var(--fb-color-text);
+}
+
+/* ---------- motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .hearCard,
+  .travel,
+  .wave span,
+  .dotGrid i,
+  .friendSays,
+  .timeTile,
+  .ringArc,
+  .stemEnd,
+  .band,
+  .line,
+  .dot,
+  .tag,
+  .portrait,
+  .landIn,
+  .landOut,
+  .consent {
+    animation: none;
+  }
+  .timeTile,
+  .consentButton {
+    transition: none;
+  }
+}
+
+@keyframes fbRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes fbPop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes fbFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fbDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fbRingIn {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes fbBar {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+@keyframes fbTravel {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fbBreathe {
+  50% {
+    transform: scale(1.025);
+  }
+}
+@keyframes fbLand {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes fbLandOut {
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+    filter: blur(4px);
+  }
+}
