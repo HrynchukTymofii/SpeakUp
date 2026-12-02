@@ -3,8 +3,10 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FunnelPlayerEvent } from "../core/session";
+import { BlockFunnelDefinitionSchema } from "../core/graph";
+import type { SystemScreenProps } from "../custom";
 import { Player } from "./Player";
-import { smallFunnel } from "./test-funnel";
+import { plain, smallFunnel } from "./test-funnel";
 
 const KEY = "test-blocks:progress:small";
 
@@ -106,5 +108,40 @@ describe("Player", () => {
     expect(screen.getByRole("heading", { name: "Which one are you?" })).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(200));
     expect(screen.getByRole("heading", { name: "Loud and proud" })).toBeInTheDocument();
+  });
+
+  it("draws a system screen alone: its own header, none of the player's", async () => {
+    const user = userEvent.setup();
+    reducedMotion(true);
+    const withPaywall = BlockFunnelDefinitionSchema.parse({
+      version: 2,
+      start: "intro",
+      nodes: { intro: plain("Ready?"), pay: { template: "paywall", content: {} } },
+      edges: [{ from: "intro", exit: "next", to: "pay" }],
+    });
+    function Paywall({ nodeId }: SystemScreenProps) {
+      return (
+        <div>
+          <header>App header</header>
+          <h1>Paywall {nodeId}</h1>
+        </div>
+      );
+    }
+    render(
+      <Player
+        definition={withPaywall}
+        storageKey={KEY}
+        system={{ paywall: Paywall }}
+        logo={<span>Logo</span>}
+      />,
+    );
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("heading", { name: "Paywall pay" })).toBeInTheDocument();
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.queryByText("Logo")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });
