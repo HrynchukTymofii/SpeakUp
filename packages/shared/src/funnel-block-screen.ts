@@ -193,9 +193,9 @@ export const BlockScreenNodeSchema = z
   })
   .superRefine((node, ctx) => {
     if (!node.variants) return;
-    // A broken base already has its issues; checking each merged variant again would only repeat
-    // them once per variant.
-    if (!BlockScreenContentSchema.safeParse(node.content).success) return;
+    // A broken base already has its issues: re-checking each merged variant would only repeat
+    // them once per variant, so only the variant's own references are checked then.
+    const baseValid = BlockScreenContentSchema.safeParse(node.content).success;
     const byId = blocksById(node.content);
     node.variants.forEach((variant, i) => {
       const at = ["variants", i, "content"];
@@ -226,7 +226,7 @@ export const BlockScreenNodeSchema = z
           }
         }
       }
-      if (wrong) return;
+      if (wrong || !baseValid) return;
       // The merged screen must still be a valid screen (a heading's length, a link's target...).
       const merged = BlockScreenContentSchema.safeParse(
         mergeVariant(node.content, variant.content),
