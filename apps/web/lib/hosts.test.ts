@@ -146,6 +146,17 @@ describe("routeAdmin (the funnel admin moved to its own app)", () => {
     expect(routeAdmin(pathname, search, ADMIN)).toEqual({ kind: "redirect", url, status: 308 });
   });
 
+  // An open redirect would let a link on our domain send people to any site.
+  it.each(["/admin//evil.com", "/admin/\\evil.com", "/admin/%2F%2Fevil.com", "/admin/%5Cevil.com"])(
+    "keeps %s on the admin app's origin",
+    (pathname) => {
+      const decision = routeAdmin(pathname, "?next=x", ADMIN);
+      expect(decision?.kind).toBe("redirect");
+      if (decision?.kind !== "redirect") return;
+      expect(new URL(decision.url).origin).toBe(ADMIN);
+    },
+  );
+
   it("answers 404 when the admin app's URL is not set, so web never serves an admin page", () => {
     expect(routeAdmin("/admin", "", undefined)).toEqual({ kind: "notFound" });
     expect(routeAdmin("/admin/funnels/abc", "?x=1", undefined)).toEqual({ kind: "notFound" });

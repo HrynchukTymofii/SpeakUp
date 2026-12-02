@@ -45,6 +45,18 @@ describe("proxy on /admin (the funnel admin moved to its own app)", () => {
     expect(clerk).not.toHaveBeenCalled();
   });
 
+  it.each(["/admin//evil.com", "/admin/\\evil.com", "/admin/%2F%2Fevil.com", "/admin/%5Cevil.com"])(
+    "keeps %s on the admin app's origin (no open redirect)",
+    async (path) => {
+      serverEnv.ADMIN_APP_URL = "https://admin.speakup.fibipals.com";
+      const response = await call(`https://app.speakup.fibipals.com${path}`);
+      expect(response.status).toBe(308);
+      expect(new URL(response.headers.get("location") ?? "").origin).toBe(
+        "https://admin.speakup.fibipals.com",
+      );
+    },
+  );
+
   it("answers 404 when ADMIN_APP_URL is not set", async () => {
     const response = await call("https://app.speakup.fibipals.com/admin");
     expect(response.status).toBe(404);

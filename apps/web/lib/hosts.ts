@@ -91,8 +91,15 @@ export function routeAdmin(
 ): AdminDecision | null {
   if (!matches(pathname, ["/admin"])) return null;
   if (!adminAppUrl) return { kind: "notFound" };
-  const rest = pathname.slice("/admin".length) || "/";
-  return { kind: "redirect", url: new URL(rest + search, adminAppUrl).toString(), status: 308 };
+  // The rest of the path comes from the visitor. Parsed as a relative URL, `//evil.com` or
+  // `/\evil.com` would be a protocol-relative link to another site (an open redirect), so the URL
+  // is built from parts, leading slashes and backslashes collapse into one, and the origin is
+  // checked once more before anyone is sent there.
+  const target = new URL(adminAppUrl);
+  target.pathname = `/${pathname.slice("/admin".length).replace(/^[/\\]+/, "")}`;
+  target.search = search;
+  if (target.origin !== new URL(adminAppUrl).origin) return { kind: "notFound" };
+  return { kind: "redirect", url: target.toString(), status: 308 };
 }
 
 /**
