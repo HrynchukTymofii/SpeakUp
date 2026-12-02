@@ -135,6 +135,9 @@ describe("SpeakUp stack", () => {
           "STRIPE_SECRET_KEY",
           "STRIPE_WEBHOOK_SECRET",
           "IP_HASH_SECRET",
+          "ADMIN_EMAILS",
+          "ADMIN_PASSWORD_HASH",
+          "ADMIN_SESSION_SECRET",
         ],
       ],
       ["worker", ["DB_SECRET", "DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"]],
@@ -454,6 +457,21 @@ describe("error tracking (Sentry)", () => {
     expect(env(synth().template, "api").ADMIN_CLERK_USER_IDS).toBeUndefined();
   }, 60_000);
 
+  it("lets the admin origin upload to the recordings bucket, but not call the API cross-origin", () => {
+    const t = synth({ "speakup:adminOrigin": "https://admin.speakup.test" }).template;
+    t.hasResourceProperties("AWS::S3::Bucket", {
+      CorsConfiguration: {
+        CorsRules: [
+          Match.objectLike({
+            AllowedOrigins: ["https://app.speakup.test", "https://admin.speakup.test"],
+          }),
+        ],
+      },
+    });
+    // The admin app calls the API from its own server (a proxy), never from the browser.
+    expect(env(t, "api").CORS_ORIGINS).toBe("https://app.speakup.test");
+  }, 60_000);
+
   it("never reports from the load-test stack (it fails jobs on purpose)", () => {
     const t = synth({
       "speakup:loadTest": "true",
@@ -681,6 +699,14 @@ describe("load-test stack (speakup:loadTest=true)", () => {
     expect(secrets(lt, "api")).not.toContain("STRIPE_SECRET_KEY");
     expect(secrets(prod, "worker")).toContain("ANTHROPIC_API_KEY");
   });
+
+  it("reads the admin login only in production (the load-test secret has no admin keys)", () => {
+    for (const key of ["ADMIN_EMAILS", "ADMIN_PASSWORD_HASH", "ADMIN_SESSION_SECRET"]) {
+      expect(secrets(prod, "api")).toContain(key);
+      expect(secrets(prod, "worker")).not.toContain(key);
+      expect(secrets(lt, "api")).not.toContain(key);
+    }
+  });
 });
 
 describe("config", () => {
@@ -729,5 +755,14 @@ describe("config", () => {
   it("rejects a web origin with a path", () => {
     const app = new cdk.App({ context: { "speakup:webOrigins": "https://speakup.app/start" } });
     expect(() => readConfig(app.node, repoRoot)).toThrow(/must be an origin/);
+  });
+
+  it("rejects an admin origin that isn't an origin", () => {
+    for (const adminOrigin of ["https://admin.speakup.app/login", "admin.speakup.app"]) {
+      const app = new cdk.App({
+        context: { "speakup:webOrigins": "https://a.test", "speakup:adminOrigin": adminOrigin },
+      });
+      expect(() => readConfig(app.node, repoRoot)).toThrow(/adminOrigin/);
+    }
   });
 });
