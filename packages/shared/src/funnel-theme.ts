@@ -18,6 +18,7 @@ const PALETTE_KEYS = [
   "dark",
   "darkText",
   "darkMutedText",
+  "darkAccent",
   "success",
   "danger",
 ] as const;
@@ -59,6 +60,10 @@ const CONTRAST_PAIRS: ReadonlyArray<readonly [ThemeColorToken, ThemeColorToken]>
   ["primaryText", "primary"],
   ["darkText", "dark"],
   ["darkMutedText", "dark"],
+  // *accent* words in copy.
+  ["accent", "background"],
+  ["accent", "surface"],
+  ["darkAccent", "dark"],
 ];
 
 function relativeLuminance(hex: string): number {
@@ -116,6 +121,7 @@ export const DEFAULT_FUNNEL_THEME: FunnelTheme = {
     dark: "#0F1B3D", // --navy
     darkText: "#FFFFFF", // --navy-text
     darkMutedText: "#AEB9D6", // --navy-muted
+    darkAccent: "#9DB8FF", // --navy-icon, *accent* words on dark screens
     success: "#15803D", // --good
     danger: "#B91C1C", // --danger
   },

@@ -22,8 +22,10 @@ The schemas live in `packages/shared`:
 - **No CSS, markup or raw values.** Every object is strict (unknown keys such as `style` or
   `className` are refused). Colours, sizes, radius and font come from the theme, by token name.
   The only numbers are px lengths in fixed ranges.
-- **Readable by construction.** The theme's palette is checked for WCAG AA contrast (4.5:1), so a
-  screen that uses the tokens as meant can't be unreadable.
+- **Readable palette.** The theme checks each text colour against the background it is meant
+  for (WCAG AA, 4.5:1; list below). A block's `color` on whatever background its screen or card
+  has is **not** checked yet: a heading in `mutedText` on a `dark` screen passes. That check comes
+  with phase 2, when the theme is attached to the definition (`SPEC.md` §12).
 - **Logic stays in the graph.** A block screen has questions and exits like any template screen.
   Routing, unions, routers and splits work on it unchanged. Variations change copy and looks only.
 - **Links stay on the site.** Button links and `[label](href)` links in text take a path on this
@@ -35,7 +37,7 @@ The schemas live in `packages/shared`:
 
 | Field     | Values                                         |
 | --------- | ---------------------------------------------- |
-| `colors`  | 13 palette colours, each `#RRGGBB` (see below) |
+| `colors`  | 14 palette colours, each `#RRGGBB` (see below) |
 | `font`    | `inter` or `manrope`                           |
 | `weights` | `heading`: 600, 700 or 800; `body`: 400 or 500 |
 | `radius`  | `none`, `sm`, `md`, `lg`, `pill`               |
@@ -43,7 +45,8 @@ The schemas live in `packages/shared`:
 
 The palette keys are the **colour tokens** blocks use (`ThemeColorTokenSchema`): `background`,
 `surface`, `text`, `mutedText`, `primary`, `primaryText`, `accent`, `border`, `dark`, `darkText`,
-`darkMutedText`, `success`, `danger`. Sizes are the scale `xs`, `sm`, `md`, `lg`, `xl`, `2xl`,
+`darkMutedText`, `darkAccent`, `success`, `danger`. `accent` colours `*accent*` words on light
+screens; `darkAccent` does the same on `dark` ones. Sizes are the scale `xs`, `sm`, `md`, `lg`, `xl`, `2xl`,
 `3xl` (`ThemeSizeSchema`); the displayer maps each step to px.
 
 **Contrast checks** (each at least 4.5:1; the issue points at the text colour, e.g.
@@ -52,6 +55,11 @@ The palette keys are the **colour tokens** blocks use (`ThemeColorTokenSchema`):
 - `text` and `mutedText` on `background` and on `surface`
 - `primaryText` on `primary`
 - `darkText` and `darkMutedText` on `dark`
+- `accent` on `background` and on `surface`
+- `darkAccent` on `dark`
+
+Nothing else is checked: `border`, `success` and `danger` have no pair, and neither has any
+combination a screen makes by giving a block a `color` or a card a `background`.
 
 **Default theme** (`DEFAULT_FUNNEL_THEME`), the v1 look from `apps/funnel/src/styles/tokens.css`:
 
@@ -68,6 +76,7 @@ The palette keys are the **colour tokens** blocks use (`ThemeColorTokenSchema`):
 | `dark`          | `#0F1B3D` | `--navy`                      |
 | `darkText`      | `#FFFFFF` | `--navy-text`                 |
 | `darkMutedText` | `#AEB9D6` | `--navy-muted`                |
+| `darkAccent`    | `#9DB8FF` | `--navy-icon`                 |
 | `success`       | `#15803D` | `--good`                      |
 | `danger`        | `#B91C1C` | `--danger`                    |
 

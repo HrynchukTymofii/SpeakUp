@@ -82,6 +82,9 @@ describe("FunnelThemeSchema", () => {
     [{ primary: "#FFFF00", primaryText: "#FFFFFF" }, "primaryText"],
     [{ dark: "#0F1B3D", darkText: "#333333" }, "darkText"],
     [{ dark: "#0F1B3D", darkMutedText: "#3A3A5A" }, "darkMutedText"],
+    [{ background: "#F5F5F4", accent: "#9DB8FF" }, "accent"],
+    [{ surface: "#FFFFFF", accent: "#F2C230" }, "accent"],
+    [{ dark: "#0F1B3D", darkAccent: "#1F4FD8" }, "darkAccent"],
   ])("checks contrast for %o", (colors, key) => {
     const result = FunnelThemeSchema.safeParse(withColors(colors));
     expect(result.success).toBe(false);
@@ -103,5 +106,12 @@ describe("theme tokens", () => {
 
   it("has a size scale from xs to 3xl", () => {
     expect(ThemeSizeSchema.options).toEqual(["xs", "sm", "md", "lg", "xl", "2xl", "3xl"]);
+  });
+});
+
+describe("accent colours", () => {
+  it("has a light accent for dark screens, from the v1 navy tokens", () => {
+    expect(DEFAULT_FUNNEL_THEME.colors.darkAccent).toBe("#9DB8FF");
+    expect(ThemeColorTokenSchema.options).toContain("darkAccent");
   });
 });
