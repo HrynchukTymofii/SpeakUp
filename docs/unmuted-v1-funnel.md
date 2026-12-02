@@ -101,9 +101,13 @@
 ## 3. Funnel flow
 
 ```
-SECTION 1: YOU (1–8) → SECTION 2: HOW YOU SOUND (9–16) → SECTION 3: WHAT IT COSTS (17–21)
-→ SECTION 4: YOUR PLAN (22–30) → PAYWALL (31) → Stripe checkout → Account (magic link) → App
+SECTION 1: PROFILE (1–5b) → SECTION 2: HOW YOU SOUND (9–18b) → SECTION 3: HOW OTHERS HEAR YOU (14a–16)
+→ SECTION 4: YOUR PLAN (22–29) → PAYWALL (31) → Stripe checkout → sign-up in the product app → App
 ```
+
+Screen numbers are kept from the first draft, so they have gaps and aren't in order; the order is
+`SCREENS` in `apps/funnel/src/funnels/v1/content.ts` (29 entries; 18 and 18b are alternatives, so a
+visitor sees 28).
 
 Key for screen types: **Q-single** (single-select, auto-advance), **Q-multi** (multi-select + Continue), **Q-yesno** (Yes/No statement), **R** (reflection), **Special**.
 
@@ -258,6 +262,8 @@ Screens 9–11 are headed "Is this you?" in the loader drawer's question style (
 - **Text:** "It's called voice confrontation: the voice you hear in your head isn't the one others hear. Unmuted lets you hear yourself the way they do."
 - **Source:** "Based on: Rousey & Holzman · JPSP, 1967" (the study found 38% identified their own recording within 5 seconds, so 62% didn't; via Wikipedia, **verify against the paper before launch**)
 
+### SECTION 4: YOUR PLAN
+
 #### 22. Target voice (Q-multi, max 2, chips)
 
 - **Headline:** "How do you want to sound?"
@@ -370,7 +376,7 @@ Screens 9–11 are headed "Is this you?" in the loader drawer's question style (
 
 The name is the Price's nickname, else the Product's name; the crossed-out intro price comes from a one-time ("once") coupon restricted to that product in Stripe ("Apply to specific products"), or from a coupon id in the Price's or Product's `intro_coupon` metadata, which wins. Coupons that last "forever" or repeat are ignored, since the card says the price goes back up after the first payment. Without a key (or if Stripe fails) the paywall shows the configured fallback plans in `src/config/funnel.ts`.
 
-- Competitors preselect the middle plan. Test 4-week vs 12-week as the preselected one.
+- Competitors preselect the middle plan. Test 3 months vs 6 months as the preselected one.
 - **When the timer ends:** prices go up to the full price (as RiseGuide does). This must be real, not fake.
 - **Exit intent / back button:** a one-time downsell (e.g. an extra 10% off). This is optional and comes later.
 - **Spin-the-wheel discount (Woofz):** parked. Maybe a later test.
@@ -385,7 +391,7 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 
 **Solution: email only before the paywall. The account is created after payment.**
 
-- After a Stripe payment succeeds, create the account automatically from the email and send a **magic link**. No password is needed.
+- After a Stripe payment succeeds, the buyer goes to the product app and signs up there (Clerk), and the purchase is moved to the new account by the claim (`SPEC.md` §8). There is no magic link.
 - If the voice check comes back (screen 24, out of the funnel since 2026-12-01; the component is kept), protect it without sign-in:
   - **Cloudflare Turnstile** (invisible bot check) before the upload
   - **Rate limits** per IP and per device fingerprint (e.g. 3 analyses per day)
@@ -403,9 +409,8 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 - Stripe Checkout or Payment Element embedded on the paywall
 - **Apple Pay / Google Pay** via the Payment Request button (one tap)
 - Subscriptions with an **intro price** (coupon or a first-phase price via Subscription Schedules), then auto-renew
-- Trial plan: 7-day paid trial ($6.99), then the 4-week price
 - **Webhooks:** `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`
-- Webhook → create the user account → send the magic link
+- Webhook → store the subscription against the funnel session; the claim moves it to the account made at sign-up
 - Store the Stripe `customer_id` and `subscription_id` against our `user_id` and `email`
 - Refunds for the 30-day money-back guarantee: handled via the Stripe dashboard or support tooling
 
@@ -467,7 +472,7 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 - **Cookie consent banner** (screen 1, in the page flow, and screen 31 paywall, fixed at the bottom), required for the EU
 - **Feature flags / A/B testing** (e.g. Amplitude Experiment, PostHog, GrowthBook) so we can run funnel variations fast
 - **Error monitoring** (Sentry)
-- **Email sending** for the magic link and plan email (Resend / Postmark / SendGrid)
+- **Email sending** for the plan email (Resend / Postmark / SendGrid)
 
 ---
 
@@ -475,11 +480,11 @@ The name is the Price's nickname, else the Product's name; the crossed-out intro
 
 1. ~~Voice check (screen 24): off vs optional~~ Decided: off. Most visitors can't record on the spot; the component is kept for later
 2. **Reflections:** static images vs animated / video people
-3. **Preselected plan:** 4-week vs 12-week
+3. **Preselected plan:** 3 months vs 6 months
 4. **Timer:** real price increase vs no increase
 5. **Newsletter:** checkbox on the email screen vs a separate screen vs none
 6. **Leader question (screen 7):** real photos vs illustrated archetypes
-7. **Funnel length:** about 31 screens vs a short ~20-screen version
+7. **Funnel length:** about 30 screens vs a short ~20-screen version
 8. **Spin-the-wheel discount** (later)
 9. **Photo/voice "detect" feature** like Woofz's breed upload (e.g. "upload a voice note, we tell your speaking type"). This is an idea for later.
 
