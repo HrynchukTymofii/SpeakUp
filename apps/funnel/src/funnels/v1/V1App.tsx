@@ -22,7 +22,7 @@ import {
   Science,
   VoicePerception,
 } from "./screens/Reflections";
-import { Paywall } from "./screens/Paywall";
+import { paywallFor } from "./screens/PaywallV2";
 import type { V1Props } from "./screens/parts";
 import { Age, ChipsQ, Hero, Minutes, MultiQ, SingleQ, YesNoQ } from "./screens/Questions";
 import { EmailGate, Loader, PlanReady } from "./screens/Special";
@@ -45,12 +45,13 @@ const BY_ID: Partial<Record<ScreenId, ComponentType<V1Props>>> = {
   predict: Predict,
   plan: PlanReady,
   commit: Commit,
-  paywall: Paywall,
 };
 
 const BY_KIND = { single: SingleQ, multi: MultiQ, chips: ChipsQ, yesno: YesNoQ } as const;
 
-function screenFor(id: ScreenId): ComponentType<V1Props> {
+/** The paywall depends on the funnel (v2 variants: their board's); every other screen is the same in all of them. */
+function screenFor(id: ScreenId, funnel: V1Funnel): ComponentType<V1Props> {
+  if (id === "paywall") return paywallFor(funnel);
   const d = SCREEN[id];
   return BY_ID[id] ?? (d.kind === "screen" ? SingleQ : BY_KIND[d.kind]);
 }
@@ -113,7 +114,7 @@ export function V1App({ plans, funnel = "v1" }: { plans?: PricePlan[]; funnel?: 
     <PlansProvider plans={plans ?? PRICE_SETS.control}>
       <div id="funnel-root">
         <div key={st.cur} className={screenClass(dir, st.hist.length, leaving)}>
-          {createElement(screenFor(st.cur), { st, next })}
+          {createElement(screenFor(st.cur, funnel), { st, next })}
         </div>
       </div>
     </PlansProvider>

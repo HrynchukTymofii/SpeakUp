@@ -1,0 +1,1384 @@
+/* The v2 variants' paywall (PaywallV2.tsx), from the canvas boards F v2 / L (.f), G (.g) and H (.h).
+   Colours come from the funnel's theme (styles/theme-*.css: --pw-* and the usual tokens); each look sets its own
+   shapes and weights below. */
+
+.page {
+  --pw-card-r: 20px;
+  --pw-seal: var(--pw-deep, #0a2e7a);
+  --roll-h: 68px;
+  --w-head: 800;
+  --w-body: 400;
+  --w-strong: 700;
+  min-height: 100dvh;
+  padding-bottom: calc(24px + var(--safe-bottom));
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+}
+.g {
+  --roll-h: 70px;
+  --w-body: 600;
+  --w-strong: 800;
+  --pw-seal: var(--pw-main);
+}
+.h {
+  --pw-card-r: 16px;
+  --roll-h: 72px;
+  --w-head: 600;
+  --w-body: 300;
+  --w-strong: 600;
+  --pw-seal: var(--pw-main);
+}
+
+/* ---------- Timer bar (portalled to <body>): slides in once the visitor scrolls ---------- */
+.bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: calc(10px + var(--safe-top)) 16px 10px;
+  background: var(--pw-deep);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition:
+    transform 300ms var(--ease),
+    visibility 0s 300ms;
+}
+.barShown {
+  transform: none;
+  visibility: visible;
+  transition: transform 300ms var(--ease);
+}
+.barEnd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.barEnd b {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.barEnd a {
+  background: #fff;
+  color: var(--pw-main);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.bar a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- Header: dotted main colour, falling snow, the hanging tag, the rolling headline ---------- */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 24px 40px;
+  background-color: var(--pw-main);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+  color: #fff;
+}
+.f .hero {
+  padding-bottom: 64px;
+}
+.snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.snow i {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  background: #fff;
+  animation: pw-snow linear infinite;
+}
+@keyframes pw-snow {
+  from {
+    transform: translateY(-20px);
+  }
+  to {
+    transform: translateY(360px);
+  }
+}
+.logo {
+  position: relative;
+  height: 24px;
+  width: auto;
+  filter: brightness(0) invert(1);
+}
+.tagLink {
+  position: absolute;
+  top: 0;
+  right: 24px;
+  z-index: 2;
+  display: block;
+  color: inherit;
+  transform-origin: 50% 0;
+  animation: pw-drop 1.3s cubic-bezier(0.3, 0.7, 0.3, 1) 0.5s both;
+}
+.tagLink:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.tagSwing {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 0;
+  animation: pw-swing 3.2s ease-in-out 1.8s infinite;
+}
+@keyframes pw-drop {
+  0% {
+    transform: translateY(-260px) rotate(0);
+  }
+  55% {
+    transform: translateY(14px) rotate(6deg);
+  }
+  72% {
+    transform: translateY(-6px) rotate(-5deg);
+  }
+  86% {
+    transform: translateY(3px) rotate(3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pw-swing {
+  0%,
+  100% {
+    transform: rotate(3deg);
+  }
+  50% {
+    transform: rotate(-3deg);
+  }
+}
+.string {
+  width: 2px;
+  height: 34px;
+  background: linear-gradient(#f5d27a, #e0a526);
+}
+.stringPlain {
+  width: 2px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.tag {
+  margin-top: -2px;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+  font-family: var(--font);
+}
+.bow {
+  position: absolute;
+  top: 30px;
+}
+.glint {
+  animation: pw-glint 2.6s ease-in-out 2s infinite;
+}
+@keyframes pw-glint {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+.headline {
+  position: relative;
+  margin: 104px 0 12px;
+  max-width: 300px;
+  font-size: 28px;
+  font-weight: var(--w-head);
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+}
+/* F's price tag hangs lower than G and H's ticket: start below it, so no headline line runs under the tag. */
+.f .headline {
+  margin-top: 118px;
+}
+.g .headline {
+  margin-top: 112px;
+  font-size: 29px;
+}
+.h .headline {
+  font-size: 30px;
+}
+.roll {
+  display: block;
+  height: var(--roll-h);
+  overflow: hidden;
+}
+.rollList {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.6s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.rollList > span {
+  display: flex;
+  align-items: center;
+  height: var(--roll-h);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.heroSub {
+  position: relative;
+  margin: 0;
+  font-size: 16px;
+  font-weight: var(--w-body);
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+/* ---------- Plan blocks ---------- */
+.plans {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* F: a white sheet that rises over the header, with a main-colour band on top. */
+.f .plans {
+  margin: 0 12px;
+  background: var(--surface);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.1);
+}
+.f .plansTop {
+  margin-top: -36px;
+  animation: pw-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both;
+}
+.f .plansAgain {
+  margin-top: 30px;
+}
+@keyframes pw-up {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sheetHead {
+  padding: 14px 18px;
+  background: var(--pw-main);
+  color: var(--on-cobalt);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sheetHead b {
+  font-size: 18px;
+  font-weight: 800;
+}
+.sheetKicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.sheetBody {
+  padding: 24px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+/* G and H: the plans sit on the page, under a tinted "personalized plan" box. */
+.g .plans,
+.h .plans {
+  padding: 24px 20px 28px;
+  gap: 14px;
+}
+.h .plans {
+  background: var(--surface);
+  gap: 10px;
+}
+.g .plansAgain {
+  margin-top: 32px;
+  background: var(--pw-tint);
+}
+.h .plansAgain {
+  margin-top: 30px;
+}
+.plans > .h2 {
+  margin: 0 0 4px;
+  font-size: 25px;
+  line-height: 1.25;
+}
+.personal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--pw-tint);
+}
+.g .plansAgain .personal {
+  background: var(--surface);
+}
+.h .personal {
+  margin-bottom: 8px;
+  border-radius: 16px;
+}
+.personal > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.personal .sheetKicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--muted);
+  opacity: 1;
+}
+.h .personal .sheetKicker {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pw-deep);
+}
+.personal b {
+  font-size: 17px;
+  font-weight: var(--w-strong);
+}
+.personalIcon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--pw-main);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.g .cards {
+  gap: 14px;
+}
+.h .cards {
+  gap: 18px;
+  padding-top: 4px;
+}
+
+.planText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.planName {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.planToday {
+  font-size: 14px;
+  font-weight: 700;
+}
+.planToday s {
+  font-weight: 500;
+  color: var(--subtle);
+}
+.perDay {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  line-height: 1;
+}
+.perDaySign {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.perDayInt {
+  font-size: 50px;
+  font-weight: 500;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.g .perDayInt {
+  font-size: 48px;
+  font-weight: 800;
+}
+.perDayRest {
+  display: flex;
+  flex-direction: column;
+  margin: 5px 0 0 3px;
+}
+.perDayRest b {
+  font-size: 17px;
+  font-weight: 800;
+}
+.perDayRest span {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+/* F: outlined card with a label chip on its top edge and a radio dot. */
+.cardF {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 14px 14px;
+  text-align: left;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.cardF.on {
+  background: var(--pw-tint);
+  border: 2px solid var(--pw-main);
+  color: var(--ink);
+}
+.labelF {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.labelFilled {
+  background: var(--pw-idle-label);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.labelOn {
+  background: var(--pw-main);
+  color: var(--on-cobalt);
+}
+.radio {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+}
+.radio::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.on .radio {
+  border-color: var(--pw-main);
+}
+.on .radio::after {
+  background: var(--pw-main);
+}
+
+/* G: chunky card (solid edge below), a full-width label bar for the featured plans, a check circle. */
+.cardG {
+  overflow: hidden;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  color: var(--muted);
+  transition: border-color 0.2s;
+}
+.cardG.on {
+  border: 2.5px solid var(--pw-main);
+  box-shadow: 0 4px 0 var(--pw-main);
+  color: var(--ink);
+}
+.labelBarG {
+  padding: 9px;
+  background: var(--pw-idle-label);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cardG.on .labelBarG {
+  background: var(--pw-main);
+}
+.cardGBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  text-align: left;
+  background: none;
+  color: inherit;
+}
+.cardG .planName {
+  font-size: 17px;
+}
+.cardG .planToday {
+  font-weight: 800;
+}
+.check {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  background: var(--surface);
+  color: var(--surface);
+  display: grid;
+  place-items: center;
+}
+.cardG.on .check {
+  border-color: var(--pw-main);
+  background: var(--pw-main);
+  color: #fff;
+}
+
+/* H: outlined card, badge on the left of its top edge, a small per-day price, a check circle on the right. */
+.cardH {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  text-align: left;
+  background: var(--surface);
+  border: 2.5px solid var(--border);
+  border-radius: 16px;
+  color: var(--ink);
+  transition: border-color 0.2s;
+}
+.cardH.on {
+  border-color: var(--pw-main);
+}
+.cardH .planName {
+  font-size: 20px;
+  font-weight: 500;
+}
+.cardH .planToday {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.badgeH {
+  position: absolute;
+  top: -11px;
+  left: 16px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--pw-idle-label);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.cardH.on .badgeH {
+  background: var(--pw-main);
+}
+.perDaySmall {
+  flex: none;
+  text-align: right;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.perDaySmall b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.checkH {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid var(--border);
+  color: var(--pw-main);
+  display: grid;
+  place-items: center;
+}
+.cardH.on .checkH {
+  border-color: var(--pw-main);
+}
+.cardF:focus-visible,
+.cardGBtn:focus-visible,
+.cardH:focus-visible {
+  outline: 3px solid var(--pw-deep);
+  outline-offset: 2px;
+}
+
+/* Under the first plans: the guarantee in short. */
+.guarantee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--chip);
+  color: var(--ink);
+}
+.f .guarantee {
+  margin-top: -6px;
+}
+.g .guarantee {
+  background: none;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+}
+.guarantee > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.guarantee b {
+  font-size: 13px;
+  font-weight: var(--w-strong);
+}
+.guarantee span span {
+  font-size: 12px;
+  font-weight: var(--w-body);
+  color: var(--muted);
+}
+.h .guarantee b {
+  font-size: 15px;
+}
+.h .guarantee span span {
+  font-size: 13px;
+}
+.sealSmall {
+  flex: none;
+  color: var(--pw-main);
+}
+.thirty {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--pw-main);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+.cancel {
+  margin: 6px 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 17px;
+}
+
+/* The main button: the theme's shape (--r-btn) and edge (--glow-btn); F adds a passing shine. */
+.cta {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 19px;
+  border-radius: var(--r-btn);
+  background: var(--pw-main);
+  color: var(--on-cobalt);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: var(--w-strong);
+  box-shadow: var(--glow-btn);
+  transition: transform 120ms ease-out;
+}
+.g .cta {
+  margin-top: 4px;
+  font-size: 19px;
+}
+.h .cta {
+  font-size: 20px;
+  font-weight: 500;
+}
+.cta:active {
+  transform: scale(0.985);
+}
+.cta:focus-visible {
+  outline: 3px solid var(--pw-deep);
+  outline-offset: 3px;
+}
+.f .cta::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  animation: pw-shine 3.2s ease-in-out infinite;
+}
+@keyframes pw-shine {
+  0% {
+    left: -60%;
+  }
+  60%,
+  100% {
+    left: 120%;
+  }
+}
+.fine,
+.legal {
+  margin: 0;
+  font-size: 12px;
+  font-weight: var(--w-body);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.fine {
+  text-align: center;
+}
+.f .fine,
+.f .legal {
+  margin-top: -8px;
+}
+.h .fine,
+.h .legal {
+  font-size: 13px;
+}
+.secure {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Sections ---------- */
+.section {
+  margin: 30px 16px 0;
+}
+.g .section,
+.h .section {
+  margin: 30px 20px 0;
+}
+.h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: var(--w-head);
+  line-height: 1.2;
+  text-align: center;
+}
+.g .h2 {
+  font-size: 22px;
+}
+.accent {
+  color: var(--pw-accent-ink, inherit);
+  background: var(--accent-mark, none);
+}
+.lead {
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: var(--w-body);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* What every plan has. */
+.unlock {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.g .unlock {
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 3px 0 var(--line);
+}
+.h .unlock {
+  margin-top: 16px;
+  border-radius: 20px;
+  box-shadow: none;
+}
+.unlock li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+}
+.unlock li + li {
+  border-top: 1px solid var(--line);
+}
+.unlock li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.unlock b {
+  font-size: 16px;
+  font-weight: var(--w-strong);
+}
+.h .unlock b {
+  font-weight: 400;
+}
+.unlockSub {
+  font-size: 13px;
+  font-weight: var(--w-body);
+  color: var(--muted);
+}
+.tick {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--pw-main);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 5px var(--pw-ring);
+}
+.g .tick {
+  box-shadow: none;
+}
+.h .tick {
+  width: 26px;
+  height: 26px;
+  background: var(--pw-tint);
+  color: var(--pw-main);
+  box-shadow: none;
+}
+
+/* "Your plan includes": a 2×2 grid; the overlay grows from a card's cell to the whole grid. */
+.incl {
+  position: relative;
+  height: 330px;
+}
+.inclGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 10px;
+  height: 100%;
+}
+.inclCard {
+  margin-bottom: 4px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: var(--pw-card-r);
+  box-shadow: 0 4px 0 var(--line);
+}
+.h .inclCard {
+  margin: 0;
+  padding: 14px;
+  border-width: 2.5px;
+  border-color: var(--border);
+  box-shadow: none;
+}
+.inclCard:focus-visible {
+  outline: 3px solid var(--pw-deep);
+  outline-offset: 2px;
+}
+.inclIcon {
+  color: var(--pw-main);
+}
+.h .inclIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--pw-tint);
+  display: grid;
+  place-items: center;
+}
+.h .inclIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.inclText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.inclText span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.h .inclText span {
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.inclText b {
+  font-size: 16px;
+  font-weight: var(--w-head);
+  line-height: 1.25;
+}
+.h .inclText b {
+  font-size: 17px;
+  font-weight: 500;
+}
+.ov {
+  position: absolute;
+  inset: 0 0 4px 0;
+  z-index: 3;
+  border-radius: var(--pw-card-r);
+  background: var(--pw-main);
+  color: var(--on-cobalt);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition:
+    clip-path 0.6s cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 0.25s ease;
+}
+.h .ov {
+  inset: 0;
+  box-shadow: none;
+}
+.ovBody {
+  height: 100%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ovBodyOn {
+  opacity: 1;
+  transform: none;
+}
+.ovTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.h .ovIcon {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: grid;
+  place-items: center;
+}
+.ovCount {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.ovHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ovHead span {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.ovHead b {
+  font-size: 24px;
+  font-weight: var(--w-head);
+  line-height: 1.2;
+}
+.ovText {
+  font-size: 15px;
+  font-weight: var(--w-body);
+  line-height: 1.5;
+}
+.ovPoints {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ovPoints span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ovPoints span::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ovProg {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.ovProg span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+}
+.ovProgOn {
+  width: 100% !important;
+  transition: width 3.4s linear 0.3s;
+}
+
+/* Reviews (drafts: previews only). */
+.reviewList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.f .reviewList {
+  margin-top: 12px;
+}
+.review {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.g .review {
+  background: var(--pw-tint);
+  box-shadow: none;
+}
+.reviewTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.reviewTop > span:first-child {
+  display: flex;
+  flex-direction: column;
+}
+.review blockquote,
+.reviewH blockquote {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: var(--w-body);
+  line-height: 1.5;
+}
+.reviewWho {
+  flex: none;
+  font-size: 12px;
+  font-weight: var(--w-body);
+  color: var(--muted);
+}
+.stars {
+  color: #f5a300;
+  font-size: 18px;
+  letter-spacing: 2px;
+  line-height: 1.2;
+}
+.reviewH {
+  margin: 16px 0 0;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--chip);
+}
+.reviewH b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.reviewH blockquote {
+  margin-top: 12px;
+  min-height: 72px;
+  font-size: 16px;
+  color: var(--muted);
+}
+.reviewBody {
+  transition: opacity 0.35s ease;
+}
+.reviewOut {
+  opacity: 0;
+}
+.reviewDots {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.reviewDot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border-radius: 4px;
+  background: var(--border);
+  transition: width 0.25s;
+}
+.reviewDotOn {
+  width: 22px;
+  background: var(--pw-main);
+}
+.draft {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* FAQ. */
+.faqCard {
+  margin: 26px 12px 0;
+  padding: 22px 16px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+.faqCard .h2 {
+  margin-bottom: 18px;
+}
+.g .faq,
+.h .faq {
+  margin-top: 14px;
+}
+.faq {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.faqItem {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.g .faqItem {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--line);
+}
+.g .faqOpen {
+  border-color: var(--pw-main);
+  box-shadow: 0 3px 0 var(--pw-main);
+}
+.h .faqItem {
+  background: var(--surface);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+}
+.h .faqOpen {
+  border-color: var(--pw-main);
+}
+.faqItem button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 16px;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.g .faqItem button {
+  font-weight: 800;
+}
+.h .faqItem button {
+  padding: 15px 18px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.faqItem button:focus-visible {
+  outline: 3px solid var(--pw-deep);
+  outline-offset: -3px;
+}
+.chev {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: transform 0.25s;
+}
+.faqOpen .chev {
+  transform: rotate(180deg);
+}
+.g .chev {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--pw-main);
+  color: #fff;
+}
+.h .chev {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid var(--line);
+  color: var(--pw-main);
+}
+.faqItem p {
+  margin: 0;
+  padding: 0 16px 15px;
+  font-size: 14px;
+  font-weight: var(--w-body);
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* Money-back guarantee: white card (F), chunky outline (G), dark card (H). */
+.moneyBack {
+  margin: 24px 12px 0;
+  padding: 22px 18px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+}
+.g .moneyBack {
+  margin: 28px 20px 0;
+  border: 2px solid var(--pw-main);
+  border-radius: 20px;
+  box-shadow: 0 4px 0 var(--pw-main);
+}
+.h .moneyBack {
+  margin: 24px 20px 0;
+  border-radius: 20px;
+  background: #111111;
+  box-shadow: none;
+  color: #fff;
+}
+.moneyTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.moneyTop > div {
+  flex: 1;
+}
+.moneyBack h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: var(--w-head);
+}
+.moneyBack p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: var(--w-body);
+  line-height: 1.55;
+  color: var(--muted);
+}
+.h .moneyBack p {
+  font-size: 14px;
+  color: #d4d4d8;
+}
+.moneyBack > p {
+  margin: 0;
+}
+.moneyBack a {
+  color: var(--pw-main);
+}
+.h .moneyBack a {
+  color: #c9c0ff;
+}
+.seal {
+  flex: none;
+  align-self: center;
+  margin-top: 6px;
+  font-family: var(--font);
+}
+
+/* Legal footer. */
+.footer {
+  margin: 24px 16px 0;
+  padding-bottom: 16px;
+  font-size: 12px;
+  font-weight: var(--w-body);
+  line-height: 1.6;
+  color: var(--muted);
+}
+.footer p {
+  margin: 0 0 8px;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.footer a {
+  color: var(--pw-main);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow i,
+  .tagLink,
+  .tagSwing,
+  .glint,
+  .f .plansTop,
+  .f .cta::after {
+    animation: none;
+  }
+  .rollList,
+  .ov,
+  .ovBody,
+  .reviewBody,
+  .bar,
+  .barShown {
+    transition: none;
+  }
+}
