@@ -272,7 +272,7 @@ describe("blockContrastIssues", () => {
     });
 
     it("checks a progress block's items, done and to come, and the ring's percentage", () => {
-      const items = { id: "load", items: ["Reading"], durationMs: 3000 } as const;
+      const items = { id: "load", items: ["Reading"], durationMs: 3000 };
       expect(
         onAccentCard({ type: "progress", style: "bar", ...items }).map((i) => i.message),
       ).toEqual([
