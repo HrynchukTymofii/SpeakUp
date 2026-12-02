@@ -89,7 +89,7 @@ export function Hero({ st, next }: V1Props) {
           </button>
         ))}
       </div>
-      <ConsentBanner placement="inline" />
+      <ConsentBanner placement="inline" at="entry" />
       <footer className={v.heroLegal}>
         <address>
           {COMPANY.address} ·{" "}
