@@ -514,7 +514,7 @@ and its options' labels.
   the app, on the free plan. A funnel with block screens is then asked once more: "Block funnels
   don't play at /f yet." (visitors at `/f/<slug>` get a 404 until the block funnel app serves
   published funnels; publishing keeps the version ready for it), with **Cancel** (focused first)
-  and **Publish anyway**. An email gate (a template one, or a block screen with an email input)
+  and **Publish anyway**. An email gate (a template one, or a block screen with a required email input)
   counts as the sign-up screen: the account is made after payment. **Discard changes** (asks first) drops the draft; **Undo unsaved
   changes** resets what isn't saved yet. Leaving with unsaved changes (closing the tab, "All
   funnels" or Try it) asks first. If another admin saved meanwhile, Save, Publish and Discard are

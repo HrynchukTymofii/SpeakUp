@@ -64,7 +64,7 @@ const textScreen = (question?: object) => ({
 const emailScreen = {
   template: "blocks" as const,
   content: {
-    blocks: [{ type: "input", id: "email", kind: "email", label: "Email" }, next],
+    blocks: [{ type: "input", id: "email", kind: "email", label: "Email", required: true }, next],
   },
 };
 
@@ -137,7 +137,7 @@ describe("a block screen in the graph", () => {
     expect(variantContent(node, "base")).toEqual(node.content);
   });
 
-  it("a screen with an email input counts as the email gate", () => {
+  it("a screen with a required email input counts as the email gate", () => {
     const email = FunnelNodeSchema.parse(emailScreen);
     expect(nodeKinds(email)).toEqual(["blocks", "email_gate"]);
     expect(nodeKinds(FunnelNodeSchema.parse(textScreen()))).toEqual(["blocks"]);
@@ -280,7 +280,7 @@ describe("the theme", () => {
 describe("sign-up and publishing", () => {
   const paywall = { template: "paywall", content: {} };
 
-  it("a block screen with an email input counts as sign-up before the paywall", () => {
+  it("a block screen with a required email input counts as sign-up before the paywall", () => {
     const def = graph({ email: emailScreen, paywall }, [
       { from: "email", exit: "next", to: "paywall" },
     ]);

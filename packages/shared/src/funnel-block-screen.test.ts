@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BLOCKS_TEMPLATE,
   BlockScreenNodeSchema,
+  blockScreenAsksEmail,
   blockScreenExits,
   blockScreenExitTaken,
   blockScreenQuestions,
@@ -228,6 +229,23 @@ describe("questions and exits", () => {
         path: ["nodes", "s", "content", "blocks", 2, "props", "question"],
       },
     ]);
+  });
+
+  it("is the email gate only with a required email input, which a visitor can't leave empty", () => {
+    const withEmail = (input: object) =>
+      node({
+        blocks: [
+          {
+            type: "stack",
+            id: "card",
+            blocks: [{ type: "input", id: "mail", kind: "email", ...input }],
+          },
+          { type: "button", id: "go", label: "Continue", action: { type: "next" } },
+        ],
+      }).content;
+    expect(blockScreenAsksEmail(withEmail({ required: true }))).toBe(true);
+    expect(blockScreenAsksEmail(withEmail({}))).toBe(false);
+    expect(blockScreenAsksEmail(withEmail({ required: false }))).toBe(false);
   });
 
   it("a plain screen leaves by next, plus its exit buttons", () => {

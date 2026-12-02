@@ -200,9 +200,10 @@ position?, group? }`: the same screen fields as a template node.
   values), each text input (kind `text`: any string of 1–64 characters, `values: null`) and each
   `minutes_dials` (its minutes as values). A text question has no `savesTo`: app fields hold known
   values, and a typed answer could be anything (and may be personal). The email input is the
-  lead's email, not an answer; a block screen with one counts as the funnel's **email gate**
-  (`nodeKinds` gives it the kind `email_gate`), which stands in for sign-up in the publish checks,
-  as the `email_gate` template does: the account is made after payment.
+  lead's email, not an answer; a block screen with a **required** one counts as the funnel's
+  **email gate** (`nodeKinds` gives it the kind `email_gate`), which stands in for sign-up in the
+  publish checks, as the `email_gate` template does: the account is made after payment. An
+  optional email input doesn't count, because a visitor may pass it empty.
 - **Question keys across screens.** A key is asked once on any path. Screens on separate
   branches may ask the same key if each asks the same kind of answer (each may offer its own
   options) and saves it to the app the same way (the same `savesTo`, or none on all of them),

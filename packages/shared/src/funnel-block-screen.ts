@@ -352,11 +352,15 @@ export function blockScreenSkippedExit(content: BlockScreenContent): string | un
   return routing?.mode === "multi" ? ELSE_EXIT : blockScreenExits(content)[0];
 }
 
-/** Does the screen ask for the email (an email input)? Then it is the funnel's email gate. */
+/**
+ * Does the screen ask for the email (a required email input)? Then it is the funnel's email gate.
+ * Only a required one counts: the renderer lets a visitor pass an optional input empty, and the
+ * gate stands in for sign-up, so a path through it must always leave an email behind.
+ */
 export function blockScreenAsksEmail(content: BlockScreenContent): boolean {
   let asks = false;
   walkBlocks(content.blocks, (block) => {
-    if (block.type === "input" && block.kind === "email") asks = true;
+    if (block.type === "input" && block.kind === "email" && block.required === true) asks = true;
   });
   return asks;
 }

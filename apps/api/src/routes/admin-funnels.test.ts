@@ -745,15 +745,25 @@ describe("funnel editor: drafts and publishing", () => {
     expect(refused.json().error.message).toContain("Fix the problems marked in the editor");
     expect(db.funnels[0]?.version).toBe(3);
 
-    // A block screen asking for the email is the sign-up.
+    // An optional email input isn't: a visitor may pass it empty.
+    const email = { type: "input", id: "email", kind: "email", label: "Email" };
+    const withOptionalEmail = {
+      ...withoutSignUp,
+      nodes: { ...withoutSignUp.nodes, hello: blocks(email) },
+    };
+    const optional = (
+      await saveDraft(app, withOptionalEmail, saved.json().funnel.updatedAt)
+    ).json();
+    const stillRefused = await publish(app, optional.funnel.updatedAt);
+    expect(stillRefused.statusCode).toBe(409);
+    expect(db.funnels[0]?.version).toBe(3);
+
+    // A block screen asking for the email, required, is the sign-up.
     const withEmail = {
       ...withoutSignUp,
-      nodes: {
-        ...withoutSignUp.nodes,
-        hello: blocks({ type: "input", id: "email", kind: "email", label: "Email" }),
-      },
+      nodes: { ...withoutSignUp.nodes, hello: blocks({ ...email, required: true }) },
     };
-    const resaved = (await saveDraft(app, withEmail, saved.json().funnel.updatedAt)).json();
+    const resaved = (await saveDraft(app, withEmail, optional.funnel.updatedAt)).json();
     const res = await publish(app, resaved.funnel.updatedAt);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: withEmail });
@@ -771,7 +781,10 @@ describe("funnel editor: drafts and publishing", () => {
         hello: {
           template: "blocks",
           content: {
-            blocks: [{ type: "input", id: "email", kind: "email", label: "Email" }, next],
+            blocks: [
+              { type: "input", id: "email", kind: "email", label: "Email", required: true },
+              next,
+            ],
           },
           variants: [
             { id: "default", default: true, content: {} },
