@@ -17,6 +17,11 @@ const ANSWERS: Answers = {
   voice_goal: ["calm", "clear"],
   minutes_per_day: "10",
 };
+const cssSrc = readFileSync(join(__dirname, "v1.module.css"), "utf8").split("\r\n").join("\n");
+const block = (sel: string) => {
+  const at = cssSrc.indexOf(`\n${sel} {`);
+  return at < 0 ? "" : cssSrc.slice(at, cssSrc.indexOf("}", at));
+};
 const html = (answers: Answers = ANSWERS) =>
   renderToStaticMarkup(<PlanReady st={{ ...getV1(), cur: "plan", answers }} next={() => {}} />);
 
@@ -67,10 +72,16 @@ describe("personal plan screen", () => {
     expect(out).not.toContain("/img/leaders/");
   });
 
-  it("puts the habits to change first as the card's last row", () => {
+  it("puts the habits to change first in the grid's bottom-right cell (owner, 2026-12-02)", () => {
     const out = html();
     const card = out.slice(out.indexOf(v.factsCard));
     expect(card.indexOf(COPY.profile.habits)).toBeGreaterThan(card.indexOf("Daily practice"));
+    // A cell of the facts grid (inside the <dl>), pinned to the right column; 5 facts + habits fill 3 rows.
+    const dl = card.slice(card.indexOf("<dl"), card.indexOf("</dl>"));
+    expect(dl).toContain(`<dt>${COPY.profile.habits}</dt>`);
+    expect(dl).toContain(v.factHabitsCell);
+    expect(planFacts(ANSWERS)).toHaveLength(5);
+    expect(block(".factHabitsCell")).toMatch(/grid-column: 2/);
     for (const h of ARCHETYPES[archetype(ANSWERS)].habits)
       expect(card).toContain(h.replace(/“|”/g, (q) => q));
   });

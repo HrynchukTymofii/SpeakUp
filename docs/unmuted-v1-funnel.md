@@ -313,12 +313,12 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 #### 25. Loader with questions (Special)
 
 - **Headline:** "Building your plan…"
-- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes 1.82 s (`LOADER_STEP_MS`, 40% slower than before) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on
-- **Bottom-sheet questions at 53% of each line**, headed by a small grey "To improve your recommendations, please specify"; three answers stack in a column, yes / no sit side by side as tall tiles:
+- **Progress (3 lines, each appearing when the one before finishes):** Checking your speaking habits · Picking practice for {situation} · Planning your first 4 weeks. Each line takes 1.82 s (`LOADER_STEP_MS`, 40% slower than before) and stops at 53% (`LOADER_ASK_AT`) for its question, then runs on. The bars fill at an uneven pace, quick bursts and slow stretches, a new shape every run (`loaderCurve`), drawn every animation frame
+- **Bottom-sheet questions at 53% of each line**, headed by a small grey "To improve your recommendations, please specify"; three answers stack in a column, yes / no sit side by side as tall tiles with the green ✓ / red ✕ of the yes / no screens:
   - "Do you replay talks in your head afterwards?" Often / Sometimes / Rarely
   - "Would a 2-minute warm-up before big calls help?" Yes / No
   - "Do you practice speaking out loud now?" Yes / No
-- **Also shows (bottom):** "What people say after a few weeks" over a marquee of review cards, each with five stars in green squares (review-site look). No research card. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them; the Trustpilot name or logo goes on only once the reviews really come from Trustpilot
+- **Also shows (bottom):** "What people say after a few weeks" over a marquee of review cards, each with five plain gold stars (no review-site look). No research card. The reviews are **drafts**: shown on local / previews only (`DEMO_TOOLS`) until real ones replace them; the Trustpilot name or logo goes on only once the reviews really come from Trustpilot
 - **Source:** RiseGuide + SpeakUp loader questions. Fixes VocalImage 35.
 
 #### 26. Email gate (Special) ⭐
@@ -335,7 +335,7 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 - **Headline:** "Your personal Unmuted plan is ready!"
 - **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
 - **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
-- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the card's last, full-width row: outline pills (border, no fill) with their number badges
+- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with a visual to the left of its text: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the grid's bottom-right cell, after the five facts: compact outline pills (border, no fill) with their number badges
 - Then the sticky "Get my plan"
 - **Source:** RiseGuide plan-ready screen
 
