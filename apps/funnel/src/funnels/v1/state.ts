@@ -1,9 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { services } from "@/services";
 import type { PlanId } from "@/services/types";
 import { SCREEN } from "./content";
-import { V1_STORAGE_KEY } from "./keys";
+import { STORAGE_KEYS, type V1Funnel } from "./keys";
 import { nextId } from "./logic";
 import type { Answers, Flags, ScreenId } from "./types";
 
@@ -82,6 +83,7 @@ export function restorable(s: { cur: string; hist: readonly string[] }): boolean
 const SERVER = fresh();
 let state: V1State = SERVER;
 let loaded = false;
+let funnel: V1Funnel = "v1";
 const listeners = new Set<() => void>();
 
 function storage(): Storage | null {
@@ -100,7 +102,7 @@ function load(): V1State {
   loaded = true;
   let s: V1State | null = null;
   try {
-    const raw = storage()?.getItem(V1_STORAGE_KEY);
+    const raw = storage()?.getItem(STORAGE_KEYS[funnel]);
     const parsed = raw ? (JSON.parse(raw) as V1State) : null;
     if (
       parsed?.version === 1 &&
@@ -122,10 +124,28 @@ function load(): V1State {
 
 function persist() {
   try {
-    storage()?.setItem(V1_STORAGE_KEY, JSON.stringify(state));
+    storage()?.setItem(STORAGE_KEYS[funnel], JSON.stringify(state));
   } catch {
     /* quota / private mode */
   }
+}
+
+/**
+ * Which funnel's saved run the store holds. v1 and v2 share the screens but not the run; the page calls this before
+ * reading the store. A client-side hop between the two pages keeps this module alive, so a switch reloads.
+ */
+export function bindV1Store(f: V1Funnel) {
+  if (f === funnel) return;
+  funnel = f;
+  loaded = false;
+  state = SERVER;
+}
+
+export const boundFunnel = (): V1Funnel => funnel;
+
+/** Analytics event tagged with the funnel (v1/v2), so the two can be compared on the same event names. */
+export function trackV1(name: string, props: Record<string, unknown> = {}) {
+  services.tracking.event(name, { ...props, funnel });
 }
 
 export function getV1(): V1State {
