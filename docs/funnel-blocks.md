@@ -205,8 +205,11 @@ position?, group? }`: the same screen fields as a template node.
   as the `email_gate` template does: the account is made after payment.
 - **Question keys across screens.** A key is asked once on any path. Screens on separate
   branches may ask the same key if each asks the same kind of answer (each may offer its own
-  options): Unmuted v1 asks `age-range` on `age-man` and `age-woman`. A key asked twice on one
-  path is refused (`Question "<key>" is asked by another screen too`); twice on one screen is
+  options) and saves it to the app the same way (the same `savesTo`, or none on all of them),
+  because answers are mapped to app fields by key alone: Unmuted v1 asks `age-range` on
+  `age-man` and `age-woman`. A key asked twice on one path is refused
+  (`Question "<key>" is asked by another screen too`), and so is a shared key saved differently
+  (`Question "<key>" saves to the app differently on another screen`); twice on one screen is
   that screen's own issue.
 - **Exits** (`blockScreenExits`): a routing single choice has one exit per option id; a routing
   multi choice has its rules' exits and `else`; otherwise `next`. Each exit button adds its exit.

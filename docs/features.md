@@ -649,7 +649,7 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   preview follows every valid edit and a draft never holds a screen the API would refuse.
 - **`QuestionSettings`**: the selected template screen's questions. Each has its **question key**
   (checked: lowercase letters, digits and -, asked once on any path; screens on separate branches
-  may share a key if they ask the same kind of answer) and **Saves to**, the app field its
+  may share a key if they ask the same kind of answer and save it the same way) and **Saves to**, the app field its
   answer fills (only fields that hold that kind of answer: one, several, or the slider's number),
   with a table of what each option is saved as in that field, or "Not saved". A newly chosen field
   saves the options it already has as values and leaves the rest unsaved until mapped. A single

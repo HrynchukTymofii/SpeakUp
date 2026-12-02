@@ -329,6 +329,30 @@ describe("FunnelDefinitionV2Schema graph rules", () => {
     };
     expect(issues(branches)).toContain('Question "kind" is asked by another screen too');
 
+    // Nor saving to the app differently: answers are mapped by key alone (toAppAnswers without a
+    // path), so every screen that asks it must save it the same way.
+    const savesTo = { field: "focus", map: { calm: "pace" } };
+    const savesAlike = branching();
+    savesAlike.nodes.pitch = choice("kind", ["calm"], { question: { key: "kind", savesTo } });
+    savesAlike.nodes.interview = choice("kind", ["calm", "fast"], {
+      question: { key: "kind", savesTo: { field: "focus", map: { calm: "pace" } } },
+    });
+    expect(issues(savesAlike)).toEqual([]);
+    const savesOnce = branching();
+    savesOnce.nodes.pitch = choice("kind", ["calm"], { question: { key: "kind", savesTo } });
+    savesOnce.nodes.interview = choice("kind", ["calm", "fast"]);
+    expect(issues(savesOnce)).toContain(
+      'Question "kind" saves to the app differently on another screen',
+    );
+    const savesOtherwise = branching();
+    savesOtherwise.nodes.pitch = choice("kind", ["calm"], { question: { key: "kind", savesTo } });
+    savesOtherwise.nodes.interview = choice("kind", ["calm", "fast"], {
+      question: { key: "kind", savesTo: { field: "focus", map: { fast: "pace" } } },
+    });
+    expect(issues(savesOtherwise)).toContain(
+      'Question "kind" saves to the app differently on another screen',
+    );
+
     const sameField = branching();
     sameField.nodes.interview = choice("interview-type", ["meetings"], {
       question: { key: "interview-type", savesTo: { field: "goal" } },

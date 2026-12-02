@@ -468,8 +468,10 @@ function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
 
   // Each question key is asked once on any path, as one kind of answer, so an answer always
   // means one thing. Separate branches may each ask it (Unmuted v1 asks the age on a screen per
-  // gender, with the pictures of that gender); twice on one block screen is that screen's own
-  // issue (BlockScreenContentSchema).
+  // gender, with the pictures of that gender), but they must save it to the app the same way:
+  // answers are mapped to app fields by key alone (toAppAnswers without a path), so differing
+  // savesTo would all be applied. Twice on one block screen is that screen's own issue
+  // (BlockScreenContentSchema).
   const reaches = reachability(def);
   const askedBy = new Map<string, FunnelQuestionInfo[]>();
   for (const info of funnelQuestions(def)) {
@@ -480,10 +482,30 @@ function checkStructure(def: FunnelDefinitionV2, ctx: z.RefinementCtx): void {
       reaches(other.nodeId, info.nodeId) || reaches(info.nodeId, other.nodeId);
     if (others.some((other) => other.kind !== info.kind || onOnePath(other))) {
       issue([...info.path, "key"], `Question "${key}" is asked by another screen too`);
+    } else if (others.some((other) => !sameSavesTo(other.question, info.question))) {
+      issue(
+        [...info.path, "savesTo"],
+        `Question "${key}" saves to the app differently on another screen`,
+      );
     }
     askedBy.set(key, [...earlier, info]);
     checkSavesTo(info, issue);
   }
+}
+
+/** Both questions save to the same app field with the same map, or neither saves. */
+function sameSavesTo(
+  a: FunnelQuestionInfo["question"],
+  b: FunnelQuestionInfo["question"],
+): boolean {
+  if (!a.savesTo || !b.savesTo) return !a.savesTo && !b.savesTo;
+  if (a.savesTo.field !== b.savesTo.field) return false;
+  const mapA = Object.entries(a.savesTo.map ?? {});
+  const mapB = b.savesTo.map ?? {};
+  return (
+    mapA.length === Object.keys(mapB).length &&
+    mapA.every(([from, to]) => Object.hasOwn(mapB, from) && mapB[from] === to)
+  );
 }
 
 /** `reaches(a, b)`: some path of connected exits leads from screen a to screen b (loops too). */
