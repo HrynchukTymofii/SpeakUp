@@ -69,6 +69,8 @@ export interface PlayerProps {
   onEnd?: () => void;
   /** Split branches forced by the app's demo tools (`?split=`). */
   splitOverrides?: SessionSplits;
+  /** A saved run untouched for longer than this (ms) starts over; none: it never expires. */
+  maxAgeMs?: number;
   /** Where an uploaded asset loads from; defaults to `/v1/assets/:id` on this origin. */
   assetUrl?: (id: string) => string;
   /** The app's logo, in the header of screens that show one. */
@@ -112,11 +114,14 @@ export function Player({
   onLead,
   onEnd,
   splitOverrides,
+  maxAgeMs,
   assetUrl = defaultAssetUrl,
   logo,
   storage,
 }: PlayerProps) {
-  const [store] = useState(() => createPlayerStore(def, storageKey, { storage, splitOverrides }));
+  const [store] = useState(() =>
+    createPlayerStore(def, storageKey, { storage, splitOverrides, maxAgeMs }),
+  );
   const snapshot = useSyncExternalStore(store.subscribe, store.get, store.getServer);
   const { session, splits } = snapshot;
   const current = session.path.at(-1);

@@ -69,6 +69,8 @@ export const StoredSessionSchema = z.object({
   path: z.array(FunnelStepIdSchema).max(FUNNEL_MAX_NODES),
   /** The exit button pressed on a screen, by screen id (walk.ts `WalkState.pressed`). */
   pressed: z.record(FunnelStepIdSchema, z.string().regex(/^[a-z0-9-]{1,64}$/)).default({}),
+  /** When it was last saved (ms since the epoch), so an old run can expire. */
+  updatedAt: z.number().int().nonnegative().optional(),
 });
 export type StoredSession = z.infer<typeof StoredSessionSchema>;
 

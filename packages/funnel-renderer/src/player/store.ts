@@ -1,7 +1,7 @@
 import type { SessionSplits } from "@speakup/shared";
 import type { BlockFunnelDefinition } from "../core/graph";
 import { drawSplits, newSessionId, readStoredSession, type StoredSession } from "../core/session";
-import { screenOf, startScreen } from "../core/walk";
+import { nextScreen, screenOf, startScreen } from "../core/walk";
 
 /**
  * The player's state for one visitor, kept in the browser's storage under a key the app picks
@@ -24,6 +24,11 @@ export interface PlayerStoreOptions {
   storage?: SessionStorage;
   /** Split branches forced by the app's demo tools (`?split=`); see `drawSplits`. */
   splitOverrides?: SessionSplits;
+  /**
+   * A stored run last saved longer ago than this (ms) starts over, as does one saved without a
+   * time; none: runs never expire.
+   */
+  maxAgeMs?: number;
 }
 
 export interface PlayerStore {
@@ -72,19 +77,52 @@ function freshSession(
 }
 
 /**
- * The stored run, if it still fits the definition: every screen on its path is a screen the
- * funnel has (a published change can remove one; the visitor then starts over).
+ * The stored path replayed from the start: each screen must be where the walk leads from the one
+ * before, with the stored answers and pressed exits. A published change (a screen removed, an
+ * edge moved) cuts the path where it stops matching; the visitor resumes there.
  */
+function replay(def: BlockFunnelDefinition, session: StoredSession, splits: SessionSplits) {
+  const { answers, pressed, path } = session;
+  const kept: string[] = [];
+  const first = startScreen(def, { answers, path: [], splits, pressed });
+  if (!first || first.id !== path[0]) return kept;
+  kept.push(first.id);
+  for (const id of path.slice(1)) {
+    const at = nextScreen(def, kept[kept.length - 1] ?? "", {
+      answers,
+      path: kept,
+      splits,
+      pressed,
+    });
+    if (at?.id !== id || !screenOf(def, id)) break;
+    kept.push(id);
+  }
+  return kept;
+}
+
+/** The stored run, if it is recent enough and still starts where the funnel starts. */
 function restore(
   def: BlockFunnelDefinition,
   raw: string | null,
   overrides: SessionSplits | undefined,
+  maxAgeMs: number | undefined,
 ): PlayerSnapshot | undefined {
   const session = readStoredSession(raw);
   if (!session || session.path.length === 0) return undefined;
-  if (!session.path.every((id) => screenOf(def, id) !== undefined)) return undefined;
-  return { session, splits: drawSplits(def, session.sessionId, overrides) };
+  if (maxAgeMs !== undefined) {
+    const age = session.updatedAt === undefined ? Infinity : Date.now() - session.updatedAt;
+    if (age > maxAgeMs) return undefined;
+  }
+  const splits = drawSplits(def, session.sessionId, overrides);
+  const path = replay(def, session, splits);
+  if (path.length === 0) return undefined;
+  return { session: { ...session, path }, splits };
 }
+
+const stamp = (snapshot: PlayerSnapshot): PlayerSnapshot => ({
+  ...snapshot,
+  session: { ...snapshot.session, updatedAt: Date.now() },
+});
 
 /**
  * The store for funnel `def`, saved under `storageKey`. Apps pass a key that starts with their
@@ -96,7 +134,7 @@ export function createPlayerStore(
   storageKey: string,
   options: PlayerStoreOptions = {},
 ): PlayerStore {
-  const { splitOverrides } = options;
+  const { splitOverrides, maxAgeMs } = options;
   const listeners = new Set<() => void>();
   const server = freshSession(def, SERVER_SESSION_ID, splitOverrides);
   let current: PlayerSnapshot | undefined;
@@ -118,8 +156,10 @@ export function createPlayerStore(
     } catch {
       raw = null;
     }
+    // Loading isn't activity: a restored run keeps its time; a new one is stamped now.
     current =
-      restore(def, raw, splitOverrides) ?? freshSession(def, newSessionId(), splitOverrides);
+      restore(def, raw, splitOverrides, maxAgeMs) ??
+      stamp(freshSession(def, newSessionId(), splitOverrides));
     save(current.session);
     return current;
   };
@@ -133,7 +173,7 @@ export function createPlayerStore(
     getServer: () => server,
     update(change) {
       const before = get();
-      const session = change(before.session);
+      const session = { ...change(before.session), updatedAt: Date.now() };
       current =
         session.sessionId === before.session.sessionId
           ? { session, splits: before.splits }
