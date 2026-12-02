@@ -1,0 +1,64 @@
+/* "The Gap" (/v3-gap): a level meter at night. Indigo-black with one warm amber, the colour of a meter's lamp;
+   the peak screens flip to solid amber. The page puts .theme-v3-gap on <html>; shared parts (sheets, the email
+   field, the checkout) read the re-mapped tokens. */
+html.theme-v3-gap {
+  --font:
+    var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+  --v3-display: var(--font-sora), "Sora", var(--font);
+  color-scheme: dark;
+
+  --bg: #121126;
+  --surface: #1c1a37;
+  --ink: #f4f2ff;
+  --muted: #aaa6cb;
+  --subtle: #8a86b0;
+  --line: #2d2a52;
+  --border: #3f3b6e;
+  --chip: #24213f;
+
+  --cobalt: #ffc857;
+  --cobalt-hover: #ffd57e;
+  --cobalt-bright: #ffc857;
+  --cobalt-rec: #ffc857;
+  --cobalt-tint: #2b2748;
+  --glow-rgb: 255, 200, 87;
+  --on-cobalt: #1a1630;
+  --on-bright: #1a1630;
+  --scrim: rgba(6, 5, 18, 0.66);
+
+  --good: #7fe0a8;
+  --good-ink: #7fe0a8;
+  --good-tint: #1d3a33;
+  --danger: #ff8f8f;
+  --danger-tint: #3d1f2c;
+
+  --consent-on: #1a1630;
+  --r-btn: 999px;
+  --glow-btn: none;
+  --glow-btn-navy: none;
+  --btn-busy: #d9a93f;
+
+  /* v3 only */
+  --v3-mark: #ffc857;
+  --v3-mark-ink: #1a1630;
+  --v3-select: #ffc857;
+  --v3-beat-bg: #ffc857;
+  --v3-beat-ink: #1a1630;
+  --v3-beat-muted: #4d3f18;
+  --v3-beat-btn: #1a1630;
+  --v3-beat-on-btn: #ffffff;
+  --v3-beat-mark: #1a1630;
+  --v3-beat-mark-ink: #ffc857;
+  --v3-track: #2d2a52;
+  --v3-r: 16px;
+
+  background: var(--bg);
+}
+
+/* Both v3 looks: on a peak screen the whole window takes the beat colour, so on a wide screen it reads as a full
+   page, not a coloured phone on a plain background. */
+html.v3-beat,
+html.v3-beat body,
+html.v3-beat .app-column {
+  background: var(--v3-beat-bg);
+}

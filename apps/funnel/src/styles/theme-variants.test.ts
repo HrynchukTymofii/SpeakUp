@@ -95,7 +95,7 @@ describe("variant fonts", () => {
     expect(layout).toMatch(/Manrope\(\{[^}]*variable: "--font-manrope"[^}]*preload: false/s);
     expect(layout).toMatch(/Outfit\(\{[^}]*variable: "--font-outfit"[^}]*preload: false/s);
     expect(layout).toMatch(
-      /className=\{`\$\{inter\.variable\} \$\{manrope\.variable\} \$\{outfit\.variable\}`\}/,
+      /className=\{`\$\{inter\.variable\} \$\{manrope\.variable\} \$\{outfit\.variable\}[ `]/,
     );
   });
 });
