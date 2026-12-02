@@ -579,6 +579,57 @@ describe("FunnelEditor", () => {
     expect(sent.theme?.font).toBe(blockFunnel().theme?.font);
   });
 
+  it("the theme panel and the block inspector edit one draft: Save sends both, Publish checks the inspector's colour", async () => {
+    api.getAdminFunnel.mockResolvedValue(detail(graph("goal"), unmutedV1()));
+    api.saveFunnelDraft.mockImplementation(async (_slug: string, definition: FunnelDefinitionV2) =>
+      detail(graph("goal"), definition, 2, "2026-11-03T10:00:00.000Z"),
+    );
+    renderEditor();
+    await userEvent.click(await screen.findByRole("button", { name: "Theme" }));
+    const panel = () => screen.getByRole("complementary", { name: "Theme" });
+    fireEvent.change(within(panel()).getByRole("textbox", { name: "Primary" }), {
+      target: { value: "#0A3FB0" },
+    });
+
+    // The block screen opened in the inspector is previewed in the theme just changed.
+    fireEvent.doubleClick(await card("You’re smarter than you sound."));
+    const dialog = screen.getByRole("dialog", { name: "Edit screen" });
+    expect(
+      within(dialog).getByTestId("block-theme").style.getPropertyValue("--fb-color-primary"),
+    ).toBe("#0A3FB0");
+    // A colour that can't be read on the screen's background (Border on Background).
+    await userEvent.click(within(dialog).getByRole("button", { name: /^Heading/ }));
+    const heading = within(dialog).getByRole("region", { name: "Heading block" });
+    await userEvent.selectOptions(within(heading).getByRole("combobox", { name: "Colour" }), [
+      "border",
+    ]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+
+    // A theme change after the block edit keeps it; the panel still holds the first change.
+    expect(within(panel()).getByRole("textbox", { name: "Primary" })).toHaveValue("#0A3FB0");
+    fireEvent.change(within(panel()).getByRole("textbox", { name: "Accent" }), {
+      target: { value: "#0B6E4F" },
+    });
+    expect(
+      within(preview()).getByTestId("block-theme").style.getPropertyValue("--fb-color-accent"),
+    ).toBe("#0B6E4F");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const sent = api.saveFunnelDraft.mock.lastCall?.[1] as FunnelDefinitionV2;
+    expect(sent.theme?.colors.primary).toBe("#0A3FB0");
+    expect(sent.theme?.colors.accent).toBe("#0B6E4F");
+    const hero = sent.nodes.hero;
+    if (hero?.template !== "blocks") throw new Error("hero is a block screen");
+    expect(hero.content.blocks.find((b) => b.id === "title")).toMatchObject({ color: "border" });
+
+    // Publishing the saved draft stops at the colour set in the inspector.
+    await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
+    const refused = screen.getByRole("dialog", { name: "Some text is hard to read" });
+    expect(refused).toHaveTextContent("Screen “hero”");
+    expect(refused).toHaveTextContent(/Heading "border" on "background" has contrast 1\.\d\d:1/);
+    expect(api.publishFunnel).not.toHaveBeenCalled();
+  });
+
   it("closes the theme back to its button", async () => {
     api.getAdminFunnel.mockResolvedValue(detail(graph("goal")));
     renderEditor();
