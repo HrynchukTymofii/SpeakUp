@@ -193,7 +193,12 @@ export const COPY = {
     alt: "A friend thinking about how you sound",
     photo: "/img/people/p-woman-young.webp?v=2",
   },
-  minutes: { min: "min", aria: "{min} minutes a day, {label}", ariaBare: "{min} minutes a day" },
+  minutes: {
+    group: "Minutes of practice a day",
+    min: "min",
+    aria: "{min} minutes a day, {label}",
+    ariaBare: "{min} minutes a day",
+  },
   predict: {
     sub: "Speak clearly and confidently by {date} with the Unmuted plan",
     start: "Now",
