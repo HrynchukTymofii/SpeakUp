@@ -1,15 +1,26 @@
-import { Header } from "@/components/ui/ui";
-import ui from "@/components/ui/ui.module.css";
+import type { Metadata } from "next";
+import { PRICE_SETS } from "@/config/funnel";
+import { UnmutedV1 } from "@/funnels/unmuted-v1/UnmutedV1";
+import { loadStripePlans, stripeKey } from "@/lib/stripe-plans";
 
-/** Placeholder until the first block funnel (Unmuted v1) is wired in here. */
-export default function Page() {
+export const metadata: Metadata = { title: "Unmuted v1 (blocks)" };
+
+/** Re-read Stripe prices and coupons at most every 5 minutes (ISR); the key never reaches the browser. */
+export const revalidate = 300;
+
+/** The Unmuted v1 funnel, played from its block definition (as apps/funnel's /v1). */
+export default async function Page() {
+  const plans = await loadStripePlans(stripeKey(), PRICE_SETS.control);
   return (
-    <main className={ui.screen}>
-      <Header />
-      <div className={`${ui.head} ${ui.stack}`}>
-        <h1 className={ui.title}>No funnel here yet.</h1>
-        <p className={`${ui.body} ${ui.muted}`}>This app plays funnels built from blocks.</p>
-      </div>
-    </main>
+    <>
+      <link rel="preload" as="image" href="/img/people/p-man-mid.webp" fetchPriority="high" />
+      <link
+        rel="preload"
+        as="image"
+        href="/img/people/p-woman-blonde-mid.webp"
+        fetchPriority="high"
+      />
+      <UnmutedV1 plans={plans} />
+    </>
   );
 }
