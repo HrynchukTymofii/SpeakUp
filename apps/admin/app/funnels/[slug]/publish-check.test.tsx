@@ -73,7 +73,12 @@ function Harness({
   onPublish: () => void;
   onAddPaywall?: () => void;
 }) {
-  const { requestPublish, dialog } = usePublishGate({ definition, onPublish, onAddPaywall });
+  const { requestPublish, dialog } = usePublishGate({
+    slug: "spring",
+    definition,
+    onPublish,
+    onAddPaywall,
+  });
   return (
     <>
       <button type="button" onClick={requestPublish}>
@@ -170,7 +175,10 @@ describe("usePublishGate: block funnels", () => {
     render(<Harness definition={unmutedV1()} onPublish={onPublish} />);
     await userEvent.click(screen.getByRole("button", { name: "Publish" }));
     const dialog = screen.getByRole("dialog", { name: BLOCKS_WARNING });
-    expect(dialog).toHaveTextContent(/separate block funnel app/);
+    // It says what visitors get meanwhile, at this funnel's own address.
+    expect(dialog).toHaveTextContent(
+      "/f/spring will show a 404 (main shows the bundled funnel) until block funnels are served.",
+    );
     // The safe choice has the focus.
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(onPublish).not.toHaveBeenCalled();

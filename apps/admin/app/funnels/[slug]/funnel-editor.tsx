@@ -339,6 +339,7 @@ function Editor({
     [detail.draft],
   );
   const { requestPublish, dialog } = usePublishGate({
+    slug,
     definition: savedDraft ?? saved,
     onPublish: () => publish.mutate(),
     onAddPaywall: () => {

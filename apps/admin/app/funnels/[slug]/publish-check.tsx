@@ -58,15 +58,18 @@ type Asking = MissingScreen | { type: "blocks" };
  * Publish, checked first for the screens every path of the funnel should reach (missingScreens):
  * without a sign-up screen, or with paths that miss it, it explains why it can't publish (the API
  * refuses it too); without a paywall it offers to add one before publishing. A funnel with block
- * screens is then warned that it doesn't play at /f yet (web shows its fallback there; the block
- * funnel app serves block funnels later), and published only if the admin goes on. Otherwise it
- * publishes. Render `dialog` anywhere in the editor.
+ * screens is then warned that it doesn't play at /f yet (web answers 404 there, or the bundled
+ * funnel for main; the block funnel app serves block funnels later), and published only if the
+ * admin goes on. Otherwise it publishes. Render `dialog` anywhere in the editor.
  */
 export function usePublishGate({
+  slug,
   definition,
   onPublish,
   onAddPaywall,
 }: {
+  /** The funnel's slug: the warning names the address visitors use, /f/<slug>. */
+  slug: string;
   /** What would be published: the saved draft. */
   definition: FunnelDefinitionV2;
   onPublish: () => void;
@@ -163,7 +166,7 @@ export function usePublishGate({
         open
         onClose={dismiss("blocks")}
         title="Block funnels don't play at /f yet."
-        description="This funnel has block screens. Visitors at /f don't get it yet: they'll play in the separate block funnel app once it serves published funnels. Publishing now keeps this version ready for it."
+        description={`This funnel has block screens. /f/${slug} will show a 404 (main shows the bundled funnel) until block funnels are served. Publishing now keeps this version ready for it.`}
         mascot="thinking"
         initialFocusRef={cancel}
       >

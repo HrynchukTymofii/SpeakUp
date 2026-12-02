@@ -550,6 +550,7 @@ describe("FunnelEditor", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Publish to visitors" }));
     const warning = screen.getByRole("dialog", { name: "Block funnels don't play at /f yet." });
+    expect(warning).toHaveTextContent("/f/spring will show a 404");
     expect(api.publishFunnel).not.toHaveBeenCalled();
     await userEvent.click(within(warning).getByRole("button", { name: "Publish anyway" }));
     expect(api.publishFunnel).toHaveBeenCalledWith("spring", "2026-11-03T10:00:00.000Z");
