@@ -10,6 +10,7 @@ import {
   blockScreenSkippedExit,
   blockVariantContent,
   isBlockScreen,
+  type BlockScreenNode,
 } from "./funnel-block-screen.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
 import { QuizScreenIdSchema } from "./funnel-quiz-screens.js";
@@ -821,6 +822,10 @@ export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
 export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef | FunnelSplitNodeDef;
 /** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES), or a block screen. */
 export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
+/** A node of a funnel without block screens: a template screen or a logic node. */
+export type FunnelTemplateNodeDef = Exclude<FunnelNodeDef, BlockScreenNode>;
+/** A screen of one of the templates (FUNNEL_TEMPLATES), not a block screen. */
+export type FunnelTemplateScreenNodeDef = Exclude<FunnelScreenNodeDef, BlockScreenNode>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
 /** One variation of a screen, whatever its template. */
 export type FunnelVariantDef = NonNullable<FunnelScreenNodeDef["variants"]>[number];

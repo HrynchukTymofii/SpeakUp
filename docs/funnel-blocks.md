@@ -12,12 +12,12 @@ The schemas live in `packages/shared`:
 | [`funnel-blocks.ts`](../packages/shared/src/funnel-blocks.ts)             | Every block type, the spacing model, the limits, `BlockScreenContentSchema`, `CUSTOM_BLOCKS` |
 | [`funnel-block-screen.ts`](../packages/shared/src/funnel-block-screen.ts) | `BlockScreenNodeSchema` (`template: "blocks"`), variants, questions and exits helpers        |
 
-> **Not accepted in a stored funnel definition yet.** `BlockScreenNodeSchema` is not part of
-> `FunnelNodeSchema`, and the theme is not a field of the stored definition. Nothing stored,
-> served or edited changes. The renderer (`packages/funnel-renderer`, below) reads block funnels
-> with its own schema; registering block screens and the theme in the stored definition is a
-> later phase (`SPEC.md` §12). The hard-coded funnels in `apps/funnel` are not changed by any of
-> this.
+> **Part of the stored funnel definition.** `BlockScreenNodeSchema` is one of
+> `FunnelNodeSchema`'s nodes and `theme` (`FunnelThemeSchema`) an optional field of the v2
+> definition, so the API saves and publishes block funnels, and the renderer
+> (`packages/funnel-renderer`, below) reads them with the same schemas. The web app doesn't play
+> them yet: `/f/<slug>` answers 404 for a funnel with block screens (`main` falls back to the
+> bundled funnel). The hard-coded funnels in `apps/funnel` are not changed by any of this.
 
 ## Rules that hold for every block screen
 

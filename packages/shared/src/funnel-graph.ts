@@ -46,7 +46,7 @@ import {
   VariantIdSchema,
   type FunnelNodeDef,
   type FunnelQuestionDef,
-  type FunnelScreenNodeDef,
+  type FunnelTemplateScreenNodeDef,
   type FunnelUnionInput,
   type FunnelVariantDef,
 } from "./funnel-templates.js";
@@ -866,7 +866,7 @@ const withIds = (options: readonly { value: string; label: string }[]) =>
   options.map(({ value, label }) => ({ id: value, value, label }));
 
 /** A phase-2 (typed) node as the template node that renders the same screen. */
-function fromLegacyNode(node: LegacyNodeDef): FunnelScreenNodeDef {
+function fromLegacyNode(node: LegacyNodeDef): FunnelTemplateScreenNodeDef {
   const rest = {
     ...(node.showIf ? { showIf: node.showIf } : {}),
     ...(node.position ? { position: node.position } : {}),
@@ -945,7 +945,7 @@ function fromLegacyNode(node: LegacyNodeDef): FunnelScreenNodeDef {
     default:
       // System screens: their built-in copy, nothing overridden. (TypeScript can't pair each
       // type with its node across this many templates; each takes empty content.)
-      return { template: node.type, content: {}, ...rest } as FunnelScreenNodeDef;
+      return { template: node.type, content: {}, ...rest } as FunnelTemplateScreenNodeDef;
   }
 }
 
@@ -1068,7 +1068,7 @@ function stepToLegacy(step: FunnelStepDef): LegacyNodeDef {
  * One v1 step as a v2 node (the id becomes the node's key): its template, filled with the step's
  * copy, so it renders exactly as the step did.
  */
-export function stepToNode(step: FunnelStepDef): FunnelScreenNodeDef {
+export function stepToNode(step: FunnelStepDef): FunnelTemplateScreenNodeDef {
   return fromLegacyNode(stepToLegacy(step));
 }
 
