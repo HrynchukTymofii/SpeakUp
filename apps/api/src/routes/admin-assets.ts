@@ -13,7 +13,7 @@ import {
   type FunnelAssetContentType,
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { currentUser } from "../plugins/auth.js";
+import { currentAdmin } from "../plugins/admin.js";
 import { AppError } from "../plugins/error-handler.js";
 import { isMissingTable } from "../services/plans.js";
 import type { RateLimiter } from "../services/rate-limiter.js";
@@ -111,8 +111,8 @@ export const adminAssetRoutes: FastifyPluginAsyncZod<{
     "/admin/assets",
     { schema: { body: CreateAssetBodySchema, response: { 201: CreateAssetResponseSchema } } },
     async (request, reply) => {
-      const user = currentUser(request);
-      if (!(await rateLimiter.hit(`assets:${user.id}`, UPLOADS_PER_MINUTE, 60))) {
+      const admin = currentAdmin(request);
+      if (!(await rateLimiter.hit(`assets:${admin.key}`, UPLOADS_PER_MINUTE, 60))) {
         throw new AppError(429, ErrorCode.RATE_LIMITED, "Too many uploads. Try again in a minute.");
       }
       const { name, contentType, sizeBytes, width, height } = request.body;
@@ -128,7 +128,7 @@ export const adminAssetRoutes: FastifyPluginAsyncZod<{
             name,
             width: width ?? null,
             height: height ?? null,
-            createdBy: user.clerkUserId,
+            createdBy: admin.key,
           },
         }),
       );

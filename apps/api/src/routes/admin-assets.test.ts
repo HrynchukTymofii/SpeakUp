@@ -92,7 +92,7 @@ describe("starting an upload", () => {
 
   it("limits how many uploads an admin starts per minute", async () => {
     const { send, rateLimiter } = await server();
-    rateLimiter.counts.set("assets:user_1", 30);
+    rateLimiter.counts.set("assets:user_admin", 30);
     const res = await send("POST", "/admin/assets", image);
     expect(res.statusCode).toBe(429);
     expect(res.json().error.code).toBe("RATE_LIMITED");

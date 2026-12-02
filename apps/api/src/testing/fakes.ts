@@ -6,10 +6,13 @@
  */
 import { Prisma, type Attempt, type DbClient, type Subscription, type User } from "@speakup/db";
 import type { PresignedUpload } from "@speakup/shared";
+import { scryptSync } from "node:crypto";
 import type { Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseEnv, type Env } from "../env.js";
 import { buildServer } from "../server.js";
+import { parseAdminPasswordHash, type AdminPasswordHash } from "../services/admin-password.js";
+import { createAdminSessionTokens } from "../services/admin-session.js";
 import type { AnalysisQueue } from "../services/analysis-queue.js";
 import { createInMemoryKeyedLock } from "../services/user-lock.js";
 import type { AuthProvider } from "../services/auth-provider.js";
@@ -35,6 +38,42 @@ export const testEnv: Env = parseEnv({
   PRO_DAILY_ANALYSES: "50",
   PADDLE_PRICE_ID_PRO_MONTHLY: "pri_test_monthly",
 });
+
+/** The admin app's shared password in tests. */
+export const TEST_ADMIN_PASSWORD = "test-admin-password";
+
+/**
+ * An ADMIN_PASSWORD_HASH for `password` at a tiny scrypt cost (N=16), so login tests stay fast.
+ * Same format and code path as a real hash, only cheaper.
+ */
+export function testAdminPasswordHash(password: string): AdminPasswordHash {
+  const salt = Buffer.alloc(16, 7);
+  const key = scryptSync(password, salt, 32, { N: 16, r: 1, p: 1 });
+  return parseAdminPasswordHash(
+    ["scrypt", 16, 1, 1, salt.toString("base64"), key.toString("base64")].join("$"),
+  );
+}
+
+/** Env values that turn the admin login on (as parseEnv outputs them). */
+export function adminLoginEnv(emails: string[] = ["admin@example.com"]) {
+  return {
+    ADMIN_EMAILS: emails,
+    ADMIN_PASSWORD_HASH: testAdminPasswordHash(TEST_ADMIN_PASSWORD),
+    ADMIN_SESSION_SECRET: "test-admin-session-secret-of-32-chars",
+  };
+}
+
+/** `Authorization: Admin <token>` for `email`, signed as the server built with `env` would. */
+export function adminHeaders(
+  email: string,
+  env: ReturnType<typeof adminLoginEnv> = adminLoginEnv([email]),
+) {
+  const tokens = createAdminSessionTokens({
+    secret: env.ADMIN_SESSION_SECRET,
+    passwordHash: env.ADMIN_PASSWORD_HASH,
+  });
+  return { authorization: `Admin ${tokens.sign(email).token}` };
+}
 
 function fakeExercise(slug: string, type: "read_aloud" | "free_speech") {
   return {

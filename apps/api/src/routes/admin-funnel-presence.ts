@@ -10,7 +10,7 @@ import {
 import type { FastifyBaseLogger } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { currentUser } from "../plugins/auth.js";
+import { currentAdmin } from "../plugins/admin.js";
 import { AppError } from "../plugins/error-handler.js";
 import type { AuthProvider } from "../services/auth-provider.js";
 
@@ -110,7 +110,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
     { schema: { params: slugParams, body: FunnelPresenceBodySchema } },
     async (request, reply) => {
       const id = await funnelId(request.params.slug);
-      const { clerkUserId } = currentUser(request);
+      const { key: clerkUserId } = currentAdmin(request);
       const now = new Date();
       const freshSince = new Date(now.getTime() - FUNNEL_PRESENCE_TTL_MS);
       const key = { funnelId: id, adminKey: clerkUserId };
@@ -144,7 +144,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
     { schema: { params: slugParams } },
     async (request, reply) => {
       const id = await funnelId(request.params.slug);
-      const { clerkUserId } = currentUser(request);
+      const { key: clerkUserId } = currentAdmin(request);
       await presenceWrite(() =>
         db.funnelPresence.deleteMany({ where: { funnelId: id, adminKey: clerkUserId } }),
       );
@@ -156,7 +156,7 @@ export const adminFunnelPresenceRoutes: FastifyPluginAsyncZod<{
     "/admin/funnel-presence",
     { schema: { response: { 200: AdminFunnelPresenceResponseSchema } } },
     async (request): Promise<AdminFunnelPresenceResponse> => {
-      const caller = currentUser(request).clerkUserId;
+      const caller = currentAdmin(request).key;
       let rows;
       try {
         rows = await db.funnelPresence.findMany({
