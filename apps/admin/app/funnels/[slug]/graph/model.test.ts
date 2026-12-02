@@ -1,4 +1,5 @@
 import {
+  blockVariantContent,
   DEFAULT_FUNNEL_DEFINITION,
   FunnelDraftDefinitionV2Schema,
   FunnelStepIdSchema,
@@ -8,6 +9,7 @@ import {
   type FunnelNodeDef,
 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
+import { TEST_THEME, blockFunnel } from "./block-test-funnel";
 import {
   addNode,
   addUnion,
@@ -903,5 +905,98 @@ describe("splits", () => {
       { id: "b", label: "Monthly · 30%" },
     ]);
     expect(canConnect(def, "test", "b", "b")).toBe(true);
+  });
+});
+
+describe("block screens", () => {
+  const blockVariants = (def: FunnelDefinitionV2, id: string) => {
+    const node = def.nodes[id];
+    if (node?.template !== "blocks") throw new Error(id);
+    return node.variants;
+  };
+
+  it("labels a multiple choice's rule exits by the options they name, and Else", () => {
+    const node: FunnelNodeDef = {
+      template: "blocks",
+      content: {
+        blocks: [
+          {
+            type: "options",
+            id: "pick",
+            mode: "multi",
+            question: { key: "kinds" },
+            options: [
+              { id: "calls", value: "calls", label: "Calls" },
+              { id: "talks", value: "talks", label: "Talks" },
+            ],
+            route: { rules: [{ exit: "team", when: ["calls", "talks"] }] },
+          },
+          { type: "button", id: "go", label: "Next", action: { type: "next" } },
+        ],
+      },
+    };
+    expect(exitsOf(node)).toEqual([
+      { id: "team", label: "Calls or Talks" },
+      { id: "else", label: "Else" },
+    ]);
+  });
+
+  it("adds a variation that changes nothing yet, so it shows the screen as it is", () => {
+    const added = addVariant(blockFunnel(), "bye");
+    if (!added) throw new Error("not added");
+    expect(blockVariants(added.def, "bye")).toEqual([
+      { id: "default", default: true, content: {} },
+      { id: "variation", content: {} },
+    ]);
+    const bye = added.def.nodes.bye;
+    if (bye?.template !== "blocks") throw new Error("bye");
+    expect(blockVariantContent(bye, "variation")).toEqual(bye.content);
+  });
+
+  it("makes a variation the default: its changes become the base, the old default keeps its look", () => {
+    const def = setDefaultVariant(blockFunnel(), "hello", "warm");
+    const hello = def.nodes.hello;
+    if (hello?.template !== "blocks") throw new Error("hello");
+    expect(blockVariants(def, "hello")).toEqual([
+      { id: "default", content: { blocks: { title: { text: "Speak up *today*" } } } },
+      { id: "warm", default: true, content: {} },
+    ]);
+    expect(blockVariantContent(hello, "warm").blocks[0]).toMatchObject({ text: "Welcome back" });
+    expect(blockVariantContent(hello, "default").blocks[0]).toMatchObject({
+      text: "Speak up *today*",
+    });
+    expect(publishable(def)).toEqual([]);
+    // Removing the default promotes the next one the same way.
+    const removed = removeVariant(def, "hello", "warm");
+    expect(blockVariants(removed, "hello")).toEqual([
+      { id: "default", default: true, content: {} },
+    ]);
+    expect(removed.nodes.hello?.content).toEqual(blockFunnel().nodes.hello?.content);
+  });
+
+  it("duplicates a block screen, asking its questions under new keys", () => {
+    const copy = duplicateNode(blockFunnel(), "kind");
+    if (!copy) throw new Error("not copied");
+    const node = copy.def.nodes[copy.id];
+    if (node?.template !== "blocks") throw new Error("copy");
+    expect(node.content.blocks[1]).toMatchObject({ question: { key: "kind-2" } });
+    expect(valid(copy.def)).toEqual([]);
+  });
+
+  it("keeps the funnel's theme through every edit", () => {
+    let def = blockFunnel();
+    def = withLayout(def);
+    def = addNode(def, statement("Tip"), { after: "bye" }).def;
+    def = connect(def, "bye", "next", "statement");
+    def = updateNode(def, "bye", { ...def.nodes.bye, name: "Bye" } as FunnelNodeDef);
+    def = setDefaultVariant(def, "hello", "warm");
+    def = duplicateNode(def, "hello")?.def ?? def;
+    def = removeNode(def, "statement");
+    def = autoLayout(arrangeIfOverlapping(def));
+    expect(def.theme).toEqual(TEST_THEME);
+    // And through the JSON the API stores.
+    expect(FunnelDraftDefinitionV2Schema.parse(JSON.parse(JSON.stringify(def))).theme).toEqual(
+      TEST_THEME,
+    );
   });
 });

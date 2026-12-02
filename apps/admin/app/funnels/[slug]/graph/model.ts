@@ -14,6 +14,7 @@ import {
   UNION_EXIT,
   UNION_INPUTS_MAX,
   UNION_INPUTS_MIN,
+  blockVariantContent,
   walkBlocks,
   type BlockScreenContent,
   type FunnelDefinitionV2,
@@ -854,6 +855,9 @@ export function duplicateNode(
     case "loader_ring":
       for (const q of copy.content.questions) q.question.key = freshKey(q.question.key);
       break;
+    case "blocks":
+      rekeyBlockQuestions(copy.content, freshKey);
+      break;
     default:
       break;
   }
@@ -861,6 +865,30 @@ export function duplicateNode(
     copy.position = { x: original.position.x + COPY_OFFSET, y: original.position.y + COPY_OFFSET };
   }
   return { id: copyId, def: { ...def, nodes: { ...def.nodes, [copyId]: copy } } };
+}
+
+/**
+ * Gives every question a block screen asks (an options block, a text input, the minutes dials) a
+ * key from `freshKey`, in place: a question is asked once per funnel. For a copy of a screen.
+ */
+export function rekeyBlockQuestions(
+  content: BlockScreenContent,
+  freshKey: (key: string) => string,
+): void {
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "options" || block.type === "input") {
+      if (block.question) block.question.key = freshKey(block.question.key);
+      return;
+    }
+    // Custom props are only checked against their component's schema: look before writing.
+    if (block.type !== "custom") return;
+    const props: unknown = block.props;
+    if (typeof props !== "object" || props === null || !("question" in props)) return;
+    const { question } = props;
+    if (typeof question === "object" && question !== null && "key" in question) {
+      if (typeof question.key === "string") question.key = freshKey(question.key);
+    }
+  });
 }
 
 /**
@@ -1067,7 +1095,8 @@ const setNode = (def: FunnelDefinitionV2, id: string, node: FunnelNodeDef): Funn
 
 /**
  * Adds a variation to a screen, last in its stack, and returns its id. It starts as `content`, or
- * as a copy of the base content's copy and look slots. A screen without variations gets a default
+ * as a copy of the base content's copy and look slots; a block screen's starts with no changes
+ * (`{}`), so it previews as the base. A screen without variations gets a default
  * first (`default`, changing nothing: the base content as it is), so it keeps showing what it did.
  * Null when the screen can't have one: unknown, a union, no slot its base content fills, or full.
  */
@@ -1079,7 +1108,8 @@ export function addVariant(
   const node = screenAt(def, nodeId);
   if (!node) return null;
   const start = content ?? baseSlots(node);
-  if (Object.keys(start).length === 0) return null;
+  // A block screen's variation starts changing nothing: it shows the base until it's edited.
+  if (Object.keys(start).length === 0 && !isBlockScreen(node)) return null;
   const existing = node.variants ?? [];
   const stack: FunnelVariantDef[] =
     existing.length > 0 ? [...existing] : [{ id: "default", default: true, content: {} }];
@@ -1145,6 +1175,7 @@ export function setDefaultVariant(
 function promoted(node: FunnelScreenNodeDef, variantId: string): FunnelScreenNodeDef {
   const chosen = node.variants?.find((v) => v.id === variantId);
   if (!chosen) return node;
+  if (isBlockScreen(node)) return promotedBlockVariant(node, variantId);
   const oldBase = baseSlots(node);
   const stack = (node.variants ?? []).map((v): FunnelVariantDef => {
     if (v.id === variantId) return { ...withoutRule(v), default: true, content: {} };
@@ -1157,6 +1188,96 @@ function promoted(node: FunnelScreenNodeDef, variantId: string): FunnelScreenNod
   // A variation holds slots of its own template (the schema checks): see withVariants.
   const content = { ...node.content, ...(chosen.content as Record<string, unknown>) };
   return withVariants({ ...node, content } as FunnelScreenNodeDef, stack);
+}
+
+type BlockNode = Extract<FunnelScreenNodeDef, { template: "blocks" }>;
+type BlockVariant = NonNullable<BlockNode["variants"]>[number];
+type BlockChanges = BlockVariant["content"];
+type BlockOverrides = NonNullable<BlockChanges["blocks"]>;
+
+/**
+ * What undoes `changes` on `base`: for each block field (and option field, background) they
+ * change, the base's own value. A field the base leaves unset can't be written back, so it's
+ * left out (the block then keeps the new value there).
+ */
+function blockChangesUndone(base: BlockScreenContent, changes: BlockChanges): BlockChanges {
+  const byId = new Map<string, Record<string, unknown>>();
+  walkBlocks(base.blocks, (block) => byId.set(block.id, block as Record<string, unknown>));
+  const blocks: Record<string, Record<string, unknown>> = {};
+  for (const [blockId, override] of Object.entries(changes.blocks ?? {})) {
+    const block = byId.get(blockId);
+    if (!block) continue;
+    const back: Record<string, unknown> = {};
+    for (const field of Object.keys(override)) {
+      if (field === "video") {
+        const { src, asset, poster, alt } = block;
+        back.video = Object.fromEntries(
+          Object.entries({ src, asset, poster, alt }).filter(([, v]) => v !== undefined),
+        );
+      } else if (field === "options" && override.options && Array.isArray(block.options)) {
+        const options = block.options as Record<string, unknown>[];
+        const old: Record<string, Record<string, unknown>> = {};
+        for (const [optionId, change] of Object.entries(override.options)) {
+          const option = options.find((o) => o.id === optionId);
+          const kept = Object.keys(change).flatMap((key) =>
+            option?.[key] === undefined ? [] : [[key, option[key]] as const],
+          );
+          if (kept.length > 0) old[optionId] = Object.fromEntries(kept);
+        }
+        if (Object.keys(old).length > 0) back.options = old;
+      } else if (block[field] !== undefined) {
+        back[field] = block[field];
+      }
+    }
+    if (Object.keys(back).length > 0) blocks[blockId] = back;
+  }
+  const background = changes.screen?.background !== undefined ? base.background : undefined;
+  return {
+    // Values read back from valid blocks, for the fields the variation could change.
+    ...(Object.keys(blocks).length > 0 ? { blocks: blocks as BlockOverrides } : {}),
+    ...(background === undefined ? {} : { screen: { background } }),
+  };
+}
+
+/** `over` on top of `under`, per block id and per option id (as variations merge). */
+function stackChanges(under: BlockChanges, over: BlockChanges): BlockChanges {
+  const blocks: BlockOverrides = { ...under.blocks };
+  for (const [blockId, change] of Object.entries(over.blocks ?? {})) {
+    const below = blocks[blockId];
+    const options =
+      below?.options || change.options ? { ...below?.options, ...change.options } : undefined;
+    blocks[blockId] = { ...below, ...change, ...(options ? { options } : {}) };
+  }
+  const screen = under.screen || over.screen ? { ...under.screen, ...over.screen } : undefined;
+  return {
+    ...(Object.keys(blocks).length > 0 ? { blocks } : {}),
+    ...(screen ? { screen } : {}),
+  };
+}
+
+/**
+ * promoted() for a block screen: the chosen variation's changes are merged into the base blocks
+ * and its own become `{}`, without a rule; the old default gets back what those changes replaced
+ * (under its own changes), so it keeps its look. Other variations keep their changes, now over
+ * the new base, as a template screen's do.
+ */
+function promotedBlockVariant(node: BlockNode, variantId: string): BlockNode {
+  const undone = blockChangesUndone(
+    node.content,
+    node.variants?.find((v) => v.id === variantId)?.content ?? {},
+  );
+  const variants = (node.variants ?? []).map((v): BlockVariant => {
+    if (v.id === variantId) {
+      const { when: _when, ...rest } = v;
+      void _when;
+      return { ...rest, default: true, content: {} };
+    }
+    if (!v.default) return v;
+    const { default: _default, ...rest } = v;
+    void _default;
+    return { ...rest, content: stackChanges(undone, v.content) };
+  });
+  return { ...node, content: blockVariantContent(node, variantId), variants };
 }
 
 // ---------- Unions ----------
