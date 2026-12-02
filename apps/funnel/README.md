@@ -34,6 +34,7 @@ from the source repo were not imported; they come back with the launch phase.
 
 - `/` — the quiz. Ad hooks: `/?ctx=work|interview|presentation|english`.
 - `/v1` — the Unmuted v1 funnel from `unmuted_v1_funnel_spec.md` (4 sections, ~30 screens, its own paywall). Force the voice-check A/B variant with `/v1?voice_check=on|off`.
+- `/v2` — Unmuted v2: the same screens and paywall as v1 for now (shared code: `V1App funnel="v2"`), with its own saved run (`STORAGE_KEYS` in `src/funnels/v1/keys.ts`). Every v1/v2 analytics event carries `funnel: "v1" | "v2"`. Where v2 diverges (the paywall first), it gets its own components.
 - **Funnel switcher** — the dark tab on the right edge (dev and preview only, like the debug panel) lists every funnel in `src/funnels/registry.ts`, switches between them and restarts the current one.
 - `/?debug=1` — QA panel: answers, scores, profile, Sound Gap, plan, experiments, consent, and every call the mocks made (Pixel, CAPI, Stripe, API, analytics, monitoring). Jump to any screen; restart.
 - `/?v=default_plan:w4` — force an experiment variant (docs/EXPERIMENTS.md).

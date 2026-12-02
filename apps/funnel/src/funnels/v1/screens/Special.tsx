@@ -20,7 +20,6 @@ import { EMAIL_RE, fixEmailTypo, typoFix } from "@/lib/email";
 import { addDays, fmt, iso } from "@/lib/quiz/logic";
 import type { Answers as QuizAnswers } from "@/lib/quiz/types";
 import { DEMO_TOOLS } from "@/config/funnel";
-import { services } from "@/services";
 import { ARCHETYPES, COPY, GOAL_PHRASE, MOMENT_PHRASE, VOICE_GOAL, VOICE_NOW } from "../content";
 import {
   archetype,
@@ -32,7 +31,7 @@ import {
   planWeeks,
 } from "../logic";
 import { trackLead } from "../pixel";
-import { setAnswer, updateV1 } from "../state";
+import { setAnswer, updateV1, trackV1 } from "../state";
 import { GrowthChart } from "./GrowthChart";
 import { Frame, type V1Props } from "./parts";
 import { PORTRAIT } from "./Questions";
@@ -69,7 +68,7 @@ export function VoiceCheck({ st, next }: V1Props) {
     stopAll();
     setPhase("done");
     setAnswer("voice_check", "done");
-    services.tracking.event("v1_voice_check_completed");
+    trackV1("v1_voice_check_completed");
     setTimeout(next, 900);
   };
   const finishRef = useRef(finish);
@@ -88,7 +87,7 @@ export function VoiceCheck({ st, next }: V1Props) {
   }, [phase]);
 
   const start = async () => {
-    services.tracking.event("v1_voice_check_started");
+    trackV1("v1_voice_check_started");
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.current = s;
@@ -107,7 +106,7 @@ export function VoiceCheck({ st, next }: V1Props) {
   const skip = () => {
     stopAll();
     setAnswer("voice_check", "skipped");
-    services.tracking.event("v1_voice_check_skipped");
+    trackV1("v1_voice_check_skipped");
     next();
   };
 
@@ -390,7 +389,7 @@ export function EmailGate({ st, next }: V1Props) {
     if (!EMAIL_RE.test(val)) return setError(E.invalid);
     setBusy(true);
     updateV1((s) => ({ ...s, email: val }));
-    services.tracking.event("v1_email_submitted", { domain: val.split("@")[1] });
+    trackV1("v1_email_submitted", { domain: val.split("@")[1] });
     trackLead(st, val);
     inputRef.current?.blur();
     next();

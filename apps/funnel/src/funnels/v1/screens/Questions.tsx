@@ -5,10 +5,9 @@ import { ConsentBanner } from "@/components/funnel/ConsentBanner";
 import { Icon, QuoteMarks } from "@/components/ui/Icon";
 import { CheckBadge, Img, PrimaryButton, Rich, cx, fill, obj, ui } from "@/components/ui/ui";
 import { COMPANY } from "@/content/legal";
-import { services } from "@/services";
 import { COPY, LEADERS, SCREEN } from "../content";
 import { optionsFor, toggle } from "../logic";
-import { getV1, setAnswer } from "../state";
+import { getV1, setAnswer, trackV1 } from "../state";
 import type { Answers, Gender, Option } from "../types";
 import { Drawer, Frame, Title, usePick, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
@@ -74,7 +73,7 @@ export function Hero({ st, next }: V1Props) {
             style={{ animationDelay: `${i * 60}ms` }}
             onClick={() =>
               pick(() => {
-                if (!st.answers.gender) services.tracking.event("v1_funnel_started", { gender: g });
+                if (!st.answers.gender) trackV1("v1_funnel_started", { gender: g });
                 setAnswer("gender", g);
               })
             }
