@@ -19,8 +19,7 @@ import { ThemeColorTokenSchema, ThemeRadiusSchema, ThemeSizeSchema } from "./fun
  * class names, markup or raw colours. Anything the blocks can't express is a `custom` block: a
  * named component from a closed registry, written in code, whose props are checked here.
  *
- * Not part of a funnel definition yet: funnel-block-screen.ts wraps this in a node, and a later
- * phase registers it (SPEC §12).
+ * funnel-block-screen.ts wraps this in a node (`template: "blocks"`), one of FunnelNodeSchema's.
  */
 
 // ---------- Limits ----------

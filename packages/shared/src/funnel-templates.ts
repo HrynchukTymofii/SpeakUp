@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { PaywallPlansSchema } from "./billing-plans.js";
 import { FunnelAssetIdSchema } from "./funnel-assets.js";
+import {
+  BLOCKS_TEMPLATE,
+  BlockScreenNodeSchema,
+  blockScreenAsksEmail,
+  blockScreenExits,
+  blockScreenExitTaken,
+  blockScreenSkippedExit,
+  blockVariantContent,
+  isBlockScreen,
+} from "./funnel-block-screen.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
 import { QuizScreenIdSchema } from "./funnel-quiz-screens.js";
 import {
@@ -796,15 +806,20 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("plan_ready", FUNNEL_TEMPLATES.plan_ready),
   templateNode("quiz_screen", FUNNEL_TEMPLATES.quiz_screen),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
+  // A screen built from blocks (funnel-block-screen.ts) rather than one template's slots.
+  BlockScreenNodeSchema,
   FunnelUnionNodeSchema,
   FunnelRouterNodeSchema,
   FunnelSplitNodeSchema,
 ]);
-/** Any node of a graph: a screen, or a node without UI (union, router, split). */
+/**
+ * Any node of a graph: a screen (a template's or a block screen), or a node without UI (union,
+ * router, split).
+ */
 export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
 /** A node visitors never see: it only steers navigation or picks a variation. */
 export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef | FunnelSplitNodeDef;
-/** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES). */
+/** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES), or a block screen. */
 export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
 /** One variation of a screen, whatever its template. */
@@ -857,8 +872,20 @@ export const isRoutingNode = (
 export const isScreenNode = (node: FunnelNodeDef): node is FunnelScreenNodeDef =>
   !isUnionNode(node) && !isRoutingNode(node);
 
-/** A screen's exits, from its template and content. */
+/**
+ * The kinds of screen a node counts as for the order rules (a sign-up before the paywall...): its
+ * template, and for a block screen asking for the email also "email_gate", which it stands in for.
+ */
+export function nodeKinds(node: FunnelNodeDef): string[] {
+  if (isBlockScreen(node) && blockScreenAsksEmail(node.content)) {
+    return [BLOCKS_TEMPLATE, "email_gate"];
+  }
+  return [node.template];
+}
+
+/** A screen's exits, from its template and content (a block screen's from its blocks). */
 export function nodeExits(node: FunnelNodeDef): string[] {
+  if (isBlockScreen(node)) return blockScreenExits(node.content);
   if (isUnionNode(node)) return [UNION_EXIT];
   if (isRouterNode(node)) return [...node.content.rules.map((rule) => rule.id), ELSE_EXIT];
   if (isSplitNode(node)) return node.content.branches.map((branch) => branch.id);
@@ -874,6 +901,7 @@ export function nodeExits(node: FunnelNodeDef): string[] {
  * else "next". Undefined when the answer it needs isn't there (or the screen has no exits).
  */
 export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
+  if (isBlockScreen(node)) return blockScreenExitTaken(node.content, answers);
   if (isUnionNode(node)) return UNION_EXIT;
   // Not the visitor's choice: the answers or the session's split draw decide (funnel-routing.ts).
   if (isRoutingNode(node)) return undefined;
@@ -904,6 +932,7 @@ export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): s
  * choice that routes (nothing was picked, so no rule matches), else its first exit.
  */
 export function skippedExit(node: FunnelNodeDef): string | undefined {
+  if (isBlockScreen(node)) return blockScreenSkippedExit(node.content);
   if (isMultiChoice(node) && node.content.route) return ELSE_EXIT;
   return nodeExits(node)[0];
 }
@@ -911,12 +940,14 @@ export function skippedExit(node: FunnelNodeDef): string | undefined {
 /**
  * The content a screen shows with variation `variantId`: that variation's slots merged over the
  * base content (the base as it is for none, or for an id the screen doesn't have). Variants only
- * hold copy and look slots, so the merge never changes options, questions or exits.
+ * hold copy and look slots, so the merge never changes options, questions or exits. A block
+ * screen's variation is merged block by block (blockVariantContent).
  */
 export function variantContent<N extends FunnelNodeDef>(
   node: N,
   variantId: string | undefined,
 ): N["content"] {
+  if (isBlockScreen(node)) return blockVariantContent(node, variantId);
   const variants: readonly { id: string; content: object }[] = node.variants ?? [];
   const variant = variants.find((v) => v.id === variantId);
   return variant ? { ...node.content, ...variant.content } : node.content;
