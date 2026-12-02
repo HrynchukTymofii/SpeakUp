@@ -448,7 +448,8 @@ on product pages only. It stays online-only: the worker caches nothing but an of
   screens are placeholders with a button per exit). The funnel cards show
   "who's editing" (admins with that funnel open in the editor, refreshed every 15 s); it warns, it
   doesn't lock. Publishing needs a sign-up screen on every path, or an email gate standing in for
-  it (a block screen with a required email input counts as one) (the editor and the API both refuse
+  it (a block screen with a required email input counts as one, and only its Continue button may
+  leave it) (the editor and the API both refuse
   without one); a missing paywall only warns, offering to add one, and a funnel with block screens
   is warned that it doesn't play at `/f` yet. Still to build for the
   **graph builder** (epic #62), so a growth partner can build funnels with no developer:

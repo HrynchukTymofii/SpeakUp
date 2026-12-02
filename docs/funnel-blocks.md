@@ -190,6 +190,9 @@ Each takes small, strict props. Adding one is a code change, never data:
 - A `progress` with `advanceWhenDone` isn't allowed on a routing screen: it would leave before
   there is an answer to route by.
 - An exit button's exit is not `next`, `else` or one of the routing block's exits.
+- A screen with a **required** email input (the email gate, below) may only be left by its `next`
+  button: exit buttons, a `progress` with `advanceWhenDone` and custom blocks that can move on
+  (anything outside `CUSTOM_BLOCKS_THAT_STAY`, today `commit_slides`) are refused there.
 
 ## Answers, exits and variants
 
@@ -203,7 +206,8 @@ position?, group? }`: the same screen fields as a template node.
   lead's email, not an answer; a block screen with a **required** one counts as the funnel's
   **email gate** (`nodeKinds` gives it the kind `email_gate`), which stands in for sign-up in the
   publish checks, as the `email_gate` template does: the account is made after payment. An
-  optional email input doesn't count, because a visitor may pass it empty.
+  optional email input doesn't count, because a visitor may pass it empty. Nothing on the gate
+  can leave it without the email (see the screen rules above).
 - **Question keys across screens.** A key is asked once on any path. Screens on separate
   branches may ask the same key if each asks the same kind of answer (each may offer its own
   options) and saves it to the app the same way (the same `savesTo`, or none on all of them),

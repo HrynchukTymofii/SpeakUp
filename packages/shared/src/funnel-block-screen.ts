@@ -355,7 +355,9 @@ export function blockScreenSkippedExit(content: BlockScreenContent): string | un
 /**
  * Does the screen ask for the email (a required email input)? Then it is the funnel's email gate.
  * Only a required one counts: the renderer lets a visitor pass an optional input empty, and the
- * gate stands in for sign-up, so a path through it must always leave an email behind.
+ * gate stands in for sign-up, so a path through it must always leave an email behind. That holds
+ * because nothing else on such a screen may leave it (BlockScreenContentSchema refuses exit
+ * buttons, self-advancing progress and custom blocks that move on there).
  */
 export function blockScreenAsksEmail(content: BlockScreenContent): boolean {
   let asks = false;
