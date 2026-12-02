@@ -95,8 +95,8 @@ describe("ADMIN_APP_URL (server only)", () => {
   });
 
   it("accepts http only for localhost (local dev)", () => {
-    expect(parseAdmin("http://localhost:3400")).toBe("http://localhost:3100");
-    expect(parseAdmin("http://127.0.0.1:3400")).toBe("http://127.0.0.1:3100");
+    expect(parseAdmin("http://localhost:3400")).toBe("http://localhost:3400");
+    expect(parseAdmin("http://127.0.0.1:3400")).toBe("http://127.0.0.1:3400");
     expect(() => parseAdmin("http://admin.speakup.fibipals.com")).toThrow();
   });
 
