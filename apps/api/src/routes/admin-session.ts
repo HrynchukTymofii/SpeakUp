@@ -18,8 +18,13 @@ import type { RateLimiter } from "../services/rate-limiter.js";
 const WINDOW_SEC = 15 * 60;
 /** Tries per visitor IP per window: one machine spraying guesses stops here first. */
 const PER_IP_LIMIT = 10;
-/** Tries per email per window: enough for typos, far too few to guess a password. */
-const PER_EMAIL_LIMIT = 5;
+/**
+ * Tries per (email, visitor IP) per window: enough for typos, far too few to guess a password.
+ * Keyed by the pair so that one IP that knows an admin's email locks it out only for itself.
+ */
+const PER_EMAIL_AND_IP_LIMIT = 5;
+/** Tries per email per window from all IPs together: locking one email takes 6+ IPs. */
+const PER_EMAIL_LIMIT = 30;
 /** Tries across everyone per window: a backstop for guesses spread over many IPs. */
 const GLOBAL_LIMIT = 200;
 
@@ -54,9 +59,10 @@ const noStore = { "cache-control": "no-store" };
  *   answer is the usual 401 and no counter moves, so someone calling the API directly can't
  *   use up the limits below and lock the admins out.
  * - Then rate limits, before scrypt, so a flood of guesses costs us a Redis INCR each, not 50 ms
- *   of CPU: per visitor IP (X-Admin-Client-Ip, from the admin app), then per email, then a
- *   global backstop. A request blocked at one step doesn't count at the later ones, so one
- *   noisy IP can't use up an admin's email budget. Counted per attempt, not per failure.
+ *   of CPU: per visitor IP (X-Admin-Client-Ip, from the admin app), per email and IP, per
+ *   email, then a global backstop. A request blocked at one step doesn't count at the later
+ *   ones, so one noisy IP can't use up an admin's email budget. Counted per attempt, not per
+ *   failure.
  * - scrypt runs for every attempt that gets past the limits, unknown emails included, and every
  *   failure gets the same 401, so neither the answer nor its timing tells which emails are
  *   admins.
@@ -89,12 +95,17 @@ export const adminLoginRoutes: FastifyPluginAsyncZod<{
       if (!login) throw new Error("unreachable: onRequest answers 503");
       const { email, password } = request.body;
 
-      // IPs and emails are hashed for the counter keys: Redis never holds them.
+      // IPs and emails are hashed for the counter keys: Redis never holds them. Each step runs
+      // only if the one before passed, so a blocked try isn't counted further down the chain.
+      const ipKey = clientIpKey(request);
       const emailKey = sha256(email).toString("hex");
+      const pairKey = sha256(`${email}
+${ipKey}`).toString("hex");
       const allowed =
+        (await rateLimiter.hit(`admin-login:ip:${ipKey}`, PER_IP_LIMIT, WINDOW_SEC)) &&
         (await rateLimiter.hit(
-          `admin-login:ip:${clientIpKey(request)}`,
-          PER_IP_LIMIT,
+          `admin-login:email-ip:${pairKey}`,
+          PER_EMAIL_AND_IP_LIMIT,
           WINDOW_SEC,
         )) &&
         (await rateLimiter.hit(`admin-login:email:${emailKey}`, PER_EMAIL_LIMIT, WINDOW_SEC)) &&

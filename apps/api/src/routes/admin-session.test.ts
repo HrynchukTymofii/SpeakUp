@@ -102,7 +102,7 @@ describe("POST /v1/admin/session", () => {
     expect(verifySpy).not.toHaveBeenCalled();
   });
 
-  it("the 6th try for one email in 15 minutes is refused (429) without running scrypt", async () => {
+  it("the 6th try for one email from one IP is refused (429) without scrypt, for that IP only", async () => {
     const rateLimiter = new FakeRateLimiter();
     const app = await buildTestServer({ env, rateLimiter });
     for (let i = 0; i < 5; i++) {
@@ -122,20 +122,29 @@ describe("POST /v1/admin/session", () => {
       login({ email: "ops@example.com", password: TEST_ADMIN_PASSWORD }),
     );
     expect(other.statusCode).toBe(200);
+    // And so can the owner, from another IP: one IP can't lock an email for everyone.
+    const owner = await app.inject(
+      login({ email: EMAIL, password: TEST_ADMIN_PASSWORD }, { ip: "198.51.100.200" }),
+    );
+    expect(owner.statusCode).toBe(200);
   });
 
-  it("tries for one email from many IPs still stop at 5", async () => {
+  it("30 tries for one email across IPs lock that email everywhere", async () => {
     const app = await buildTestServer({ env });
-    for (let i = 0; i < 5; i++) {
-      const res = await app.inject(
-        login({ email: EMAIL, password: "x" }, { ip: `198.51.100.${i}` }),
-      );
-      expect(res.statusCode).toBe(401);
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 5; j++) {
+        const res = await app.inject(
+          login({ email: EMAIL, password: "x" }, { ip: `198.51.100.${i}` }),
+        );
+        expect(res.statusCode).toBe(401);
+      }
     }
+    verifySpy.mockClear();
     const res = await app.inject(
       login({ email: EMAIL, password: TEST_ADMIN_PASSWORD }, { ip: "198.51.100.99" }),
     );
     expect(res.statusCode).toBe(429);
+    expect(verifySpy).not.toHaveBeenCalled();
   });
 
   it("caps one IP at 10 tries, without counting its blocked tries against the emails it names", async () => {

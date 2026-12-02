@@ -66,7 +66,8 @@ and quote `requestId` to support.
 | New funnel analyses | 3 / day (UTC)              | hashed client IP                              |
 | Analyses per plan   | Free 3 / day, Pro 50 / day | user                                          |
 | Admin sign-in tries | 10 / 15 minutes            | visitor IP from the admin app (hashed)        |
-| Admin sign-in tries | 5 / 15 minutes             | the email (hashed)                            |
+| Admin sign-in tries | 5 / 15 minutes             | the email and visitor IP together (hashed)    |
+| Admin sign-in tries | 30 / 15 minutes            | the email, from all IPs (hashed)              |
 | Admin sign-in tries | 200 / 15 minutes           | all sign-ins together                         |
 
 Health checks and the webhook are exempt from the per-IP limit. Values come from the API's env vars
@@ -299,7 +300,9 @@ moves, so calling the API directly can't use up the limits and lock the admins o
   same answer for an email that isn't an admin. scrypt runs for unknown emails too, so the timing
   doesn't tell either. Too many tries: `429 RATE_LIMITED` with `Retry-After`, counted in Redis
   before scrypt runs, per 15 minutes: 10 per visitor IP (a missing or invalid
-  `X-Admin-Client-Ip` shares one "unknown" bucket), then 5 per email, then 200 overall. A try
+  `X-Admin-Client-Ip` shares one "unknown" bucket), then 5 per email from that IP, then 30 per
+  email from all IPs, then 200 overall. One IP that knows an admin's email can lock it only for
+  itself; locking the email everywhere takes 6 or more IPs. A try
   blocked at one step doesn't count at the later ones, so a noisy IP can't use up an admin's
   email budget. A correct password counts too.
   Login not configured (`ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`,
