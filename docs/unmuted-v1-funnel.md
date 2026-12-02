@@ -335,7 +335,7 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 - **Headline:** "Your personal Unmuted plan is ready!"
 - **Chart:** `GrowthChart` (plan tone, amber → green; never red on the user's own voice): "Your confidence level", Now → "After {n} weeks", week labels under it. n comes from minutes a day (`planWeeks`)
 - **Your speaking profile:** the navy card with the portrait and the archetype ("You're The Rusher")
-- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with its label pinned to the top and its visual over its value, centred below: situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the grid's bottom-right cell, after the five facts: its two habits as plain lines in the values’ text style (no pills or number badges)
+- **What you told us:** one card split into cells, two per row (`planFacts`, answered items only), each with its label centred at the top and its visual and value centred below it (over each other in the first row, side by side from the second row on): situation (its option's object), hardest part (sound-bars icon), personality (the extrovert / introvert / ambivert illustration), goal voice (rising-line icon), daily practice (clock). **Habits to change first** is the grid's bottom-right cell, after the five facts: its two habits as plain lines in the values’ text style (no pills or number badges)
 - Then the sticky "Get my plan"
 - **Source:** RiseGuide plan-ready screen
 

@@ -524,8 +524,9 @@ export function PlanReady({ st, next }: V1Props) {
       <h2 className={v.planH2}>{P.factsTitle}</h2>
       <section className={cx(ui.card, v.factsCard)} aria-label={P.factsTitle}>
         <dl className={v.facts}>
-          {facts.map((f) => (
-            <div key={f.label} className={v.fact}>
+          {/* First row: picture over value; from the second row on, side by side (owner). */}
+          {facts.map((f, i) => (
+            <div key={f.label} className={cx(v.fact, i >= 2 && v.factRow)}>
               <dt>{f.label}</dt>
               <dd className={v.factBody}>
                 <span className={v.factVisual} aria-hidden="true">

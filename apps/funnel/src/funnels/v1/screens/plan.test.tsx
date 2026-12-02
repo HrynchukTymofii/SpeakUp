@@ -122,6 +122,17 @@ describe("What you told us: label on top, picture and value centred below (owner
     expect(body).toMatch(/text-align: center/);
   });
 
+  it("from the second row on, sets picture and value side by side under the label (owner); habits stay stacked", () => {
+    const by = (label: string) => cells().find((c) => c.includes(`>${label}<`))!;
+    for (const l of ["Situation", "Hardest part"]) expect(by(l), l).not.toContain(v.factRow);
+    for (const l of ["Personality", "Goal voice", "Daily practice"])
+      expect(by(l).startsWith(` ${v.factRow}`), l).toBe(true);
+    expect(by(COPY.profile.habits)).not.toContain(v.factRow);
+    const row = block(".factRow .factBody");
+    expect(row).toMatch(/flex-direction: row/);
+    expect(row).toMatch(/justify-content: center/);
+  });
+
   it("lays out the habits cell the same way: label on top, then its two habits", () => {
     const cell = cells().find((c) => c.includes(COPY.profile.habits))!;
     expect(cell.startsWith(` ${v.factHabitsCell}`)).toBe(true);

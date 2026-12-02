@@ -1357,6 +1357,16 @@ img.breathe {
   height: 44px;
   object-fit: contain;
 }
+/* From the second row on: picture and value side by side, the pair centred under the label. */
+.factRow .factBody {
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  text-align: left;
+}
+.factRow .factValue {
+  min-width: 0;
+}
 /* Habits to change first: the grid's bottom-right cell (after the five facts), its two habits one per line. */
 .factHabitsCell {
   grid-column: 2;
