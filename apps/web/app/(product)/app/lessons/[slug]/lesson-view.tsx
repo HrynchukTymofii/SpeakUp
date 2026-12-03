@@ -305,8 +305,11 @@ function DoneStep({
   // reconnect; gating on those too would swap the verdict for "Checking…" each time the user
   // comes back to the tab.
   const checking = onPath && (path.isPending || !path.isFetchedAfterMount);
-  // Without the Path's answer (the API is behind, or the request failed) nothing can be checked.
-  const progress = onPath && path.isSuccess ? path.data : null;
+  // The last answer the Path gave, whatever the query's status is now: a refetch that fails later
+  // (a phone that resumes offline) must not turn "1 exercise left" into "Lesson complete!". Only
+  // when there never was an answer (the API is behind, or the first request failed) nothing can
+  // be checked.
+  const progress = (onPath && path.data) || null;
   const verdict = lessonDoneVerdict(
     lesson.slug,
     lesson.exercises.map((exercise) => exercise.slug),

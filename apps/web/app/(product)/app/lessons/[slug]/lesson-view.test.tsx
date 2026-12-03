@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { PATH_UNITS, type LessonResponse, type PathResponse } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pathKey } from "@/learn/use-path-data";
@@ -258,5 +258,44 @@ describe("LessonView: the step after the exercises", () => {
 
     expect(await screen.findByRole("heading", { name: "Not passed yet" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  });
+
+  it("a refetch that fails keeps the card for the exercise that is left, and tracks nothing", async () => {
+    api.getLesson.mockResolvedValue(lesson(PATH_LESSON, ["take-a", "take-b"], "path-unit-1"));
+    api.getPath.mockResolvedValue(progress(["take-a"]));
+    const client = show(PATH_LESSON);
+    expect(await screen.findByRole("heading", { name: "1 exercise left" })).toBeVisible();
+
+    // The phone resumes offline: the refetch on focus fails, retry included.
+    api.getPath.mockRejectedValue(new Error("offline"));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: pathKey });
+    });
+    await waitFor(() => expect(client.getQueryState(pathKey)?.status).toBe("error"));
+
+    expect(screen.getByRole("heading", { name: "1 exercise left" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Record exercise 2" })).toBeVisible();
+    expect(screen.queryByText("Lesson complete!")).toBeNull();
+    expect(analytics.track).not.toHaveBeenCalled();
+  });
+
+  it("tracks the lesson once even when the verdict leaves 'complete' and comes back", async () => {
+    api.getLesson.mockResolvedValue(lesson(PATH_LESSON, ["take-a", "take-b"], "path-unit-1"));
+    api.getPath.mockResolvedValue(progress(["take-a", "take-b"]));
+    const client = show(PATH_LESSON);
+    expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+
+    // Not a state the API produces (a completed recording stays completed); it is the only way
+    // to make `complete` flip twice within one visit.
+    await (
+      await refetchPath(client, progress(["take-a"]))
+    )();
+    expect(await screen.findByRole("heading", { name: "1 exercise left" })).toBeVisible();
+    await (
+      await refetchPath(client, progress(["take-a", "take-b"]))
+    )();
+    expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+
+    expect(analytics.track).toHaveBeenCalledTimes(1);
   });
 });
