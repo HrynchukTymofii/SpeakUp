@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
+import { LIBRARY_HREF } from "@/learn/lesson-nav";
 import { usePathData, type PathModel } from "@/learn/use-path-data";
 import { LearnView } from "./learn-view";
 import { ContinueBar } from "./path/continue-bar";
@@ -17,27 +18,48 @@ import { WarmUpCard } from "./warm-up-card";
  * one main action fixed above the tab bar.
  *
  * The web app deploys ahead of the API, the migration and the seed. Until they catch up the Path
- * is `unavailable`, and this screen shows what the home tab showed before (`LearnView`), so
- * nobody lands on an empty or broken home.
+ * is `unavailable`, and this screen shows the Library's content (`LearnView`), so nobody lands on
+ * an empty or broken home. That is close to the home tab from before the Path, but not the same:
+ * its today, streak and level cards are gone (the streak and the daily goal are the Path's now),
+ * and Profile shows "—" for the streak and no daily goal until the API serves the Path.
  */
 export function PathView() {
   const path = usePathData();
 
-  if (path.status === "ready") return <Path model={path.model} />;
+  if (path.status === "ready") return <Path model={path.model} isFetching={path.isFetching} />;
   if (path.status === "loading") return <PathSkeleton />;
   if (path.status === "unavailable") return <LearnView />;
+  return <PathError retrying={path.isFetching} onRetry={path.refetch} />;
+}
+
+/**
+ * The Path didn't load. Never a dead end: the user can ask again, and the Library (which needs
+ * none of the Path's data) still leads to a lesson.
+ */
+function PathError({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
   return (
-    <p role="alert" className="font-medium text-danger">
-      Couldn’t load your path. Check your connection and try again.
-    </p>
+    <div className="card flex flex-col gap-4">
+      <p role="alert" className="font-medium text-danger">
+        Couldn’t load your path. Check your connection and try again.
+      </p>
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={onRetry} disabled={retrying} className="btn btn-primary">
+          {!retrying && <Icon name="retry" className="size-5" />}
+          {retrying ? "Trying again…" : "Try again"}
+        </button>
+        <Link href={LIBRARY_HREF} className="btn btn-secondary">
+          Open the Library
+        </Link>
+      </div>
+    </div>
   );
 }
 
-function Path({ model }: { model: PathModel }) {
+function Path({ model, isFetching }: { model: PathModel; isFetching: boolean }) {
   // A new user starts at the top, where the top bar and the shortcuts are.
   const current = model.view.current;
   const atFirstNode = current?.unit === 1 && current.position === 1;
-  useScrollToCurrentNode(!atFirstNode);
+  useScrollToCurrentNode(!atFirstNode, !isFetching);
 
   return (
     <>
@@ -76,21 +98,24 @@ function Path({ model }: { model: PathModel }) {
 /**
  * Brings the node whose turn it is to the middle of the screen when the Path opens, so a user in
  * unit 5 doesn't start at unit 1. Once per visit: later refetches must not pull the screen back
- * while the user is looking around. `enabled` is read once, when the Path opens, for the same
- * reason.
+ * while the user is looking around.
+ *
+ * It waits until the Path is `settled` (nothing on its way). Coming back from a lesson, the Path
+ * opens on the copy in the cache, made before that lesson, while the fresh one loads: scrolling
+ * at once would centre the node just finished, and "Start" would then move on out of view.
+ * `enabled` is read at that same moment, from the fresh Path.
  */
-function useScrollToCurrentNode(enabled: boolean) {
+function useScrollToCurrentNode(enabled: boolean, settled: boolean) {
   const scrolled = useRef(false);
-  const enabledOnOpen = useRef(enabled);
   useEffect(() => {
-    if (scrolled.current) return;
+    if (scrolled.current || !settled) return;
     scrolled.current = true;
-    if (!enabledOnOpen.current) return;
+    if (!enabled) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document
       .getElementById(PATH_CURRENT_ID)
       ?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
-  }, []);
+  }, [enabled, settled]);
 }
 
 /**

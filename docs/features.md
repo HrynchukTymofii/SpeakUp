@@ -238,13 +238,20 @@ lessons and a big exercise (the units are listed under "Lessons" below). From to
   (`/app/practice`) once all eight units are passed.
 
 When the screen opens it scrolls to the stop that is up next (a jump, not an animation, under
-reduced motion). A new user, whose next stop is the first lesson of unit 1, stays at the top with
+reduced motion), once per visit. It waits until nothing is being loaded: back from a lesson the
+screen first shows the Path it had before, and the scroll goes to the stop that is up next in the
+fresh one. A new user, whose next stop is the first lesson of unit 1, stays at the top with
 the shortcuts in view. While the data loads it shows a grey outline of the same layout.
 
 **Until the API serves the Path.** The web app deploys ahead of the API and the seed. When
 `GET /v1/path` answers 404, or a Path lesson is missing from `GET /v1/courses`, the home screen
-shows the Library's content instead (greeting, warm-up, "Continue", picks, courses), with no
-streak or daily goal. Any other failure shows "Couldn't load your path".
+shows the Library's content instead (greeting, warm-up, "Continue", picks, courses). A web deploy
+that is ahead of the API therefore does change what users see, in two places: the home screen no
+longer has the today, streak and level cards it had before the Path, and Profile shows "—" for
+the streak and no daily goal. Both come back, as the Path's top bar and Profile's streak and goal,
+once the API serves the Path. Any other failure shows "Couldn't load your path" with **Try again** (asks
+again for the requests that failed) and **Open the Library** (`/app/library`), so a lesson can
+always be reached.
 
 **Pitch warm-up.** A "Pitch coming up? — Calm down in 1 minute" card
 (`app/(product)/app/warm-up-card.tsx`), in the Path's shortcuts and at the top of the Library,
@@ -292,7 +299,11 @@ against the unit's bar, or the overall score when none of those skills was measu
 
 - **Passed**: the `UnitComplete` picture, "Unit n complete", the score against the bar in one
   line ("You scored 75. You needed 60.") and one button, **Continue to Unit n+1** (**Back to the
-  path** after unit 8), which goes to `/app`.
+  path** after unit 8), which goes to `/app`. When the user's plan does not include the next unit
+  (its first lesson is `locked` in `GET /v1/courses`; a Free user after unit 1), the pass is
+  celebrated the same way, but the line under the score reads "Unit n+1 is part of SpeakUp Pro."
+  and the bottom bar holds **See Pro plans** (filled, `/pricing`) and **Back to the path**. The
+  verdict waits for the course list in this case, so it never promises a unit and takes it back.
 - **Not passed**: the `TryAgain` picture with the thinking mascot, "Not yet", the score against
   the bar ("You scored 55. You need 60 to pass."), and a "Work on this first" card: the weakest of
   the unit's skills with its score ("Pauses: 40 out of 100") and, when the report has an issue
@@ -305,7 +316,9 @@ against the unit's bar, or the overall score when none of those skills was measu
 The verdict is always said in words; the pictures and colours only support it.
 
 With a short result or a big-exercise verdict on top, the report opened underneath gives up the
-page's `h1` ("Your result" becomes an `h2`), so the page keeps a single `h1`.
+page's `h1` ("Your result" becomes an `h2`), so the page keeps a single `h1`. It also opens in
+full (`expanded` on `ResultsReport`): the summary and all the details at once, without the
+report's own "See details" button, so the metrics and the transcript are one tap away, not two.
 
 The full report is shown as before when the exercise is neither a Path drill nor a big exercise
 (Library lessons, practice, challenges) or when the take didn't measure the lesson's metric (for
@@ -374,6 +387,20 @@ progress bar — Why it matters → Example (butter card) → Try this (sage car
 (the recording opens its results; "Continue lesson" comes back to the next step) → "Lesson
 complete" with the mascot. _Build your story_ adds a writing step: the user writes their own story (saved on the
 device, never generated).
+
+The steps can be walked through without recording, so for a lesson on the Path the last step
+agrees with the Path before it celebrates (`lessonDoneVerdict` in
+[`apps/web/learn/lesson-done.ts`](../apps/web/learn/lesson-done.ts), on a fresh `GET /v1/path`):
+
+- every exercise has a completed recording (and, for a unit's big lesson, the exercise is passed):
+  "Lesson complete!";
+- exercises are missing: "n exercises left to record", **Record exercise n** (the first missing
+  one's step) and **Back to the path**;
+- a big exercise that is recorded but not passed: "Not passed yet", the best score against the bar,
+  **Try again** (its step) and **Back to the path**.
+
+`lesson_completed` is sent only in the first case. A Library lesson, and a Path lesson while the
+Path can't be read, shows "Lesson complete!" as soon as the last step is reached.
 
 Where a lesson's links lead is decided in one place, `lessonNav` (`apps/web/learn/lesson-nav.ts`):
 

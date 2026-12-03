@@ -5,6 +5,7 @@ import {
   evaluateBigExercise,
   PATH_UNITS,
   type AttemptResult,
+  type CoursesResponse,
   type FeedbackCategory,
   type Skill,
 } from "@speakup/shared";
@@ -33,12 +34,17 @@ export interface BigExerciseView {
   issue: { label: string; evidence: string; tip: string } | null;
   /** The unit a pass opens; null after the last one. */
   nextUnit: number | null;
+  /** True when the user's plan does not include that unit: a pass must not promise it. */
+  nextUnitLocked: boolean;
   /** The big lesson's exercise step, to record it again. */
   retryHref: string;
   pathHref: string;
 }
 
 const PATH_HREF = "/app";
+const PRICING_HREF = "/pricing";
+
+type Courses = CoursesResponse["courses"];
 
 /**
  * The feedback categories that talk about a skill. They share names, except that a low content
@@ -68,14 +74,28 @@ function retryHref(lessonSlug: string, next: string | undefined): string {
 }
 
 /**
+ * True when the plan does not include the unit: its first lesson is `locked` in the course list,
+ * which carries the user's plan. Unknown (no list, or the unit is not seeded) counts as open.
+ */
+function unitLocked(unitNumber: number, courses: Courses | undefined): boolean {
+  const firstSlug = PATH_UNITS[unitNumber - 1]?.lessons[0]?.slug;
+  if (!firstSlug || !courses) return false;
+  return courses.some((course) =>
+    course.lessons.some((lesson) => lesson.slug === firstSlug && lesson.locked),
+  );
+}
+
+/**
  * The verdict for a recording of `exerciseSlug`, or null when it is not a unit's big exercise.
- * It needs only the catalog and the stored analysis, so it applies the same rule as the API
- * (`evaluateBigExercise`) and never waits for the course list.
+ * The verdict itself needs only the catalog and the stored analysis, so it applies the same rule
+ * as the API (`evaluateBigExercise`) and never waits for the course list. `courses` adds the one
+ * thing the catalog can't know: whether the user's plan includes the unit a pass leads to.
  */
 export function bigExerciseResultFor(
   exerciseSlug: string,
   result: Pick<AttemptResult, "overallScore" | "feedback">,
   next: string | undefined,
+  courses?: Courses,
 ): BigExerciseView | null {
   const found = bigExerciseBySlug(exerciseSlug);
   if (!found) return null;
@@ -90,6 +110,7 @@ export function bigExerciseResultFor(
   const issue = weakest
     ? feedback.issues.find((entry) => ISSUE_CATEGORIES[weakest.skill].includes(entry.category))
     : feedback.issues[0];
+  const nextUnit = unit.number < PATH_UNITS.length ? unit.number + 1 : null;
 
   return {
     unit: unit.number,
@@ -100,7 +121,8 @@ export function bigExerciseResultFor(
     issue: issue
       ? { label: CATEGORY_LABEL[issue.category], evidence: issue.evidence, tip: issue.tip }
       : null,
-    nextUnit: unit.number < PATH_UNITS.length ? unit.number + 1 : null,
+    nextUnit,
+    nextUnitLocked: nextUnit !== null && unitLocked(nextUnit, courses),
     retryHref: retryHref(big.slug, next),
     pathHref: PATH_HREF,
   };
@@ -126,6 +148,8 @@ export function BigExerciseResult({
   const headingId = useId();
   const detailsId = useId();
   const { passed, score, bar, weakest, issue } = view;
+  // Passed, and the unit that would open is one the user's plan does not include.
+  const proNext = passed && view.nextUnit !== null && view.nextUnitLocked;
   const focus = weakest ? `${weakest.label}: ${weakest.score} out of 100` : issue?.label;
 
   return (
@@ -144,9 +168,11 @@ export function BigExerciseResult({
               You scored {score}. You needed {bar}.
             </p>
             <p className="text-sm text-balance text-muted">
-              {view.nextUnit
-                ? `Unit ${view.nextUnit} is now open on your path.`
-                : "That was the last unit. You finished the whole path."}
+              {!view.nextUnit
+                ? "That was the last unit. You finished the whole path."
+                : proNext
+                  ? `Unit ${view.nextUnit} is part of SpeakUp Pro.`
+                  : `Unit ${view.nextUnit} is now open on your path.`}
             </p>
           </>
         ) : (
@@ -208,10 +234,27 @@ export function BigExerciseResult({
           indicator. */}
       <div
         className={`sticky bottom-0 z-10 -mx-4 -mb-10 grid gap-3 border-t border-line bg-page/90 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md ${
-          passed ? "" : "grid-cols-2"
+          passed && !proNext ? "" : "grid-cols-2"
         }`}
       >
-        {passed ? (
+        {proNext ? (
+          // The pass is real, but the plan stops here: offer the plans, never a unit that would
+          // turn out to be closed.
+          <>
+            <Link
+              href={PRICING_HREF}
+              className="btn btn-primary px-3 text-center text-[15px] leading-tight"
+            >
+              See Pro plans
+            </Link>
+            <Link
+              href={view.pathHref}
+              className="btn btn-secondary px-3 text-center text-[15px] leading-tight"
+            >
+              Back to the path
+            </Link>
+          </>
+        ) : passed ? (
           <Link href={view.pathHref} className="btn btn-primary w-full text-center leading-tight">
             {view.nextUnit ? `Continue to Unit ${view.nextUnit}` : "Back to the path"}
             {view.nextUnit && <Icon name="chevronRight" className="size-5" />}

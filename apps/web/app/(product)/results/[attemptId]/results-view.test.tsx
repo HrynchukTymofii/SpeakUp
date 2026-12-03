@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import type { AttemptDetailResponse, Feedback } from "@speakup/shared";
+import { PATH_UNITS, type AttemptDetailResponse, type Feedback } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ResultsView } from "./results-view";
@@ -93,6 +93,80 @@ function renderView(next?: string) {
   return { ...view, invalidate };
 }
 
+describe("ResultsView: the full report under a short result", () => {
+  it("a big exercise: one press on See details shows the whole report, transcript included", async () => {
+    api.getAttempt.mockResolvedValue(missed);
+    renderView(`${BIG_LESSON}?step=3`);
+
+    await screen.findByRole("heading", { level: 1, name: "Not yet" });
+    expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "See details" }));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Metrics" })).toBeVisible();
+    // The report has no toggle of its own under the verdict: the page keeps one.
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Hide details");
+  });
+
+  it("a Path drill: one press on See full report shows the whole report, transcript included", async () => {
+    const lesson = PATH_UNITS.flatMap((unit) => unit.lessons).find(
+      (entry) => entry.target.metric === "pace",
+    );
+    if (!lesson) throw new Error("the catalog has no pace lesson");
+    api.getCourses.mockResolvedValue({
+      courses: [
+        {
+          slug: "path-unit-x",
+          title: "Unit",
+          summary: "",
+          lessons: [
+            {
+              slug: lesson.slug,
+              title: "A pace lesson",
+              order: 1,
+              isFree: true,
+              locked: false,
+              exerciseSlugs: ["pace-drill-take"],
+            },
+          ],
+        },
+      ],
+    });
+    api.getAttempt.mockResolvedValue({
+      ...passed,
+      exercise: { ...passed.exercise, slug: "pace-drill-take" },
+    });
+    renderView(`/app/lessons/${lesson.slug}?step=3`);
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pace");
+    expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "See full report" }));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeVisible();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Hide full report");
+  });
+
+  it("the report on its own keeps its summary first and its See details button", async () => {
+    api.getAttempt.mockResolvedValue({
+      ...passed,
+      exercise: { ...passed.exercise, slug: "a-library-take" },
+    });
+    renderView();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Your result" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "See details" }));
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeVisible();
+  });
+});
+
 describe("ResultsView: a unit's big exercise", () => {
   it("a pass opens on Unit 1 complete, with the report one tap away under a single h1", async () => {
     api.getAttempt.mockResolvedValue(passed);
@@ -108,9 +182,44 @@ describe("ResultsView: a unit's big exercise", () => {
     expect(screen.queryByText("A steady take.")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "See details" }));
-    expect(screen.getByText("A steady take.")).toBeVisible();
+    // Once in the report's summary, once in its details, which now open together.
+    expect(screen.getAllByText("A steady take.")[0]).toBeVisible();
     expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("a Free user's pass offers Pro plans, and at no point the unit their plan keeps closed", async () => {
+    api.getAttempt.mockResolvedValue(passed);
+    // The plan's locks come with the course list: hold it back to see what shows meanwhile.
+    let answer: (courses: unknown) => void = () => {};
+    api.getCourses.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderView(`${BIG_LESSON}?step=3`);
+
+    await waitFor(() => expect(api.getCourses).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: "Continue to Unit 2" })).toBeNull();
+    expect(screen.queryByText(/now open/)).toBeNull();
+
+    answer({
+      courses: PATH_UNITS.map((unit) => ({
+        slug: unit.courseSlug,
+        title: unit.title,
+        summary: "",
+        lessons: [...unit.lessons, unit.big].map((lesson, index) => ({
+          slug: lesson.slug,
+          title: lesson.slug,
+          order: index + 1,
+          isFree: unit.number === 1,
+          locked: unit.number !== 1,
+          exerciseSlugs: [],
+        })),
+      })),
+    });
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Unit 1 complete");
+    expect(screen.getByText("Unit 2 is part of SpeakUp Pro.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "See Pro plans" })).toHaveAttribute("href", "/pricing");
+    expect(screen.getByRole("link", { name: "Back to the path" })).toHaveAttribute("href", "/app");
+    expect(screen.queryByRole("link", { name: "Continue to Unit 2" })).toBeNull();
   });
 
   it("a miss opens on Not yet, with Try again back on the exercise step", async () => {

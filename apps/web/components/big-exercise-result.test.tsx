@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import type { AttemptResult, Feedback } from "@speakup/shared";
+import {
+  PATH_UNITS,
+  type AttemptResult,
+  type CoursesResponse,
+  type Feedback,
+} from "@speakup/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -54,13 +59,61 @@ const failing = result([
 
 const report = <p>The full report</p>;
 
-function show(exerciseSlug: string, take: typeof passing, next?: string) {
-  const view = bigExerciseResultFor(exerciseSlug, take, next);
+function show(exerciseSlug: string, take: typeof passing, next?: string, courses?: Courses) {
+  const view = bigExerciseResultFor(exerciseSlug, take, next, courses);
   if (!view) throw new Error(`${exerciseSlug} is not a big exercise`);
   return render(<BigExerciseResult view={view}>{report}</BigExerciseResult>);
 }
 
+type Courses = CoursesResponse["courses"];
+
+/** The Path's lessons as the API lists them for a plan that holds `openUnits` units. */
+function pathCourses(openUnits: number): Courses {
+  return PATH_UNITS.map((unit) => ({
+    slug: unit.courseSlug,
+    title: unit.title,
+    summary: "",
+    lessons: [...unit.lessons, unit.big].map((lesson, index) => ({
+      slug: lesson.slug,
+      title: lesson.slug,
+      order: index + 1,
+      isFree: unit.number <= openUnits,
+      locked: unit.number > openUnits,
+      exerciseSlugs: [],
+    })),
+  }));
+}
+
 describe("BigExerciseResult", () => {
+  it("on a plan without the next unit, a pass is celebrated and the unit is offered as Pro", () => {
+    show(UNIT_1, passing, `${UNIT_1_LESSON}?step=3`, pathCourses(1));
+
+    const block = screen.getByRole("region", { name: "Unit 1 complete" });
+    expect(within(block).getByText("You scored 75. You needed 60.")).toBeInTheDocument();
+    expect(within(block).getByText("Unit 2 is part of SpeakUp Pro.")).toBeInTheDocument();
+    // Nothing promises a unit the plan does not open.
+    expect(screen.queryByText(/now open/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /Continue to Unit/ })).toBeNull();
+
+    const plans = screen.getByRole("link", { name: "See Pro plans" });
+    expect(plans).toHaveAttribute("href", "/pricing");
+    expect(plans).toHaveClass("btn-primary");
+    const back = screen.getByRole("link", { name: "Back to the path" });
+    expect(back).toHaveAttribute("href", "/app");
+    expect(back).toHaveClass("btn-secondary");
+  });
+
+  it("on a plan with the next unit, a pass says it is open and continues there", () => {
+    show(UNIT_1, passing, `${UNIT_1_LESSON}?step=3`, pathCourses(8));
+
+    expect(screen.getByText("Unit 2 is now open on your path.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue to Unit 2" })).toHaveAttribute(
+      "href",
+      "/app",
+    );
+    expect(screen.queryByRole("link", { name: "See Pro plans" })).toBeNull();
+  });
+
   it("a passing score shows Unit 1 complete and Continue", () => {
     show(UNIT_1, passing, `${UNIT_1_LESSON}?step=3`);
 

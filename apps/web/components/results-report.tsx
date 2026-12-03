@@ -20,7 +20,7 @@ const SEVERITY_STYLE: Record<string, string> = {
  * The analysis report (SPEC §11 /results). It opens on a short summary (`ResultsSummary`); the
  * rest of the analysis (skill scores, metric cards, all feedback, the transcript) waits behind
  * one "See details" button, so the first screen stays calm on a phone and no data is dropped.
- * Data in, markup out: the page decides where the user goes next.
+ * With `expanded` both are shown at once. Data in, markup out: the page decides where the user goes next.
  */
 export function ResultsReport({
   exercise,
@@ -29,6 +29,7 @@ export function ResultsReport({
   nextLesson,
   detailsExtra,
   headingLevel,
+  expanded = false,
 }: {
   exercise: Exercise;
   result: AttemptResult;
@@ -40,17 +41,34 @@ export function ResultsReport({
   detailsExtra?: ReactNode;
   /** 2 when the report opens under a result block that already holds the page's `h1`. */
   headingLevel?: 1 | 2;
+  /**
+   * The summary and the details at once, with no button of its own: for a report that is itself
+   * opened by a button (under a drill's short result or a big exercise's verdict). A second "See
+   * details" right under the first would put the metrics and the transcript two taps away.
+   */
+  expanded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
+  const summary = (
+    <ResultsSummary
+      summary={summarizeReport(result)}
+      nextStep={result.feedback.nextStep}
+      nextLesson={nextLesson}
+      headingLevel={headingLevel}
+    />
+  );
+  if (expanded) {
+    return (
+      <div className="flex flex-col gap-6">
+        {summary}
+        <ReportDetails exercise={exercise} result={result} topic={topic} extra={detailsExtra} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
-      <ResultsSummary
-        summary={summarizeReport(result)}
-        nextStep={result.feedback.nextStep}
-        nextLesson={nextLesson}
-        headingLevel={headingLevel}
-      />
+      {summary}
       <button
         type="button"
         aria-expanded={open}
