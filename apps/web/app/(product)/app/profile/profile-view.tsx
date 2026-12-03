@@ -1,17 +1,32 @@
 "use client";
 
-import { FUNNEL_OPTIONS, type AttemptSummary, type OnboardingAnswers } from "@speakup/shared";
+import {
+  DAILY_GOAL_OPTIONS,
+  FUNNEL_OPTIONS,
+  type AttemptSummary,
+  type DailyGoalMinutes,
+  type OnboardingAnswers,
+  type PathResponse,
+  type Plan,
+} from "@speakup/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { PROBLEM_LABEL } from "@/learn/catalog";
 import { averageSkills, recentProblems, scoreTrend } from "@/learn/progress";
 import { learnKeys, useLearnData } from "@/learn/use-learn-data";
+import { pathKey, usePathData } from "@/learn/use-path-data";
 import { scoreSurface, SKILL_LABEL } from "@/lib/report";
 import { useApi } from "@/lib/use-api";
 
 export function ProfileView() {
   const { data, error, me, history } = useLearnData();
+  // The streak and the daily goal are the Path's, so the two screens can never disagree. Until
+  // the API serves the Path there is no streak to show and no goal to pick.
+  const path = usePathData();
+  const progress = path.status === "ready" ? path.model : null;
 
   if (error) {
     return (
@@ -48,7 +63,11 @@ export function ProfileView() {
       </header>
 
       <section aria-label="Stats" className="grid grid-cols-2 gap-2">
-        <Tile value={`${data.streak}`} label="day streak" />
+        <Tile
+          value={progress ? `${progress.streakDays}` : "—"}
+          label="day streak"
+          name={progress ? `${progress.streakDays} day streak` : "Day streak not available"}
+        />
         <Tile value={`${completed.length}`} label="recordings analyzed" />
         <Tile value={best ? `${best}` : "—"} label="best score" />
         <Tile
@@ -58,6 +77,9 @@ export function ProfileView() {
         />
       </section>
 
+      {progress && (
+        <DailyGoal goal={progress.dailyGoal} today={progress.today} plan={me.entitlements.plan} />
+      )}
       <GoalPicker current={data.goal} onboarding={me.user.onboarding} />
       <Skills history={history} />
       <Trend history={history} />
@@ -72,11 +94,28 @@ export function ProfileView() {
   );
 }
 
-function Tile({ value, label, bar }: { value: string; label: string; bar?: number }) {
+function Tile({
+  value,
+  label,
+  bar,
+  name,
+}: {
+  value: string;
+  label: string;
+  bar?: number;
+  /** What a screen reader hears in place of the value and label, when they don't read well. */
+  name?: string;
+}) {
+  const hidden = name ? true : undefined;
   return (
     <div className="surface flex flex-col gap-1 rounded-[22px] p-4 shadow-soft">
-      <p className="font-display text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="text-xs font-semibold text-muted">{label}</p>
+      {name && <p className="sr-only">{name}</p>}
+      <p aria-hidden={hidden} className="font-display text-2xl font-semibold tabular-nums">
+        {value}
+      </p>
+      <p aria-hidden={hidden} className="text-xs font-semibold text-muted">
+        {label}
+      </p>
       {bar !== undefined && (
         <span className="mt-1 h-1.5 overflow-hidden rounded-full bg-card-2" aria-hidden>
           <span
@@ -89,7 +128,101 @@ function Tile({ value, label, bar }: { value: string; label: string; bar?: numbe
   );
 }
 
-/** Changing the goal reorders the Learn tab (the goal's course leads). */
+/**
+ * The daily goal in minutes: three choices, saved on the account. The Path's top bar links here
+ * (`/app/profile#daily-goal`).
+ */
+function DailyGoal({
+  goal,
+  today,
+  plan,
+}: {
+  goal: PathResponse["dailyGoal"];
+  today: PathResponse["today"];
+  plan: Plan;
+}) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: (minutes: DailyGoalMinutes) => api.saveDailyGoal(minutes),
+    // Show the choice at once; the answer brings the streak and "goal met" under the new goal.
+    onMutate: async (minutes) => {
+      await queryClient.cancelQueries({ queryKey: pathKey });
+      const previous = queryClient.getQueryData<PathResponse>(pathKey);
+      if (previous) {
+        queryClient.setQueryData<PathResponse>(pathKey, {
+          ...previous,
+          dailyGoal: { minutes, chosen: true },
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _minutes, context) => {
+      if (context?.previous) queryClient.setQueryData(pathKey, context.previous);
+    },
+    onSuccess: (path) => queryClient.setQueryData(pathKey, path),
+  });
+
+  // The card arrives after the data, so the browser's own jump to `#daily-goal` finds nothing.
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash === "#daily-goal") card.current?.scrollIntoView({ block: "start" });
+  }, []);
+
+  return (
+    <section
+      ref={card}
+      id="daily-goal"
+      aria-labelledby="daily-goal-heading"
+      // Clears the sticky site header (3.5rem, plus the notch in the installed app).
+      className="card flex scroll-mt-[calc(4.5rem+env(safe-area-inset-top))] flex-col gap-3"
+    >
+      <h2 id="daily-goal-heading" className="font-display text-xl font-semibold">
+        Daily goal
+      </h2>
+      <p className="text-sm text-muted">
+        A day counts toward your streak when you reach your goal. Today: {today.minutes} of{" "}
+        {goal.minutes} min.
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {DAILY_GOAL_OPTIONS.map((minutes) => {
+          const active = minutes === goal.minutes;
+          return (
+            <button
+              key={minutes}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                // One save at a time, so an older answer can't overwrite a newer choice.
+                if (!active && !save.isPending) save.mutate(minutes);
+              }}
+              className={`flex min-h-12 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-2 text-sm font-bold tabular-nums transition-colors motion-reduce:transition-none ${
+                active
+                  ? "border-ink bg-peach text-on-pastel"
+                  : "border-line-2 bg-card-2 text-ink hover:border-peach"
+              }`}
+            >
+              {active && <Icon name="check" className="size-4" strokeWidth={2.8} />}
+              {minutes} min
+            </button>
+          );
+        })}
+      </div>
+      {plan === "free" && (
+        <p className="text-sm text-muted">
+          The Free plan includes 3 analyses a day, about 6 minutes of practice.
+        </p>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-sm font-medium text-danger">
+          Couldn’t save your daily goal. Please try again.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Changing the goal reorders the Library (the goal's course leads). */
 function GoalPicker({
   current,
   onboarding,
@@ -204,7 +337,7 @@ function Focus({ history }: { history: AttemptSummary[] }) {
           </li>
         ))}
       </ul>
-      <Link href="/app" className="link w-fit text-sm font-bold">
+      <Link href="/app/library" className="link w-fit text-sm font-bold">
         See the lessons that fix these →
       </Link>
     </section>

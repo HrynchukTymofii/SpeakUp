@@ -31,7 +31,7 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/app/practice`                 | app  | signed in        | Practice: one card per mode                                                                   |
 | `/app/practice/<mode>`          | app  | signed in        | A mode, started at once: a random new topic, "another one", the recorder                      |
 | `/app/challenges`               | app  | signed in        | 7-day story challenge, "speak like a legend", contests (coming soon)                          |
-| `/app/profile`                  | app  | signed in        | Stats, goal picker, skills, score trend, recurring problems, recent recordings                |
+| `/app/profile`                  | app  | signed in        | Stats, daily goal, goal picker, skills, score trend, recurring problems, recent recordings    |
 | `/results/<attemptId>`          | app  | signed in, owner | Waits for the analysis, then the report; `?next=` adds "Continue" (next topic / lesson step)  |
 | `/app/billing`                  | app  | signed in        | Plan, status, renewal date, usage today, "Manage subscription"                                |
 | `/admin/funnels`                | app  | admins           | Funnel admin (below); other signed-in users see "This page is for admins"                     |
@@ -213,7 +213,8 @@ course pages and the warm-up.
 
 Two hooks feed the tabs and share one cache: `learn/use-path-data.ts` for the Path (`GET /v1/me`,
 `/v1/courses`, `/v1/path`) and `learn/use-learn-data.ts` for the Library, Practice, Challenges and
-Profile (`GET /v1/me`, `/v1/courses`, `/v1/attempts`).
+Profile (`GET /v1/me`, `/v1/courses`, `/v1/attempts`). Profile uses both: its streak and daily goal
+are the Path's.
 
 ### The Path (`/app`)
 
@@ -221,7 +222,8 @@ The home screen (`app/(product)/app/path-view.tsx`) is one guided route: 8 units
 lessons and a big exercise (the units are listed under "Lessons" below). From top to bottom:
 
 - **Top bar**, which stays in view under the site header while the page scrolls: the streak in
-  days and today's minutes against the daily goal ("6 / 10 min"). Tapping it opens Profile.
+  days and today's minutes against the daily goal ("6 / 10 min"). Tapping it opens the daily goal
+  on Profile (`/app/profile#daily-goal`).
 - **Shortcuts:** the pitch warm-up card and a **Library** link (`/app/library`), where every
   course outside the Path lives.
 - **The units,** one under the other. Each has a header (its picture, "Unit n", its name, "x of 6")
@@ -416,14 +418,19 @@ recordings, with no progress tables, and the app turns it into the screen with `
   minute for preparing and reading the feedback (45 s → 2 min).
 - **Daily goal:** 5, 10 or 15 minutes, saved on the account (`PUT /v1/path/daily-goal`). Until the
   user picks one it is 10 on Pro and 5 on Free, because Free allows 3 analyses a day (about 6
-  minutes).
+  minutes). It is picked on Profile, in the "Daily goal" card: three buttons, the current one
+  marked with a check. The choice shows at once and is taken back with a message if the save
+  fails; the server's answer then updates the streak and today's progress everywhere. Free users
+  also read there that 3 analyses a day is about 6 minutes. The card is hidden until the API
+  serves the Path.
 - **Streak:** consecutive days at or over the daily goal, counted in the calendar days of the
   browser's time zone (sent as `?tz=`). A day that hasn't reached the goal yet doesn't break a
-  streak that reached yesterday.
+  streak that reached yesterday. It is the only streak in the app: the Path's top bar and the
+  Profile's streak tile show the same number (the tile shows "—" until the API serves the Path).
 - **Order** (lessons in turn, a unit after the previous big exercise) is kept by the Path screen
   only: a lesson opened by its URL still works if the plan includes it. The API enforces the plan.
 
-**In the Library and on Profile** everything is computed in the app from the attempt history
+**In the Library and on Profile** everything else is computed in the app from the attempt history
 (`GET /v1/attempts`, the latest 100) and the onboarding answers; code in
 [`apps/web/learn/`](../apps/web/learn), metadata (course look, which lesson fixes which problem)
 in `learn/catalog.ts`.
@@ -434,9 +441,9 @@ in `learn/catalog.ts`.
   frequent first, each mapped to the first unfinished lesson that fixes it. Before any analysis,
   the symptoms the user reported in the funnel are used instead ("I talk too fast" → Find your pace).
 - **Lesson done** = every exercise of the lesson has a completed recording.
-- **Streak** (the Library's stat cards and Profile; counted apart from the Path's): consecutive
-  local days with at least one completed recording; yesterday's streak stays alive until today
-  ends. **Today:** recordings out of 3. **XP:** 10 per completed recording plus score ÷ 10; a level
+- **Streak** (the Library's stat cards; counted apart from the Path's): consecutive local days
+  with at least one completed recording; yesterday's streak stays alive until today ends.
+  **Today:** recordings out of 3. **XP:** 10 per completed recording plus score ÷ 10; a level
   every 100 XP.
 
 ## Plans and limits
