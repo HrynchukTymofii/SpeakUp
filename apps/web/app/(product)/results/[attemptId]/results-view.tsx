@@ -5,6 +5,7 @@ import {
   detectProblems,
   type AnalysisStage,
   type AttemptResult,
+  type Exercise,
 } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -13,11 +14,13 @@ import { BackLink } from "@/components/back-link";
 import { Mascot } from "@/components/mascot";
 import { track } from "@/funnel/analytics";
 import { ResultsReport } from "@/components/results-report";
+import { ResultsAction } from "@/components/results-summary";
 import { COURSE_META, DEFAULT_META, PROBLEM_LABEL } from "@/learn/catalog";
 import { lessonsFixing } from "@/learn/personalize";
 import { TONE_SURFACE } from "@/learn/tone";
 import { ApiClientError } from "@/lib/api";
 import { MAX_POLL_MS, nextPollDelay, RESULT_WAIT_S } from "@/lib/poll";
+import { continueLabel, primaryAction } from "@/lib/report-summary";
 import { useApi } from "@/lib/use-api";
 import { Icon } from "@/components/icons";
 
@@ -38,13 +41,6 @@ function progressSteps(stage: AnalysisStage) {
     { label: "Transcribing", done: at >= 3, active: at === 1 || at === 2 },
     { label: "Analyzing", done: false, active: at === 3 },
   ];
-}
-
-/** "Continue" goes back into the flow the recording came from: the lesson, or the next topic. */
-function continueLabel(next: string): string {
-  if (next.startsWith("/app/practice/")) return "Next topic";
-  if (next.startsWith("/app/lessons/")) return "Continue lesson";
-  return "Continue";
 }
 
 export function ResultsView({ attemptId, next }: { attemptId: string; next?: string }) {
@@ -126,9 +122,7 @@ export function ResultsView({ attemptId, next }: { attemptId: string; next?: str
     return (
       <>
         {backLink}
-        <ResultsReport exercise={exercise} result={result} topic={attempt.topic} />
-        {continueButton}
-        <FixWithLessons result={result} />
+        <CompletedResults exercise={exercise} result={result} topic={attempt.topic} next={next} />
       </>
     );
   }
@@ -200,22 +194,58 @@ export function ResultsView({ attemptId, next }: { attemptId: string; next?: str
   );
 }
 
-/** Each problem found in this recording, linked to the lesson that fixes it. */
-function FixWithLessons({ result }: { result: AttemptResult }) {
+type LessonLink = ReturnType<typeof lessonsFixing>[number];
+
+/**
+ * A finished analysis: the report, plus one button stuck to the bottom of the screen. The
+ * lessons that fix this recording's problems come from the course list, so the button and the
+ * list inside the details fill in once it has loaded.
+ */
+function CompletedResults({
+  exercise,
+  result,
+  topic,
+  next,
+}: {
+  exercise: Exercise;
+  result: AttemptResult;
+  topic: string | null;
+  next?: string;
+}) {
   const api = useApi();
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api.getCourses() });
-  if (!courses.data) return null;
+  const links = courses.data
+    ? lessonsFixing(
+        detectProblems(result.metrics, result.feedback),
+        courses.data.courses.map((c) => ({
+          ...c,
+          lessons: c.lessons.map((l) => ({ ...l, exerciseSlugs: l.exerciseSlugs ?? [] })),
+        })),
+      )
+    : [];
+  const first = links[0];
+  const nextLesson = first
+    ? { href: `/app/lessons/${first.lesson.slug}`, title: first.lesson.title }
+    : null;
+  const action = primaryAction({ next, nextLesson });
 
-  const problems = detectProblems(result.metrics, result.feedback);
-  const links = lessonsFixing(
-    problems,
-    courses.data.courses.map((c) => ({
-      ...c,
-      lessons: c.lessons.map((l) => ({ ...l, exerciseSlugs: l.exerciseSlugs ?? [] })),
-    })),
+  return (
+    <>
+      <ResultsReport
+        exercise={exercise}
+        result={result}
+        topic={topic}
+        // Without `next` the bottom button already is this lesson: don't offer it twice.
+        nextLesson={next ? nextLesson : null}
+        detailsExtra={links.length > 0 && <FixWithLessons links={links} />}
+      />
+      <ResultsAction href={action.href} label={action.label} />
+    </>
   );
-  if (links.length === 0) return null;
+}
 
+/** Each problem found in this recording, linked to the lesson that fixes it. */
+function FixWithLessons({ links }: { links: LessonLink[] }) {
   return (
     <section className="card flex flex-col gap-3" aria-labelledby="fix-heading">
       <h2 id="fix-heading" className="font-display text-xl font-semibold">

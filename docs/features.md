@@ -146,8 +146,16 @@ claimed after sign-up.
 - **Progress:** Uploaded → Transcribing → Analyzing. The page long-polls, so each stage and the
   result show up the moment the worker reaches them; a "check again" button appears if it takes
   longer than a minute.
-- **Report** (`components/results-report.tsx`):
-  - overall score 0–100 and a short summary
+- **Report** (`components/results-report.tsx`) opens on a short summary and keeps the rest one
+  tap away, so the first screen reads at a glance on a phone.
+- **Summary** (`components/results-summary.tsx`, picked by `summarizeReport` in
+  `lib/report-summary.ts`): the overall score 0–100 with the mascot, the first sentence of the
+  written summary, the first thing to work on (what, the evidence from the recording, the tip;
+  "Nothing major to fix" when there is none), the first strength, and the next step. It only
+  picks from the stored feedback, so it never disagrees with the details.
+- **See details** (a button with `aria-expanded`; "Hide details" closes it) shows everything the
+  analysis produced:
+  - the prompt or topic, the full written summary
   - pace in words per minute on a scale, with the 130–160 target band
   - pauses: hesitations, long ones over 1.5 s and, for read-aloud, the share of commas and full
     stops that got a pause
@@ -167,8 +175,14 @@ claimed after sign-up.
   - what went well, up to six things to work on (each with evidence from the recording and a tip),
     and one next step
   - the transcript with filler words highlighted, long pauses marked in place and unclear words underlined
-- **Fix it with a lesson** (signed-in results page): every problem found in the recording links
-  to the lesson that fixes it (`lessonsFixing` in `learn/personalize.ts`).
+  - **Fix it with a lesson**: every problem found in the recording links to the lesson that
+    fixes it (`lessonsFixing` in `learn/personalize.ts`)
+- **One button at the bottom** (`ResultsAction`, choice in `primaryAction`): it sticks to the
+  bottom of the screen, above the home indicator. It continues what the user was doing when the
+  recording came from a lesson, practice mode or challenge (see "After a recording"); otherwise
+  it reads "Fix it: <lesson>" for the first lesson that fixes a problem in this recording;
+  otherwise "Back to the app". When the button continues a flow, that lesson is linked under the
+  summary's next step instead.
 - **Failures** get a plain-language message, e.g. "we couldn't hear enough speech" (`NO_SPEECH`).
 
 ### Problem detection (lesson suggestions)
@@ -216,8 +230,8 @@ are done. One exercise per mode (`mode-*`); the topic banks are `MODE_TOPICS` in
 
 Every recorder goes straight to `/results/<id>` (the analysis progress, then the report). Where
 the user came from rides along as `?next=` (in-app paths only, checked by `safeNextPath`), so the
-results page offers **Next topic** (practice), **Continue lesson** (back to the following lesson
-step via `?step=`) or **Continue** (challenges).
+results page's bottom button is **Next topic** (practice), **Continue lesson** (back to the
+following lesson step via `?step=`) or **Continue** (challenges).
 
 ## Challenges (`/app/challenges`)
 
