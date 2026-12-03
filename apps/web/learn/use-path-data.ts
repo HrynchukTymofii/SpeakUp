@@ -36,8 +36,14 @@ export interface PathModel {
  */
 export type PathStatus = "loading" | "ready" | "unavailable" | "error";
 
-export type PathData =
-  { status: "ready"; model: PathModel } | { status: Exclude<PathStatus, "ready">; model: null };
+export type PathData = (
+  { status: "ready"; model: PathModel } | { status: Exclude<PathStatus, "ready">; model: null }
+) & {
+  /** True while any of the Path's requests is on its way, the first load and a retry included. */
+  isFetching: boolean;
+  /** Asks again for the requests that failed: the way out of `error`. */
+  refetch: () => void;
+};
 
 /** Joins the seeded lessons (with the user's plan locks) and the server's progress. */
 export function toPathModel(courses: CoursesResponse, path: PathResponse, plan: Plan): PathModel {
@@ -121,9 +127,16 @@ export function usePathData(): PathData {
 
   // The path's error first: its 404 must win over another request failing at the same time.
   const status = pathStatus(model, path.error ?? me.error ?? courses.error);
+  const isFetching = me.isFetching || courses.isFetching || path.isFetching;
+  const refetch = () => {
+    // Only what failed: the requests that answered are still good.
+    for (const query of [me, courses, path]) if (query.isError) void query.refetch();
+  };
   if (status === "ready") {
     // `pathStatus` answers "ready" only with a model; the check is for the compiler.
-    return model ? { status, model } : { status: "loading", model: null };
+    return model
+      ? { status, model, isFetching, refetch }
+      : { status: "loading", model: null, isFetching, refetch };
   }
-  return { status, model: null };
+  return { status, model: null, isFetching, refetch };
 }

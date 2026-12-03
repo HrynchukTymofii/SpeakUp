@@ -244,7 +244,9 @@ the shortcuts in view. While the data loads it shows a grey outline of the same 
 **Until the API serves the Path.** The web app deploys ahead of the API and the seed. When
 `GET /v1/path` answers 404, or a Path lesson is missing from `GET /v1/courses`, the home screen
 shows the Library's content instead (greeting, warm-up, "Continue", picks, courses), with no
-streak or daily goal. Any other failure shows "Couldn't load your path".
+streak or daily goal. Any other failure shows "Couldn't load your path" with **Try again** (asks
+again for the requests that failed) and **Open the Library** (`/app/library`), so a lesson can
+always be reached.
 
 **Pitch warm-up.** A "Pitch coming up? — Calm down in 1 minute" card
 (`app/(product)/app/warm-up-card.tsx`), in the Path's shortcuts and at the top of the Library,

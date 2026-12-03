@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { Icon } from "@/components/icons";
+import { LIBRARY_HREF } from "@/learn/lesson-nav";
 import { usePathData, type PathModel } from "@/learn/use-path-data";
 import { LearnView } from "./learn-view";
 import { ContinueBar } from "./path/continue-bar";
@@ -26,10 +27,29 @@ export function PathView() {
   if (path.status === "ready") return <Path model={path.model} />;
   if (path.status === "loading") return <PathSkeleton />;
   if (path.status === "unavailable") return <LearnView />;
+  return <PathError retrying={path.isFetching} onRetry={path.refetch} />;
+}
+
+/**
+ * The Path didn't load. Never a dead end: the user can ask again, and the Library (which needs
+ * none of the Path's data) still leads to a lesson.
+ */
+function PathError({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
   return (
-    <p role="alert" className="font-medium text-danger">
-      Couldn’t load your path. Check your connection and try again.
-    </p>
+    <div className="card flex flex-col gap-4">
+      <p role="alert" className="font-medium text-danger">
+        Couldn’t load your path. Check your connection and try again.
+      </p>
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={onRetry} disabled={retrying} className="btn btn-primary">
+          {!retrying && <Icon name="retry" className="size-5" />}
+          {retrying ? "Trying again…" : "Try again"}
+        </button>
+        <Link href={LIBRARY_HREF} className="btn btn-secondary">
+          Open the Library
+        </Link>
+      </div>
+    </div>
   );
 }
 

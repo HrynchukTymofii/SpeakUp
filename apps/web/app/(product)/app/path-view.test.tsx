@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { buildPathView, PATH_UNITS, type PathLessonInfo } from "@speakup/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PathData, PathModel } from "@/learn/use-path-data";
@@ -51,8 +52,17 @@ function model(completed: string[] = [], passedUnits: number[] = []): PathModel 
   };
 }
 
-const show = (data: PathData) => {
-  path.current = data;
+const refetch = vi.fn();
+
+type PathState = Pick<PathData, "status" | "model">;
+
+/** What `usePathData` answers: the state under test, with nothing on its way unless said. */
+const answer = (state: PathState, isFetching = false) => {
+  path.current = { ...state, isFetching, refetch };
+};
+
+const show = (state: PathState, isFetching = false) => {
+  answer(state, isFetching);
   return render(<PathView />);
 };
 
@@ -61,6 +71,7 @@ let reducedMotion = false;
 
 beforeEach(() => {
   scrollIntoView.mockClear();
+  refetch.mockClear();
   reducedMotion = false;
   // jsdom has neither of these.
   Element.prototype.scrollIntoView = scrollIntoView;
@@ -125,7 +136,7 @@ describe("PathView", () => {
     expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("path-current"));
 
     // A refetch (new model object) must not pull the screen back while the user is scrolling.
-    path.current = { status: "ready", model: model(done, [1]) };
+    answer({ status: "ready", model: model(done, [1]) });
     rerender(<PathView />);
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
@@ -173,5 +184,27 @@ describe("PathView", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t load your path");
     expect(screen.queryByText("Library content")).not.toBeInTheDocument();
+  });
+
+  it("error: Try again asks for the Path again", async () => {
+    show({ status: "error", model: null });
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("error: the button waits while the Path is being asked for again", () => {
+    show({ status: "error", model: null }, true);
+
+    expect(screen.getByRole("button", { name: "Trying again…" })).toBeDisabled();
+  });
+
+  it("error: the Library stays one tap away, so a lesson can always be reached", () => {
+    show({ status: "error", model: null });
+
+    expect(screen.getByRole("link", { name: "Open the Library" })).toHaveAttribute(
+      "href",
+      "/app/library",
+    );
   });
 });
