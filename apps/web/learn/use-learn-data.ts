@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useApi } from "@/lib/use-api";
 import { BASICS_COURSE, CONFIDENCE_COURSE } from "./catalog";
+import { libraryCourses } from "./lesson-nav";
 import { useLocalDone } from "./local-progress";
 import {
   goalOf,
@@ -52,8 +53,9 @@ export interface LearnData {
 }
 
 /**
- * Everything the Learn tab, lesson pages and profile need, derived from three API calls (me,
- * courses, history) plus browser-only progress. Returns null while loading.
+ * Everything the Learn tab, the Library, course pages and profile need, derived from three API
+ * calls (me, courses, history) plus browser-only progress. Returns null while loading. `courses`
+ * are the Library's courses only: the Path's unit courses are left out.
  */
 export function useLearnData() {
   const api = useApi();
@@ -68,7 +70,7 @@ export function useLearnData() {
     const onboarding = me.data.user.onboarding;
     const goal = goalOf(onboarding);
 
-    const apiCourses: LearnCourse[] = courses.data.courses.map((c) => ({
+    const apiCourses: LearnCourse[] = libraryCourses(courses.data.courses).map((c) => ({
       slug: c.slug,
       title: c.title,
       summary: c.summary,

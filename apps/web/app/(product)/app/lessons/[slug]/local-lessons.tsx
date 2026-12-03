@@ -5,6 +5,7 @@ import { useState } from "react";
 import { BoxBreathing } from "@/components/box-breathing";
 import { Mascot } from "@/components/mascot";
 import { CONFIDENCE_COURSE, type LocalLesson } from "@/learn/catalog";
+import { LIBRARY_BACK_LABEL, LIBRARY_HREF } from "@/learn/lesson-nav";
 import { useLocalDone } from "@/learn/local-progress";
 
 /**
@@ -46,8 +47,8 @@ function Finished() {
       <Mascot mood="happy" size={110} label="The mascot celebrates" />
       <h2 className="font-display text-3xl font-semibold">Done!</h2>
       <p className="text-on-pastel-muted">Use it right before your next call, talk or meeting.</p>
-      <Link href="/app" className="btn w-full bg-on-pastel text-sage hover:opacity-90">
-        Back to Learn
+      <Link href={LIBRARY_HREF} className="btn w-full bg-on-pastel text-sage hover:opacity-90">
+        {LIBRARY_BACK_LABEL}
       </Link>
     </div>
   );

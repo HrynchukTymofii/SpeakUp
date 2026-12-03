@@ -7,23 +7,27 @@ import { useEffect, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { BackLink } from "@/components/back-link";
 import { ExerciseRecorder } from "@/components/exercise-recorder";
+import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { track } from "@/funnel/analytics";
-import { findLocalLesson } from "@/learn/catalog";
+import { CONFIDENCE_COURSE, findLocalLesson } from "@/learn/catalog";
+import { lessonNav, type LessonNav } from "@/learn/lesson-nav";
 import { splitLessonBody } from "@/learn/lesson-steps";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { LocalLessonView } from "./local-lessons";
 import { StoryWriter } from "./story-writer";
 
-const backLink = <BackLink href="/app">Back to Learn</BackLink>;
+function LessonBackLink({ nav }: { nav: LessonNav }) {
+  return <BackLink href={nav.backHref}>{nav.backLabel}</BackLink>;
+}
 
 export function LessonView({ slug, startStep = 0 }: { slug: string; startStep?: number }) {
   const local = findLocalLesson(slug);
   if (local) {
     return (
       <>
-        {backLink}
+        <LessonBackLink nav={lessonNav(slug, CONFIDENCE_COURSE.slug)} />
         <LocalLessonView lesson={local} />
       </>
     );
@@ -44,10 +48,12 @@ function RecordedLesson({ slug, startStep }: { slug: string; startStep: number }
 
   if (lesson.isError) {
     const err = lesson.error;
+    // The lesson didn't load, so its course is unknown: the slug alone says path or Library.
+    const nav = lessonNav(slug);
     if (err instanceof ApiClientError && err.code === ErrorCode.LESSON_LOCKED) {
       return (
         <>
-          {backLink}
+          <LessonBackLink nav={nav} />
           <LockedLesson />
         </>
       );
@@ -55,7 +61,7 @@ function RecordedLesson({ slug, startStep }: { slug: string; startStep: number }
     const notFound = err instanceof ApiClientError && err.status === 404;
     return (
       <>
-        {backLink}
+        <LessonBackLink nav={nav} />
         <p role="alert" className="font-medium text-danger">
           {notFound ? "This lesson doesn’t exist." : `Couldn’t load the lesson: ${err.message}`}
         </p>
@@ -104,16 +110,18 @@ function LessonStepper({
   const back = () => setIndex((i) => clamp(i - 1));
   // After an exercise's results, "Continue lesson" comes back to the step after it.
   const afterExercise = `/app/lessons/${lesson.slug}?step=${index + 1}`;
+  const nav = lessonNav(lesson.slug, lesson.course.slug);
 
   return (
     <>
       <div className="flex items-center gap-3">
+        {/* 44 px tap area; -ml-2.5 lines the icon itself up with the page's left edge. */}
         <Link
-          href={`/app/courses/${lesson.course.slug}`}
+          href={nav.closeHref}
           aria-label="Close lesson"
-          className="link flex size-10 items-center justify-center text-2xl leading-none font-bold"
+          className="link -ml-2.5 flex size-11 shrink-0 items-center justify-center"
         >
-          ×
+          <Icon name="close" />
         </Link>
         <div
           role="progressbar"
@@ -131,7 +139,7 @@ function LessonStepper({
       </div>
 
       <header className="flex flex-col gap-1">
-        <p className="eyebrow">{lesson.course.title}</p>
+        <p className="eyebrow">{nav.eyebrow ?? lesson.course.title}</p>
         <h1 className="font-display text-[30px] leading-[1.05] font-semibold tracking-tight">
           {lesson.title}
         </h1>
@@ -156,7 +164,12 @@ function LessonStepper({
           />
         )}
         {step.kind === "done" && (
-          <DoneStep title={lesson.title} lessonSlug={lesson.slug} courseSlug={lesson.course.slug} />
+          <DoneStep
+            title={lesson.title}
+            lessonSlug={lesson.slug}
+            courseSlug={lesson.course.slug}
+            nav={nav}
+          />
         )}
       </div>
 
@@ -274,12 +287,13 @@ function DoneStep({
   title,
   lessonSlug,
   courseSlug,
+  nav,
 }: {
   title: string;
   lessonSlug: string;
   courseSlug: string;
+  nav: LessonNav;
 }) {
-  const courseHref = `/app/courses/${courseSlug}`;
   useEffect(
     () => track("lesson_completed", { lesson: lessonSlug, course: courseSlug }),
     [lessonSlug, courseSlug],
@@ -289,8 +303,8 @@ function DoneStep({
       <Mascot mood="happy" size={110} label="The mascot celebrates" />
       <h2 className="font-display text-3xl font-semibold">Lesson complete!</h2>
       <p className="text-on-pastel-muted">{title}</p>
-      <Link href={courseHref} className="btn w-full bg-on-pastel text-sage hover:opacity-90">
-        Next lesson
+      <Link href={nav.doneHref} className="btn w-full bg-on-pastel text-sage hover:opacity-90">
+        {nav.doneLabel}
       </Link>
     </div>
   );

@@ -26,6 +26,16 @@ describe("LocalLessonView", () => {
     expect(doneSlugs()).toEqual(["body-language"]);
   });
 
+  it("a finished lesson links back to the Library, where the confidence course lives", async () => {
+    const user = userEvent.setup();
+    render(<LocalLessonView lesson={lesson("yes-button")} />);
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole("button", { name: "YES!" }));
+    expect(await screen.findByRole("link", { name: "Back to the Library" })).toHaveAttribute(
+      "href",
+      "/app/library",
+    );
+  });
+
   it("“Yes!” button: each press shows the next phrase and counts", async () => {
     const user = userEvent.setup();
     render(<LocalLessonView lesson={lesson("yes-button")} />);
