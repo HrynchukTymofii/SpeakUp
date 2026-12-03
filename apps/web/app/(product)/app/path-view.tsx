@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { Icon } from "@/components/icons";
+import { usePathData, type PathModel } from "@/learn/use-path-data";
+import { LearnView } from "./learn-view";
+import { ContinueBar } from "./path/continue-bar";
+import { PATH_CURRENT_ID } from "./path/path-node";
+import { PathTopBar } from "./path/path-top-bar";
+import { UnitSection } from "./path/unit-section";
+import { WarmUpCard } from "./warm-up-card";
+
+/**
+ * The home tab: the Path. A strip with the streak and today's minutes that stays in view, the
+ * shortcuts to the warm-up and the Library, the eight units as one long winding column, and the
+ * one main action fixed above the tab bar.
+ *
+ * The web app deploys ahead of the API, the migration and the seed. Until they catch up the Path
+ * is `unavailable`, and this screen shows what the home tab showed before (`LearnView`), so
+ * nobody lands on an empty or broken home.
+ */
+export function PathView() {
+  const path = usePathData();
+
+  if (path.status === "ready") return <Path model={path.model} />;
+  if (path.status === "loading") return <PathSkeleton />;
+  if (path.status === "unavailable") return <LearnView />;
+  return (
+    <p role="alert" className="font-medium text-danger">
+      Couldn’t load your path. Check your connection and try again.
+    </p>
+  );
+}
+
+function Path({ model }: { model: PathModel }) {
+  useScrollToCurrentNode();
+
+  return (
+    <>
+      <h1 className="sr-only">Your path</h1>
+      {/*
+        Sticks 0.5rem under the site header (3.5rem tall, plus the notch in the installed app).
+        The page-coloured strip fills that gap, so nothing scrolls past in it.
+      */}
+      <PathTopBar
+        streakDays={model.streakDays}
+        minutes={model.today.minutes}
+        goalMinutes={model.dailyGoal.minutes}
+        className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 before:absolute before:inset-x-0 before:-top-2 before:h-2 before:bg-page"
+      />
+
+      <nav aria-label="More practice" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
+        <WarmUpCard />
+        <Link
+          href="/app/library"
+          className="surface flex min-h-11 min-w-24 flex-col items-center justify-center gap-1 rounded-[22px] px-4 py-3 text-sm font-bold shadow-soft transition-transform active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+        >
+          <Icon name="book" className="size-6 text-brand" />
+          Library
+        </Link>
+      </nav>
+
+      {model.view.units.map((unit) => (
+        <UnitSection key={unit.number} unit={unit} />
+      ))}
+
+      <ContinueBar current={model.view.current} />
+    </>
+  );
+}
+
+/**
+ * Brings the node whose turn it is to the middle of the screen when the Path opens, so a user in
+ * unit 5 doesn't start at unit 1. Once per visit: later refetches must not pull the screen back
+ * while the user is looking around. On a small phone even the very first node starts half under
+ * the Continue bar, so a new user's screen moves a little too.
+ */
+function useScrollToCurrentNode() {
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current) return;
+    scrolled.current = true;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document
+      .getElementById(PATH_CURRENT_ID)
+      ?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
+}
+
+/**
+ * The Path's outline while it loads: the same blocks in the same places, so nothing jumps when
+ * the real screen arrives, and no flash of the Library on the way.
+ */
+function PathSkeleton() {
+  const block = "animate-pulse bg-card motion-reduce:animate-none";
+  return (
+    <div role="status" className="flex flex-col gap-5">
+      <span className="sr-only">Loading your path…</span>
+      <div aria-hidden className={`${block} h-14 rounded-[22px]`} />
+      <div aria-hidden className={`${block} h-[72px] rounded-[22px]`} />
+      <div aria-hidden className={`${block} h-[116px] rounded-[28px]`} />
+      <div aria-hidden className="flex flex-col items-center gap-10 py-8">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={`${block} size-16 rounded-full`} />
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -88,7 +88,7 @@ layout shift). Outfit was dropped with Glow. **No serif fonts.**
 Common sizes: page titles `text-[40px]`, funnel step titles `text-[28px]`, card titles
 `text-xl`, scores `text-7xl`. Headline line-height is tight (`leading-[1.05]`–`leading-tight`).
 
-**Big headlines** (landing, the Learn greeting): `font-light` with tight negative tracking
+**Big headlines** (landing, the greeting on the home screen's Library fallback): `font-light` with tight negative tracking
 (`tracking-[-0.035em]`) and the key words in `<b className="font-bold">` ("Let’s **speak up.**").
 Big numbers are `font-light` too. Card and step titles are `font-bold` with slight negative
 tracking.
@@ -127,7 +127,7 @@ App building blocks: `Icon` (line icons, `components/icons.tsx`), `IconTile` (a 
 with an icon) and `PlayCircle` (the black play button in white "Continue" pills) in
 `components/icon-tile.tsx`; `BackLink` (`components/back-link.tsx`), the "back" text link at the
 top of a screen with the `arrowLeft` icon and a 44 px tap area; the tab bar `components/app-tab-bar.tsx` (white, rounded top, icons
-with labels, the active tab in ink with a dot); the Learn stat cards (today's goal is the black
+with labels, the active tab in ink with a dot; the first tab, Path, uses the `route` icon); the Library stat cards (today's goal is the black
 card, then streak and level) in `app/(product)/app/learn-view.tsx`; the lesson path with its START
 bubble and mascot in `app/(product)/app/course-path.tsx`; `DeviceFrame`
 (`app/(product)/admin/funnels/[slug]/device-frame.tsx`), the chrome around a funnel preview — a
@@ -179,6 +179,21 @@ in `app/(product)/app/path/`. They take props only (the shapes come from `buildP
 
 The halo and the floating label are the `path-ring` and `path-float` rules in `globals.css`; under
 reduced motion the label is still and the halo stays as a quiet ring.
+
+`PathView` (`app/(product)/app/path-view.tsx`) puts them together as the home screen, in the
+page's usual `gap-5` column:
+
+- `PathTopBar` is sticky half a rem under the site header
+  (`top-[calc(4rem+env(safe-area-inset-top))]`, `z-10`, below the header's `z-20`), with a
+  page-coloured strip filling the gap so nothing scrolls past in it.
+- The shortcuts row is a `nav` ("More practice"): the warm-up card takes the width, the Library
+  link (`book` icon in `brand`, a `surface` card like its neighbour) is as wide as its label.
+- The units follow, and `ContinueBar` comes last inside `<main>`. With the page's tab-bar padding
+  and the bar's own spacer the last node ends about 90 px above the button at 375 × 667.
+- On opening, the screen scrolls the `path-current` node to the middle (`scrollIntoView`, `smooth`
+  unless reduced motion is on, then `auto`), once per visit.
+- Loading is a skeleton of the same blocks (`role="status"`, "Loading your path…" for screen
+  readers; `animate-pulse` on `card`, still under reduced motion), never a spinner or other content.
 
 `InstallCard` (`components/pwa/install-card.tsx`) is the "Get SpeakUp on your home screen" card:
 the happy mascot, then what this browser can do: one `btn btn-primary` "Install the app" (Chrome,

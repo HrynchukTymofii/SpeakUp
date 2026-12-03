@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Icon } from "@/components/icons";
 
 interface Tab {
   href: string;
@@ -25,12 +26,14 @@ const icon = (d: string) => (
 const TABS: Tab[] = [
   {
     href: "/app",
-    label: "Learn",
-    icon: icon("M4 19V6a2 2 0 0 1 2-2h12v13H6a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h12"),
+    label: "Path",
+    icon: <Icon name="route" className="size-[22px]" />,
+    // Everything reached from the Path home: its lessons, and the Library with its courses.
     match: (p) =>
       p === "/app" ||
       p.startsWith("/app/lessons") ||
       p.startsWith("/app/courses") ||
+      p.startsWith("/app/library") ||
       p.startsWith("/app/warm-up"),
   },
   {
@@ -60,6 +63,9 @@ const TABS: Tab[] = [
 /**
  * Bottom navigation of the signed-in app (Glow): a white bar with rounded top corners, icons with
  * labels, the active tab in ink with a small dot under it. Thumb-reachable on phones.
+ *
+ * The Path's Continue bar sits right above this bar (`path/continue-bar.tsx`) and takes its
+ * offset from this bar's height: re-check it when the height changes.
  */
 export function AppTabBar() {
   const path = usePathname();

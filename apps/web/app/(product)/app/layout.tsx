@@ -10,7 +10,7 @@ import { AppTabBar } from "@/components/app-tab-bar";
  * This only guards the *UI*. The real security boundary is the API, which verifies the
  * token on every request — a page check alone protects nothing.
  *
- * The bottom tab bar (Learn · Practice · Challenges · Profile) is fixed, so pages leave room
+ * The bottom tab bar (Path · Practice · Challenges · Profile) is fixed, so pages leave room
  * for it with bottom padding — plus the home-indicator inset the bar adds in the installed app.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
