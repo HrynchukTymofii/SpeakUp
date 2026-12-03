@@ -93,6 +93,21 @@ describe("ResultsReport", () => {
     ).toBeInTheDocument();
   });
 
+  it("owns the page heading by default, and steps down to h2 under another result block", () => {
+    const { unmount } = render(<ResultsReport exercise={exercise} result={result()} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Your result" })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <>
+        <h1>Not yet</h1>
+        <ResultsReport exercise={exercise} result={result()} headingLevel={2} />
+      </>,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeInTheDocument();
+  });
+
   it("says there is nothing major to fix when the report has no issues", () => {
     render(<ResultsReport exercise={exercise} result={result({ issues: [] })} />);
     expect(screen.getByText("Nothing major to fix")).toBeInTheDocument();

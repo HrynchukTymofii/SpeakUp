@@ -15,16 +15,23 @@ export function ResultsSummary({
   summary,
   nextStep,
   nextLesson,
+  headingLevel = 1,
 }: {
   summary: ReportSummary;
   nextStep: string;
   /** The lesson that fixes the top problem; shown as a link under the next step. */
   nextLesson?: NextLesson | null;
+  /**
+   * 2 when another block above already holds the page's `h1` (a Path drill or big-exercise
+   * result with the report opened under it): a page has one `h1`.
+   */
+  headingLevel?: 1 | 2;
 }) {
   const { score, sentence, topIssue, strength } = summary;
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
     <section aria-label="Summary" className="flex flex-col gap-3">
-      <h1 className="sr-only">Your result</h1>
+      <Heading className="sr-only">Your result</Heading>
       <div className="flex flex-col gap-4 rounded-[28px] border border-line bg-card p-5 shadow-soft">
         <div className="flex items-center gap-4">
           <p

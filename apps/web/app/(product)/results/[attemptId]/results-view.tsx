@@ -248,6 +248,8 @@ function CompletedResults({
       exercise={exercise}
       result={result}
       topic={topic}
+      // The short result on top holds the page's h1; the report under it steps down to h2.
+      headingLevel={drill ? 2 : 1}
       // Without `next` the bottom button already is this lesson: don't offer it twice.
       nextLesson={next ? nextLesson : null}
       detailsExtra={links.length > 0 && <FixWithLessons links={links} />}

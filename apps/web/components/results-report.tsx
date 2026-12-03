@@ -28,6 +28,7 @@ export function ResultsReport({
   topic,
   nextLesson,
   detailsExtra,
+  headingLevel,
 }: {
   exercise: Exercise;
   result: AttemptResult;
@@ -37,6 +38,8 @@ export function ResultsReport({
   nextLesson?: NextLesson | null;
   /** Shown at the end of the details (the page's "Fix it with a lesson" list). */
   detailsExtra?: ReactNode;
+  /** 2 when the report opens under a result block that already holds the page's `h1`. */
+  headingLevel?: 1 | 2;
 }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
@@ -46,6 +49,7 @@ export function ResultsReport({
         summary={summarizeReport(result)}
         nextStep={result.feedback.nextStep}
         nextLesson={nextLesson}
+        headingLevel={headingLevel}
       />
       <button
         type="button"
