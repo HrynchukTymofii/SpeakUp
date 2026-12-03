@@ -294,7 +294,11 @@ against the unit's bar, or the overall score when none of those skills was measu
 
 - **Passed**: the `UnitComplete` picture, "Unit n complete", the score against the bar in one
   line ("You scored 75. You needed 60.") and one button, **Continue to Unit n+1** (**Back to the
-  path** after unit 8), which goes to `/app`.
+  path** after unit 8), which goes to `/app`. When the user's plan does not include the next unit
+  (its first lesson is `locked` in `GET /v1/courses`; a Free user after unit 1), the pass is
+  celebrated the same way, but the line under the score reads "Unit n+1 is part of SpeakUp Pro."
+  and the bottom bar holds **See Pro plans** (filled, `/pricing`) and **Back to the path**. The
+  verdict waits for the course list in this case, so it never promises a unit and takes it back.
 - **Not passed**: the `TryAgain` picture with the thinking mascot, "Not yet", the score against
   the bar ("You scored 55. You need 60 to pass."), and a "Work on this first" card: the weakest of
   the unit's skills with its score ("Pauses: 40 out of 100") and, when the report has an issue

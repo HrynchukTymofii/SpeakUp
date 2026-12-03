@@ -244,15 +244,19 @@ function CompletedResults({
     ? { href: `/app/lessons/${first.lesson.slug}`, title: first.lesson.title }
     : null;
   const action = primaryAction({ next, nextLesson });
-  // Known from the catalog alone, so it never waits for the course list.
-  const big = bigExerciseResultFor(exercise.slug, result, next);
+  // The verdict is known from the catalog alone. The course list adds the user's plan: whether
+  // the unit a pass leads to is one they can open.
+  const big = bigExerciseResultFor(exercise.slug, result, next, courses.data?.courses);
   const drill = courses.data
     ? drillResultFor(exercise.slug, courses.data.courses, result, next)
     : null;
 
   // Which lesson an exercise belongs to comes with the course list. Coming from a Path lesson,
-  // wait for it, so the full report doesn't flash before the short result replaces it.
-  if (courses.isPending && isPathLessonHref(next)) {
+  // wait for it, so the full report doesn't flash before the short result replaces it. A passed
+  // big exercise waits too: until the plan is known it can't say whether the next unit is open,
+  // and it must not promise a unit and then take it back.
+  const passNeedsPlan = big?.passed === true && big.nextUnit !== null;
+  if (courses.isPending && (isPathLessonHref(next) || passNeedsPlan)) {
     return <p className="text-muted">Loading results…</p>;
   }
 
