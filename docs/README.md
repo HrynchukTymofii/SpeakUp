@@ -27,6 +27,7 @@ choices live in the decision log (`SPEC.md` §14) and [`adr/`](./adr/README.md).
 | [`load-testing.md`](./load-testing.md)               | How we load-test (k6, fake AI providers, throwaway AWS stack) and the raw results               |
 | [`scaling.md`](./scaling.md)                         | Where the system breaks under load, why, and the fixes in order                                 |
 | [`design-system.md`](./design-system.md)             | Web UI: color tokens, fonts, components, the mascot, third-party theming                        |
+| [`illustrations.md`](./illustrations.md)             | Web pictures (path nodes, celebration, streak, try again): the contract and how to replace one  |
 | [`funnel-reference.md`](./funnel-reference.md)       | How the reference (Holy Hush) funnel works and what SpeakUp does differently                    |
 | [`unmuted-v1-funnel.md`](./unmuted-v1-funnel.md)     | The Unmuted v1 funnel spec: screens, paywall and integrations (epic #92)                        |
 | [`funnel-blocks.md`](./funnel-blocks.md)             | Funnel block screens: schemas, renderer and player, displayer app, v1 coverage                  |
