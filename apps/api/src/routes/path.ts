@@ -1,5 +1,11 @@
 import type { DbClient } from "@speakup/db";
-import { ErrorCode, isValidTimeZone, PathQuerySchema, PathResponseSchema } from "@speakup/shared";
+import {
+  ErrorCode,
+  isValidTimeZone,
+  PathQuerySchema,
+  PathResponseSchema,
+  UpdateDailyGoalBodySchema,
+} from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { currentUser } from "../plugins/auth.js";
 import { AppError } from "../plugins/error-handler.js";
@@ -33,6 +39,33 @@ export const pathRoutes: FastifyPluginAsyncZod<PathRoutesOptions> = async (app, 
     async (request) => {
       const tz = resolveTimeZone(request.query.tz);
       const userId = currentUser(request).id;
+      const { plan } = await getEntitlements(db, userId, limits);
+      return buildPathProgress(db, { userId, plan, tz });
+    },
+  );
+
+  /**
+   * Saves the caller's daily goal and answers like `GET /v1/path`, so the app can replace its
+   * cached progress without a second request: today's `goalMet` and the streak both depend on
+   * the goal, and they are counted in the same `tz`.
+   */
+  app.put(
+    "/path/daily-goal",
+    {
+      schema: {
+        querystring: PathQuerySchema,
+        body: UpdateDailyGoalBodySchema,
+        response: { 200: PathResponseSchema },
+      },
+    },
+    async (request) => {
+      // Before the write: a bad time zone must not save the goal and then answer 400.
+      const tz = resolveTimeZone(request.query.tz);
+      const userId = currentUser(request).id;
+      await db.user.update({
+        where: { id: userId },
+        data: { dailyGoalMinutes: request.body.minutes },
+      });
       const { plan } = await getEntitlements(db, userId, limits);
       return buildPathProgress(db, { userId, plan, tz });
     },

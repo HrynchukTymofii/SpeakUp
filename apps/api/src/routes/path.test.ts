@@ -239,3 +239,86 @@ describe("GET /v1/path", () => {
     expect(theirs.bigExercises[0]).toMatchObject({ passed: true, tries: 1 });
   });
 });
+
+describe("PUT /v1/path/daily-goal", () => {
+  const url = "/v1/path/daily-goal";
+
+  it("401 without a token", async () => {
+    const { app, db } = await setup();
+    const res = await app.inject({ method: "PUT", url, payload: { minutes: 15 } });
+    expect(res.statusCode).toBe(401);
+    expect(db.users.map((u) => u.dailyGoalMinutes ?? null)).toEqual([null, null]);
+  });
+
+  it("saves 15 and the next GET returns it with chosen: true", async () => {
+    const { app } = await setup();
+    const res = await app.inject({ method: "PUT", url, headers: auth, payload: { minutes: 15 } });
+    expect(res.statusCode).toBe(200);
+    // Same shape as GET /v1/path, already showing the new goal.
+    expect(PathResponseSchema.parse(res.json()).dailyGoal).toEqual({ minutes: 15, chosen: true });
+
+    expect((await getPath(app)).dailyGoal).toEqual({ minutes: 15, chosen: true });
+    // Only the caller's goal changed.
+    expect((await getPath(app, "", otherAuth)).dailyGoal).toEqual({ minutes: 5, chosen: false });
+  });
+
+  it("answers with today and the streak counted against the new goal, in tz", async () => {
+    const { app, db } = await setup();
+    // Three 45 s takes (2 minutes each) at 23:00 Kyiv on 3 Dec = 13:00 in Los Angeles,
+    // and three more that fall on 3 Dec in Kyiv but on 2 Dec in Los Angeles.
+    for (const at of ["2026-12-03T21:00:00Z", "2026-12-02T22:30:00Z"]) {
+      for (let i = 0; i < 3; i++) {
+        addAttempt(db, "find-your-pace-read", { createdAt: new Date(at) });
+      }
+    }
+
+    const put = async (minutes: number, query: string) => {
+      const res = await app.inject({
+        method: "PUT",
+        url: `${url}${query}`,
+        headers: auth,
+        payload: { minutes },
+      });
+      expect(res.statusCode).toBe(200);
+      return PathResponseSchema.parse(res.json());
+    };
+
+    const kyiv = await put(10, "?tz=Europe%2FKyiv");
+    expect(kyiv.today).toEqual({ minutes: 12, goalMet: true });
+    expect(kyiv.streakDays).toBe(1);
+
+    const losAngeles = await put(5, "?tz=America%2FLos_Angeles");
+    expect(losAngeles.today).toEqual({ minutes: 6, goalMet: true });
+    expect(losAngeles.streakDays).toBe(2);
+
+    // A goal above the day's minutes: not met, and the streak is gone.
+    const raised = await put(15, "?tz=Europe%2FKyiv");
+    expect(raised.today).toEqual({ minutes: 12, goalMet: false });
+    expect(raised.streakDays).toBe(0);
+  });
+
+  it("400 for 7 and for unknown fields", async () => {
+    const { app, db } = await setup();
+    const bodies = [{ minutes: 7 }, { minutes: 15, extra: true }, { minutes: "15" }, {}];
+    for (const payload of bodies) {
+      const res = await app.inject({ method: "PUT", url, headers: auth, payload });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("VALIDATION_ERROR");
+    }
+    expect((await getPath(app)).dailyGoal).toEqual({ minutes: 5, chosen: false });
+    expect(db.users[0]?.dailyGoalMinutes ?? null).toBeNull();
+  });
+
+  it("400 for an unknown time zone, and nothing is saved", async () => {
+    const { app } = await setup();
+    const res = await app.inject({
+      method: "PUT",
+      url: `${url}?tz=Mars%2FOlympus`,
+      headers: auth,
+      payload: { minutes: 15 },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("VALIDATION_ERROR");
+    expect((await getPath(app)).dailyGoal).toEqual({ minutes: 5, chosen: false });
+  });
+});
