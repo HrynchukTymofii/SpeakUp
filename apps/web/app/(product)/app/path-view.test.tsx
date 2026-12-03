@@ -141,6 +141,39 @@ describe("PathView", () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
+  it("back from a lesson: waits for the fresh Path, then scrolls to the node that is now up next", () => {
+    const [first, second] = PATH_UNITS[0]!.lessons;
+    const before = [`${first!.slug}-take`];
+    // The Path in the cache is from before the lesson, and the fresh one is on its way.
+    const { rerender } = show({ status: "ready", model: model(before) }, true);
+    const staleNode = document.getElementById("path-current");
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    answer({ status: "ready", model: model([...before, `${second!.slug}-take`]) });
+    rerender(<PathView />);
+
+    const freshNode = document.getElementById("path-current");
+    expect(freshNode).not.toBe(staleNode);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(freshNode);
+
+    // And still only once: a later refetch leaves the screen where the user put it.
+    answer({ status: "ready", model: model([...before, `${second!.slug}-take`]) }, true);
+    rerender(<PathView />);
+    answer({ status: "ready", model: model([...before, `${second!.slug}-take`]) });
+    rerender(<PathView />);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("a new user's Path stays at the top through a refetch that changes nothing", () => {
+    const { rerender } = show({ status: "ready", model: model() }, true);
+    answer({ status: "ready", model: model() });
+    rerender(<PathView />);
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it("a new user's Path opens at the top: no scroll while the first node of unit 1 is up next", () => {
     show({ status: "ready", model: model() });
 

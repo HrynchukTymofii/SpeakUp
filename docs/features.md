@@ -238,7 +238,9 @@ lessons and a big exercise (the units are listed under "Lessons" below). From to
   (`/app/practice`) once all eight units are passed.
 
 When the screen opens it scrolls to the stop that is up next (a jump, not an animation, under
-reduced motion). A new user, whose next stop is the first lesson of unit 1, stays at the top with
+reduced motion), once per visit. It waits until nothing is being loaded: back from a lesson the
+screen first shows the Path it had before, and the scroll goes to the stop that is up next in the
+fresh one. A new user, whose next stop is the first lesson of unit 1, stays at the top with
 the shortcuts in view. While the data loads it shows a grey outline of the same layout.
 
 **Until the API serves the Path.** The web app deploys ahead of the API and the seed. When

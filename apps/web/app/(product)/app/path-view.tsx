@@ -24,7 +24,7 @@ import { WarmUpCard } from "./warm-up-card";
 export function PathView() {
   const path = usePathData();
 
-  if (path.status === "ready") return <Path model={path.model} />;
+  if (path.status === "ready") return <Path model={path.model} isFetching={path.isFetching} />;
   if (path.status === "loading") return <PathSkeleton />;
   if (path.status === "unavailable") return <LearnView />;
   return <PathError retrying={path.isFetching} onRetry={path.refetch} />;
@@ -53,11 +53,11 @@ function PathError({ retrying, onRetry }: { retrying: boolean; onRetry: () => vo
   );
 }
 
-function Path({ model }: { model: PathModel }) {
+function Path({ model, isFetching }: { model: PathModel; isFetching: boolean }) {
   // A new user starts at the top, where the top bar and the shortcuts are.
   const current = model.view.current;
   const atFirstNode = current?.unit === 1 && current.position === 1;
-  useScrollToCurrentNode(!atFirstNode);
+  useScrollToCurrentNode(!atFirstNode, !isFetching);
 
   return (
     <>
@@ -96,21 +96,24 @@ function Path({ model }: { model: PathModel }) {
 /**
  * Brings the node whose turn it is to the middle of the screen when the Path opens, so a user in
  * unit 5 doesn't start at unit 1. Once per visit: later refetches must not pull the screen back
- * while the user is looking around. `enabled` is read once, when the Path opens, for the same
- * reason.
+ * while the user is looking around.
+ *
+ * It waits until the Path is `settled` (nothing on its way). Coming back from a lesson, the Path
+ * opens on the copy in the cache, made before that lesson, while the fresh one loads: scrolling
+ * at once would centre the node just finished, and "Start" would then move on out of view.
+ * `enabled` is read at that same moment, from the fresh Path.
  */
-function useScrollToCurrentNode(enabled: boolean) {
+function useScrollToCurrentNode(enabled: boolean, settled: boolean) {
   const scrolled = useRef(false);
-  const enabledOnOpen = useRef(enabled);
   useEffect(() => {
-    if (scrolled.current) return;
+    if (scrolled.current || !settled) return;
     scrolled.current = true;
-    if (!enabledOnOpen.current) return;
+    if (!enabled) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document
       .getElementById(PATH_CURRENT_ID)
       ?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
-  }, []);
+  }, [enabled, settled]);
 }
 
 /**
