@@ -1,0 +1,117 @@
+"use client";
+
+import {
+  buildPathView,
+  type CoursesResponse,
+  type PathBigExercise,
+  type PathLessonInfo,
+  type PathResponse,
+  type PathView,
+  type Plan,
+} from "@speakup/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { ApiClientError } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
+import { learnKeys } from "./use-learn-data";
+
+/** Query key of `GET /v1/path`; saving the daily goal updates this cache entry. */
+export const pathKey = ["path"] as const;
+
+/** Everything the Path screens show, so they never fetch on their own. */
+export interface PathModel {
+  /** Every unit and node with its state, and the node to continue with. */
+  view: PathView;
+  dailyGoal: PathResponse["dailyGoal"];
+  today: PathResponse["today"];
+  streakDays: number;
+  plan: Plan;
+  /** One entry per unit as the API sent it: tries and the best attempt, for the big-exercise result. */
+  bigExercises: PathBigExercise[];
+}
+
+/**
+ * `unavailable`: the Path cannot be shown yet (the API or the seed is behind the web app), so
+ * the screen falls back to the Library. `error`: a real failure the user should be told about.
+ */
+export type PathStatus = "loading" | "ready" | "unavailable" | "error";
+
+export type PathData =
+  { status: "ready"; model: PathModel } | { status: Exclude<PathStatus, "ready">; model: null };
+
+/** Joins the seeded lessons (with the user's plan locks) and the server's progress. */
+export function toPathModel(courses: CoursesResponse, path: PathResponse, plan: Plan): PathModel {
+  const lessons: Record<string, PathLessonInfo> = {};
+  for (const course of courses.courses) {
+    for (const lesson of course.lessons) {
+      lessons[lesson.slug] = {
+        title: lesson.title,
+        locked: lesson.locked,
+        exerciseSlugs: lesson.exerciseSlugs ?? [],
+      };
+    }
+  }
+
+  const passedUnits = new Set(path.bigExercises.filter((big) => big.passed).map((big) => big.unit));
+  const view = buildPathView({
+    lessons,
+    completed: new Set(path.completedExerciseSlugs),
+    passedUnits,
+  });
+
+  return {
+    view,
+    dailyGoal: path.dailyGoal,
+    today: path.today,
+    streakDays: path.streakDays,
+    plan,
+    bigExercises: path.bigExercises,
+  };
+}
+
+/**
+ * The state of the Path screen. `error` is the first failure of the three requests.
+ *
+ * A 404 means `/v1/path` does not exist on the deployed API yet; content that is not ready means
+ * the seed has not run. Both are expected for a while after a web deploy, and neither is the
+ * user's problem.
+ */
+export function pathStatus(model: PathModel | null, error: unknown): PathStatus {
+  if (error instanceof ApiClientError && error.status === 404) return "unavailable";
+  if (error) return "error";
+  if (!model) return "loading";
+  return model.view.contentReady ? "ready" : "unavailable";
+}
+
+/**
+ * The Path for the signed-in user, from three API calls (me, courses, path). `me` and `courses`
+ * share their cache with the other learning screens.
+ */
+export function usePathData(): PathData {
+  const api = useApi();
+  const me = useQuery({ queryKey: learnKeys.me, queryFn: () => api.getMe() });
+  const courses = useQuery({ queryKey: learnKeys.courses, queryFn: () => api.getCourses() });
+  const path = useQuery({
+    queryKey: pathKey,
+    queryFn: () => api.getPath(),
+    // A missing route stays missing: don't make the user wait for a second 404.
+    retry: (failures, error) =>
+      !(error instanceof ApiClientError && error.status === 404) && failures < 1,
+  });
+
+  const model = useMemo(
+    () =>
+      me.data && courses.data && path.data
+        ? toPathModel(courses.data, path.data, me.data.entitlements.plan)
+        : null,
+    [me.data, courses.data, path.data],
+  );
+
+  // The path's error first: its 404 must win over another request failing at the same time.
+  const status = pathStatus(model, path.error ?? me.error ?? courses.error);
+  if (status === "ready") {
+    // `pathStatus` answers "ready" only with a model; the check is for the compiler.
+    return model ? { status, model } : { status: "loading", model: null };
+  }
+  return { status, model: null };
+}
