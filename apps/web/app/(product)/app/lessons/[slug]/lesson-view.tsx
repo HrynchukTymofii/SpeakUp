@@ -1,29 +1,35 @@
 "use client";
 
-import { ErrorCode, type Exercise, type LessonResponse } from "@speakup/shared";
+import { ErrorCode, pathUnitOfLesson, type Exercise, type LessonResponse } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { BackLink } from "@/components/back-link";
 import { ExerciseRecorder } from "@/components/exercise-recorder";
+import { Icon } from "@/components/icons";
 import { Mascot } from "@/components/mascot";
 import { track } from "@/funnel/analytics";
-import { findLocalLesson } from "@/learn/catalog";
+import { CONFIDENCE_COURSE, findLocalLesson } from "@/learn/catalog";
+import { lessonDoneVerdict } from "@/learn/lesson-done";
+import { lessonNav, type LessonNav } from "@/learn/lesson-nav";
 import { splitLessonBody } from "@/learn/lesson-steps";
+import { usePathProgress } from "@/learn/use-path-data";
 import { ApiClientError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { LocalLessonView } from "./local-lessons";
 import { StoryWriter } from "./story-writer";
 
-const backLink = <BackLink href="/app">Back to Learn</BackLink>;
+function LessonBackLink({ nav }: { nav: LessonNav }) {
+  return <BackLink href={nav.backHref}>{nav.backLabel}</BackLink>;
+}
 
 export function LessonView({ slug, startStep = 0 }: { slug: string; startStep?: number }) {
   const local = findLocalLesson(slug);
   if (local) {
     return (
       <>
-        {backLink}
+        <LessonBackLink nav={lessonNav(slug, CONFIDENCE_COURSE.slug)} />
         <LocalLessonView lesson={local} />
       </>
     );
@@ -44,10 +50,12 @@ function RecordedLesson({ slug, startStep }: { slug: string; startStep: number }
 
   if (lesson.isError) {
     const err = lesson.error;
+    // The lesson didn't load, so its course is unknown: the slug alone says path or Library.
+    const nav = lessonNav(slug);
     if (err instanceof ApiClientError && err.code === ErrorCode.LESSON_LOCKED) {
       return (
         <>
-          {backLink}
+          <LessonBackLink nav={nav} />
           <LockedLesson />
         </>
       );
@@ -55,7 +63,7 @@ function RecordedLesson({ slug, startStep }: { slug: string; startStep: number }
     const notFound = err instanceof ApiClientError && err.status === 404;
     return (
       <>
-        {backLink}
+        <LessonBackLink nav={nav} />
         <p role="alert" className="font-medium text-danger">
           {notFound ? "This lesson doesn’t exist." : `Couldn’t load the lesson: ${err.message}`}
         </p>
@@ -104,16 +112,18 @@ function LessonStepper({
   const back = () => setIndex((i) => clamp(i - 1));
   // After an exercise's results, "Continue lesson" comes back to the step after it.
   const afterExercise = `/app/lessons/${lesson.slug}?step=${index + 1}`;
+  const nav = lessonNav(lesson.slug, lesson.course.slug);
 
   return (
     <>
       <div className="flex items-center gap-3">
+        {/* 44 px tap area; -ml-2.5 lines the icon itself up with the page's left edge. */}
         <Link
-          href={`/app/courses/${lesson.course.slug}`}
+          href={nav.closeHref}
           aria-label="Close lesson"
-          className="link flex size-10 items-center justify-center text-2xl leading-none font-bold"
+          className="link -ml-2.5 flex size-11 shrink-0 items-center justify-center"
         >
-          ×
+          <Icon name="close" />
         </Link>
         <div
           role="progressbar"
@@ -131,7 +141,7 @@ function LessonStepper({
       </div>
 
       <header className="flex flex-col gap-1">
-        <p className="eyebrow">{lesson.course.title}</p>
+        <p className="eyebrow">{nav.eyebrow ?? lesson.course.title}</p>
         <h1 className="font-display text-[30px] leading-[1.05] font-semibold tracking-tight">
           {lesson.title}
         </h1>
@@ -156,7 +166,7 @@ function LessonStepper({
           />
         )}
         {step.kind === "done" && (
-          <DoneStep title={lesson.title} lessonSlug={lesson.slug} courseSlug={lesson.course.slug} />
+          <DoneStep lesson={lesson} nav={nav} steps={steps} onStep={setIndex} />
         )}
       </div>
 
@@ -270,27 +280,138 @@ function ExerciseStep({
   );
 }
 
+/**
+ * The step after the exercises. A Library lesson is complete here. A Path lesson is complete only
+ * when the Path says so (`lessonDoneVerdict`): the stepper lets the user walk past an exercise, so
+ * this step names what is still missing and leads back to it, instead of celebrating a lesson the
+ * Path will still show as "Start". An exercise whose recording is still being analyzed is missing
+ * too, so the step can ask the Path again before the user records a duplicate.
+ */
 function DoneStep({
-  title,
-  lessonSlug,
-  courseSlug,
+  lesson,
+  nav,
+  steps,
+  onStep,
 }: {
-  title: string;
-  lessonSlug: string;
-  courseSlug: string;
+  lesson: LessonResponse["lesson"];
+  nav: LessonNav;
+  steps: Step[];
+  onStep: (index: number) => void;
 }) {
-  const courseHref = `/app/courses/${courseSlug}`;
-  useEffect(
-    () => track("lesson_completed", { lesson: lessonSlug, course: courseSlug }),
-    [lessonSlug, courseSlug],
+  const onPath = pathUnitOfLesson(lesson.slug) !== undefined;
+  // Asked again on arrival: the copy in the cache may be older than the last recording.
+  const path = usePathProgress({ enabled: onPath, fresh: true });
+  // Only until the first answer of this visit. The app refetches on window focus and on
+  // reconnect; gating on those too would swap the verdict for "Checking…" each time the user
+  // comes back to the tab.
+  const checking = onPath && (path.isPending || !path.isFetchedAfterMount);
+  // The last answer the Path gave, whatever the query's status is now: a refetch that fails later
+  // (a phone that resumes offline) must not turn "1 exercise left" into "Lesson complete!". Only
+  // when there never was an answer (the API is behind, or the first request failed) nothing can
+  // be checked.
+  const progress = (onPath && path.data) || null;
+  const verdict = lessonDoneVerdict(
+    lesson.slug,
+    lesson.exercises.map((exercise) => exercise.slug),
+    progress,
   );
+  const complete = !checking && verdict.kind === "complete";
+  const lessonSlug = lesson.slug;
+  const courseSlug = lesson.course.slug;
+
+  // "Check again" was tapped and the Path has not answered yet. Not `isFetching`: the label must
+  // not change for a refetch the user didn't ask for.
+  const [rechecking, setRechecking] = useState(false);
+  const checkAgain = () => {
+    setRechecking(true);
+    void path.refetch().finally(() => setRechecking(false));
+  };
+
+  // Once per visit to this step, whatever a later refetch does to `complete`.
+  const tracked = useRef(false);
+  useEffect(() => {
+    if (!complete || tracked.current) return;
+    tracked.current = true;
+    track("lesson_completed", { lesson: lessonSlug, course: courseSlug });
+  }, [complete, lessonSlug, courseSlug]);
+
+  if (checking) {
+    return (
+      <p role="status" className="text-muted">
+        Checking your progress…
+      </p>
+    );
+  }
+
+  if (verdict.kind === "complete") {
+    return (
+      <div className="flex flex-col items-center gap-4 rounded-[28px] bg-sage p-8 text-center text-on-pastel shadow-soft">
+        <Mascot mood="happy" size={110} label="The mascot celebrates" />
+        <h2 className="font-display text-3xl font-semibold">Lesson complete!</h2>
+        <p className="text-on-pastel-muted">{lesson.title}</p>
+        <Link href={nav.doneHref} className="btn w-full bg-on-pastel text-sage hover:opacity-90">
+          {nav.doneLabel}
+        </Link>
+      </div>
+    );
+  }
+
+  const exerciseSlug = verdict.kind === "missing" ? verdict.missing[0] : verdict.exerciseSlug;
+  const stepIndex = steps.findIndex(
+    (step) => step.kind === "exercise" && step.exercise.slug === exerciseSlug,
+  );
+  const exerciseStep = steps[stepIndex];
+  const number = exerciseStep?.kind === "exercise" ? exerciseStep.number : 1;
+  const left = verdict.kind === "missing" ? verdict.missing.length : 0;
+  const best =
+    verdict.kind === "not-passed"
+      ? progress?.bigExercises.find((big) => big.exerciseSlug === verdict.exerciseSlug)?.best
+      : null;
+
   return (
-    <div className="flex flex-col items-center gap-4 rounded-[28px] bg-sage p-8 text-center text-on-pastel shadow-soft">
-      <Mascot mood="happy" size={110} label="The mascot celebrates" />
-      <h2 className="font-display text-3xl font-semibold">Lesson complete!</h2>
-      <p className="text-on-pastel-muted">{title}</p>
-      <Link href={courseHref} className="btn w-full bg-on-pastel text-sage hover:opacity-90">
-        Next lesson
+    <div className="card flex flex-col items-center gap-4 text-center">
+      <Mascot mood="thinking" size={96} />
+      <h2 className="font-display text-3xl leading-tight font-semibold">
+        {verdict.kind === "missing"
+          ? `${left} ${left === 1 ? "exercise" : "exercises"} left`
+          : "Not passed yet"}
+      </h2>
+      {verdict.kind === "missing" ? (
+        // A recording counts once its analysis is done, so "left" covers both: the Path can't tell
+        // a skipped exercise from one that is still being analyzed.
+        <p className="text-balance text-muted">
+          Not recorded yet, or still being analyzed. This lesson counts on your path once every
+          exercise has an analyzed recording.
+        </p>
+      ) : (
+        <>
+          {best && (
+            <p className="text-[17px] font-semibold text-ink tabular-nums">
+              Your best score is {best.score}. You need {best.bar} to pass.
+            </p>
+          )}
+          <p className="text-balance text-muted">
+            The next unit opens when this exercise is passed. Go again when you are ready.
+          </p>
+        </>
+      )}
+      {stepIndex >= 0 && (
+        <button type="button" onClick={() => onStep(stepIndex)} className="btn btn-primary w-full">
+          {verdict.kind === "missing" ? `Record exercise ${number}` : "Try again"}
+        </button>
+      )}
+      {verdict.kind === "missing" && (
+        <button
+          type="button"
+          onClick={checkAgain}
+          disabled={rechecking}
+          className="btn btn-secondary w-full"
+        >
+          {rechecking ? "Checking…" : "Check again"}
+        </button>
+      )}
+      <Link href={nav.doneHref} className="btn btn-secondary w-full">
+        {nav.doneLabel}
       </Link>
     </div>
   );

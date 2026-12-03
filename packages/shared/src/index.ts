@@ -32,3 +32,8 @@ export * from "./funnel-blocks.js";
 export * from "./funnel-block-screen.js";
 export * from "./logging.js";
 export * from "./error-reporting.js";
+export * from "./path/catalog.js";
+export * from "./path/progress.js";
+export * from "./path/drill.js";
+export * from "./path/activity.js";
+export * from "./api/path.js";

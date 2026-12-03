@@ -17,6 +17,7 @@ import {
   UNMUTED_SLUG,
 } from "@speakup/shared";
 import { createDbClient } from "../src/client.js";
+import { pathCourses } from "../src/path/index.js";
 import {
   baselineExercise,
   courses,
@@ -60,7 +61,9 @@ async function main(): Promise<void> {
 
   // One transaction: the content is either fully seeded or not at all.
   await db.$transaction(async (tx) => {
-    for (const { lessons, ...courseFields } of courses) {
+    // The Library courses, then the Path's unit courses (new lessons and big lessons only; the
+    // Path's reused lessons stay in their Library course).
+    for (const { lessons, ...courseFields } of [...courses, ...pathCourses]) {
       const dbCourse = await tx.course.upsert({
         where: { slug: courseFields.slug },
         create: courseFields,

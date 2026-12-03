@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useApi } from "@/lib/use-api";
 import { BASICS_COURSE, CONFIDENCE_COURSE } from "./catalog";
+import { libraryCourses } from "./lesson-nav";
 import { useLocalDone } from "./local-progress";
 import {
   goalOf,
@@ -13,7 +14,7 @@ import {
   type LearnCourse,
   type Suggestion,
 } from "./personalize";
-import { completedSlugs, levelFor, streakDays, todayCount, totalXp } from "./progress";
+import { completedSlugs, levelFor, totalXp } from "./progress";
 
 /** Query keys shared by every learning screen, so they read one cache. */
 export const learnKeys = {
@@ -44,16 +45,16 @@ export interface LearnData {
   courses: LearnCourse[];
   completed: Set<string>;
   suggestions: Suggestion[];
-  streak: number;
-  today: number;
   xp: number;
   level: ReturnType<typeof levelFor>;
   hasAnalysis: boolean;
 }
 
 /**
- * Everything the Learn tab, lesson pages and profile need, derived from three API calls (me,
- * courses, history) plus browser-only progress. Returns null while loading.
+ * Everything the Library, course pages, Practice, Challenges and Profile need, derived from three
+ * API calls (me, courses, history) plus browser-only progress. Returns null while loading.
+ * `courses` are the Library's courses only: the Path's unit courses are left out. The streak and
+ * the daily goal come from the Path (`use-path-data.ts`), not from here.
  */
 export function useLearnData() {
   const api = useApi();
@@ -68,7 +69,7 @@ export function useLearnData() {
     const onboarding = me.data.user.onboarding;
     const goal = goalOf(onboarding);
 
-    const apiCourses: LearnCourse[] = courses.data.courses.map((c) => ({
+    const apiCourses: LearnCourse[] = libraryCourses(courses.data.courses).map((c) => ({
       slug: c.slug,
       title: c.title,
       summary: c.summary,
@@ -93,8 +94,6 @@ export function useLearnData() {
       courses: ordered,
       completed,
       suggestions: recommendLessons({ courses: ordered, attempts: history, onboarding, completed }),
-      streak: streakDays(history),
-      today: todayCount(history),
       xp,
       level: levelFor(xp),
       hasAnalysis: history.some((a) => a.status === "completed"),

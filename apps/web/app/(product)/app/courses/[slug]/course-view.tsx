@@ -1,12 +1,13 @@
 "use client";
 
 import { BackLink } from "@/components/back-link";
+import { LIBRARY_HREF } from "@/learn/lesson-nav";
 import { useLearnData } from "@/learn/use-learn-data";
 import { CoursePath } from "../../course-path";
 
 export function CourseView({ slug }: { slug: string }) {
   const { data, error } = useLearnData();
-  const back = <BackLink href="/app">Learn</BackLink>;
+  const back = <BackLink href={LIBRARY_HREF}>Library</BackLink>;
 
   if (error) {
     return (

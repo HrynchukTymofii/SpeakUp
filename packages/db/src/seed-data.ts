@@ -4,6 +4,11 @@
  * standalone practice exercises (quick drills, "speak like a legend", challenges), and the
  * default web funnel `main`.
  *
+ * The Path's own lessons (eight unit courses) are in `path/unit-1.ts` … `unit-8.ts`; the seed
+ * upserts both sets, and `path/path-content.test.ts` checks them together. Ten lessons in this
+ * file are also steps on the Path (`reused` in `PATH_UNITS`, `@speakup/shared`): keep their slugs
+ * and at least one exercise that can measure their drill target.
+ *
  * Plain data, no DB access — so it can be unit-tested (seed-data.test.ts) and reviewed
  * like copy. MVP has no admin CMS; content changes = edit this file + `pnpm db:seed`.
  *
@@ -117,7 +122,7 @@ export const speakingChecks: SeedExercise[] = [
  * prose line directly followed by another ("Vague: …" / "Sharp: …") gets a blank line between;
  * list items (`- …`) stay together as one list.
  */
-const md = (...lines: string[]) =>
+export const md = (...lines: string[]) =>
   lines.reduce((out, line, i) => {
     if (i === 0) return line;
     const prev = lines[i - 1] ?? "";
@@ -125,7 +130,7 @@ const md = (...lines: string[]) =>
     return out + (bothProse ? "\n\n" : "\n") + line;
   }, "");
 
-const read = (
+export const read = (
   slug: string,
   order: number,
   prompt: string,
@@ -133,7 +138,12 @@ const read = (
   maxDurationSec = 60,
 ): SeedExercise => ({ slug, type: "read_aloud", prompt, referenceText, maxDurationSec, order });
 
-const speak = (slug: string, order: number, prompt: string, maxDurationSec = 60): SeedExercise => ({
+export const speak = (
+  slug: string,
+  order: number,
+  prompt: string,
+  maxDurationSec = 60,
+): SeedExercise => ({
   slug,
   type: "free_speech",
   prompt,

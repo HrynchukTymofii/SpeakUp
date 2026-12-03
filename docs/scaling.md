@@ -143,8 +143,11 @@ the insert one step for that user; other users aren't blocked. The quota-race sc
 
 - `GET /practice/:mode/next` loads every past attempt of that mode to avoid repeating a topic, so
   it gets slower for the most active users.
-- Progress and streaks are computed in the browser from the last 100 attempts, including their
-  full feedback JSON: a heavy payload, and wrong numbers past 100 attempts.
+- Library progress, XP and the Profile's score numbers are computed in the browser from the last
+  100 attempts, including their full feedback JSON: a heavy payload, and wrong numbers past 100
+  attempts.
+- Path progress and the streak are counted on the server on every read (`GET /v1/path`), from up
+  to 400 days of the user's attempts per call.
 
 **Still open.** A per-user stats row updated when an analysis completes, and topic selection
 inside the query (`NOT IN` over a small per-user "seen topics" set).

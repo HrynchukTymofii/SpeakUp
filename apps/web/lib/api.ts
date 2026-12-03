@@ -13,6 +13,7 @@ import {
   LessonResponseSchema,
   MeResponseSchema,
   PortalResponseSchema,
+  PathResponseSchema,
   NextTopicResponseSchema,
   PracticeExercisesResponseSchema,
   type AttemptDetailResponse,
@@ -21,6 +22,8 @@ import {
   type BillingPlansResponse,
   type CheckoutResponse,
   type PortalResponse,
+  type PathResponse,
+  type DailyGoalMinutes,
   type NextTopicResponse,
   type PracticeMode,
   type PracticeExercisesResponse,
@@ -47,6 +50,18 @@ export class ApiClientError extends Error {
   ) {
     super(message);
     this.name = "ApiClientError";
+  }
+}
+
+/**
+ * The device's IANA time zone ("Europe/Kyiv"), or undefined where it is unknown. The Path counts
+ * "today" and the streak in the user's local days; without a zone the API counts in UTC.
+ */
+export function deviceTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -93,6 +108,8 @@ export function createApiClient(getToken: GetToken) {
     return schema.parse(await send(path, init));
   }
 
+  const tzQuery = (tz?: string) => (tz ? `?tz=${encodeURIComponent(tz)}` : "");
+
   return {
     getMe: (): Promise<MeResponse> => request("/v1/me", MeResponseSchema),
     saveOnboarding: (body: UpdateOnboardingBody): Promise<MeResponse> =>
@@ -116,6 +133,19 @@ export function createApiClient(getToken: GetToken) {
     /** The user's practice history, newest first (progress, streak, profile, suggestions). */
     getAttempts: (limit = 100): Promise<AttemptsListResponse> =>
       request(`/v1/attempts?limit=${limit}`, AttemptsListResponseSchema),
+
+    /** The user's Path progress: goal, today's minutes, streak, completed and big exercises. */
+    getPath: (tz = deviceTimeZone()): Promise<PathResponse> =>
+      request(`/v1/path${tzQuery(tz)}`, PathResponseSchema),
+    /**
+     * Saves the daily goal. Answers the Path again in the same time zone as `getPath`, because
+     * "goal met" and the streak depend on the goal.
+     */
+    saveDailyGoal: (minutes: DailyGoalMinutes, tz = deviceTimeZone()): Promise<PathResponse> =>
+      request(`/v1/path/daily-goal${tzQuery(tz)}`, PathResponseSchema, {
+        method: "PUT",
+        body: JSON.stringify({ minutes }),
+      }),
 
     createAttempt: (body: CreateAttemptBody): Promise<CreateAttemptResponse> =>
       request("/v1/attempts", CreateAttemptResponseSchema, {

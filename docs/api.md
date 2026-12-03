@@ -130,6 +130,62 @@ attempt (below), which is how it counts as answered.
 
 An exercise: `{ id, slug, type: "read_aloud" | "free_speech", prompt, referenceText (read-aloud only), maxDurationSec }`.
 
+## Path progress
+
+| Method | Path                  | Auth | Description                                                                      |
+| ------ | --------------------- | ---- | -------------------------------------------------------------------------------- |
+| GET    | `/v1/path`            | user | Daily goal, today's minutes, streak, completed exercises and big-exercise passes |
+| PUT    | `/v1/path/daily-goal` | user | Save the caller's daily goal; answers like `GET /v1/path`                        |
+
+`GET /v1/path?tz=Europe/Kyiv` → `200`:
+
+```json
+{
+  "dailyGoal": { "minutes": 5, "chosen": false },
+  "today": { "minutes": 6, "goalMet": true },
+  "streakDays": 2,
+  "completedExerciseSlugs": ["find-your-pace-read"],
+  "bigExercises": [
+    {
+      "unit": 1,
+      "exerciseSlug": "big-introduce-yourself-take",
+      "passed": false,
+      "tries": 1,
+      "best": { "attemptId": "…", "score": 59, "bar": 60, "weakestSkill": "pauses" }
+    }
+  ]
+}
+```
+
+Everything is derived on read from the caller's **completed** attempts; there are no progress
+tables. The Path itself (units, lessons, pass rules) is the `PATH_UNITS` catalog in
+`@speakup/shared`, and the rules below are its pure functions, so the app can apply the same ones.
+
+- `tz` is the browser's IANA time zone (at most 64 characters); "today" and the streak are counted
+  in its calendar days. Without it, or with an empty value or a name the server doesn't know (a
+  browser can report `Etc/Unknown`, or a zone newer than the server's tzdata), the API uses UTC
+  instead of failing. Only a `tz` over 64 characters is `400 VALIDATION_ERROR`.
+- `dailyGoal.minutes` is the goal the user picked (`User.dailyGoalMinutes`), or the plan's default
+  while `chosen` is `false`: 10 on Pro, 5 on Free.
+- A completed recording earns its length rounded up to a whole minute, plus one minute
+  (`practiceMinutes`). `streakDays` is the run of consecutive days at or over the goal; a day that
+  hasn't reached the goal yet doesn't break a streak that reached yesterday. Activity is read for
+  the last 400 days, so the streak tops out there.
+- `completedExerciseSlugs` lists every exercise with at least one completed attempt, each once,
+  sorted. It is not capped like the attempt list, which is why lesson progress reads it.
+- `bigExercises` has one entry per unit, in unit order. `tries` counts completed attempts. `passed`
+  is true once any attempt reached the unit's bar (`evaluateBigExercise`: the mean of the unit's
+  skill subscores, or the overall score when none of them was measured) and is never taken back by
+  a later attempt. `best` is the highest-scoring attempt (`null` before the first one) with the
+  skill to work on next (`null` when no skill was measured).
+
+`PUT /v1/path/daily-goal?tz=Europe/Kyiv` with `{ "minutes": 15 }` saves the goal on the user
+(`User.dailyGoalMinutes`) and answers `200` with the same body as `GET /v1/path`, already counted
+against the new goal: `dailyGoal` is `{ "minutes": 15, "chosen": true }`, and `today.goalMet` and
+`streakDays` can change with it. `minutes` must be 5, 10 or 15 (`DAILY_GOAL_OPTIONS`); any other
+value, an unknown field or a `tz` over 64 characters is `400 VALIDATION_ERROR`, and nothing is
+saved. An unknown `tz` is counted in UTC, as in `GET /v1/path`, and the goal is saved.
+
 ## Attempts (signed-in recordings)
 
 | Method | Path                      | Auth | Description                                                     |
@@ -142,8 +198,9 @@ An exercise: `{ id, slug, type: "read_aloud" | "free_speech", prompt, referenceT
 **History** — `GET /v1/attempts` returns `{ attempts: [{ id, exerciseSlug, status, createdAt,
 overallScore, subscores, problems }] }`. `overallScore`/`subscores` are `null` until the analysis is
 completed; `problems` are the concrete issues found by `detectProblems` (see
-[`features.md`](./features.md#problem-detection-lesson-suggestions)). The app derives progress,
-streaks, the profile and lesson suggestions from this list.
+[`features.md`](./features.md#problem-detection-lesson-suggestions)). The app derives Library
+progress, XP, the Profile's score numbers and lesson suggestions from this list. The streak, the
+daily goal and Path progress are not derived from it: they come from `GET /v1/path` (above).
 
 **1. Create** — body `{ "exerciseId": "…", "mimeType": "audio/webm;codecs=opus", "topic"?: "…" }`
 (base types `audio/webm`, `audio/mp4`, `audio/ogg`; `topic` only for practice modes, ≤ 300 chars,

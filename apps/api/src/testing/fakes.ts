@@ -163,6 +163,7 @@ export class FakeDb {
         clerkUserId: args.create.clerkUserId,
         email: args.create.email,
         onboarding: null,
+        dailyGoalMinutes: null,
         createdAt: new Date("2026-01-01T00:00:00Z"),
       };
       this.users.push(user);
@@ -287,27 +288,42 @@ export class FakeDb {
     },
 
     /**
-     * The user's attempts newest first (`orderBy: { createdAt: "desc" }`), with `take`;
-     * optionally only one exercise's attempts that have a topic (practice modes).
+     * The user's attempts newest first (`orderBy: { createdAt: "desc" }`), with `take`.
+     * Optional filters: one exercise's attempts that have a topic (practice modes); `status`,
+     * `createdAt: { gte }` and `exercise: { slug: { in } }` (Path progress).
      */
     findMany: async ({
       where,
       take,
     }: {
-      where: { userId: string; exerciseId?: string; topic?: { not: null } };
+      where: {
+        userId: string;
+        exerciseId?: string;
+        topic?: { not: null };
+        status?: Attempt["status"];
+        createdAt?: { gte: Date };
+        exercise?: { slug: { in: string[] } };
+      };
       take?: number;
-    }) =>
-      [...this.attempts]
+    }) => {
+      const slugOf = (a: Attempt) => this.findExercise(a.exerciseId)?.slug ?? "unknown";
+      const createdSince = where.createdAt?.gte;
+      const slugs = where.exercise?.slug.in;
+      return [...this.attempts]
         .filter((a) => a.userId === where.userId)
         .filter((a) => where.exerciseId === undefined || a.exerciseId === where.exerciseId)
         .filter((a) => where.topic === undefined || a.topic !== null)
+        .filter((a) => where.status === undefined || a.status === where.status)
+        .filter((a) => createdSince === undefined || a.createdAt >= createdSince)
+        .filter((a) => slugs === undefined || slugs.includes(slugOf(a)))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, take)
         .map((attempt) => ({
           ...attempt,
-          exercise: { slug: this.findExercise(attempt.exerciseId)?.slug ?? "unknown" },
+          exercise: { slug: slugOf(attempt) },
           analysis: this.analyses.get(attempt.id) ?? null,
-        })),
+        }));
+    },
 
     /** Newest match first, like `orderBy: { createdAt: "desc" }`. */
     findFirst: async ({ where }: { where: Partial<Attempt> }) =>
@@ -1059,11 +1075,36 @@ export class FakeDb {
         ) ?? null
       );
     },
-    /** Standalone exercises whose slug starts with one of the `OR` prefixes. */
-    findMany: async ({ where }: { where: { OR: { slug: { startsWith: string } }[] } }) =>
-      this.content.practice.filter((e) =>
-        where.OR.some((condition) => e.slug.startsWith(condition.slug.startsWith)),
-      ),
+    /**
+     * Two shapes: standalone exercises whose slug starts with one of the `OR` prefixes (practice
+     * modes), or every exercise with at least one attempt matching `attempts.some` (Path
+     * progress), each once.
+     */
+    findMany: async ({
+      where,
+    }: {
+      where:
+        | { OR: { slug: { startsWith: string } }[] }
+        | { attempts: { some: { userId: string; status: Attempt["status"] } } };
+    }) => {
+      if ("OR" in where) {
+        return this.content.practice.filter((e) =>
+          where.OR.some((condition) => e.slug.startsWith(condition.slug.startsWith)),
+        );
+      }
+      const { userId, status } = where.attempts.some;
+      const all = [
+        ...this.content.lessons.flatMap((lesson) => lesson.exercises),
+        ...(this.content.baseline ? [this.content.baseline] : []),
+        ...this.content.speakingChecks,
+        ...this.content.practice,
+      ];
+      return all.filter((exercise) =>
+        this.attempts.some(
+          (a) => a.exerciseId === exercise.id && a.userId === userId && a.status === status,
+        ),
+      );
+    },
   };
 
   /** Gives the (already provisioned) user an active Pro subscription. */

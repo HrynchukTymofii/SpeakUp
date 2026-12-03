@@ -1,14 +1,11 @@
+"use client";
+
 import type { AttemptResult, Exercise, Metrics } from "@speakup/shared";
-import type { ReactNode } from "react";
-import {
-  CATEGORY_LABEL,
-  hesitationSummary,
-  punctuationSummary,
-  scoreSurface,
-  voiceVerdict,
-} from "@/lib/report";
+import { useId, useState, type ReactNode } from "react";
+import { CATEGORY_LABEL, hesitationSummary, punctuationSummary, voiceVerdict } from "@/lib/report";
+import { summarizeReport, type NextLesson } from "@/lib/report-summary";
 import { Icon } from "./icons";
-import { Mascot } from "./mascot";
+import { ResultsSummary } from "./results-summary";
 import { SkillBars } from "./skill-bars";
 import { TranscriptView } from "./transcript-view";
 import { VoiceTimeline } from "./voice-timeline";
@@ -20,18 +17,89 @@ const SEVERITY_STYLE: Record<string, string> = {
 };
 
 /**
- * The analysis report (SPEC §11 /results): score, metric cards, AI feedback, transcript.
- * Presentational only (data in, markup out), so the funnel's results step can reuse it.
+ * The analysis report (SPEC §11 /results). It opens on a short summary (`ResultsSummary`); the
+ * rest of the analysis (skill scores, metric cards, all feedback, the transcript) waits behind
+ * one "See details" button, so the first screen stays calm on a phone and no data is dropped.
+ * With `expanded` both are shown at once. Data in, markup out: the page decides where the user goes next.
  */
 export function ResultsReport({
   exercise,
   result,
   topic,
+  nextLesson,
+  detailsExtra,
+  headingLevel,
+  expanded = false,
 }: {
   exercise: Exercise;
   result: AttemptResult;
   /** Practice modes: the topic is what the user spoke about; the mode's prompt is generic. */
   topic?: string | null;
+  /** The lesson that fixes the top problem, linked from the summary's next step. */
+  nextLesson?: NextLesson | null;
+  /** Shown at the end of the details (the page's "Fix it with a lesson" list). */
+  detailsExtra?: ReactNode;
+  /** 2 when the report opens under a result block that already holds the page's `h1`. */
+  headingLevel?: 1 | 2;
+  /**
+   * The summary and the details at once, with no button of its own: for a report that is itself
+   * opened by a button (under a drill's short result or a big exercise's verdict). A second "See
+   * details" right under the first would put the metrics and the transcript two taps away.
+   */
+  expanded?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const summary = (
+    <ResultsSummary
+      summary={summarizeReport(result)}
+      nextStep={result.feedback.nextStep}
+      nextLesson={nextLesson}
+      headingLevel={headingLevel}
+    />
+  );
+  if (expanded) {
+    return (
+      <div className="flex flex-col gap-6">
+        {summary}
+        <ReportDetails exercise={exercise} result={result} topic={topic} extra={detailsExtra} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      {summary}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((o) => !o)}
+        className="btn btn-secondary w-full"
+      >
+        {open ? "Hide details" : "See details"}
+        <Icon name={open ? "arrowUp" : "arrowDown"} className="size-4" />
+      </button>
+      {/* Always in the page so aria-controls points at something; filled only when open. */}
+      <div id={detailsId} hidden={!open}>
+        {open && (
+          <ReportDetails exercise={exercise} result={result} topic={topic} extra={detailsExtra} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Everything the analysis produced, in full. */
+function ReportDetails({
+  exercise,
+  result,
+  topic,
+  extra,
+}: {
+  exercise: Exercise;
+  result: AttemptResult;
+  topic?: string | null;
+  extra?: ReactNode;
 }) {
   const { metrics, feedback, transcript } = result;
   const voice = voiceVerdict(metrics);
@@ -40,22 +108,7 @@ export function ResultsReport({
   const language = metrics.language;
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-4 rounded-[28px] border border-line bg-card p-5 shadow-soft">
-        <div className="flex items-center gap-4">
-          <div
-            className={`flex shrink-0 flex-col items-center rounded-3xl px-5 py-3 text-on-pastel ${scoreSurface(result.overallScore)}`}
-          >
-            <span className="font-display text-5xl leading-none font-semibold tabular-nums">
-              {result.overallScore}
-            </span>
-            <span className="mt-1 text-xs font-bold text-on-pastel-muted">out of 100</span>
-          </div>
-          <Mascot
-            mood={result.overallScore >= 55 ? "happy" : "thinking"}
-            size={84}
-            className="ml-auto"
-          />
-        </div>
+      <div className="flex flex-col gap-4 rounded-[28px] border border-line bg-card p-5 shadow-soft">
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-semibold text-muted">{topic ?? exercise.prompt}</p>
           <p className="text-[17px] leading-relaxed text-ink">{feedback.summary}</p>
@@ -65,7 +118,7 @@ export function ResultsReport({
             <SkillBars feedback={feedback} />
           </div>
         )}
-      </header>
+      </div>
 
       <section aria-label="Metrics" className="grid gap-3 sm:grid-cols-2">
         <PaceCard metrics={metrics} />
@@ -208,6 +261,8 @@ export function ResultsReport({
         <h2 className="font-display text-2xl font-semibold">Transcript</h2>
         <TranscriptView words={transcript.words} metrics={metrics} />
       </section>
+
+      {extra}
     </div>
   );
 }

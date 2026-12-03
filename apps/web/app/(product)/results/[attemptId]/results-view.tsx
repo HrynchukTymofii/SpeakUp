@@ -5,19 +5,27 @@ import {
   detectProblems,
   type AnalysisStage,
   type AttemptResult,
+  type Exercise,
 } from "@speakup/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/back-link";
+import { BigExerciseResult, bigExerciseResultFor } from "@/components/big-exercise-result";
+import { DrillResult } from "@/components/drill-result";
 import { Mascot } from "@/components/mascot";
 import { track } from "@/funnel/analytics";
 import { ResultsReport } from "@/components/results-report";
+import { ResultsAction } from "@/components/results-summary";
 import { COURSE_META, DEFAULT_META, PROBLEM_LABEL } from "@/learn/catalog";
+import { drillResultFor, isPathLessonHref } from "@/learn/drill-result";
 import { lessonsFixing } from "@/learn/personalize";
 import { TONE_SURFACE } from "@/learn/tone";
+import { learnKeys } from "@/learn/use-learn-data";
+import { pathKey } from "@/learn/use-path-data";
 import { ApiClientError } from "@/lib/api";
 import { MAX_POLL_MS, nextPollDelay, RESULT_WAIT_S } from "@/lib/poll";
+import { continueLabel, primaryAction } from "@/lib/report-summary";
 import { useApi } from "@/lib/use-api";
 import { Icon } from "@/components/icons";
 
@@ -40,15 +48,9 @@ function progressSteps(stage: AnalysisStage) {
   ];
 }
 
-/** "Continue" goes back into the flow the recording came from: the lesson, or the next topic. */
-function continueLabel(next: string): string {
-  if (next.startsWith("/app/practice/")) return "Next topic";
-  if (next.startsWith("/app/lessons/")) return "Continue lesson";
-  return "Continue";
-}
-
 export function ResultsView({ attemptId, next }: { attemptId: string; next?: string }) {
   const api = useApi();
+  const queryClient = useQueryClient();
   const [timedOut, setTimedOut] = useState(false);
   // When the current wait started: polling slows down as it grows (lib/poll.ts).
   const [waitStartedAt, setWaitStartedAt] = useState(() => Date.now());
@@ -95,7 +97,12 @@ export function ResultsView({ attemptId, next }: { attemptId: string; next?: str
       exercise: data.exercise.slug,
       score: data.result?.overallScore,
     });
-  }, [outcome, query.data, attemptId]);
+    // The Path (done lessons, a passed unit, today's minutes, the streak) and the history are
+    // derived from attempts, and this one just got its outcome: reload them, so the home the
+    // user returns to is already up to date.
+    void queryClient.invalidateQueries({ queryKey: pathKey });
+    void queryClient.invalidateQueries({ queryKey: learnKeys.attempts });
+  }, [outcome, query.data, attemptId, queryClient]);
 
   const backLink = <BackLink href={next ?? "/app"}>Back</BackLink>;
   const continueButton = next && (
@@ -126,9 +133,7 @@ export function ResultsView({ attemptId, next }: { attemptId: string; next?: str
     return (
       <>
         {backLink}
-        <ResultsReport exercise={exercise} result={result} topic={attempt.topic} />
-        {continueButton}
-        <FixWithLessons result={result} />
+        <CompletedResults exercise={exercise} result={result} topic={attempt.topic} next={next} />
       </>
     );
   }
@@ -200,22 +205,89 @@ export function ResultsView({ attemptId, next }: { attemptId: string; next?: str
   );
 }
 
-/** Each problem found in this recording, linked to the lesson that fixes it. */
-function FixWithLessons({ result }: { result: AttemptResult }) {
+type LessonLink = ReturnType<typeof lessonsFixing>[number];
+
+/**
+ * A finished analysis: the report, plus one button stuck to the bottom of the screen. The
+ * lessons that fix this recording's problems come from the course list, so the button and the
+ * list inside the details fill in once it has loaded.
+ *
+ * A drill inside a Path lesson opens on its short result instead (`DrillResult`): the report
+ * moves behind "See full report", and Retry / Next take the place of the bottom button. A unit's
+ * big exercise opens on its verdict (`BigExerciseResult`): unit complete, or not yet and what to
+ * work on, with the report behind "See details".
+ */
+function CompletedResults({
+  exercise,
+  result,
+  topic,
+  next,
+}: {
+  exercise: Exercise;
+  result: AttemptResult;
+  topic: string | null;
+  next?: string;
+}) {
   const api = useApi();
   const courses = useQuery({ queryKey: ["courses"], queryFn: () => api.getCourses() });
-  if (!courses.data) return null;
+  const links = courses.data
+    ? lessonsFixing(
+        detectProblems(result.metrics, result.feedback),
+        courses.data.courses.map((c) => ({
+          ...c,
+          lessons: c.lessons.map((l) => ({ ...l, exerciseSlugs: l.exerciseSlugs ?? [] })),
+        })),
+      )
+    : [];
+  const first = links[0];
+  const nextLesson = first
+    ? { href: `/app/lessons/${first.lesson.slug}`, title: first.lesson.title }
+    : null;
+  const action = primaryAction({ next, nextLesson });
+  // The verdict is known from the catalog alone. The course list adds the user's plan: whether
+  // the unit a pass leads to is one they can open.
+  const big = bigExerciseResultFor(exercise.slug, result, next, courses.data?.courses);
+  const drill = courses.data
+    ? drillResultFor(exercise.slug, courses.data.courses, result, next)
+    : null;
 
-  const problems = detectProblems(result.metrics, result.feedback);
-  const links = lessonsFixing(
-    problems,
-    courses.data.courses.map((c) => ({
-      ...c,
-      lessons: c.lessons.map((l) => ({ ...l, exerciseSlugs: l.exerciseSlugs ?? [] })),
-    })),
+  // Which lesson an exercise belongs to comes with the course list. Coming from a Path lesson,
+  // wait for it, so the full report doesn't flash before the short result replaces it. A passed
+  // big exercise waits too: until the plan is known it can't say whether the next unit is open,
+  // and it must not promise a unit and then take it back.
+  const passNeedsPlan = big?.passed === true && big.nextUnit !== null;
+  if (courses.isPending && (isPathLessonHref(next) || passNeedsPlan)) {
+    return <p className="text-muted">Loading results…</p>;
+  }
+
+  const report = (
+    <ResultsReport
+      exercise={exercise}
+      result={result}
+      topic={topic}
+      // The short result on top holds the page's h1; the report under it steps down to h2.
+      headingLevel={big || drill ? 2 : 1}
+      // It is already behind the short result's own button: open in full, with no second one.
+      expanded={Boolean(big || drill)}
+      // Without `next` the bottom button already is this lesson: don't offer it twice.
+      nextLesson={next ? nextLesson : null}
+      detailsExtra={links.length > 0 && <FixWithLessons links={links} />}
+    />
   );
-  if (links.length === 0) return null;
 
+  if (big) return <BigExerciseResult view={big}>{report}</BigExerciseResult>;
+  if (drill) return <DrillResult drill={drill}>{report}</DrillResult>;
+
+  return (
+    <>
+      {report}
+      <ResultsAction href={action.href} label={action.label} />
+    </>
+  );
+}
+
+/** Each problem found in this recording, linked to the lesson that fixes it. */
+function FixWithLessons({ links }: { links: LessonLink[] }) {
   return (
     <section className="card flex flex-col gap-3" aria-labelledby="fix-heading">
       <h2 id="fix-heading" className="font-display text-xl font-semibold">
