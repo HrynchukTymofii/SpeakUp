@@ -222,6 +222,20 @@ describe("ResultsView: a unit's big exercise", () => {
     expect(screen.queryByRole("link", { name: "Continue to Unit 2" })).toBeNull();
   });
 
+  it("a pass whose course list failed to load promises nothing about the next unit", async () => {
+    api.getAttempt.mockResolvedValue(passed);
+    api.getCourses.mockRejectedValue(new Error("offline"));
+    renderView(`${BIG_LESSON}?step=3`);
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Unit 1 complete");
+    expect(screen.getByText("You scored 75. You needed 60.")).toBeVisible();
+    expect(screen.queryByText(/Unit 2/)).toBeNull();
+    const back = screen.getByRole("link", { name: "Back to the path" });
+    expect(back).toHaveAttribute("href", "/app");
+    expect(back).toHaveClass("btn-primary");
+    expect(screen.queryByRole("link", { name: "See Pro plans" })).toBeNull();
+  });
+
   it("a miss opens on Not yet, with Try again back on the exercise step", async () => {
     api.getAttempt.mockResolvedValue(missed);
     renderView(`${BIG_LESSON}?step=3`);

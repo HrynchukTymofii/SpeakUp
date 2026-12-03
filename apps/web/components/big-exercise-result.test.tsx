@@ -115,7 +115,7 @@ describe("BigExerciseResult", () => {
   });
 
   it("a passing score shows Unit 1 complete and Continue", () => {
-    show(UNIT_1, passing, `${UNIT_1_LESSON}?step=3`);
+    show(UNIT_1, passing, `${UNIT_1_LESSON}?step=3`, pathCourses(8));
 
     const block = screen.getByRole("region", { name: "Unit 1 complete" });
     expect(within(block).getByRole("heading", { level: 1 })).toHaveTextContent("Unit 1 complete");
@@ -126,6 +126,22 @@ describe("BigExerciseResult", () => {
     expect(next).toHaveAttribute("href", "/app");
     expect(next).toHaveClass("btn-primary");
     expect(screen.queryByRole("link", { name: "Try again" })).toBeNull();
+  });
+
+  it("without the course list, a pass says nothing about the next unit", () => {
+    // The list failed to load, so the plan's locks are unknown.
+    show(UNIT_1, passing, `${UNIT_1_LESSON}?step=3`);
+
+    const block = screen.getByRole("region", { name: "Unit 1 complete" });
+    expect(within(block).getByText("You scored 75. You needed 60.")).toBeInTheDocument();
+    expect(screen.queryByText(/Unit 2/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "See Pro plans" })).toBeNull();
+
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName("Back to the path");
+    expect(links[0]).toHaveAttribute("href", "/app");
+    expect(links[0]).toHaveClass("btn-primary");
   });
 
   it("after unit 8 the button goes back to the path", () => {
@@ -194,6 +210,14 @@ describe("BigExerciseResult", () => {
 describe("bigExerciseResultFor", () => {
   it("is null for an exercise that is not a unit's big exercise", () => {
     expect(bigExerciseResultFor("find-your-pace-read", passing, undefined)).toBeNull();
+  });
+
+  it("knows the next unit's lock only from the course list", () => {
+    const access = (courses?: Courses) =>
+      bigExerciseResultFor(UNIT_1, passing, undefined, courses)?.nextUnitAccess;
+    expect(access(pathCourses(8))).toBe("open");
+    expect(access(pathCourses(1))).toBe("locked");
+    expect(access(undefined)).toBe("unknown");
   });
 
   it("passes at the bar and fails one below", () => {

@@ -306,6 +306,8 @@ against the unit's bar, or the overall score when none of those skills was measu
   celebrated the same way, but the line under the score reads "Unit n+1 is part of SpeakUp Pro."
   and the bottom bar holds **See Pro plans** (filled, `/pricing`) and **Back to the path**. The
   verdict waits for the course list in this case, so it never promises a unit and takes it back.
+  If the course list fails to load, the plan is unknown: the screen keeps "Unit n complete" and
+  the score line, says nothing about the next unit, and its one button is **Back to the path**.
 - **Not passed**: the `TryAgain` picture with the thinking mascot, "Not yet", the score against
   the bar ("You scored 55. You need 60 to pass."), and a "Work on this first" card: the weakest of
   the unit's skills with its score ("Pauses: 40 out of 100") and, when the report has an issue

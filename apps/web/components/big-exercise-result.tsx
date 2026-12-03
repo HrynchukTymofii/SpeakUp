@@ -34,12 +34,18 @@ export interface BigExerciseView {
   issue: { label: string; evidence: string; tip: string } | null;
   /** The unit a pass opens; null after the last one. */
   nextUnit: number | null;
-  /** True when the user's plan does not include that unit: a pass must not promise it. */
-  nextUnitLocked: boolean;
+  /**
+   * Whether the user's plan includes that unit. "unknown" when the course list, which carries the
+   * plan, did not load: a pass then says nothing about the next unit, because "now open" would be
+   * a wrong promise to a Free user.
+   */
+  nextUnitAccess: UnitAccess;
   /** The big lesson's exercise step, to record it again. */
   retryHref: string;
   pathHref: string;
 }
+
+export type UnitAccess = "open" | "locked" | "unknown";
 
 const PATH_HREF = "/app";
 const PRICING_HREF = "/pricing";
@@ -74,15 +80,17 @@ function retryHref(lessonSlug: string, next: string | undefined): string {
 }
 
 /**
- * True when the plan does not include the unit: its first lesson is `locked` in the course list,
- * which carries the user's plan. Unknown (no list, or the unit is not seeded) counts as open.
+ * "locked" when the plan does not include the unit: its first lesson is `locked` in the course
+ * list, which carries the user's plan. Without the list (it failed to load) the answer is
+ * "unknown". A unit the list does not hold (not seeded) counts as open.
  */
-function unitLocked(unitNumber: number, courses: Courses | undefined): boolean {
+function unitAccess(unitNumber: number, courses: Courses | undefined): UnitAccess {
+  if (!courses) return "unknown";
   const firstSlug = PATH_UNITS[unitNumber - 1]?.lessons[0]?.slug;
-  if (!firstSlug || !courses) return false;
-  return courses.some((course) =>
+  const locked = courses.some((course) =>
     course.lessons.some((lesson) => lesson.slug === firstSlug && lesson.locked),
   );
+  return locked ? "locked" : "open";
 }
 
 /**
@@ -122,7 +130,7 @@ export function bigExerciseResultFor(
       ? { label: CATEGORY_LABEL[issue.category], evidence: issue.evidence, tip: issue.tip }
       : null,
     nextUnit,
-    nextUnitLocked: nextUnit !== null && unitLocked(nextUnit, courses),
+    nextUnitAccess: nextUnit === null ? "open" : unitAccess(nextUnit, courses),
     retryHref: retryHref(big.slug, next),
     pathHref: PATH_HREF,
   };
@@ -149,7 +157,9 @@ export function BigExerciseResult({
   const detailsId = useId();
   const { passed, score, bar, weakest, issue } = view;
   // Passed, and the unit that would open is one the user's plan does not include.
-  const proNext = passed && view.nextUnit !== null && view.nextUnitLocked;
+  const proNext = passed && view.nextUnit !== null && view.nextUnitAccess === "locked";
+  // The unit a pass can name and lead to: none after the last unit, or while the plan is unknown.
+  const openNext = view.nextUnitAccess === "open" ? view.nextUnit : null;
   const focus = weakest ? `${weakest.label}: ${weakest.score} out of 100` : issue?.label;
 
   return (
@@ -167,13 +177,15 @@ export function BigExerciseResult({
             <p className="text-[17px] font-semibold text-ink tabular-nums">
               You scored {score}. You needed {bar}.
             </p>
-            <p className="text-sm text-balance text-muted">
-              {!view.nextUnit
-                ? "That was the last unit. You finished the whole path."
-                : proNext
-                  ? `Unit ${view.nextUnit} is part of SpeakUp Pro.`
-                  : `Unit ${view.nextUnit} is now open on your path.`}
-            </p>
+            {(!view.nextUnit || proNext || openNext) && (
+              <p className="text-sm text-balance text-muted">
+                {!view.nextUnit
+                  ? "That was the last unit. You finished the whole path."
+                  : proNext
+                    ? `Unit ${view.nextUnit} is part of SpeakUp Pro.`
+                    : `Unit ${view.nextUnit} is now open on your path.`}
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -256,8 +268,8 @@ export function BigExerciseResult({
           </>
         ) : passed ? (
           <Link href={view.pathHref} className="btn btn-primary w-full text-center leading-tight">
-            {view.nextUnit ? `Continue to Unit ${view.nextUnit}` : "Back to the path"}
-            {view.nextUnit && <Icon name="chevronRight" className="size-5" />}
+            {openNext ? `Continue to Unit ${openNext}` : "Back to the path"}
+            {openNext && <Icon name="chevronRight" className="size-5" />}
           </Link>
         ) : (
           <>
