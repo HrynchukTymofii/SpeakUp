@@ -5,19 +5,19 @@ import { IconTile, PlayCircle } from "@/components/icon-tile";
 import { Mascot } from "@/components/mascot";
 import { COURSE_META, DEFAULT_META, PROBLEM_LABEL } from "@/learn/catalog";
 import type { Suggestion } from "@/learn/personalize";
-import { DAILY_GOAL, lessonState, nextUp } from "@/learn/progress";
+import { lessonState, nextUp } from "@/learn/progress";
 import { TONE_SURFACE } from "@/learn/tone";
 import { useLearnData, type LearnData } from "@/learn/use-learn-data";
 import { BaselineCard } from "./baseline-card";
 import { WarmUpCard } from "./warm-up-card";
 
 /**
- * Learn tab, in the Glow look: a greeting, a pre-pitch warm-up shortcut, three stat cards (today's
- * goal is the one black card), one "continue" card, lessons picked from what we heard, and the
- * courses as cards.
+ * The Library (`/app/library`), in the Glow look: its `heading`, a pre-pitch warm-up shortcut, one
+ * "continue" card, lessons picked from what we heard, and the courses as cards. It has no streak
+ * or daily goal of its own: those are the Path's, shown in the Path's top bar and on Profile.
  *
- * The same content is the Library (`/app/library`), which passes its own `heading` in place of
- * the greeting.
+ * Without a `heading` it greets the user instead: that is the home screen while the API doesn't
+ * serve the Path yet (see `path-view.tsx`).
  */
 export function LearnView({ heading }: { heading?: string }) {
   const { data, error } = useLearnData();
@@ -41,49 +41,13 @@ export function LearnView({ heading }: { heading?: string }) {
             Let’s <b className="font-bold">speak up.</b>
           </h1>
         )}
-        <Mascot mood={data.today >= DAILY_GOAL ? "happy" : "idle"} size={56} />
+        <Mascot mood="idle" size={56} />
       </header>
       <WarmUpCard />
-      <StatusBar data={data} />
       {data.hasAnalysis ? <ContinueCard data={data} /> : <BaselineCard />}
       {data.suggestions.length > 0 && <Suggestions suggestions={data.suggestions} />}
       <CourseGrid data={data} />
     </>
-  );
-}
-
-/** Today's goal, streak and level as three stat cards; the goal is the one black card. */
-export function StatusBar({ data }: { data: LearnData }) {
-  const { streak, level, today } = data;
-  const doneToday = Math.min(today, DAILY_GOAL);
-  const stat = "flex min-h-24 flex-col justify-between rounded-[22px] p-3.5";
-  return (
-    <section aria-label="Your progress" className="grid grid-cols-3 gap-2.5 tabular-nums">
-      <p
-        className={`${stat} surface-ink`}
-        aria-label={`${doneToday} of ${DAILY_GOAL} recordings today`}
-      >
-        <b className="text-[28px] leading-none font-semibold tracking-tight">
-          {doneToday}/{DAILY_GOAL}
-        </b>
-        <span aria-hidden className="text-xs font-medium text-white/75">
-          Today
-        </span>
-      </p>
-      <p className={`${stat} surface shadow-soft`} aria-label={`${streak} day streak`}>
-        <b className="text-[28px] leading-none font-semibold tracking-tight">{streak}</b>
-        <span aria-hidden className="text-xs font-medium text-muted">
-          Day streak
-        </span>
-      </p>
-      <p
-        className={`${stat} surface shadow-soft`}
-        title={`${level.intoLevel}/${level.perLevel} XP to the next level`}
-      >
-        <b className="text-[28px] leading-none font-semibold tracking-tight">{level.level}</b>
-        <span className="text-xs font-medium text-muted">Level</span>
-      </p>
-    </section>
   );
 }
 

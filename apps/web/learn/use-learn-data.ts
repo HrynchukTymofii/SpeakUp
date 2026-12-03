@@ -14,7 +14,7 @@ import {
   type LearnCourse,
   type Suggestion,
 } from "./personalize";
-import { completedSlugs, levelFor, streakDays, todayCount, totalXp } from "./progress";
+import { completedSlugs, levelFor, totalXp } from "./progress";
 
 /** Query keys shared by every learning screen, so they read one cache. */
 export const learnKeys = {
@@ -45,8 +45,6 @@ export interface LearnData {
   courses: LearnCourse[];
   completed: Set<string>;
   suggestions: Suggestion[];
-  streak: number;
-  today: number;
   xp: number;
   level: ReturnType<typeof levelFor>;
   hasAnalysis: boolean;
@@ -95,8 +93,6 @@ export function useLearnData() {
       courses: ordered,
       completed,
       suggestions: recommendLessons({ courses: ordered, attempts: history, onboarding, completed }),
-      streak: streakDays(history),
-      today: todayCount(history),
       xp,
       level: levelFor(xp),
       hasAnalysis: history.some((a) => a.status === "completed"),

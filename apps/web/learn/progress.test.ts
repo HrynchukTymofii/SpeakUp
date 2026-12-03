@@ -9,8 +9,6 @@ import {
   levelFor,
   lessonState,
   pathStates,
-  streakDays,
-  todayCount,
   totalXp,
   nextUp,
 } from "./progress";
@@ -73,34 +71,6 @@ describe("pathStates", () => {
         { state: "new", locked: true },
       ]),
     ).toEqual(["done", "locked"]);
-  });
-});
-
-describe("streakDays", () => {
-  it("counts consecutive days with a completed attempt, ending today", () => {
-    const history = [
-      attempt("a", day(19)),
-      attempt("b", day(18)),
-      attempt("c", day(17)),
-      attempt("d", day(15)),
-    ];
-    expect(streakDays(history, day(19, 20))).toBe(3);
-  });
-
-  it("keeps yesterday's streak alive until today is over", () => {
-    expect(streakDays([attempt("a", day(18)), attempt("b", day(17))], day(19, 9))).toBe(2);
-  });
-
-  it("is 0 when the last practice was before yesterday or nothing completed", () => {
-    expect(streakDays([attempt("a", day(16))], day(19))).toBe(0);
-    expect(streakDays([attempt("a", day(19), { status: "failed" })], day(19))).toBe(0);
-  });
-});
-
-describe("todayCount", () => {
-  it("counts today's completed recordings", () => {
-    const history = [attempt("a", day(19, 8)), attempt("b", day(19, 9)), attempt("c", day(18))];
-    expect(todayCount(history, day(19, 22))).toBe(2);
   });
 });
 

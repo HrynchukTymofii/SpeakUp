@@ -25,7 +25,7 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/offline`                      | app  | everyone         | Shown by the service worker when a page can't load; `noindex`                                 |
 | `/app`                          | app  | signed in        | Path tab (home): streak and today's minutes, warm-up, Library link, 8 units, "Continue" bar   |
 | `/app/warm-up`                  | app  | signed in        | Pitch warm-up: 1 minute of box breathing, then back home; records nothing                     |
-| `/app/library`                  | app  | signed in        | Library: warm-up, level · streak · today, "Continue" (or speaking check), picks, courses      |
+| `/app/library`                  | app  | signed in        | Library: warm-up, "Continue" (or speaking check), picks, courses                              |
 | `/app/courses/<slug>`           | app  | signed in        | One course: its lessons as a winding path; back to the Library                                |
 | `/app/lessons/<slug>`           | app  | signed in        | Lesson: step-by-step (why → example → try this → exercises → done); in-app confidence lessons |
 | `/app/practice`                 | app  | signed in        | Practice: one card per mode                                                                   |
@@ -243,8 +243,8 @@ the shortcuts in view. While the data loads it shows a grey outline of the same 
 
 **Until the API serves the Path.** The web app deploys ahead of the API and the seed. When
 `GET /v1/path` answers 404, or a Path lesson is missing from `GET /v1/courses`, the home screen
-shows the Library's content instead (greeting, warm-up, stats, "Continue", picks, courses), as it
-did before the Path. Any other failure shows "Couldn't load your path".
+shows the Library's content instead (greeting, warm-up, "Continue", picks, courses), with no
+streak or daily goal. Any other failure shows "Couldn't load your path".
 
 **Pitch warm-up.** A "Pitch coming up? — Calm down in 1 minute" card
 (`app/(product)/app/warm-up-card.tsx`), in the Path's shortcuts and at the top of the Library,
@@ -441,10 +441,8 @@ in `learn/catalog.ts`.
   frequent first, each mapped to the first unfinished lesson that fixes it. Before any analysis,
   the symptoms the user reported in the funnel are used instead ("I talk too fast" → Find your pace).
 - **Lesson done** = every exercise of the lesson has a completed recording.
-- **Streak** (the Library's stat cards; counted apart from the Path's): consecutive local days
-  with at least one completed recording; yesterday's streak stays alive until today ends.
-  **Today:** recordings out of 3. **XP:** 10 per completed recording plus score ÷ 10; a level
-  every 100 XP.
+- **XP** (Profile): 10 per completed recording plus score ÷ 10; a level every 100 XP.
+- The Library shows no streak and no daily goal; both belong to the Path (above).
 
 ## Plans and limits
 
