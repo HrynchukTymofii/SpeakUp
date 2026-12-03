@@ -249,9 +249,10 @@ shows the Library's content instead (greeting, warm-up, "Continue", picks, cours
 that is ahead of the API therefore does change what users see, in two places: the home screen no
 longer has the today, streak and level cards it had before the Path, and Profile shows "—" for
 the streak and no daily goal. Both come back, as the Path's top bar and Profile's streak and goal,
-once the API serves the Path. Any other failure shows "Couldn't load your path" with **Try again** (asks
-again for the requests that failed) and **Open the Library** (`/app/library`), so a lesson can
-always be reached.
+once the API serves the Path. Any other failure with no Path loaded shows "Couldn't load your
+path" with **Try again** (asks again for the requests that failed) and **Open the Library**
+(`/app/library`), so a lesson can always be reached. A Path that has loaded stays on screen when a
+later refetch fails (window focus or reconnect, e.g. a phone that resumes offline).
 
 **Pitch warm-up.** A "Pitch coming up? — Calm down in 1 minute" card
 (`app/(product)/app/warm-up-card.tsx`), in the Path's shortcuts and at the top of the Library,

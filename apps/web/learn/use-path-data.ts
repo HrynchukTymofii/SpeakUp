@@ -32,7 +32,7 @@ export interface PathModel {
 
 /**
  * `unavailable`: the Path cannot be shown yet (the API or the seed is behind the web app), so
- * the screen falls back to the Library. `error`: a real failure the user should be told about.
+ * the screen falls back to the Library. `error`: a real failure with nothing loaded to show instead.
  */
 export type PathStatus = "loading" | "ready" | "unavailable" | "error";
 
@@ -78,15 +78,19 @@ export function toPathModel(courses: CoursesResponse, path: PathResponse, plan: 
 /**
  * The state of the Path screen. `error` is the first failure of the three requests.
  *
- * A 404 means `/v1/path` does not exist on the deployed API yet; content that is not ready means
- * the seed has not run. Both are expected for a while after a web deploy, and neither is the
- * user's problem.
+ * A model that has loaded wins over a later failure: the app refetches on window focus and on
+ * reconnect, and a phone that resumes offline must keep the Path the user was looking at, not
+ * swap it for the error card. The error is shown only when there is nothing to show.
+ *
+ * Without a model, a 404 means `/v1/path` does not exist on the deployed API yet; content that is
+ * not ready means the seed has not run. Both are expected for a while after a web deploy, and
+ * neither is the user's problem.
  */
 export function pathStatus(model: PathModel | null, error: unknown): PathStatus {
+  if (model) return model.view.contentReady ? "ready" : "unavailable";
   if (error instanceof ApiClientError && error.status === 404) return "unavailable";
   if (error) return "error";
-  if (!model) return "loading";
-  return model.view.contentReady ? "ready" : "unavailable";
+  return "loading";
 }
 
 /**

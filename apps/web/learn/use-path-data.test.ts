@@ -142,4 +142,13 @@ describe("pathStatus", () => {
     expect(pathStatus(null, new ApiClientError(500, "INTERNAL", "boom"))).toBe("error");
     expect(pathStatus(null, new Error("offline"))).toBe("error");
   });
+
+  it("keeps showing a loaded Path when a later request fails", () => {
+    // A phone that resumes offline refetches and fails: the Path on screen is still good.
+    expect(pathStatus(ready, new Error("offline"))).toBe("ready");
+    expect(pathStatus(ready, new ApiClientError(500, "INTERNAL", "boom"))).toBe("ready");
+    expect(pathStatus(ready, new ApiClientError(404, "NOT_FOUND", "Route not found"))).toBe(
+      "ready",
+    );
+  });
 });

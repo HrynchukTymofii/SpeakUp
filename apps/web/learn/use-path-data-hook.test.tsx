@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
-import { usePathData } from "./use-path-data";
+import { pathKey, usePathData } from "./use-path-data";
 
 // `lib/env` validates the public env at import; these tests never reach the network.
 vi.hoisted(() => {
@@ -45,7 +45,7 @@ function renderPath() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => usePathData(), { wrapper });
+  return { client, ...renderHook(() => usePathData(), { wrapper }) };
 }
 
 afterEach(() => {
@@ -86,5 +86,24 @@ describe("usePathData", () => {
     await waitFor(() =>
       expect(result.current).toMatchObject({ status: "ready", isFetching: false }),
     );
+  });
+
+  it("a failed background refetch keeps the Path that was loaded", async () => {
+    api.getMe.mockResolvedValue({ entitlements: { plan: "free" } });
+    api.getCourses.mockResolvedValue(courses);
+    api.getPath.mockResolvedValue(progress);
+    const { client, result } = renderPath();
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const model = result.current.model;
+
+    // The phone resumes offline: the refetch on focus fails, retry included.
+    api.getPath.mockRejectedValue(new Error("offline"));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: pathKey });
+    });
+
+    await waitFor(() => expect(client.getQueryState(pathKey)?.status).toBe("error"));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.model).toBe(model);
   });
 });
