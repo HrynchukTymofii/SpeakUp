@@ -14,7 +14,7 @@ import {
 import { useId, useRef, useState } from "react";
 import { Dialog } from "@/components/dialog";
 import { ScreenPreview } from "../screen-preview";
-import { EditAsJson } from "./block-summary";
+import { BlockInspector } from "./block-inspector/block-inspector";
 import type { GraphEditorProps } from "./editor-props";
 import { addVariant, removeVariant, setDefaultVariant } from "./model";
 import { OtherErrors, slotOf, useNodeDraft } from "./node-form";
@@ -174,6 +174,7 @@ export function ScreenDialog({
           )}
           {editing && isBlockScreen(node) ? (
             <BlockVariation
+              key={editing.id}
               definition={definition}
               onChange={onChange}
               nodeId={nodeId}
@@ -219,9 +220,8 @@ export function ScreenDialog({
 }
 
 /**
- * What one variation of a block screen changes, read only until the block inspector (phase 3c):
- * how many blocks it changes (none yet: it shows the screen as it is), its problems, and the
- * funnel's JSON to edit it in.
+ * One variation of a block screen: what it changes so far, then the block inspector in variation
+ * mode (only copy and looks editable, written into the variation).
  */
 function BlockVariation({
   definition,
@@ -234,7 +234,6 @@ function BlockVariation({
 }) {
   const draft = useNodeDraft({ definition, selectedId: nodeId, onChange });
   if (!draft) return null;
-  const index = (draft.node.variants ?? []).findIndex((v) => v.id === variant.id);
   const content = variant.content as { blocks?: object; screen?: object };
   const changed = Object.keys(content.blocks ?? {}).length;
   const background = Object.keys(content.screen ?? {}).length > 0;
@@ -242,11 +241,15 @@ function BlockVariation({
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">
         {changed === 0 && !background
-          ? "This variation changes nothing yet: it shows the screen as it is. Change its blocks’ copy and looks in the JSON, under this screen’s variants."
-          : `This variation changes ${changed} ${changed === 1 ? "block" : "blocks"}${background ? " and the background" : ""}. Edit it in the JSON, under this screen’s variants.`}
+          ? "This variation changes nothing yet: it shows the screen as it is."
+          : `This variation changes ${changed} ${changed === 1 ? "block" : "blocks"}${background ? " and the background" : ""}.`}
       </p>
-      <OtherErrors errors={draft.errorsIn(`variants.${index}`)} />
-      <EditAsJson definition={definition} onChange={onChange} />
+      <BlockInspector
+        draft={draft}
+        definition={definition}
+        onChange={onChange}
+        variantId={variant.id}
+      />
     </div>
   );
 }

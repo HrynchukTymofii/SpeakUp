@@ -61,7 +61,9 @@ export type NodeDraft = {
   node: FunnelNodeDef;
   /**
    * Puts `next` in the draft, and in the definition when the schema accepts it. `rewire` then
-   * adjusts the new definition's edges (routing switched on keeps where the screen led).
+   * adjusts the new definition's edges (routing switched on keeps where the screen led). A rewire
+   * given while the draft is invalid waits with the draft and runs with the first update that
+   * passes, so a switch made mid-fix still rewires.
    */
   update: (next: FunnelNodeDef, rewire?: (def: FunnelDefinitionV2) => FunnelDefinitionV2) => void;
   /** The error at exactly this place (`content.heading`), if any. */
@@ -80,7 +82,14 @@ export function useNodeDraft({
     selectedId !== null && Object.hasOwn(definition.nodes, selectedId)
       ? definition.nodes[selectedId]
       : undefined;
-  const [draft, setDraft] = useState({ id: selectedId, base: node, node });
+  type Rewire = (def: FunnelDefinitionV2) => FunnelDefinitionV2;
+  const [draft, setDraft] = useState<{
+    id: string | null;
+    base: FunnelNodeDef | undefined;
+    node: FunnelNodeDef | undefined;
+    /** Rewires from updates the schema refused, computed from the last valid definition. */
+    pending?: Rewire;
+  }>({ id: selectedId, base: node, node });
   let current = draft;
   if (draft.id !== selectedId || draft.base !== node) {
     // Another screen, or this one changed from outside (or by our own last edit): start over.
@@ -108,10 +117,18 @@ export function useNodeDraft({
   return {
     id,
     node: current.node,
-    update(next, rewire = (def) => def) {
-      setDraft({ id, base: node, node: next });
+    update(next, rewire) {
+      const { pending } = current;
+      const all: Rewire | undefined =
+        pending && rewire ? (def) => rewire(pending(def)) : (rewire ?? pending);
       const parsed = FunnelNodeSchema.safeParse(next);
-      if (parsed.success) onChange(rewire(updateNode(definition, id, parsed.data)));
+      if (!parsed.success) {
+        setDraft({ id, base: node, node: next, ...(all ? { pending: all } : {}) });
+        return;
+      }
+      setDraft({ id, base: node, node: next });
+      const updated = updateNode(definition, id, parsed.data);
+      onChange(all ? all(updated) : updated);
     },
     errorAt: (path) => errors.get(path),
     errorsIn(path, claimed = []) {

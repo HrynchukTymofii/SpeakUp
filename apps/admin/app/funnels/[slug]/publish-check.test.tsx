@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  blockContrastIssues,
   FUNNEL_SCREEN_LIBRARY,
   FunnelDraftDefinitionV2Schema,
   missingScreens,
@@ -170,6 +171,36 @@ describe("usePublishGate: block funnels", () => {
     expect(FunnelDraftDefinitionV2Schema.parse(def)).toEqual(def);
     expect(PublishableFunnelDefinitionSchema.safeParse(def).error?.issues).toBeUndefined();
     expect(missingScreens(def)).toEqual([]);
+    expect(blockContrastIssues(def)).toEqual([]);
+  });
+
+  it("won't publish text that is hard to read, and says where", async () => {
+    const def = unmutedV1();
+    const [id, node] = Object.entries(def.nodes).find(([, n]) => n.template === "blocks") ?? [];
+    if (!id || node?.template !== "blocks") throw new Error("Unmuted v1 has block screens");
+    def.nodes[id] = {
+      ...node,
+      content: {
+        ...node.content,
+        background: "dark",
+        blocks: [
+          { type: "heading", id: "unreadable", text: "Hi", color: "text" },
+          ...node.content.blocks,
+        ],
+      },
+    };
+    const onPublish = vi.fn();
+    render(<Harness definition={def} onPublish={onPublish} />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Some text is hard to read" });
+    expect(dialog).toHaveTextContent(`Screen “${id}”`);
+    expect(dialog).toHaveTextContent(/Heading "text" on "dark" has contrast 1\.\d\d:1/);
+    const gotIt = screen.getByRole("button", { name: "Got it" });
+    expect(gotIt).toHaveFocus();
+    await userEvent.click(gotIt);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onPublish).not.toHaveBeenCalled();
   });
 
   it("warns that a block funnel doesn't play at /f yet; Publish anyway publishes", async () => {

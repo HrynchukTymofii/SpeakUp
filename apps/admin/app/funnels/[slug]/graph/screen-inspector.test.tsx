@@ -203,18 +203,20 @@ describe("ScreenInspector", () => {
 });
 
 describe("ScreenInspector: a block screen", () => {
-  it("lists its blocks, read only, and still names it for the library", async () => {
+  it("lists its blocks to edit, and still names it for the library", async () => {
     const { last, user } = setup("hello", blockFunnel());
     expect(screen.getByRole("heading", { name: "Block screen" })).toBeInTheDocument();
     const blocks = screen.getByRole("list", { name: "Blocks" });
-    const items = within(blocks).getAllByRole("listitem");
+    const items = within(blocks).getAllByRole("button", { pressed: false });
     expect(items.map((item) => item.textContent)).toEqual([
-      "HeadingSpeak up *today*",
       "ButtonSkip it → exit “skip”",
       "ButtonLet's go → Continue",
     ]);
-    // Nothing to type into but the name: the blocks are edited as JSON until the block inspector.
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    // The first block is open in the block inspector (block-inspector.test.tsx).
+    expect(within(blocks).getByRole("button", { pressed: true })).toHaveTextContent(
+      "HeadingSpeak up *today*",
+    );
+    expect(screen.getByRole("region", { name: "Heading block" })).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Name in the library" }), "Hello");
     expect(last()?.nodes.hello?.name).toBe("Hello");
   });

@@ -36,9 +36,9 @@ The schemas live in `packages/shared`:
   `className` are refused). Colours, sizes, radius and font come from the theme, by token name.
   The only numbers are px lengths in fixed ranges.
 - **Readable palette.** The theme checks each text colour against the background it is meant
-  for (WCAG AA, 4.5:1; list below). A block's `color` on whatever background its screen or card
-  has is **not** checked yet: a heading in `mutedText` on a `dark` screen passes. That check comes
-  with the block inspector, in phase 3c (`SPEC.md` §12).
+  for (WCAG AA, 4.5:1; list below). A block's text on whatever background its screen or card
+  has is checked when publishing ("Block contrast" below): a heading in `mutedText` on a `dark`
+  screen saves as a draft but won't publish.
 - **Logic stays in the graph.** A block screen has questions and exits like any template screen.
   Routing, unions, routers and splits work on it unchanged. Variations change copy and looks only.
 - **Links stay on the site.** Button links and `[label](href)` links in text take a path on this
@@ -51,7 +51,10 @@ The schemas live in `packages/shared`:
 ## Theme
 
 A funnel has one theme, the definition's optional `theme`; a funnel without one is drawn in
-`DEFAULT_FUNNEL_THEME` (below). There's no theme editor yet (phase 3c): it's set in the JSON.
+`DEFAULT_FUNNEL_THEME` (below). Admins set it in the funnel editor's **Theme** panel
+(`apps/admin/app/funnels/[slug]/graph/theme-editor.tsx`, see
+[`features.md`](./features.md#funnel-editor-admin-app-funnelsslug)), which checks each change with
+`FunnelThemeSchema` and only puts a theme that passes into the draft, or in the JSON.
 
 `FunnelThemeSchema` is a strict object:
 
@@ -78,8 +81,40 @@ screens; `darkAccent` does the same on `dark` ones. Sizes are the scale `xs`, `s
 - `accent` on `background` and on `surface`
 - `darkAccent` on `dark`
 
-Nothing else is checked: `border`, `success` and `danger` have no pair, and neither has any
-combination a screen makes by giving a block a `color` or a card a `background`.
+`border`, `success` and `danger` have no pair. The combinations a screen makes by giving a block a
+`color` or a card a `background` are checked per screen, when the funnel is published (below).
+
+**Block contrast** (`blockContrastIssues(definition)`, `packages/shared/src/funnel-block-contrast.ts`)
+checks every block screen, its base content and each variation as it shows (merged over the base),
+with the funnel's theme (else `DEFAULT_FUNNEL_THEME`), at the same 4.5:1. Each colour is read on
+the nearest card's `background` (a `stack` with one), else the screen's `background`, else
+`background`:
+
+- a heading's or text's `color`; without one, the tone of what it sits on (`blockTone`, which
+  the renderer's `toneVars` draws with, so the two can't drift: `darkText` on `dark`/`text`,
+  `primaryText` on `primary`/`accent`/`success`/`danger`, else `text`; `small` and `label` text
+  take the muted tone);
+- `*accent*` words in a heading or text, in the accent tone (`accent`, `darkAccent` or
+  `primaryText`);
+- a `ghost` button's label, in the accent tone;
+- an input's `label` and an options block's date pick label (the `pickDate` option's `label`,
+  shown over the date field), in the text tone;
+- an `email` input's error ("Check the email address"), in the error tone: `danger` on light
+  backgrounds, `darkText` on `dark`/`text`, `primaryText` on `primary`/`accent`/`success`/`danger`
+  (the renderer draws it with `--fb-on-error`, so a dark email screen never shows red on navy);
+- a chart's axis labels and caption, in the muted tone;
+- a progress block's items, in the muted tone (to come) and the text tone (current and done), and
+  a ring's percentage, in the text tone.
+
+Option cards, the input box, the chart's tags and primary/secondary buttons draw fixed text tokens
+on fixed surfaces, which the theme's own pairs already cover. Each issue has a path into the
+definition where to fix it, `["nodes", id, "content", "blocks", 0, "color"]` (the `text` field for
+accent words, `variant` for a ghost button, `label` for an input's label, `["options", i,
+"label"]` for a date pick, `kind` for an email's error, `axisLabels`/`caption` for a chart,
+`items`/`style` for a progress block), and a message naming both tokens and the ratio. A variation
+is reported at what it changed (`["nodes", id, "variants", i, "content", "blocks", blockId,
+"color"]`, or `…, "screen", "background"]`); a problem the base already has is reported once, at
+the base. A draft may fail it; publishing can't (`422 LOW_CONTRAST`, [`api.md`](./api.md#funnel-admin)).
 
 **Default theme** (`DEFAULT_FUNNEL_THEME`), the v1 look from `apps/funnel/src/styles/tokens.css`:
 
@@ -135,7 +170,7 @@ and `padding`. Text fields are template text (`{{q:key}}`, `{{date}}`…). Headi
 | `progress` | `style` (`bar`/`ring`), `items` (1–5 checklist lines), `durationMs` 1000–20000, `advanceWhenDone`                                                                                                                                                                |
 | `spacer`   | `height`                                                                                                                                                                                                                                                         |
 | `row`      | `blocks` (1–6), `gap`, `align`, `justify` (`start`/`center`/`end`/`between`), `wrap`, `fullBleed`, `expandOnDesktop`, `stackOnMobile`                                                                                                                            |
-| `stack`    | A card: `blocks` (1–12), `gap`, `background` (token), `border`, `radius`; padding from the block's `padding`                                                                                                                                                     |
+| `stack`    | A card: `blocks` (1–12), `gap`, `background` (token), `border`, `radius`; padding from the block's `padding`. No `background`: transparent, its text keeps the tone of what it sits on                                                                           |
 | `custom`   | `component` from `CUSTOM_BLOCKS` and its `props`, checked by that component's own schema                                                                                                                                                                         |
 
 **Icons** (`BLOCK_ICONS`, line icons drawn by the displayer): `lock`, `gift`, `clock`, `check`,
@@ -331,8 +366,7 @@ player's `splitOverrides`.
 ## In the admin editor
 
 The funnel editor (`apps/admin`, [`features.md`](./features.md#funnel-editor-admin-app-funnelsslug))
-works with block screens as follows; the block inspector and the theme editor come in phase 3c
-(`SPEC.md` §12):
+works with block screens as follows:
 
 - **Drawn by the renderer.** The board, the preview, the screen library and the test run draw a
   block screen with the renderer's `BlockScreen` (`apps/admin/app/funnels/_preview/`), in the
@@ -342,13 +376,44 @@ works with block screens as follows; the block inspector and the theme editor co
 - **New screens are block screens.** The library's **New** tab has one entry, **Blank block
   screen** (a "New screen" heading and a Continue button); template screens can still be copied
   from **Screens**.
-- **Edited as JSON.** The screen's pop-up lists its blocks read only (`BlockSummary`) with **Edit
-  as JSON**, and a variation's tab says how many blocks it changes; the funnel's JSON pop-up is
-  where blocks, variations and the theme change.
+- **Block inspector** (`apps/admin/app/funnels/[slug]/graph/block-inspector/`). The screen's
+  pop-up and the side panel edit a block screen in forms:
+  - **Screen:** background colour and image, width, header and back button.
+  - **Blocks:** a tree, top to bottom, with the blocks inside a row or stack nested under it.
+    **New block** + **Add block** adds one at the end of the screen; a selected row or stack has
+    **New block in this row/stack** + **Add to this row/stack**. Each block moves up or down
+    among its siblings and can be removed (with its variations' changes to it; removing a routing
+    choice leaves Continue leading where its first answer led). The schema's limits are checked
+    first, and an action that can't be done is off and says why: 40 blocks a screen (a new row or
+    stack brings a text block inside it, so it counts 2), 6 in a row, 12 in a stack, rows and
+    stacks 2 deep, 5 questions a screen, the last block of a screen or of a row. A block with a problem is marked
+    "Has a problem" in the tree, and so is the row or stack it is in (in a variation too).
+  - **Fields** per block type; tokens are selects (palette colour, size, weight, align, corners,
+    icon), images and videos use the editor's media picker (or a path on the site), and lengths
+    are whole px in the schema's range: margin per side takes px or **auto** (and so does a
+    spacer's height); padding and gap take px only. New blocks get ids unique on the screen, new
+    options ids unique on the screen, and new questions keys unique in the funnel. **Route by
+    answer** is a switch: on a single choice it is `routeByAnswer`, on a multiple choice one rule
+    per option; either way the new exits lead where Continue led, and switched off, Continue
+    leads where the first exit did. Switched while the screen has a problem, the rewiring waits
+    and happens with the first edit that makes the screen valid. A custom block picks its
+    component and edits its props as JSON, checked against the component's schema.
+  - **Errors** from `BlockScreenNodeSchema` (and the email-gate rules) show on the field at their
+    path; those no field shows are listed with the block or under the tree.
+  - **Variations:** a variation's tab shows the same inspector, where only what the variation may
+    change is editable (heading and text copy and colour, image, video, button label, options'
+    labels, hints and pictures, the screen's background, whose empty choice is "Same as the
+    screen"); edits go into `variants[].content.blocks[blockId]` (or `screen.background`), and
+    clearing one goes back to the screen's. The inspector's list of what may change is a copy of the schema's, which a test
+    checks against the schema for every field its block change has, so a new one fails the test.
+  - **Edit as JSON** stays for what the forms don't reach: route rules naming several options,
+    reactions, date picks, savesTo, block ids.
+- **Theme** has its own panel (see "Theme" above).
 - **Labels.** A block screen without a name is called by its first heading, without its `**bold**`
   and `*accent*` marks (`blockScreenTitle`); the screen library's API sends that `label` and the
   funnel's `theme` with each screen.
-- **Publishing** warns "Block funnels don't play at /f yet." before it publishes a funnel with
+- **Publishing** refuses text that fails block contrast ("Some text is hard to read", listing
+  where), then warns "Block funnels don't play at /f yet." before it publishes a funnel with
   block screens (web's `/f/<slug>` is a 404 for it until phase 4).
 - **Test run.** The saved draft plays in the renderer's `Player`, in memory, once it passes the
   publish rules; template screens are system screens with a button per exit, and each split takes

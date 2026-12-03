@@ -4,6 +4,7 @@ import {
   AdminFunnelResponseSchema,
   AdminFunnelsResponseSchema,
   AdminFunnelVersionsResponseSchema,
+  blockContrastIssues,
   CreateFunnelBodySchema,
   DEFAULT_FUNNEL_SLUG,
   DuplicateFunnelBodySchema,
@@ -443,6 +444,25 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
     return editable.success ? withDefaultVariants(toV2(editable.data)) : draft;
   }
 
+  /**
+   * Refuses (422) a funnel whose block screens have text that doesn't reach 4.5:1 on what it sits
+   * on (blockContrastIssues), with every issue's path so the editor can point at each. Only at
+   * publish: a draft may be unreadable while the admin works on it.
+   */
+  function assertReadable(graph: FunnelDefinitionV2) {
+    const issues = blockContrastIssues(graph);
+    const [first] = issues;
+    if (!first) return;
+    const more = issues.length > 1 ? ` (and ${issues.length - 1} more)` : "";
+    throw new AppError(
+      422,
+      ErrorCode.LOW_CONTRAST,
+      `Some text is hard to read. Fix the colours before publishing: screen "${String(first.path[1])}": ${first.message}${more}`,
+      {},
+      issues,
+    );
+  }
+
   /** Why the stored draft can't be published, for a draft PublishableFunnelDefinitionSchema refused. */
   function publishRefusal(draft: unknown) {
     const editable = EditableFunnelDefinitionSchema.safeParse(draft);
@@ -595,6 +615,7 @@ export const adminFunnelRoutes: FastifyPluginAsyncZod<{ db: DbClient }> = async 
       if (!draft.success) {
         throw new AppError(409, ErrorCode.WRONG_STATE, publishRefusal(stored));
       }
+      assertReadable(toV2(draft.data));
       await assertPlansOnSale(toV2(draft.data), "Its paywall");
       await assertAssetsReady(toV2(draft.data), "A screen");
       await assertSplitsStorable(toV2(draft.data));

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { BlockScreenContentSchema } from "@speakup/shared";
 import { act, cleanup as cleanupScreen, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomBlockProps } from "../custom";
 import { BlockScreen, type BlockScreenProps } from "./BlockScreen";
@@ -99,6 +101,52 @@ describe("block screen layout", () => {
     expect(card.style.getPropertyValue("--fb-on")).toBe("var(--fb-color-darkText)");
     expect(card.style.getPropertyValue("border-radius")).toBe("20px");
     expect(card.className).toMatch(/bordered/);
+  });
+
+  it("a stack with no background is transparent: its text keeps the screen's tone", () => {
+    const content = BlockScreenContentSchema.parse({
+      background: "dark",
+      blocks: [
+        {
+          type: "stack",
+          id: "plain",
+          blocks: [text("note", "A *quiet* note", { style: "small" })],
+        },
+      ],
+    });
+    const { container } = draw([], { content });
+    // The tone a block reads is the nearest --fb-on-* set above it (CSS custom properties inherit).
+    const tone = (el: Element | null, name: string): string | undefined => {
+      for (let at = el as HTMLElement | null; at; at = at.parentElement) {
+        const value = at.style?.getPropertyValue(name);
+        if (value) return value;
+      }
+      return undefined;
+    };
+    const note = container.querySelector('[data-block-id="note"]');
+    expect(tone(note, "--fb-on")).toBe("var(--fb-color-darkText)");
+    expect(tone(note, "--fb-on-muted")).toBe("var(--fb-color-darkMutedText)");
+    expect(tone(note, "--fb-on-accent")).toBe("var(--fb-color-darkAccent)");
+  });
+
+  it("draws an email's error in a colour that reads on the screen: danger on light, plain on dark", () => {
+    // blocks.module.css .fieldError draws var(--fb-on-error); the publish check reads the same
+    // tone (shared blockTone), so danger on a dark screen is never drawn.
+    const css = readFileSync(join(process.cwd(), "src/blocks/blocks.module.css"), "utf8");
+    expect(css).toMatch(/\.fieldError \{[^}]*color: var\(--fb-on-error\);/);
+    const email = { type: "input", id: "mail", kind: "email" };
+    const errorTone = (background?: string) => {
+      cleanupScreen();
+      const content = BlockScreenContentSchema.parse({
+        blocks: [email, { type: "button", id: "go", label: "Continue", action: { type: "next" } }],
+        ...(background ? { background } : {}),
+      });
+      const { container } = draw([], { content });
+      const root = container.querySelector("[data-node-id]") as HTMLElement;
+      return root.style.getPropertyValue("--fb-on-error");
+    };
+    expect(errorTone()).toBe("var(--fb-color-danger)");
+    expect(errorTone("dark")).toBe("var(--fb-color-darkText)");
   });
 
   it("shows Back and the progress in the header", () => {
