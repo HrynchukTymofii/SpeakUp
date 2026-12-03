@@ -434,6 +434,9 @@ on product pages only. It stays online-only: the worker caches nothing but an of
     a subscore, so its big exercise is judged on content and fillers;
   - tuning the big-exercise bars and the drill thresholds on real attempts (first guesses today;
     unit 2's 80 on fillers and unit 6's 70 on content may block people);
+  - a lesson's own pace band in the full report: `slow-lane` (100-130) and `one-minute-left`
+    (130-170) are judged on their band only in the drill result, while the report of the same take
+    still scores pace against the standard 130-160;
   - a pass table, if a bar is ever raised: passes are derived on read, so a higher bar would
     un-pass users who already moved on;
   - a per-day activity table, when `GET /v1/path` shows up in database load (it reads up to 400

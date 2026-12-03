@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Feedback, Metrics, Skill } from "../analysis.js";
-import { evaluateDrillTarget } from "./drill.js";
+import { detectProblems } from "../problems.js";
+import { DRILL_DEFAULTS, evaluateDrillTarget } from "./drill.js";
 
 /** A one-minute free-speech take with nothing wrong in it. */
 function freeSpeech(): Metrics {
@@ -120,15 +121,29 @@ describe("evaluateDrillTarget", () => {
   });
 
   describe("fillers", () => {
-    it("is met at 2 a minute", () => {
+    it("is met just under 2 a minute, the last value the report doesn't flag", () => {
+      const m = freeSpeech();
+      m.durationSec = 63;
+      m.fillers = { count: 2, perMinute: 1.9, list: [] };
+      expect(evaluateDrillTarget({ metric: "fillers" }, m, feedback())).toEqual({
+        metric: "fillers",
+        value: 1.9,
+        max: 1.9,
+        met: true,
+      });
+      expect(detectProblems(m, feedback())).not.toContain("fillers");
+    });
+
+    it("is not met at exactly 2 a minute, where the report starts flagging fillers", () => {
       const m = freeSpeech();
       m.fillers = { count: 2, perMinute: 2, list: [] };
       expect(evaluateDrillTarget({ metric: "fillers" }, m, feedback())).toEqual({
         metric: "fillers",
         value: 2,
-        max: 2,
-        met: true,
+        max: 1.9,
+        met: false,
       });
+      expect(detectProblems(m, feedback())).toContain("fillers");
     });
 
     it("is not met just over 2 a minute", () => {
@@ -137,6 +152,15 @@ describe("evaluateDrillTarget", () => {
       expect(evaluateDrillTarget({ metric: "fillers" }, m, feedback())).toMatchObject({
         value: 2.1,
         met: false,
+      });
+    });
+
+    it("a lesson's own limit is taken as written", () => {
+      const m = freeSpeech();
+      m.fillers = { count: 3, perMinute: 3, list: [] };
+      expect(evaluateDrillTarget({ metric: "fillers", max: 3 }, m, feedback())).toMatchObject({
+        max: 3,
+        met: true,
       });
     });
   });
@@ -186,15 +210,30 @@ describe("evaluateDrillTarget", () => {
   });
 
   describe("hesitations", () => {
-    it("is met at 2 a minute", () => {
+    it("is met just under 2 a minute, the last value the report doesn't flag", () => {
+      const m = freeSpeech();
+      // 2 hesitations in 63 s of speaking = 1.9 a minute.
+      m.durationSec = 63;
+      m.pauses.hesitationCount = 2;
+      expect(evaluateDrillTarget({ metric: "hesitations" }, m, feedback())).toEqual({
+        metric: "hesitations",
+        value: 1.9,
+        max: 1.9,
+        met: true,
+      });
+      expect(detectProblems(m, feedback())).not.toContain("hesitations");
+    });
+
+    it("is not met at exactly 2 a minute, where the report starts flagging hesitations", () => {
       const m = freeSpeech();
       m.pauses.hesitationCount = 2;
       expect(evaluateDrillTarget({ metric: "hesitations" }, m, feedback())).toEqual({
         metric: "hesitations",
         value: 2,
-        max: 2,
-        met: true,
+        max: 1.9,
+        met: false,
       });
+      expect(detectProblems(m, feedback())).toContain("hesitations");
     });
 
     it("is not met at 3 a minute", () => {
@@ -318,6 +357,29 @@ describe("evaluateDrillTarget", () => {
     it("null for a read-aloud (wording isn't the speaker's own)", () => {
       expect(evaluateDrillTarget({ metric: "hedges" }, readAloud(), feedback())).toBeNull();
     });
+  });
+
+  it("a met fillers or hesitations drill is never a take the report flags for that rate", () => {
+    // Every rate from 0 to 4 a minute in small steps, on takes of two lengths.
+    for (const durationSec of [30, 60]) {
+      for (let count = 0; count <= 8; count++) {
+        const m = freeSpeech();
+        m.durationSec = durationSec;
+        m.fillers = { count, perMinute: count / (durationSec / 60), list: [] };
+        m.pauses.hesitationCount = count;
+        const problems = detectProblems(m, feedback());
+        for (const metric of ["fillers", "hesitations"] as const) {
+          const drill = evaluateDrillTarget({ metric }, m, feedback());
+          if (drill?.met) expect(problems).not.toContain(metric);
+        }
+      }
+    }
+  });
+
+  it("the default limits are numbers the result can be shown against", () => {
+    // "target 1.9 or fewer" next to a value with one decimal: the limit has one decimal too.
+    expect(DRILL_DEFAULTS.fillers.max).toBe(1.9);
+    expect(DRILL_DEFAULTS.hesitations.max).toBe(1.9);
   });
 
   it("judges the number it shows: a rounded value at the limit is met", () => {

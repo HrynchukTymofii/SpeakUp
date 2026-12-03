@@ -9,20 +9,38 @@ import { WPM_TARGET, type Feedback, type Metrics, type Skill } from "../analysis
 import { PROBLEM_THRESHOLDS } from "../problems.js";
 import type { DrillMetric, DrillTarget } from "./catalog.js";
 
+/** Per-minute rates are shown, and judged, with one decimal: this is the step between two values. */
+const RATE_STEP = 0.1;
+
+/** The highest shown rate that is still under `threshold`: 1.9 for a threshold of 2. */
+function justUnder(threshold: number): number {
+  return roundTo(threshold - RATE_STEP, 1);
+}
+
 /**
- * The limits a drill uses unless its target overrides them. Where a limit is the line at which
- * `detectProblems` starts recommending a lesson, it is taken from there, so "you met the target"
- * and "practice this" cannot drift apart.
+ * The limits a drill uses unless its target overrides them. Every limit is inclusive: a `max` is
+ * the highest value that still meets the target, which is how the result prints it ("target 1.9
+ * or fewer").
+ *
+ * Fillers, hesitations and hedges are derived from the line at which `detectProblems` starts
+ * recommending a lesson, so a take that meets the target is never one the report flags for that
+ * same number. `detectProblems` flags them from the threshold itself (`>=`), so the drill's limit
+ * is one step under it: "fewer than 2 a minute", "one hedge or none".
+ *
+ * The two are not the same test, though. A take can miss the target and not be flagged (one
+ * filler in a short take: the report wants two before it speaks up); "hesitations" is also
+ * flagged for long pauses, which no drill measures; and punctuation shares the report's 70% line
+ * but is judged on the rounded percent, so 69.5% is met here and still flagged there.
  */
 export const DRILL_DEFAULTS = {
   /** Words per minute. */
   pace: { min: WPM_TARGET.min, max: WPM_TARGET.max },
-  /** Fillers per minute. */
-  fillers: { max: PROBLEM_THRESHOLDS.fillersPerMinute },
+  /** Fillers per minute: under the rate that flags the "fillers" problem. */
+  fillers: { max: justUnder(PROBLEM_THRESHOLDS.fillersPerMinute) },
   /** Percent of the text's commas and sentence ends that got an audible pause. */
   punctuation: { min: PROBLEM_THRESHOLDS.punctuationHonoredShare * 100 },
-  /** Hesitations per minute. */
-  hesitations: { max: PROBLEM_THRESHOLDS.hesitationsPerMinute },
+  /** Hesitations per minute: under the rate that flags the "hesitations" problem. */
+  hesitations: { max: justUnder(PROBLEM_THRESHOLDS.hesitationsPerMinute) },
   /** Voice subscore, 0-100. */
   voice: { min: 60 },
   /** Content subscore, 0-100. */

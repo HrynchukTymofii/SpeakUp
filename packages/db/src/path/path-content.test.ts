@@ -4,7 +4,12 @@
  * the units were written separately, so clashes between them only show up here.
  */
 import { describe, expect, it } from "vitest";
-import { PATH_UNITS, PRACTICE_SLUG_PREFIXES, type DrillMetric } from "@speakup/shared";
+import {
+  DRILL_DEFAULTS,
+  PATH_UNITS,
+  PRACTICE_SLUG_PREFIXES,
+  type DrillMetric,
+} from "@speakup/shared";
 import {
   baselineExercise,
   courses,
@@ -124,5 +129,33 @@ describe("path content", () => {
       .map((lesson) => `${lesson.slug} (${lesson.target.metric})`);
 
     expect(unmeasurable).toEqual(KNOWN_UNMEASURABLE_REUSED);
+  });
+
+  it("a prompt that quotes the fillers or hesitations limit says it as the drill judges it", () => {
+    // The drill is met only under 2 a minute (`DRILL_DEFAULTS`: at most 1.9), because the report
+    // flags the problem from exactly 2. "No more than 2" would promise a pass the drill refuses.
+    expect(DRILL_DEFAULTS.fillers.max).toBeLessThan(2);
+    expect(DRILL_DEFAULTS.hesitations.max).toBeLessThan(2);
+
+    const rate = /\b(?:2|two)(?: fillers| hesitations)? a minute/gi;
+    const strict = /\bfewer than (?:2|two)(?: fillers| hesitations)? a minute/gi;
+    const rateLessons = new Set(
+      PATH_UNITS.flatMap((unit) => unit.lessons)
+        .filter(({ target }) => target.metric === "fillers" || target.metric === "hesitations")
+        .filter(({ target }) => target.max === undefined)
+        .map((lesson) => lesson.slug),
+    );
+    const prompts = seededLessons
+      .filter((lesson) => rateLessons.has(lesson.slug))
+      .flatMap((lesson) => lesson.exercises);
+
+    const loose = prompts
+      .filter(
+        (ex) => (ex.prompt.match(rate) ?? []).length !== (ex.prompt.match(strict) ?? []).length,
+      )
+      .map((exercise) => exercise.slug);
+    expect(loose).toEqual([]);
+    // The check has something to check: the new lessons of units 2 and 3 do quote the limit.
+    expect(prompts.filter((ex) => ex.prompt.search(strict) >= 0).length).toBeGreaterThan(10);
   });
 });

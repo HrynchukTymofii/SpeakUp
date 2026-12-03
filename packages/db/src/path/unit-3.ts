@@ -12,7 +12,7 @@ const MARKS_MEASURED =
 
 /** The hesitations drill's number and its limit. */
 const STALLS_MEASURED =
-  "We count the stops in the middle of a phrase. Aim for no more than two a minute.";
+  "We count the stops in the middle of a phrase. Aim for fewer than two a minute.";
 
 export const unit3: SeedCourse = {
   slug: "path-unit-3",

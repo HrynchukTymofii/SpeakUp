@@ -172,6 +172,10 @@ export const PATH_UNITS: readonly PathUnit[] = [
     "Pace",
     [
       ["change-the-pace", { metric: "pace" }, "reused"],
+      // `slow-lane` and `one-minute-left` have their own pace bands, and only the drill result
+      // knows them. The full report of the same take still scores pace against the standard
+      // 130-160 band (`WPM_TARGET`), so a slow-lane take that met its target at 110 words a
+      // minute reads as "too slow" there. A known limitation, listed in SPEC.md §12.
       ["slow-lane", { metric: "pace", min: 100, max: 130 }],
       ["speed-through-detail", { metric: "pace" }],
       ["three-gears", { metric: "pace" }],

@@ -41,19 +41,19 @@ export const unit2: SeedCourse = {
         speak(
           "catch-your-fillers-commute",
           1,
-          "Round 1, 30 seconds. Describe how you get to work or school, step by step. We count your fillers. Target: no more than 2 a minute, so one at most in this round.",
+          "Round 1, 30 seconds. Describe how you get to work or school, step by step. We count your fillers. Target: fewer than 2 a minute, so none at all in a round this short.",
           45,
         ),
         speak(
           "catch-your-fillers-breakfast",
           2,
-          "Round 2, 45 seconds. Explain how to make your usual breakfast to someone who has never made it. Same target: no more than 2 fillers a minute.",
+          "Round 2, 45 seconds. Explain how to make your usual breakfast to someone who has never made it. Same target: fewer than 2 fillers a minute.",
           60,
         ),
         speak(
           "catch-your-fillers-phone",
           3,
-          "Round 3, a full minute. Talk about the app you use most on your phone and what you use it for. Still no more than 2 fillers a minute, so two in the whole take.",
+          "Round 3, a full minute. Talk about the app you use most on your phone and what you use it for. Still fewer than 2 fillers a minute, so one at most in the whole take.",
           75,
         ),
       ],
@@ -87,7 +87,7 @@ export const unit2: SeedCourse = {
         read(
           "start-clean-train",
           1,
-          "Read this aloud to feel what a clean start is like. Every sentence begins on its subject. Close your lips at each full stop, then start the next one with no run-up. Target: no more than 2 fillers a minute.",
+          "Read this aloud to feel what a clean start is like. Every sentence begins on its subject. Close your lips at each full stop, then start the next one with no run-up. Target: fewer than 2 fillers a minute.",
           "The train leaves at seven. I need to be at the station by ten to. My bag is packed, " +
             "and my ticket is on my phone. The journey takes three hours. I will read for the " +
             "first hour and work for the second. Lunch is at the other end. My sister is " +
@@ -97,13 +97,13 @@ export const unit2: SeedCourse = {
         speak(
           "start-clean-season",
           2,
-          "Which season do you like best, and why? Choose your first three words before you open your mouth, and begin on the answer. About 30 seconds. Target: no more than 2 fillers a minute.",
+          "Which season do you like best, and why? Choose your first three words before you open your mouth, and begin on the answer. About 30 seconds. Target: fewer than 2 fillers a minute.",
           45,
         ),
         speak(
           "start-clean-skill",
           3,
-          "Name a skill you would like to learn and say how you would begin. Stop before every new sentence and start it clean. About 45 seconds. Target: no more than 2 fillers a minute.",
+          "Name a skill you would like to learn and say how you would begin. Stop before every new sentence and start it clean. About 45 seconds. Target: fewer than 2 fillers a minute.",
           60,
         ),
       ],
@@ -138,7 +138,7 @@ export const unit2: SeedCourse = {
         read(
           "think-then-speak-dinner",
           1,
-          "Read this aloud. Count a silent one, two at each full stop, then say the next sentence in one go. We count hesitations: the silences inside a phrase. Target: no more than 2 a minute.",
+          "Read this aloud. Count a silent one, two at each full stop, then say the next sentence in one go. We count hesitations: the silences inside a phrase. Target: fewer than 2 a minute.",
           "I am cooking for six on Friday. The menu is simple. We start with soup, because it " +
             "can be made the day before. The main course is roast chicken with lemon and " +
             "potatoes. Dessert comes from the bakery on the corner. I will shop on Thursday " +
@@ -148,13 +148,13 @@ export const unit2: SeedCourse = {
         speak(
           "think-then-speak-object",
           2,
-          "Pick an object within reach and describe it: what it is, what it looks like, where you got it. One short sentence at a time, with a silent count of two between them. About 40 seconds. Target: no more than 2 hesitations a minute.",
+          "Pick an object within reach and describe it: what it is, what it looks like, where you got it. One short sentence at a time, with a silent count of two between them. About 40 seconds. Target: fewer than 2 hesitations a minute.",
           60,
         ),
         speak(
           "think-then-speak-decision",
           3,
-          "Talk about a small decision you made this week and why you made it. Do your thinking at the full stops, never inside a sentence. About 45 seconds. Target: no more than 2 hesitations a minute.",
+          "Talk about a small decision you made this week and why you made it. Do your thinking at the full stops, never inside a sentence. About 45 seconds. Target: fewer than 2 hesitations a minute.",
           60,
         ),
       ],
@@ -189,19 +189,19 @@ export const unit2: SeedCourse = {
         speak(
           "answer-on-the-spot-meeting",
           1,
-          "You are in a team meeting and someone turns to you: “What is slowing you down most this week?” Wait two seconds, start with the question’s own words, then give one answer and one reason. About 30 seconds. Target: no more than 2 fillers a minute.",
+          "You are in a team meeting and someone turns to you: “What is slowing you down most this week?” Wait two seconds, start with the question’s own words, then give one answer and one reason. About 30 seconds. Target: fewer than 2 fillers a minute.",
           45,
         ),
         speak(
           "answer-on-the-spot-visitor",
           2,
-          "A visitor stops you in the street: “What is the one thing I should see in this town?” Pause first. Name one place, say why, and tell them how to get there. About 30 seconds. Target: no more than 2 fillers a minute.",
+          "A visitor stops you in the street: “What is the one thing I should see in this town?” Pause first. Name one place, say why, and tell them how to get there. About 30 seconds. Target: fewer than 2 fillers a minute.",
           45,
         ),
         speak(
           "answer-on-the-spot-interview",
           3,
-          "An interviewer asks: “Tell me about a mistake you learned from.” Take your two seconds. Then say what happened and what you do differently now. About 45 seconds. Target: no more than 2 fillers a minute.",
+          "An interviewer asks: “Tell me about a mistake you learned from.” Take your two seconds. Then say what happened and what you do differently now. About 45 seconds. Target: fewer than 2 fillers a minute.",
           60,
         ),
       ],
