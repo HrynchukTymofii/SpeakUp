@@ -279,3 +279,22 @@ Clerk gotchas (Clerk 7):
    `viewport-fit=cover`) and in a normal browser tab the insets are 0, so this costs nothing there.
 6. Check at 375 px for horizontal overflow, then at desktop width.
 7. Run `pnpm --filter @speakup/web typecheck`, `lint`, `test`, and the build.
+
+---
+
+## 10. Illustrations — `apps/web/components/illustrations/`
+
+The pictures of the lesson path: four node faces (`PathNodeLocked`, `PathNodeCurrent`,
+`PathNodeDone`, and `PathNodeBig`, a hexagon so a unit's big exercise differs by shape) and three
+scenes (`UnitComplete`, `StreakMilestone`, `TryAgain`). They follow the mascot's rules: inline SVG,
+tokens only, `useId()` for gradient ids, decorative unless given a `label`, and no animation of
+their own.
+
+```tsx
+<PathNodeCurrent size={64} />
+<UnitComplete size={200} label="Unit 1 complete" />
+```
+
+Each picture is one file with one export, so it can be replaced without touching the screens. The
+props contract, the rules a test enforces and the steps to swap a file are in
+[`illustrations.md`](./illustrations.md).
