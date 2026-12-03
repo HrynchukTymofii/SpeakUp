@@ -3,7 +3,7 @@
 import { ErrorCode, pathUnitOfLesson, type Exercise, type LessonResponse } from "@speakup/shared";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { BackLink } from "@/components/back-link";
 import { ExerciseRecorder } from "@/components/exercise-recorder";
@@ -300,7 +300,10 @@ function DoneStep({
   const onPath = pathUnitOfLesson(lesson.slug) !== undefined;
   // Asked again on arrival: the copy in the cache may be older than the last recording.
   const path = usePathProgress({ enabled: onPath, fresh: true });
-  const checking = onPath && (path.isPending || path.isFetching);
+  // Only until the first answer of this visit. The app refetches on window focus and on
+  // reconnect; gating on those too would swap the verdict for "Checking…" each time the user
+  // comes back to the tab.
+  const checking = onPath && (path.isPending || !path.isFetchedAfterMount);
   // Without the Path's answer (the API is behind, or the request failed) nothing can be checked.
   const progress = onPath && path.isSuccess ? path.data : null;
   const verdict = lessonDoneVerdict(
@@ -312,8 +315,12 @@ function DoneStep({
   const lessonSlug = lesson.slug;
   const courseSlug = lesson.course.slug;
 
+  // Once per visit to this step, whatever a later refetch does to `complete`.
+  const tracked = useRef(false);
   useEffect(() => {
-    if (complete) track("lesson_completed", { lesson: lessonSlug, course: courseSlug });
+    if (!complete || tracked.current) return;
+    tracked.current = true;
+    track("lesson_completed", { lesson: lessonSlug, course: courseSlug });
   }, [complete, lessonSlug, courseSlug]);
 
   if (checking) {

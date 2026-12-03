@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { PATH_UNITS, type LessonResponse, type PathResponse } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pathKey } from "@/learn/use-path-data";
 import { ApiClientError } from "@/lib/api";
 import { LessonView } from "./lesson-view";
 
@@ -67,11 +68,35 @@ function progress(completed: string[], best: { score: number; bar: number } | nu
 
 function show(slug: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <LessonView slug={slug} startStep={DONE_STEP} />
     </QueryClientProvider>,
   );
+  return client;
+}
+
+/**
+ * A background refetch of the Path that is still on its way, as window focus or a reconnect
+ * starts one. `answer` lets it finish.
+ */
+async function refetchPath(client: QueryClient, next: PathResponse) {
+  let answer: () => void = () => {};
+  api.getPath.mockReturnValue(
+    new Promise<PathResponse>((resolve) => (answer = () => resolve(next))),
+  );
+  let done: Promise<void> = Promise.resolve();
+  // React Query tells its observers on the next tick: wait for the screen to hear of the fetch.
+  await act(async () => {
+    done = client.refetchQueries({ queryKey: pathKey });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  return async () => {
+    await act(async () => {
+      answer();
+      await done;
+    });
+  };
 }
 
 afterEach(() => {
@@ -155,5 +180,54 @@ describe("LessonView: the step after the exercises", () => {
       lesson: PATH_LESSON,
       course: "path-unit-1",
     });
+  });
+
+  it("a background refetch after 'complete' neither checks again nor tracks twice", async () => {
+    api.getLesson.mockResolvedValue(lesson(PATH_LESSON, ["take-a", "take-b"], "path-unit-1"));
+    api.getPath.mockResolvedValue(progress(["take-a", "take-b"]));
+    const client = show(PATH_LESSON);
+    expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+
+    const answer = await refetchPath(client, progress(["take-a", "take-b"]));
+    expect(client.isFetching({ queryKey: pathKey })).toBe(1);
+    expect(screen.getByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+    expect(screen.queryByText("Checking your progress…")).toBeNull();
+
+    await answer();
+    expect(screen.getByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+  });
+
+  it("a background refetch keeps the button to the exercise that is left", async () => {
+    api.getLesson.mockResolvedValue(lesson(PATH_LESSON, ["take-a", "take-b"], "path-unit-1"));
+    api.getPath.mockResolvedValue(progress(["take-a"]));
+    const client = show(PATH_LESSON);
+    expect(await screen.findByRole("button", { name: "Record exercise 2" })).toBeVisible();
+
+    const answer = await refetchPath(client, progress(["take-a"]));
+    expect(client.isFetching({ queryKey: pathKey })).toBe(1);
+    expect(screen.getByRole("button", { name: "Record exercise 2" })).toBeVisible();
+    expect(screen.queryByText("Checking your progress…")).toBeNull();
+    await answer();
+  });
+
+  it("checks first when the Path in the cache is older than this visit", async () => {
+    api.getLesson.mockResolvedValue(lesson(PATH_LESSON, ["take-a", "take-b"], "path-unit-1"));
+    // The cache still says one exercise is left; the last recording finished since.
+    let answer: (value: PathResponse) => void = () => {};
+    api.getPath.mockReturnValue(new Promise<PathResponse>((resolve) => (answer = resolve)));
+    const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+    client.setQueryData(pathKey, progress(["take-a"]));
+    render(
+      <QueryClientProvider client={client}>
+        <LessonView slug={PATH_LESSON} startStep={DONE_STEP} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Checking your progress…")).toBeVisible();
+    expect(screen.queryByText(/left to record/)).toBeNull();
+
+    await act(async () => answer(progress(["take-a", "take-b"])));
+    expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
   });
 });

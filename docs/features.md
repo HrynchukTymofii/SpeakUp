@@ -403,8 +403,10 @@ agrees with the Path before it celebrates (`lessonDoneVerdict` in
 - a big exercise that is recorded but not passed: "Not passed yet", the best score against the bar,
   **Try again** (its step) and **Back to the path**.
 
-`lesson_completed` is sent only in the first case. A Library lesson, and a Path lesson while the
-Path can't be read, shows "Lesson complete!" as soon as the last step is reached.
+`lesson_completed` is sent only in the first case, once per visit to the step. The step shows
+"Checking your progress…" only until the first answer of the visit: the refetches the app makes
+later (window focus, reconnect) update the step without hiding it. A Library lesson, and a Path
+lesson while the Path can't be read, shows "Lesson complete!" as soon as the last step is reached.
 
 Where a lesson's links lead is decided in one place, `lessonNav` (`apps/web/learn/lesson-nav.ts`):
 
