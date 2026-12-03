@@ -4,6 +4,11 @@
  * standalone practice exercises (quick drills, "speak like a legend", challenges), and the
  * default web funnel `main`.
  *
+ * The Path's own lessons (eight unit courses) are in `path/unit-1.ts` … `unit-8.ts`; the seed
+ * upserts both sets, and `path/path-content.test.ts` checks them together. Ten lessons in this
+ * file are also steps on the Path (`reused` in `PATH_UNITS`, `@speakup/shared`): keep their slugs
+ * and at least one exercise that can measure their drill target.
+ *
  * Plain data, no DB access — so it can be unit-tested (seed-data.test.ts) and reviewed
  * like copy. MVP has no admin CMS; content changes = edit this file + `pnpm db:seed`.
  *
