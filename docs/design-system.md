@@ -127,8 +127,7 @@ App building blocks: `Icon` (line icons, `components/icons.tsx`), `IconTile` (a 
 with an icon) and `PlayCircle` (the black play button in white "Continue" pills) in
 `components/icon-tile.tsx`; `BackLink` (`components/back-link.tsx`), the "back" text link at the
 top of a screen with the `arrowLeft` icon and a 44 px tap area; the tab bar `components/app-tab-bar.tsx` (white, rounded top, icons
-with labels, the active tab in ink with a dot; the first tab, Path, uses the `route` icon); the Library stat cards (today's goal is the black
-card, then streak and level) in `app/(product)/app/learn-view.tsx`; the lesson path with its START
+with labels, the active tab in ink with a dot; the first tab, Path, uses the `route` icon); the lesson path with its START
 bubble and mascot in `app/(product)/app/course-path.tsx`; `DeviceFrame`
 (`app/(product)/admin/funnels/[slug]/device-frame.tsx`), the chrome around a funnel preview — a
 phone with a 390 px screen or a desktop browser window with an address pill (`phone` and `monitor`

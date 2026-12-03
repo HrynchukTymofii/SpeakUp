@@ -196,8 +196,9 @@ value, an unknown field or an unknown `tz` is `400 VALIDATION_ERROR`, and nothin
 **History** — `GET /v1/attempts` returns `{ attempts: [{ id, exerciseSlug, status, createdAt,
 overallScore, subscores, problems }] }`. `overallScore`/`subscores` are `null` until the analysis is
 completed; `problems` are the concrete issues found by `detectProblems` (see
-[`features.md`](./features.md#problem-detection-lesson-suggestions)). The app derives progress,
-streaks, the profile and lesson suggestions from this list.
+[`features.md`](./features.md#problem-detection-lesson-suggestions)). The app derives Library
+progress, XP, the Profile's score numbers and lesson suggestions from this list. The streak, the
+daily goal and Path progress are not derived from it: they come from `GET /v1/path` (above).
 
 **1. Create** — body `{ "exerciseId": "…", "mimeType": "audio/webm;codecs=opus", "topic"?: "…" }`
 (base types `audio/webm`, `audio/mp4`, `audio/ogg`; `topic` only for practice modes, ≤ 300 chars,
