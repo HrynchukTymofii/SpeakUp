@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FUNNEL_DEFINITION } from "../funnel-default.js";
 import { toV2 } from "../funnel-graph.js";
+import { DEFAULT_FUNNEL_THEME } from "../funnel-theme.js";
 import {
   AdminFunnelDetailResponseSchema,
   AdminFunnelPresenceResponseSchema,
@@ -101,6 +102,16 @@ describe("AdminScreensResponseSchema", () => {
 
   it("lists screens with the funnel each is in and whether it's starred", () => {
     expect(AdminScreensResponseSchema.safeParse({ screens: [screen] }).success).toBe(true);
+  });
+
+  it("may carry the screen's library label and its funnel's theme", () => {
+    const body = { screens: [{ ...screen, label: "Welcome", theme: DEFAULT_FUNNEL_THEME }] };
+    expect(AdminScreensResponseSchema.parse(body).screens[0]).toMatchObject({
+      label: "Welcome",
+      theme: DEFAULT_FUNNEL_THEME,
+    });
+    const badTheme = { screens: [{ ...screen, theme: { ...DEFAULT_FUNNEL_THEME, font: "x" } }] };
+    expect(AdminScreensResponseSchema.safeParse(badTheme).success).toBe(false);
   });
 
   it("lists screens only: a union isn't one", () => {

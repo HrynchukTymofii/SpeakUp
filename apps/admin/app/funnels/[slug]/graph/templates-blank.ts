@@ -1,0 +1,142 @@
+import {
+  NEXT_EXIT,
+  funnelQuestions,
+  nodeExits,
+  type BlockScreenNode,
+  type FunnelDefinitionV2,
+  type FunnelNodeDef,
+  type FunnelTemplateId,
+} from "@speakup/shared";
+import { addNode, connect, uniqueId, withLayout } from "./model";
+
+/** What the screen library offers to start from: a block screen (blankBlockScreen). */
+export const BLANK_BLOCK_SCREEN = {
+  name: "Blank block screen",
+  purpose: "A heading and a Continue button, to build on.",
+} as const;
+
+/**
+ * A new block screen: a heading and a Continue button, the least a screen needs to be valid and
+ * to go on in a chain. Its blocks are edited as JSON until the block inspector comes.
+ */
+export function blankBlockScreen(): BlockScreenNode {
+  return {
+    template: "blocks",
+    content: {
+      blocks: [
+        { type: "heading", id: "title", text: "New screen" },
+        { type: "button", id: "next", label: "Continue", action: { type: "next" } },
+      ],
+    },
+  };
+}
+
+/**
+ * A blank screen of `template`: placeholder copy that passes the template's schema, so it can be
+ * saved at once, and question keys no screen of the funnel uses yet. The library no longer offers
+ * these (new screens are block screens); the editor still adds a paywall this way.
+ */
+export function blankNode(def: FunnelDefinitionV2, template: FunnelTemplateId): FunnelNodeDef {
+  const keys = new Set(funnelQuestions(def).map((info) => info.question.key));
+  const question = { key: uniqueId(keys, "question") };
+  const options = [
+    { id: "option", value: "option", label: "Option 1" },
+    { id: "option-2", value: "option-2", label: "Option 2" },
+  ];
+  switch (template) {
+    case "single_choice":
+    case "single_choice_bottom":
+      return { template, content: { heading: "New question", question, options } };
+    case "multi_choice":
+    case "multi_choice_bottom":
+      return { template, content: { heading: "New question", question, options } };
+    case "slider":
+      return {
+        template,
+        content: { heading: "New question", lowLabel: "Not at all", highLabel: "Very", question },
+      };
+    case "statement":
+      return { template, content: { heading: "New screen", body: "Write the copy here." } };
+    case "reflection":
+      return {
+        template,
+        content: {
+          tone: "blue",
+          art: "people",
+          heading: "New reflection",
+          body: "Write the copy here.",
+        },
+      };
+    case "video":
+      return { template, content: { heading: "New lesson", takeaways: [], unlockAfterSec: 20 } };
+    case "loader_with_questions":
+    case "loader_ring":
+      return {
+        template,
+        content: { heading: "Building your plan", checklist: [], durationMs: 6000, questions: [] },
+      };
+    case "profile":
+      return {
+        template,
+        content: {
+          question,
+          archetypes: [
+            {
+              id: "rusher",
+              name: "The Rusher",
+              tagline: "You have lots to say, but you say it fast.",
+              habits: ["A fast voice"],
+              signs: [{ answer: "voice-now", values: ["fast"] }],
+            },
+            {
+              id: "quiet-expert",
+              name: "The Quiet Expert",
+              tagline: "You know your stuff, but people don't hear it.",
+              habits: ["A quiet voice"],
+              signs: [{ answer: "voice-now", values: ["quiet"] }],
+            },
+          ],
+        },
+      };
+    case "plan_ready":
+      return {
+        template,
+        content: {
+          heading: "Your plan is ready",
+          now: "voice-now",
+          goal: "voice-goal",
+          steps: [{ title: "Slowing down and pausing", days: "Days 1–3" }],
+        },
+      };
+    case "quiz_screen":
+      return { template, content: { screen: "Q1" } };
+    default:
+      return { template, content: {} } as FunnelNodeDef;
+  }
+}
+
+/**
+ * Adds `node` after `after` (or on its own). In a chain (the screen has one exit, already
+ * connected) the new screen goes in between: `after` → new → where `after` led. Otherwise the
+ * model's addNode connects `after`'s first open exit, if any.
+ */
+export function insertAfter(
+  def: FunnelDefinitionV2,
+  node: FunnelNodeDef,
+  after: string | null,
+): { def: FunnelDefinitionV2; id: string } {
+  // Placing needs positions: lay the funnel out first (the canvas draws it that way anyway).
+  const placed = withLayout(def);
+  const prev =
+    after !== null && Object.hasOwn(placed.nodes, after) ? placed.nodes[after] : undefined;
+  if (after === null || !prev) return addNode(placed, node);
+  const added = addNode(placed, node, { after });
+  const exits = nodeExits(prev);
+  const [only] = exits;
+  const old = placed.edges.find((edge) => edge.from === after && edge.exit === only);
+  if (exits.length !== 1 || only === undefined || !old || !nodeExits(node).includes(NEXT_EXIT)) {
+    return added;
+  }
+  const rewired = connect(connect(added.def, after, only, added.id), added.id, NEXT_EXIT, old.to);
+  return { def: rewired, id: added.id };
+}

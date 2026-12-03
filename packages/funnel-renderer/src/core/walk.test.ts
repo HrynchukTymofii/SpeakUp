@@ -173,6 +173,38 @@ describe("walk", () => {
     expect(nextScreen(def, "pitch", { ...walk, pressed: { pitch: "skip" } })?.id).toBe("end");
   });
 
+  it("a template screen leaves through the exit its system screen passes, if it has it", () => {
+    const templated = BlockFunnelDefinitionSchema.parse({
+      version: 2,
+      start: "pick",
+      nodes: {
+        pick: {
+          template: "single_choice",
+          content: {
+            heading: "Pick one",
+            question: { key: "pick" },
+            routeByAnswer: true,
+            options: [
+              { id: "a", value: "a", label: "A" },
+              { id: "b", value: "b", label: "B" },
+            ],
+          },
+        },
+        two: plain("Two"),
+        three: plain("Three"),
+      },
+      edges: [
+        { from: "pick", exit: "a", to: "two" },
+        { from: "pick", exit: "b", to: "three" },
+      ],
+    });
+    const at = state({ path: ["pick"] });
+    expect(nextScreen(templated, "pick", { ...at, pressed: { pick: "b" } })?.id).toBe("three");
+    // An exit the screen doesn't have is ignored: the answers decide, as before.
+    expect(nextScreen(templated, "pick", { ...at, pressed: { pick: "zzz" } })).toBeUndefined();
+    expect(nextScreen(templated, "pick", state({ answers: { pick: "a" } }))?.id).toBe("two");
+  });
+
   it("waits on a screen whose answer is missing", () => {
     const routing = BlockFunnelDefinitionSchema.parse({
       version: 2,

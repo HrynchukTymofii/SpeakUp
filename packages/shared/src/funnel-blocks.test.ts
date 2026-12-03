@@ -573,3 +573,61 @@ describe("every question can be answered and left", () => {
     );
   });
 });
+
+describe("a required email can't be skipped", () => {
+  // A screen with a required email input is the funnel's email gate: every way off it must
+  // leave the email behind, so nothing on it may leave without submitting.
+  const email = { type: "input", id: "mail", kind: "email", required: true };
+  const optionalEmail = { type: "input", id: "mail", kind: "email" };
+  const skip = {
+    type: "button",
+    id: "skip",
+    label: "Skip",
+    action: { type: "exit", exit: "skip" },
+  };
+  const progress = {
+    type: "progress",
+    id: "p",
+    style: "bar",
+    items: ["Saving"],
+    durationMs: 2000,
+    advanceWhenDone: true,
+  };
+  const custom = (component: string, props: unknown) => ({
+    type: "custom",
+    id: "c",
+    component,
+    props,
+  });
+  const slides = custom("commit_slides", {
+    slides: ["I speak up", "I keep going"],
+  });
+  const consent = custom("consent_banner", { termsHref: "/legal/terms" });
+
+  it("refuses an exit button", () => {
+    expect(paths(screen([email, skip, nextButton()]))).toContainEqual(["blocks", 1, "action"]);
+    expect(
+      paths(screen([{ type: "stack", id: "s", blocks: [email, skip] }, nextButton()])),
+    ).toContainEqual(["blocks", 0, "blocks", 1, "action"]);
+  });
+
+  it("refuses a progress that moves on by itself", () => {
+    expect(paths(screen([email, progress, nextButton()]))).toContainEqual([
+      "blocks",
+      1,
+      "advanceWhenDone",
+    ]);
+    expect(
+      issuesOf(screen([email, { ...progress, advanceWhenDone: false }, nextButton()])),
+    ).toEqual([]);
+  });
+
+  it("refuses a custom block that can move on, keeps one that can't", () => {
+    expect(paths(screen([email, slides, nextButton()]))).toContainEqual(["blocks", 1]);
+    expect(issuesOf(screen([email, consent, nextButton()]))).toEqual([]);
+  });
+
+  it("leaves an optional email screen alone", () => {
+    expect(issuesOf(screen([optionalEmail, skip, progress, slides, nextButton()]))).toEqual([]);
+  });
+});

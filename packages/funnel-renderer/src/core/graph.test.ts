@@ -1,6 +1,7 @@
 import {
   DEFAULT_FUNNEL_DEFINITION,
   DEFAULT_FUNNEL_THEME,
+  FunnelNodeSchema,
   toV2,
   UNMUTED_DEFINITION,
   UNMUTED_QUIZ_DEFINITION,
@@ -8,6 +9,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   BlockFunnelDefinitionSchema,
+  BlockFunnelNodeSchema,
   blockNodeExits,
   pickBlockVariant,
   type BlockFunnelDefinition,
@@ -89,6 +91,10 @@ const blockGraph = (): BlockFunnelDefinition =>
   });
 
 describe("BlockFunnelDefinitionSchema", () => {
+  it("reads nodes with the shared FunnelNodeSchema, as the API and the editor do", () => {
+    expect(BlockFunnelNodeSchema).toBe(FunnelNodeSchema);
+  });
+
   it("existing v2 definitions still parse", () => {
     for (const def of [
       UNMUTED_DEFINITION,
@@ -141,12 +147,13 @@ describe("BlockFunnelDefinitionSchema", () => {
         { from: "ghost", exit: "a", to: "end" },
       ],
     });
+    // The shared structure checks first, then the wires into variations.
     expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([
       ["start"],
       ["edges", 0, "exit"],
       ["edges", 2],
-      ["edges", 3, "variant"],
       ["edges", 4, "from"],
+      ["edges", 3, "variant"],
     ]);
   });
 

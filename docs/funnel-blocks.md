@@ -12,12 +12,23 @@ The schemas live in `packages/shared`:
 | [`funnel-blocks.ts`](../packages/shared/src/funnel-blocks.ts)             | Every block type, the spacing model, the limits, `BlockScreenContentSchema`, `CUSTOM_BLOCKS` |
 | [`funnel-block-screen.ts`](../packages/shared/src/funnel-block-screen.ts) | `BlockScreenNodeSchema` (`template: "blocks"`), variants, questions and exits helpers        |
 
-> **Not accepted in a stored funnel definition yet.** `BlockScreenNodeSchema` is not part of
-> `FunnelNodeSchema`, and the theme is not a field of the stored definition. Nothing stored,
-> served or edited changes. The renderer (`packages/funnel-renderer`, below) reads block funnels
-> with its own schema; registering block screens and the theme in the stored definition is a
-> later phase (`SPEC.md` §12). The hard-coded funnels in `apps/funnel` are not changed by any of
-> this.
+## Where block screens live
+
+- **In the stored definition.** `BlockScreenNodeSchema` is one of `FunnelNodeSchema`'s nodes
+  (`packages/shared/src/funnel-templates.ts` registers it and sends its exits and variations to
+  the helpers in `funnel-block-screen.ts`), and `theme` (`FunnelThemeSchema`) is an optional field
+  of the v2 definition. The pieces every screen node shares (option, question, image, name,
+  section, layout) are in the leaf module
+  [`funnel-node-parts.ts`](../packages/shared/src/funnel-node-parts.ts), so the block screen
+  schema can use them without an import cycle with `funnel-templates.ts`.
+- **The API** saves and publishes block funnels like any other (`/v1/admin/funnels…`), with the
+  same draft and publish checks.
+- **The renderer** (`packages/funnel-renderer`, below) reads them with the same shared schemas.
+- **The web app doesn't play them yet:** `/f/<slug>` answers 404 for a funnel with block screens
+  (`main` falls back to the bundled funnel), until the API serves them to `apps/funnel-blocks`
+  (phase 4, `SPEC.md` §12).
+- **The admin editor** draws, adds and checks them (see [In the admin editor](#in-the-admin-editor)).
+- The hard-coded funnels in `apps/funnel` are not changed by any of this.
 
 ## Rules that hold for every block screen
 
@@ -27,7 +38,7 @@ The schemas live in `packages/shared`:
 - **Readable palette.** The theme checks each text colour against the background it is meant
   for (WCAG AA, 4.5:1; list below). A block's `color` on whatever background its screen or card
   has is **not** checked yet: a heading in `mutedText` on a `dark` screen passes. That check comes
-  with phase 2, when the theme is attached to the definition (`SPEC.md` §12).
+  with the block inspector, in phase 3c (`SPEC.md` §12).
 - **Logic stays in the graph.** A block screen has questions and exits like any template screen.
   Routing, unions, routers and splits work on it unchanged. Variations change copy and looks only.
 - **Links stay on the site.** Button links and `[label](href)` links in text take a path on this
@@ -38,6 +49,9 @@ The schemas live in `packages/shared`:
   a link.
 
 ## Theme
+
+A funnel has one theme, the definition's optional `theme`; a funnel without one is drawn in
+`DEFAULT_FUNNEL_THEME` (below). There's no theme editor yet (phase 3c): it's set in the JSON.
 
 `FunnelThemeSchema` is a strict object:
 
@@ -176,6 +190,11 @@ Each takes small, strict props. Adding one is a code change, never data:
 - A `progress` with `advanceWhenDone` isn't allowed on a routing screen: it would leave before
   there is an answer to route by.
 - An exit button's exit is not `next`, `else` or one of the routing block's exits.
+- A screen with a **required** email input (the email gate, below) may only be left by its `next`
+  button: exit buttons, a `progress` with `advanceWhenDone` and custom blocks that can move on
+  (anything outside `CUSTOM_BLOCKS_THAT_STAY`, today `commit_slides`) are refused there. The
+  player backs this up: a submit (the `next` button, a finished progress, a custom block's `next`)
+  is ignored while an input on the screen isn't valid.
 
 ## Answers, exits and variants
 
@@ -183,8 +202,22 @@ Each takes small, strict props. Adding one is a code change, never data:
 position?, group? }`: the same screen fields as a template node.
 
 - **Questions** (`blockScreenQuestions`): each options block (`single` / `multi`, its option
-  values), each text input (kind `text`, any short string) and each `minutes_dials` (its minutes
-  as values). The email input is the lead's email, not an answer.
+  values), each text input (kind `text`: any string of 1–64 characters, `values: null`) and each
+  `minutes_dials` (its minutes as values). A text question has no `savesTo`: app fields hold known
+  values, and a typed answer could be anything (and may be personal). The email input is the
+  lead's email, not an answer; a block screen with a **required** one counts as the funnel's
+  **email gate** (`nodeKinds` gives it the kind `email_gate`), which stands in for sign-up in the
+  publish checks, as the `email_gate` template does: the account is made after payment. An
+  optional email input doesn't count, because a visitor may pass it empty. Nothing on the gate
+  can leave it without the email (see the screen rules above).
+- **Question keys across screens.** A key is asked once on any path. Screens on separate
+  branches may ask the same key if each asks the same kind of answer (each may offer its own
+  options) and saves it to the app the same way (the same `savesTo`, or none on all of them),
+  because answers are mapped to app fields by key alone: Unmuted v1 asks `age-range` on
+  `age-man` and `age-woman`. A key asked twice on one path is refused
+  (`Question "<key>" is asked by another screen too`), and so is a shared key saved differently
+  (`Question "<key>" saves to the app differently on another screen`); twice on one screen is
+  that screen's own issue.
 - **Exits** (`blockScreenExits`): a routing single choice has one exit per option id; a routing
   multi choice has its rules' exits and `else`; otherwise `next`. Each exit button adds its exit.
   `blockScreenExitTaken(content, answers, pressedExit?)` gives the exit a visitor takes: the
@@ -197,6 +230,8 @@ position?, group? }`: the same screen fields as a template node.
   `reaction`. The node refuses unknown blocks, unknown option ids and fields the block type can't
   change, and checks the merged screen again. `blockVariantContent(node, id)` merges by block and
   option id. Since only copy and looks change, questions and exits are the same for every variant.
+  A variation that changes nothing yet (no block and no background) is allowed in a draft (the
+  editor adds one, then the admin changes it) but refused when publishing (`checkGraphRules`).
 
 ## Renderer and player
 
@@ -211,7 +246,7 @@ The pure core, in `src/core/` (Node tests next to each file):
 
 | File                                                                 | What it does                                                                                                                                                                                                                                                                |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`graph.ts`](../packages/funnel-renderer/src/core/graph.ts)          | `BlockFunnelDefinitionSchema`: the v2 graph whose nodes may also be block screens, plus an optional `theme`. Checks the structure (start, edges between existing nodes out of real exits, one edge per exit, wired variations exist). `pickBlockVariant`, `blockAppAnswers` |
+| [`graph.ts`](../packages/funnel-renderer/src/core/graph.ts)          | `BlockFunnelDefinitionSchema`: the shared draft schema (`FunnelDraftDefinitionV2Schema`: structure, theme) plus at least one screen and wired variations that exist; not the publish rules, since walks are kept bounded (`walk.ts`). `pickBlockVariant`, `blockAppAnswers` |
 | [`theme.ts`](../packages/funnel-renderer/src/core/theme.ts)          | `themeVars(theme)`: every token as a `--fb-*` CSS variable (`--fb-color-<token>`, `--fb-size-<step>`, `--fb-font`, `--fb-weight-heading`/`-body`, `--fb-radius`, `--fb-screen-padding`, `--fb-block-gap`); `isReadable(fg, bg)`, the 4.5:1 check                            |
 | [`markup.ts`](../packages/funnel-renderer/src/core/markup.ts)        | `parseInline`: `[label](/path)` links first (exact form, site paths only), then `**bold**`, then `*accent*`; placeholders are kept whole                                                                                                                                    |
 | [`Inline.tsx`](../packages/funnel-renderer/src/core/Inline.tsx)      | `<Inline text fill links? />`: draws the parsed copy and fills each plain piece afterwards, so an answer is always plain text                                                                                                                                               |
@@ -229,7 +264,9 @@ app):
 - **Skipped screens:** a screen whose `showIf` is false is passed through `else` (a routing
   multiple choice) or its first exit.
 - **Exits:** the exit button pressed on the screen (`WalkState.pressed`), else the one the answer
-  picks, else `next`. A screen whose routing answer is missing goes nowhere.
+  picks, else `next`. A system screen leaves through the exit it passes to `next`, if its node
+  has that exit (the admin test run's template screens have a button per exit); otherwise as any
+  screen. A screen whose routing answer is missing goes nowhere.
 - **Variations** follow `pickBlockVariant`: the wire the visitor came through, then the union with
   the most inputs whose options they all picked on their path, then a `when` rule, then the
   default.
@@ -290,6 +327,32 @@ under `unmuted-blocks:progress:unmuted-v1`, with its loader and paywall as syste
 (`apps/funnel-blocks/INTEGRATION.md`). With `DEMO_TOOLS` on (local and previews) it reads
 `?split=node:branch,…` (`src/lib/split.ts`, checked with `SessionSplitsSchema`) as the
 player's `splitOverrides`.
+
+## In the admin editor
+
+The funnel editor (`apps/admin`, [`features.md`](./features.md#funnel-editor-admin-app-funnelsslug))
+works with block screens as follows; the block inspector and the theme editor come in phase 3c
+(`SPEC.md` §12):
+
+- **Drawn by the renderer.** The board, the preview, the screen library and the test run draw a
+  block screen with the renderer's `BlockScreen` (`apps/admin/app/funnels/_preview/`), in the
+  funnel's theme, else `DEFAULT_FUNNEL_THEME` (a library screen in its own funnel's theme), as a
+  visitor with no answers sees it. Template screens, whose look lives in `apps/web`, are drawn as
+  placeholders (template name, heading, option labels).
+- **New screens are block screens.** The library's **New** tab has one entry, **Blank block
+  screen** (a "New screen" heading and a Continue button); template screens can still be copied
+  from **Screens**.
+- **Edited as JSON.** The screen's pop-up lists its blocks read only (`BlockSummary`) with **Edit
+  as JSON**, and a variation's tab says how many blocks it changes; the funnel's JSON pop-up is
+  where blocks, variations and the theme change.
+- **Labels.** A block screen without a name is called by its first heading, without its `**bold**`
+  and `*accent*` marks (`blockScreenTitle`); the screen library's API sends that `label` and the
+  funnel's `theme` with each screen.
+- **Publishing** warns "Block funnels don't play at /f yet." before it publishes a funnel with
+  block screens (web's `/f/<slug>` is a 404 for it until phase 4).
+- **Test run.** The saved draft plays in the renderer's `Player`, in memory, once it passes the
+  publish rules; template screens are system screens with a button per exit, and each split takes
+  its first branch unless one is picked in the dock.
 
 ## Unmuted v1 coverage
 

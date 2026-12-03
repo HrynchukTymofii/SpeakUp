@@ -51,9 +51,9 @@ export const TEMPLATE_RENDERERS: { [T in StepType]: ComponentType<StepProps<T>> 
 };
 
 /**
- * One funnel screen, as the runtime, the editor's preview and the test run all draw it: its
- * template's renderer with the content this visitor sees, `variantId`'s copy merged in (the
- * variation `pickVariant` chose: engine.ts `shownVariant`); without it, the base content.
+ * One funnel screen, as the runtime draws it (and tests, in preview mode): its template's
+ * renderer with the content this visitor sees, `variantId`'s copy merged in (the variation
+ * `pickVariant` chose: engine.ts `shownVariant`); without it, the base content.
  */
 export function FunnelScreen({
   step,

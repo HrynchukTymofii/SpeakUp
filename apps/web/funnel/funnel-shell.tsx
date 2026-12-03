@@ -29,18 +29,15 @@ import {
 import { useFunnelStore, type FunnelState } from "./store";
 import { FunnelScreen } from "./templates";
 
-/**
- * The engine's view of the store. A test run's session counts nowhere and draws nothing, so its
- * splits never wait: each takes its first branch.
- */
-const engineState = (s: FunnelState, testRun = false): EngineState => ({
+/** The engine's view of the store. */
+const engineState = (s: FunnelState): EngineState => ({
   answers: s.answers,
   topIssues: s.topIssues,
   completed: s.completed,
   attemptId: s.attemptId,
   claimed: s.claimed,
   path: s.path,
-  splits: testRun ? (s.splits ?? {}) : s.splits,
+  splits: s.splits,
 });
 
 /**
@@ -51,7 +48,7 @@ const engineState = (s: FunnelState, testRun = false): EngineState => ({
  */
 let creatingSession: Promise<void> | null = null;
 function useGuestSession() {
-  const { slug, version, testRun } = useFunnel();
+  const { slug, version } = useFunnel();
   const token = useFunnelStore((s) => s.guestToken);
   const [failures, setFailures] = useState(0);
   useEffect(() => {
@@ -65,18 +62,13 @@ function useGuestSession() {
     const retry = setTimeout(
       () => {
         const { attribution } = useFunnelStore.getState();
-        // A test run's session isn't linked to the funnel, so it never counts in its numbers
-        // (a draft's screens would otherwise be counted under the live version).
         creatingSession ??= funnelApi
-          .createSession(
-            testRun ? {} : { funnel: { slug, version }, ...(attribution ? { attribution } : {}) },
-          )
+          .createSession({ funnel: { slug, version }, ...(attribution ? { attribution } : {}) })
           .then(({ token: t, splits }) => {
             const store = useFunnelStore.getState();
             store.setGuestToken(t);
-            // An API older than splits sends none: every split then takes its first branch. A test
-            // run's session is unlinked (no draws): it keeps the branches the admin picks.
-            if (!testRun) store.setSplits(splits ?? {});
+            // An API older than splits sends none: every split then takes its first branch.
+            store.setSplits(splits ?? {});
           })
           .catch(() => setFailures((f) => f + 1))
           .finally(() => {
@@ -86,21 +78,20 @@ function useGuestSession() {
       failures === 0 ? 0 : 2_000 * failures,
     );
     return () => clearTimeout(retry);
-  }, [token, failures, slug, version, testRun]);
+  }, [token, failures, slug, version]);
 }
 
 /**
  * PATCH answers + current step to the server, debounced, with the wires walked since the last one
  * (the funnel insights); failures never block the UI. The answer is the session's split draws
  * (a split the session had none for is drawn then). After sign-up only wires are still sent: the
- * answers are already in the account. A test run sends none (its session counts nowhere).
+ * answers are already in the account.
  */
 function useAnswerSync(stepId: string) {
-  const { testRun } = useFunnel();
   const token = useFunnelStore((s) => s.guestToken);
   const answers = useFunnelStore((s) => s.answers);
   const claimed = useFunnelStore((s) => s.claimed);
-  const hops = useFunnelStore((s) => (testRun ? NO_HOPS : s.hops));
+  const hops = useFunnelStore((s) => s.hops);
   // What the last PATCH said: the queue emptying after a send must not send the same again.
   const lastSent = useRef<string | null>(null);
   useEffect(() => {
@@ -115,7 +106,6 @@ function useAnswerSync(stepId: string) {
         const store = useFunnelStore.getState();
         store.hopsSent(batch);
         // An API older than splits answers without draws: none will come.
-        if (testRun) return;
         if (res?.splits) store.setSplits(res.splits);
         else if (store.splits === null) store.setSplits({});
       };
@@ -138,10 +128,8 @@ function useAnswerSync(stepId: string) {
         });
     }, 500);
     return () => clearTimeout(timer);
-  }, [token, answers, stepId, claimed, hops, testRun]);
+  }, [token, answers, stepId, claimed, hops]);
 }
-
-const NO_HOPS: never[] = [];
 
 /**
  * Renders one funnel node (`<basePath>/<nodeId>`): progress bar, back button, guarded navigation
@@ -151,7 +139,7 @@ const NO_HOPS: never[] = [];
  */
 export function FunnelShell({ stepId }: { stepId: string }) {
   const router = useRouter();
-  const { graph, basePath, testRun } = useFunnel();
+  const { graph, basePath } = useFunnel();
   const state = useFunnelStore();
   // Answered, but the way on meets a split whose draw the API hasn't sent yet.
   const [waiting, setWaiting] = useState(false);
@@ -162,7 +150,7 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   useGuestSession();
   useAnswerSync(stepId);
 
-  const engine = engineState(state, testRun);
+  const engine = engineState(state);
   const path = resolvePath(graph, engine);
   const allowed = canOpen(graph, engine, path, stepId);
   // Guard: unknown node, or one the visitor hasn't reached → the furthest allowed one.
@@ -188,8 +176,8 @@ export function FunnelShell({ stepId }: { stepId: string }) {
   useEffect(() => {
     if (!shown || index !== 0) return;
     const store = useFunnelStore.getState();
-    store.queueHops(walkFrom(graph, undefined, engineState(store, testRun)));
-  }, [shown, index, graph, testRun]);
+    store.queueHops(walkFrom(graph, undefined, engineState(store)));
+  }, [shown, index, graph]);
   // What the screen reads: answers from the screens on the path up to this one.
   const ctx = contextOf(graph, { ...state, path: shownPath });
   // Which variation the visitor sees (the wire they came through, a union, a rule or the
@@ -222,7 +210,7 @@ export function FunnelShell({ stepId }: { stepId: string }) {
       }
       const go = () => {
         // Re-read: the answer just given picks the exit and may change which nodes apply.
-        const state = engineState(useFunnelStore.getState(), testRun);
+        const state = engineState(useFunnelStore.getState());
         const next = nextNode(graph, stepId, state);
         useFunnelStore.getState().queueHops(walkFrom(graph, stepId, state));
         useSlideDirection.getState().set("forward");
@@ -230,7 +218,7 @@ export function FunnelShell({ stepId }: { stepId: string }) {
         router.push(next ? `${basePath}/${next.id}` : installHref("funnel"));
         window.scrollTo({ top: 0 });
       };
-      if (!awaitsDraws(graph, stepId, engineState(useFunnelStore.getState(), testRun))) {
+      if (!awaitsDraws(graph, stepId, engineState(useFunnelStore.getState()))) {
         go();
         return;
       }
@@ -247,7 +235,7 @@ export function FunnelShell({ stepId }: { stepId: string }) {
       });
       stopWaiting.current = stop;
     },
-    [router, stepId, graph, basePath, testRun],
+    [router, stepId, graph, basePath],
   );
 
   // Back walks the path, over loaders (never re-enter one), like the reference funnel.
@@ -290,14 +278,14 @@ export function FunnelShell({ stepId }: { stepId: string }) {
 /** `<basePath>` without a step: resume where the visitor left off. */
 export function FunnelResume() {
   const router = useRouter();
-  const { graph, basePath, testRun } = useFunnel();
+  const { graph, basePath } = useFunnel();
   // A split at the start waits for the session's draws: try again when they come.
   const splits = useFunnelStore((s) => s.splits);
   useEffect(() => {
-    const state = engineState(useFunnelStore.getState(), testRun);
+    const state = engineState(useFunnelStore.getState());
     const target = furthestAllowed(graph, state, resolvePath(graph, state));
     if (target) router.replace(`${basePath}/${target.id}`);
-  }, [router, graph, basePath, testRun, splits]);
+  }, [router, graph, basePath, splits]);
   return <div className="flex-1" aria-busy />;
 }
 

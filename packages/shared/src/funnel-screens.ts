@@ -14,7 +14,7 @@ import {
   toV2,
   type FunnelDefinitionV2,
 } from "./funnel-graph.js";
-import { nodeExits } from "./funnel-templates.js";
+import { nodeExits, nodeKinds } from "./funnel-templates.js";
 
 /**
  * The screens the funnel editor can add to a funnel (funnel builder part 4). Screens are code: a
@@ -94,8 +94,9 @@ const EXPECTED_SCREENS: readonly (Pick<MissingScreen, "type" | "required"> & {
 const PATH_SEARCH_BUDGET = 10_000;
 
 /**
- * Up to `limit` paths from the start that never pass a screen of any of `templates`. A path ends at a
- * screen with no exits or with an exit not connected yet. Works on any draft, loops included.
+ * Up to `limit` paths from the start that never pass a screen of any of `templates` (its kinds:
+ * nodeKinds). A path ends at a screen with no exits or with an exit not connected yet. Works on any
+ * draft, loops included.
  */
 function pathsWithout(
   def: FunnelDefinitionV2,
@@ -125,7 +126,10 @@ function pathsWithout(
   const escapes = (id: string): boolean => {
     const known = memo.get(id);
     if (known !== undefined) return known;
-    if (templates.includes(node(id)?.template ?? "") || onStack.has(id)) return false;
+    const n = node(id);
+    if ((n && nodeKinds(n).some((kind) => templates.includes(kind))) || onStack.has(id)) {
+      return false;
+    }
     onStack.add(id);
     const next = targets(id);
     const result = next.length === 0 || next.some((to) => to === undefined || escapes(to));
@@ -157,9 +161,10 @@ function pathsWithout(
  */
 export function missingScreens(def: FunnelDraftDefinition | FunnelDefinitionV2): MissingScreen[] {
   const graph = toV2(def);
-  const templates = new Set<string>(Object.values(graph.nodes).map((node) => node.template));
+  const templates = new Set<string>(Object.values(graph.nodes).flatMap(nodeKinds));
   return EXPECTED_SCREENS.flatMap(({ type, required, absent, onSomePaths }) => {
-    // An email gate stands in for sign-up: the account is made after payment (Unmuted v1).
+    // An email gate (or a block screen asking for the email) stands in for sign-up: the account
+    // is made after payment (Unmuted v1).
     const counted: string[] = type === "auth_gate" ? [type, "email_gate"] : [type];
     if (!counted.some((t) => templates.has(t))) {
       return [{ type, required, message: absent, paths: [] }];

@@ -1,4 +1,9 @@
-import { FunnelDefinitionSchema, FunnelDefinitionV2Schema, isScreenNode } from "@speakup/shared";
+import {
+  FunnelDefinitionSchema,
+  FunnelDefinitionV2Schema,
+  isBlockScreen,
+  isScreenNode,
+} from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { FUNNEL_DEFINITION, FUNNEL_GRAPH, FUNNEL_STEPS } from "./config";
 import {
@@ -183,7 +188,7 @@ const BRANCHING: FunnelGraph = {
 
 const node = (id: string) => {
   const found = BRANCHING.nodes[id];
-  if (!found || !isScreenNode(found)) throw new Error(`no screen ${id}`);
+  if (!found || !isScreenNode(found) || isBlockScreen(found)) throw new Error(`no screen ${id}`);
   return { ...found, id };
 };
 
@@ -800,6 +805,33 @@ const ROUTER: FunnelGraph = {
     { from: "general", exit: "next", to: "exercise" },
   ],
 };
+
+describe("engine on a graph with a block screen (not playable here)", () => {
+  const withBlocks: FunnelGraph = {
+    ...BRANCHING,
+    nodes: {
+      ...BRANCHING.nodes,
+      pitch: {
+        template: "blocks",
+        content: {
+          blocks: [
+            { type: "heading", id: "title", text: "Pitches" },
+            { type: "button", id: "go", label: "Continue", action: { type: "next" } },
+          ],
+        },
+      },
+    },
+  };
+
+  it("never shows it: the walk ends where it would be", () => {
+    expect(nodeOf(withBlocks, "pitch")).toBeUndefined();
+    const pitching = { ...empty, answers: { pain: "investors" } };
+    expect(nextNode(withBlocks, "pain", pitching)).toBeUndefined();
+    expect(nextNode(withBlocks, "pain", { ...empty, answers: { pain: "interviews" } })?.id).toBe(
+      "interview",
+    );
+  });
+});
 
 describe("engine through a router", () => {
   it("is a valid graph (the fixture itself)", () => {

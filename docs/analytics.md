@@ -94,11 +94,10 @@ Autocaptured clicks and form fields could send text people type.
 `paywall_viewed`, `checkout_*` and `pro_activated` fired from it) carries two more properties, set
 once with `setEventContext()` instead of by each caller:
 
-| Property         | Value                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| `funnel_id`      | the funnel's slug, e.g. `main`                                                                   |
-| `funnel_version` | the funnel's content revision the visitor saw (`Funnel.version`), so edits can be compared       |
-| `test_run`       | `true` only in an admin's test run (`/admin/funnels/<slug>/try`): filter it out of funnel charts |
+| Property         | Value                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `funnel_id`      | the funnel's slug, e.g. `main`                                                             |
+| `funnel_version` | the funnel's content revision the visitor saw (`Funnel.version`), so edits can be compared |
 
 The context is cleared when the funnel closes; a property passed to `track()` wins over it.
 
@@ -196,7 +195,8 @@ segmenting charts.
 - **Funnel insights in the editor** don't come from Amplitude: the web app reports the wires each
   visitor walks through a funnel's graph (routers and splits included) to the API, which stores
   them in `FunnelHop` and counts them per screen, wire and split branch (`docs/api.md`, "Funnel
-  admin"). They count only sessions linked to a live funnel (no test runs), and keep counting
-  unclaimed visitors after the 7-day cleanup deletes their session (the hops stay, unlinked).
+  admin"). They count only sessions linked to a live funnel (an admin's test run sends
+  nothing), and keep counting unclaimed visitors after the 7-day cleanup deletes their session
+  (the hops stay, unlinked).
 - **Consent:** analytics starts without a cookie banner. For EU/UK visitors a consent banner may be
   required before Amplitude is started. Not built yet (see `SPEC.md` §12).

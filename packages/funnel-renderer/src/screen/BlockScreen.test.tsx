@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { BlockScreenContentSchema } from "@speakup/shared";
-import { cleanup as cleanupScreen, render, screen } from "@testing-library/react";
+import { act, cleanup as cleanupScreen, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { CustomBlockProps } from "../custom";
 import { BlockScreen, type BlockScreenProps } from "./BlockScreen";
 
 function draw(blocks: unknown[], over: Partial<BlockScreenProps> = {}) {
@@ -202,6 +203,67 @@ describe("reaction drawer", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(option).toHaveFocus();
+    view.unmount();
+  });
+});
+
+describe("a required email can't be left empty", () => {
+  // The schema refuses these blocks on an email gate; the player still ignores a submit while
+  // the email isn't valid, so a definition that slipped past can't leave without it.
+  const email = { type: "input", id: "mail", kind: "email", label: "Email", required: true };
+  const go = { type: "button", id: "go", label: "Continue", action: { type: "next" } };
+  const unchecked = (blocks: unknown[]) => ({ blocks }) as BlockScreenProps["content"];
+
+  it("a progress that moves on by itself doesn't leave", () => {
+    vi.useFakeTimers();
+    try {
+      const onSubmit = vi.fn();
+      const progress = {
+        type: "progress",
+        id: "p",
+        style: "bar",
+        items: ["Saving"],
+        durationMs: 1000,
+        advanceWhenDone: true,
+      };
+      const view = draw([], { content: unchecked([email, progress, go]), onSubmit });
+      act(() => vi.advanceTimersByTime(3000));
+      expect(onSubmit).not.toHaveBeenCalled();
+      view.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const slides = {
+    type: "custom",
+    id: "c",
+    component: "commit_slides",
+    props: { slides: ["I speak up", "I keep going"] },
+  };
+  const Mover = ({ next }: CustomBlockProps<"commit_slides">) => (
+    <button type="button" onClick={() => next()}>
+      Move on
+    </button>
+  );
+  const custom = { commit_slides: Mover };
+
+  it("a custom block's next() doesn't leave", () => {
+    const onSubmit = vi.fn();
+    const view = draw([], { content: unchecked([email, slides, go]), onSubmit, custom });
+    fireEvent.click(screen.getByRole("button", { name: "Move on" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("leaves with the email once it is filled", () => {
+    const onSubmit = vi.fn();
+    const view = draw([], { content: unchecked([email, slides, go]), onSubmit, custom });
+    fireEvent.change(screen.getByRole("textbox", { name: "Email" }), {
+      target: { value: "me@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Move on" }));
+    expect(onSubmit).toHaveBeenCalledWith({ email: "me@example.com" });
     view.unmount();
   });
 });

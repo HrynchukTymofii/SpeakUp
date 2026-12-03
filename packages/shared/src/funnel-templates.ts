@@ -1,10 +1,20 @@
 import { z } from "zod";
 import { PaywallPlansSchema } from "./billing-plans.js";
 import { FunnelAssetIdSchema } from "./funnel-assets.js";
+import {
+  BLOCKS_TEMPLATE,
+  BlockScreenNodeSchema,
+  blockScreenAsksEmail,
+  blockScreenExits,
+  blockScreenExitTaken,
+  blockScreenSkippedExit,
+  blockVariantContent,
+  isBlockScreen,
+  type BlockScreenNode,
+} from "./funnel-block-screen.js";
 import { FunnelQuestionKeySchema, type FunnelSessionAnswers } from "./funnel.js";
 import { QuizScreenIdSchema } from "./funnel-quiz-screens.js";
 import {
-  FunnelAnswerKeySchema,
   FunnelOptionSchema,
   FunnelRuleSchema,
   FunnelStepIdSchema,
@@ -13,6 +23,41 @@ import {
   TemplateTextSchema,
   type FunnelRule,
 } from "./funnel-definition.js";
+import {
+  AltTextSchema,
+  ELSE_EXIT,
+  ExitNameSchema,
+  FunnelImageSchema,
+  FunnelQuestionSchema,
+  FunnelSectionSchema,
+  FunnelTemplateOptionSchema,
+  layout,
+  NEXT_EXIT,
+  PlainTextSchema,
+  ScreenNameSchema,
+  UNION_EXIT,
+  VariantIdSchema,
+  type FunnelTemplateOption,
+} from "./funnel-node-parts.js";
+
+// The pieces every screen node shares live in a leaf module (so block screens can use them
+// without an import cycle); they're still part of this module's API.
+export {
+  ELSE_EXIT,
+  FUNNEL_SECTION_MAX,
+  FunnelImageSchema,
+  FunnelQuestionSchema,
+  FunnelSectionSchema,
+  FunnelTemplateOptionSchema,
+  NEXT_EXIT,
+  SCREEN_NAME_MAX,
+  ScreenNameSchema,
+  UNION_EXIT,
+  VariantIdSchema,
+  type FunnelImage,
+  type FunnelQuestionDef,
+  type FunnelTemplateOption,
+} from "./funnel-node-parts.js";
 
 /**
  * Screen templates (funnel builder phase 3, SPEC §15.3). A screen of a v2 funnel is
@@ -33,51 +78,6 @@ import {
 export const FunnelMascotMoodSchema = z.enum(["idle", "listening", "happy", "thinking"]);
 export type FunnelMascotMood = z.infer<typeof FunnelMascotMoodSchema>;
 
-/** Plain text on screen (labels, alt text): `{{` / `}}` would show as typed, so they're refused. */
-const PlainTextSchema = FunnelOptionSchema.shape.label;
-
-/** Alt text: plain text, empty for decorative media. */
-const AltTextSchema = z
-  .string()
-  .max(200)
-  .refine((alt) => !alt.includes("{{") && !alt.includes("}}"), {
-    message: "Alt text is plain text: {{ and }} aren't allowed",
-  });
-
-/**
- * An image the web app ships (a path under its `public/`): only our own origin, only image
- * files, no `..`.
- */
-const IMAGE_PATH = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\.(?:png|jpe?g|webp|avif|svg)$/i;
-/**
- * A screen's image: a site path (`src`, as before uploads) or an uploaded image (`asset`, its
- * id), exactly one of them. One object rather than a union, so a bad path is reported on `src`.
- * That the asset exists, is ready and is an image is checked by the API when publishing.
- */
-export const FunnelImageSchema = z
-  .strictObject({
-    src: z
-      .string()
-      .max(300)
-      .regex(IMAGE_PATH, "Use an image path on this site, like /funnel/x.png")
-      .optional(),
-    asset: FunnelAssetIdSchema.optional(),
-    alt: AltTextSchema,
-  })
-  .superRefine((image, ctx) => {
-    if ((image.src === undefined) === (image.asset === undefined)) {
-      ctx.addIssue({
-        code: "custom",
-        path: image.src === undefined ? ["asset"] : ["src"],
-        message:
-          image.src === undefined
-            ? "Pick an image"
-            : "Use a path on this site or an uploaded image, not both",
-      });
-    }
-  });
-export type FunnelImage = z.infer<typeof FunnelImageSchema>;
-
 /**
  * An uploaded video (asset id), shown muted, looping and inline, with an optional uploaded image
  * as its poster (shown before it plays, and instead of it when motion is reduced). `alt` describes
@@ -91,61 +91,6 @@ export const FunnelVideoSchema = z.strictObject({
 export type FunnelVideo = z.infer<typeof FunnelVideoSchema>;
 
 const ButtonLabelSchema = PlainTextSchema.max(40);
-
-/**
- * One answer option: `id` names it in the funnel (routing exits, route rules), `value` is the
- * answer stored. They start equal; an id can stay put while the stored value is remapped.
- */
-export const FunnelTemplateOptionSchema = z.strictObject({
-  id: z.string().min(1).max(64),
-  value: FunnelOptionSchema.shape.value,
-  label: PlainTextSchema,
-  /**
-   * A drawer (bottom sheet) that reacts to this pick before the funnel moves on, e.g. "You're not
-   * alone. 7 in 10 people say this." Single choice only; keep it to the few emotional questions.
-   */
-  reaction: z
-    .strictObject({ heading: TemplateTextSchema.optional(), body: TemplateTextSchema })
-    .optional(),
-  /** A photo on the option's card (a grid of photo cards: gender, age, leaders). */
-  image: FunnelImageSchema.optional(),
-  /** A short second line under the label ("Easy" under "5 min"). */
-  hint: PlainTextSchema.max(40).optional(),
-  /**
-   * Picking it opens a date picker (single choice only, one option per screen). The option's value
-   * is saved under the question's key, and the date (YYYY-MM-DD) under `<key>-date`.
-   */
-  pickDate: z.literal(true).optional(),
-});
-export type FunnelTemplateOption = z.infer<typeof FunnelTemplateOptionSchema>;
-
-/**
- * Connects a question to the app: its answer is copied into this app field on sign-up. `map`
- * turns the screen's option values into the field's values; an option it leaves out stays funnel
- * data. Without `map`, the option values are already the field's values.
- */
-const SavesToSchema = z.strictObject({
-  field: FunnelAnswerKeySchema,
-  map: z.record(z.string().min(1).max(64), z.string().min(1).max(64)).optional(),
-});
-
-/** A question's own key, and optionally the app field its answer fills. */
-export const FunnelQuestionSchema = z.strictObject({
-  key: FunnelQuestionKeySchema,
-  savesTo: SavesToSchema.optional(),
-});
-export type FunnelQuestionDef = z.infer<typeof FunnelQuestionSchema>;
-
-// ---------- Exits ----------
-
-/** The exit an answer can't choose: every screen but a routing choice and the paywall has it. */
-export const NEXT_EXIT = "next";
-/** A multiple choice that routes by the pick leaves here when no rule matches. */
-export const ELSE_EXIT = "else";
-/** A union node's only exit: the screen (or variation) it points at. */
-export const UNION_EXIT = "out";
-
-const ExitNameSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
 // ---------- Content schemas ----------
 
@@ -645,34 +590,6 @@ export type FunnelTemplateContent<T extends FunnelTemplateId> = z.output<
 
 // ---------- Nodes ----------
 
-const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-export const VariantIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
-/** Lowercase letters, digits and -, so the canvas can name a group's node `group:<id>`. */
-const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
-
-/** Longest screen name: it fits a library card on two lines. */
-export const SCREEN_NAME_MAX = 80;
-/**
- * What a screen is called in the screen library (brief §3.6a). Optional: a screen without one is
- * called by its heading (the editor's `nodeTitle`), so screens saved before names still list.
- */
-// Kept as typed (not trimmed): the editor saves each keystroke, and trimming would eat the space
-// before the next word. Only a name with nothing visible is refused.
-export const ScreenNameSchema = z
-  .string()
-  .max(SCREEN_NAME_MAX)
-  .refine((name) => name.trim() !== "", "Can't be empty");
-
-/** A progress-bar section's label, shown to visitors above the bar. */
-export const FUNNEL_SECTION_MAX = 24;
-export const FunnelSectionSchema = PlainTextSchema.max(FUNNEL_SECTION_MAX).refine(
-  (label) => label.trim() !== "",
-  "Can't be empty",
-);
-
-/** Where the editor draws a node, and the collapsible group it's in (layout only). */
-const layout = { position: PositionSchema.optional(), group: GroupIdSchema.optional() };
-
 /**
  * A variation of a screen: other copy and looks (a partial of the template's slots) merged over
  * the base content. Which one a visitor sees is `pickVariant`'s (funnel-graph.ts): the wire they
@@ -890,16 +807,25 @@ export const FunnelNodeSchema = z.discriminatedUnion("template", [
   templateNode("plan_ready", FUNNEL_TEMPLATES.plan_ready),
   templateNode("quiz_screen", FUNNEL_TEMPLATES.quiz_screen),
   templateNode("paywall", FUNNEL_TEMPLATES.paywall),
+  // A screen built from blocks (funnel-block-screen.ts) rather than one template's slots.
+  BlockScreenNodeSchema,
   FunnelUnionNodeSchema,
   FunnelRouterNodeSchema,
   FunnelSplitNodeSchema,
 ]);
-/** Any node of a graph: a screen, or a node without UI (union, router, split). */
+/**
+ * Any node of a graph: a screen (a template's or a block screen), or a node without UI (union,
+ * router, split).
+ */
 export type FunnelNodeDef = z.infer<typeof FunnelNodeSchema>;
 /** A node visitors never see: it only steers navigation or picks a variation. */
 export type FunnelLogicNodeDef = FunnelUnionNodeDef | FunnelRouterNodeDef | FunnelSplitNodeDef;
-/** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES). */
+/** A node visitors see: one of the screen templates (FUNNEL_TEMPLATES), or a block screen. */
 export type FunnelScreenNodeDef = Exclude<FunnelNodeDef, FunnelLogicNodeDef>;
+/** A node of a funnel without block screens: a template screen or a logic node. */
+export type FunnelTemplateNodeDef = Exclude<FunnelNodeDef, BlockScreenNode>;
+/** A screen of one of the templates (FUNNEL_TEMPLATES), not a block screen. */
+export type FunnelTemplateScreenNodeDef = Exclude<FunnelScreenNodeDef, BlockScreenNode>;
 export type FunnelNodeOf<T extends FunnelTemplateId> = Extract<FunnelNodeDef, { template: T }>;
 /** One variation of a screen, whatever its template. */
 export type FunnelVariantDef = NonNullable<FunnelScreenNodeDef["variants"]>[number];
@@ -951,8 +877,20 @@ export const isRoutingNode = (
 export const isScreenNode = (node: FunnelNodeDef): node is FunnelScreenNodeDef =>
   !isUnionNode(node) && !isRoutingNode(node);
 
-/** A screen's exits, from its template and content. */
+/**
+ * The kinds of screen a node counts as for the order rules (a sign-up before the paywall...): its
+ * template, and for a block screen asking for the email also "email_gate", which it stands in for.
+ */
+export function nodeKinds(node: FunnelNodeDef): string[] {
+  if (isBlockScreen(node) && blockScreenAsksEmail(node.content)) {
+    return [BLOCKS_TEMPLATE, "email_gate"];
+  }
+  return [node.template];
+}
+
+/** A screen's exits, from its template and content (a block screen's from its blocks). */
 export function nodeExits(node: FunnelNodeDef): string[] {
+  if (isBlockScreen(node)) return blockScreenExits(node.content);
   if (isUnionNode(node)) return [UNION_EXIT];
   if (isRouterNode(node)) return [...node.content.rules.map((rule) => rule.id), ELSE_EXIT];
   if (isSplitNode(node)) return node.content.branches.map((branch) => branch.id);
@@ -968,6 +906,7 @@ export function nodeExits(node: FunnelNodeDef): string[] {
  * else "next". Undefined when the answer it needs isn't there (or the screen has no exits).
  */
 export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): string | undefined {
+  if (isBlockScreen(node)) return blockScreenExitTaken(node.content, answers);
   if (isUnionNode(node)) return UNION_EXIT;
   // Not the visitor's choice: the answers or the session's split draw decide (funnel-routing.ts).
   if (isRoutingNode(node)) return undefined;
@@ -998,6 +937,7 @@ export function exitTaken(node: FunnelNodeDef, answers: FunnelSessionAnswers): s
  * choice that routes (nothing was picked, so no rule matches), else its first exit.
  */
 export function skippedExit(node: FunnelNodeDef): string | undefined {
+  if (isBlockScreen(node)) return blockScreenSkippedExit(node.content);
   if (isMultiChoice(node) && node.content.route) return ELSE_EXIT;
   return nodeExits(node)[0];
 }
@@ -1005,12 +945,14 @@ export function skippedExit(node: FunnelNodeDef): string | undefined {
 /**
  * The content a screen shows with variation `variantId`: that variation's slots merged over the
  * base content (the base as it is for none, or for an id the screen doesn't have). Variants only
- * hold copy and look slots, so the merge never changes options, questions or exits.
+ * hold copy and look slots, so the merge never changes options, questions or exits. A block
+ * screen's variation is merged block by block (blockVariantContent).
  */
 export function variantContent<N extends FunnelNodeDef>(
   node: N,
   variantId: string | undefined,
 ): N["content"] {
+  if (isBlockScreen(node)) return blockVariantContent(node, variantId);
   const variants: readonly { id: string; content: object }[] = node.variants ?? [];
   const variant = variants.find((v) => v.id === variantId);
   return variant ? { ...node.content, ...variant.content } : node.content;

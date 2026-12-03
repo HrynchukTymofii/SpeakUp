@@ -13,7 +13,7 @@ apps/
   web/      Next.js (App Router) + Tailwind — the UI           → http://localhost:3000
   funnel/   Next.js — public funnels only (own subdomain)       → http://localhost:3200
   funnel-blocks/ Next.js — plays block-built funnels (own subdomain) → http://localhost:3300
-  admin/    Next.js — admin app with its own login (own subdomain) → http://localhost:3400
+  admin/    Next.js — admin app: funnel editor, plans; own login (own subdomain) → http://localhost:3400
   api/      Fastify REST API                                    → http://localhost:4000
   worker/   BullMQ worker that runs audio analysis jobs
 packages/
@@ -143,8 +143,10 @@ details in [`apps/funnel-blocks/README.md`](./apps/funnel-blocks/README.md).
 ### Admin app (`apps/admin`)
 
 The admin app (port 3400, its own subdomain in production) has its own sign-in, without Clerk:
-an email on the API's `ADMIN_EMAILS` list and one shared password. Today it holds the plans page
-(`/plans`); the funnel editor still lives in the web app at `/admin/funnels`. Rules and reasons:
+an email on the API's `ADMIN_EMAILS` list and one shared password. It holds the funnel editor
+(`/funnels`, its home page, with the test run at `/funnels/<slug>/try`) and the plans page
+(`/plans`). The web app has no admin pages: it sends `/admin/<rest>` to the admin app's `/<rest>`
+when `ADMIN_APP_URL` is set (locally `http://localhost:3400`). Rules and reasons:
 [`docs/adr/0011-admin-login-without-clerk.md`](./docs/adr/0011-admin-login-without-clerk.md).
 
 1. In the root `.env`, set the API's four `ADMIN_*` values: `ADMIN_EMAILS=you@example.com`,
@@ -158,8 +160,8 @@ an email on the API's `ADMIN_EMAILS` list and one shared password. Today it hold
 3. `pnpm dev` (or `pnpm --filter @speakup/admin dev` next to a running API), then sign in at
    http://localhost:3400. Details in [`apps/admin/README.md`](./apps/admin/README.md).
 
-Admins in `ADMIN_CLERK_USER_IDS` keep reaching the admin API with their Clerk session (the web
-app's `/admin` pages); the two ways in work side by side.
+Admins in `ADMIN_CLERK_USER_IDS` can still call the admin API with a Clerk token; no page uses
+that way in any more.
 
 ### Payments (Stripe)
 
@@ -183,8 +185,8 @@ localhost:4000/v1/webhooks/stripe` (it prints the signing secret).
    signing secret → `STRIPE_WEBHOOK_SECRET`.
 5. Set `NEXT_PUBLIC_BILLING_PROVIDER=stripe` for the web app and `WEB_APP_URL` (or rely on the first
    CORS origin) for the API.
-6. On `/admin/plans`, add a plan per Stripe price (the price id `price_…`, and a coupon id for an
-   intro); pick them in the paywall's settings in the funnel editor.
+6. On the admin app's `/plans`, add a plan per Stripe price (the price id `price_…`, and a coupon
+   id for an intro); pick them in the paywall's settings in the funnel editor.
 7. Restart, open a funnel or `/pricing`, and pay with a test card (`4242 4242 4242 4242`, any
    future date, any CVC).
 
@@ -197,7 +199,8 @@ checkout; **Paddle's webhook** — not the browser — makes an account Pro.
 2. **Catalog → Products**: create "SpeakUp Pro" with a monthly recurring price → copy the price id
    into `PADDLE_PRICE_ID_PRO_MONTHLY`. That price is sold while no plan of the plan catalog is
    shown on /pricing, and stays Pro for its subscribers after. More plans (weekly, yearly, free
-   trials set on the Paddle price, paid intros as Paddle discounts) are added on `/admin/plans`.
+   trials set on the Paddle price, paid intros as Paddle discounts) are added on the admin app's
+   `/plans`.
 3. **Developer tools → Authentication**: create an API key → `PADDLE_API_KEY`; create a
    client-side token → `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`.
 4. **Checkout → Checkout settings**: set the default payment link to `http://localhost:3000`.
@@ -251,11 +254,12 @@ that need more explanation than their comment in `.env.example`.
 | Variable                                                                                                                                 | Where                 | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `NEXT_PUBLIC_SITE_URL` / `NEXT_PUBLIC_APP_URL`                                                                                           | web, Vercel (Prod)    | Domain split: origin of the marketing site and of the product app. Set both or neither. With both set, `proxy.ts` redirects each page to its host (see `docs/architecture.md`, "Two hosts"). Empty in dev and previews.                                                                                                                                                                                                                                                                          |
+| `ADMIN_APP_URL` (web)                                                                                                                    | web, Vercel (Prod)    | Server-side, never `NEXT_PUBLIC_`: the admin app's origin, e.g. `https://admin.speakup.fibipals.com` (https only; http only for localhost). `proxy.ts` answers every `/admin/<rest>` on web with a 308 to `<ADMIN_APP_URL>/<rest>`, query kept, before Clerk runs. Empty = `/admin` is a 404.                                                                                                                                                                                                    |
 | `NEXT_PUBLIC_AMPLITUDE_API_KEY`                                                                                                          | web, Vercel           | Amplitude API key for product analytics. Prod key in Production, the dev project (or empty) in Preview. Empty = nothing is sent. See [`docs/analytics.md`](./docs/analytics.md).                                                                                                                                                                                                                                                                                                                 |
 | `LOAD_TEST_AUTH_SECRET`, `LOAD_TEST_STACK`                                                                                               | api                   | Load testing only. Lets k6 sign in as `loadtest_*` users with HMAC tokens instead of Clerk. Refused in production unless `LOAD_TEST_STACK=true`. See [`docs/load-testing.md`](./docs/load-testing.md).                                                                                                                                                                                                                                                                                           |
 | `SENTRY_DSN`                                                                                                                             | api, worker           | Sentry DSN for error reports (production: `speakup:sentryDsn` in `cdk.json`). Empty = off. See [`docs/runbook.md`](./docs/runbook.md#errors-in-sentry).                                                                                                                                                                                                                                                                                                                                          |
 | `NEXT_PUBLIC_SENTRY_DSN`                                                                                                                 | web, Vercel           | Sentry DSN for browser and Next server errors. Production only; empty in Preview and dev = off.                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `ADMIN_CLERK_USER_IDS`                                                                                                                   | api                   | Clerk user ids allowed into the funnel admin (`/admin/funnels`), comma-separated (production: `speakup:adminClerkUserIds` in `cdk.json`). Empty = nobody. Adding an admin = change it and redeploy the API.                                                                                                                                                                                                                                                                                      |
+| `ADMIN_CLERK_USER_IDS`                                                                                                                   | api                   | Clerk user ids allowed to call the admin API with a Clerk token (no page uses it: the funnel editor is in the admin app), comma-separated (production: `speakup:adminClerkUserIds` in `cdk.json`). Empty = nobody. Changing it = redeploy the API.                                                                                                                                                                                                                                               |
 | `ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, `ADMIN_APP_SECRET`                                                        | api                   | Admin app login without Clerk: allowed emails, the shared password's scrypt hash (`pnpm --filter @speakup/api admin:hash-password`) the session-token key and the secret the admin app's server sends with each sign-in (32+ chars each; `ADMIN_APP_SECRET` must match the admin app's). All four or none (none = admin login off, 503). Changing the hash or the session secret signs every admin out; removing an email takes effect once the API restarts (see the runbook's "Admin access"). |
 | `API_URL` (admin)                                                                                                                        | admin, Vercel         | Admin app only, server-side: the API origin its server calls for sign-in and `/api/admin/*` (never sent to the browser). Set in `apps/admin/.env.local` or the admin Vercel project; explained in `apps/admin/.env.example`.                                                                                                                                                                                                                                                                     |
 | `ADMIN_APP_SECRET` (admin)                                                                                                               | admin, Vercel         | Admin app only, server-side: the API's `ADMIN_APP_SECRET`, sent with every sign-in (the API refuses sign-ins without it). Must equal the value in `speakup/app`; set it in `apps/admin/.env.local` or the admin Vercel project (Production and Preview), never as `NEXT_PUBLIC_`.                                                                                                                                                                                                                |
@@ -369,9 +373,9 @@ you never handle it.
    - `speakup:sentryDsn` (optional): the Sentry DSN the API and worker report errors to
      ([`docs/runbook.md`](./docs/runbook.md#errors-in-sentry)). Empty = error tracking off.
      Never set on the load-test stack.
-   - `speakup:adminClerkUserIds` (optional): Clerk user ids allowed into the funnel admin
-     (`/admin/funnels`), comma-separated. Not a secret: an id grants nothing without that
-     user's Clerk session. Empty = no admins.
+   - `speakup:adminClerkUserIds` (optional): Clerk user ids allowed to call the admin API with a
+     Clerk token, comma-separated (no page uses it: admins sign in to the admin app). Not a
+     secret: an id grants nothing without that user's Clerk session. Empty = none.
    - `speakup:adminOrigin`: the admin app's origin (`https://admin.speakup.fibipals.com`). It is
      added to the recordings bucket's CORS only, so admins can upload funnel media from the admin
      app. The API's CORS doesn't need it: the admin app calls the API from its server.
@@ -419,7 +423,8 @@ The migrate task logs go to CloudWatch (log group `SpeakUp-MigrateLogs…`). See
    `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, the four `NEXT_PUBLIC_CLERK_*_URL`
    values from `.env.example`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`, `NEXT_PUBLIC_PADDLE_ENV`,
    `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_FUNNEL_LESSON_VIDEO_URL`, `NEXT_PUBLIC_AMPLITUDE_API_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, and for the domain
-   split `NEXT_PUBLIC_SITE_URL=https://speakup.app` + `NEXT_PUBLIC_APP_URL=https://app.speakup.app`.
+   split `NEXT_PUBLIC_SITE_URL=https://speakup.app` + `NEXT_PUBLIC_APP_URL=https://app.speakup.app`,
+   and `ADMIN_APP_URL` (the admin app's origin, step 6) so old `/admin` links reach the admin app.
 4. Domains → add both `speakup.app` and `app.speakup.app` to the same project (both must be in
    `speakup:webOrigins`). In Paddle, set the default payment link to `https://app.speakup.app/pricing`,
    and allow `app.speakup.app` in the Turnstile widget's hostnames.
@@ -458,6 +463,10 @@ The migrate task logs go to CloudWatch (log group `SpeakUp-MigrateLogs…`). See
   app or API can't read a published funnel that has a router, a split or uploaded media (it fails
   its schema, so the funnel stops being served). Before rolling either back past this release, roll
   those funnels back (editor → Versions) to a version without them. See `docs/runbook.md`.
+- **Funnel editor in the admin app (phase 3b):** no migration and no new secret. Set
+  `ADMIN_APP_URL` on the web project first; merging deploys web and admin on Vercel; then run
+  `pnpm cdk:deploy` right away, since the admin editor saves block funnels only through the new
+  API. Don't roll the API back past this release (see `docs/runbook.md`).
 - **Funnels (`20261127202017_funnels`):** after this migration, run the seed task once (the
   `prisma db seed` override above) so the `main` funnel row exists. Without it, `/f/main` serves
   the bundled copy and new funnel sessions get `funnelId` null (no per-funnel numbers).

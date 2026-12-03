@@ -20,23 +20,19 @@ import {
   FunnelImageSchema,
   FunnelSectionSchema,
   FunnelTemplateOptionSchema,
+  layout,
   NEXT_EXIT,
   ScreenNameSchema,
   VariantIdSchema,
-} from "./funnel-templates.js";
+} from "./funnel-node-parts.js";
 import { ThemeColorTokenSchema } from "./funnel-theme.js";
 
 /**
  * A block screen as a funnel node (issue #137): `{ template: "blocks", content, variants? }` with
- * the same screen fields as a template node (funnel-templates.ts). Not in FunnelNodeSchema yet:
- * registering it there (and the theme on the definition) is a later phase (SPEC §12), so nothing
- * stored or served changes now.
+ * the same screen fields as a template node (funnel-templates.ts), which registers it in
+ * FunnelNodeSchema and dispatches exits and variations to the helpers here.
  */
 export const BLOCKS_TEMPLATE = "blocks";
-
-// Mirrors funnel-templates.ts (not exported there; kept identical so the node reads the same).
-const PositionSchema = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
-const GroupIdSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 
 // ---------- Variants ----------
 
@@ -87,10 +83,14 @@ export const BlockVariantContentSchema = z.strictObject({
 });
 export type BlockVariantContent = z.infer<typeof BlockVariantContentSchema>;
 
-const changes = (content: BlockVariantContent) =>
+/**
+ * How many things a block variation changes. A new one changes nothing yet: a draft may hold it
+ * (the editor adds it, then the admin edits it), but publishing refuses it (checkGraphRules).
+ */
+export const blockVariantChanges = (content: BlockVariantContent) =>
   Object.keys(content.blocks ?? {}).length + Object.keys(content.screen ?? {}).length;
 
-/** As funnel-templates.ts variantEntry: the default has no rule; any other changes something. */
+/** As funnel-templates.ts variantEntry: the default has no rule. */
 const BlockVariantEntrySchema = z
   .strictObject({
     id: VariantIdSchema,
@@ -104,13 +104,6 @@ const BlockVariantEntrySchema = z
         code: "custom",
         path: ["when"],
         message: "The default variation has no rule: it shows when nothing else is picked",
-      });
-    }
-    if (!variant.default && changes(variant.content) === 0) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["content"],
-        message: "A variant changes at least one thing",
       });
     }
   });
@@ -188,8 +181,7 @@ export const BlockScreenNodeSchema = z
     variants: z.array(BlockVariantEntrySchema).min(1).max(10).optional(),
     showIf: FunnelRuleSchema.optional(),
     section: FunnelSectionSchema.optional(),
-    position: PositionSchema.optional(),
-    group: GroupIdSchema.optional(),
+    ...layout,
   })
   .superRefine((node, ctx) => {
     if (!node.variants) return;
@@ -256,12 +248,28 @@ export function blockVariantContent(
   return variant ? mergeVariant(node.content, variant.content) : node.content;
 }
 
+/**
+ * What a block screen is called when it has no name of its own (the editor's board, the screen
+ * library): its first heading's text, without the `**bold**` and `*accent*` marks. None when it
+ * has no heading.
+ */
+export function blockScreenTitle(content: BlockScreenContent): string | undefined {
+  let title: string | undefined;
+  walkBlocks(content.blocks, (block) => {
+    if (title === undefined && block.type === "heading") {
+      title = block.text
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/\*([^*]+?)\*/g, "$1")
+        .trim();
+    }
+  });
+  return title || undefined;
+}
+
 // ---------- Questions and exits ----------
 
-/** As FunnelQuestionInfo, plus `text` for a typed answer (any short string, so no values). */
-export type BlockScreenQuestionInfo = Omit<FunnelQuestionInfo, "kind"> & {
-  kind: FunnelQuestionInfo["kind"] | "text";
-};
+/** A question a block screen asks (FunnelQuestionInfo; `text` for a typed answer). */
+export type BlockScreenQuestionInfo = FunnelQuestionInfo;
 
 /** Every question a block screen asks, in screen order. */
 export function blockScreenQuestions(
@@ -332,6 +340,32 @@ export function blockScreenExits(content: BlockScreenContent): string[] {
       : [...(routing.route?.rules.map((rule) => rule.exit) ?? []), ELSE_EXIT];
   for (const exit of exitButtonExits(content)) if (!exits.includes(exit)) exits.push(exit);
   return exits;
+}
+
+/**
+ * The exit a skipped block screen (its `showIf` is false) is passed through, as `skippedExit`
+ * (funnel-templates.ts): "else" for a multiple choice that routes (nothing was picked, so no rule
+ * matches), else its first exit.
+ */
+export function blockScreenSkippedExit(content: BlockScreenContent): string | undefined {
+  const routing = routingBlock(content);
+  return routing?.mode === "multi" ? ELSE_EXIT : blockScreenExits(content)[0];
+}
+
+/**
+ * Does the screen ask for the email (a required email input)? Then it is the funnel's email gate.
+ * Only a required one counts: the renderer lets a visitor pass an optional input empty, and the
+ * gate stands in for sign-up, so a path through it must always leave an email behind. That holds
+ * because nothing else on such a screen may leave it (BlockScreenContentSchema refuses exit
+ * buttons, self-advancing progress and custom blocks that move on there) and the renderer ignores
+ * a submit while the email isn't valid.
+ */
+export function blockScreenAsksEmail(content: BlockScreenContent): boolean {
+  let asks = false;
+  walkBlocks(content.blocks, (block) => {
+    if (block.type === "input" && block.kind === "email" && block.required === true) asks = true;
+  });
+  return asks;
 }
 
 /**
