@@ -245,8 +245,11 @@ the shortcuts in view. While the data loads it shows a grey outline of the same 
 
 **Until the API serves the Path.** The web app deploys ahead of the API and the seed. When
 `GET /v1/path` answers 404, or a Path lesson is missing from `GET /v1/courses`, the home screen
-shows the Library's content instead (greeting, warm-up, "Continue", picks, courses), with no
-streak or daily goal. Any other failure shows "Couldn't load your path" with **Try again** (asks
+shows the Library's content instead (greeting, warm-up, "Continue", picks, courses). A web deploy
+that is ahead of the API therefore does change what users see, in two places: the home screen no
+longer has the today, streak and level cards it had before the Path, and Profile shows "—" for
+the streak and no daily goal. Both come back, as the Path's top bar and Profile's streak and goal,
+once the API serves the Path. Any other failure shows "Couldn't load your path" with **Try again** (asks
 again for the requests that failed) and **Open the Library** (`/app/library`), so a lesson can
 always be reached.
 

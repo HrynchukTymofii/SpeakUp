@@ -18,8 +18,10 @@ import { WarmUpCard } from "./warm-up-card";
  * one main action fixed above the tab bar.
  *
  * The web app deploys ahead of the API, the migration and the seed. Until they catch up the Path
- * is `unavailable`, and this screen shows what the home tab showed before (`LearnView`), so
- * nobody lands on an empty or broken home.
+ * is `unavailable`, and this screen shows the Library's content (`LearnView`), so nobody lands on
+ * an empty or broken home. That is close to the home tab from before the Path, but not the same:
+ * its today, streak and level cards are gone (the streak and the daily goal are the Path's now),
+ * and Profile shows "—" for the streak and no daily goal until the API serves the Path.
  */
 export function PathView() {
   const path = usePathData();
