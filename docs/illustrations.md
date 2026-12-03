@@ -7,21 +7,33 @@ new art can go in without touching the screens that show it.
 
 ## What is in the folder
 
-| File                    | Component         | viewBox       | What it shows                                                     |
-| ----------------------- | ----------------- | ------------- | ----------------------------------------------------------------- |
-| `path-node-locked.tsx`  | `PathNodeLocked`  | `0 0 72 72`   | Face of a node that is not open yet: grey button, padlock         |
-| `path-node-current.tsx` | `PathNodeCurrent` | `0 0 72 72`   | Face of the node to do next: black button, lavender ledge, play   |
-| `path-node-done.tsx`    | `PathNodeDone`    | `0 0 72 72`   | Face of a finished node: sage button, green check                 |
-| `path-node-big.tsx`     | `PathNodeBig`     | `0 0 72 72`   | Face of a unit's big exercise: lavender hexagon with a trophy     |
-| `unit-complete.tsx`     | `UnitComplete`    | `0 0 160 120` | Celebration: the blob on a winner's block, trophy, flag, confetti |
-| `streak-milestone.tsx`  | `StreakMilestone` | `0 0 120 120` | A happy flame character                                           |
-| `try-again.tsx`         | `TryAgain`        | `0 0 160 120` | An arrow one ring from the bullseye and a retry loop: "close"     |
-| `types.ts`              | —                 | —             | `IllustrationProps`, the props every picture takes                |
-| `illustrations.test.ts` | —                 | —             | Scans the folder: tokens only, no emoji, one component per file   |
-| `states.test.tsx`       | —                 | —             | Renders the seven pictures above: accessibility, size, viewBox    |
+| File                    | Component         | viewBox       | What it shows                                                             |
+| ----------------------- | ----------------- | ------------- | ------------------------------------------------------------------------- |
+| `path-node-locked.tsx`  | `PathNodeLocked`  | `0 0 72 72`   | Face of a node that is not open yet: grey button, padlock                 |
+| `path-node-current.tsx` | `PathNodeCurrent` | `0 0 72 72`   | Face of the node to do next: black button, lavender ledge, play           |
+| `path-node-done.tsx`    | `PathNodeDone`    | `0 0 72 72`   | Face of a finished node: sage button, green check                         |
+| `path-node-big.tsx`     | `PathNodeBig`     | `0 0 72 72`   | Face of a unit's big exercise: lavender hexagon with a trophy             |
+| `unit-complete.tsx`     | `UnitComplete`    | `0 0 160 120` | Celebration: the blob on a winner's block, trophy, flag, confetti         |
+| `streak-milestone.tsx`  | `StreakMilestone` | `0 0 120 120` | A happy flame character                                                   |
+| `try-again.tsx`         | `TryAgain`        | `0 0 160 120` | An arrow one ring from the bullseye and a retry loop: "close"             |
+| `unit-1-baseline.tsx`   | `Unit1Baseline`   | `0 0 120 120` | Unit 1, Your baseline: the blob breathing out, eyes closed                |
+| `unit-2-fillers.tsx`    | `Unit2Fillers`    | `0 0 120 120` | Unit 2, Fillers into pauses: a speech bubble with a pause mark            |
+| `unit-3-pauses.tsx`     | `Unit3Pauses`     | `0 0 120 120` | Unit 3, Pauses and punctuation: a comma and a full stop as characters     |
+| `unit-4-pace.tsx`       | `Unit4Pace`       | `0 0 120 120` | Unit 4, Pace: a metronome with a face                                     |
+| `unit-5-voice.tsx`      | `Unit5Voice`      | `0 0 120 120` | Unit 5, Voice variety: the blob singing, its voice rising and falling     |
+| `unit-6-structure.tsx`  | `Unit6Structure`  | `0 0 120 120` | Unit 6, Structure: three blocks stacked in order                          |
+| `unit-7-story.tsx`      | `Unit7Story`      | `0 0 120 120` | Unit 7, Storytelling: the blob reading over an open book                  |
+| `unit-8-words.tsx`      | `Unit8Words`      | `0 0 120 120` | Unit 8, Words: a letter tile landing on a target                          |
+| `units.ts`              | —                 | —             | `UNIT_ILLUSTRATION`: the unit picture for each unit number (1..8)         |
+| `types.ts`              | —                 | —             | `IllustrationProps`, the props every picture takes                        |
+| `illustrations.test.ts` | —                 | —             | Scans the folder: tokens only, no emoji, one component per file           |
+| `states.test.tsx`       | —                 | —             | Renders the node faces and scenes: accessibility, size, viewBox           |
+| `units.test.tsx`        | —                 | —             | Renders the eight unit pictures: accessibility, size, viewBox, unique ids |
 
 The node pictures are complete button faces (disc or hexagon with its own ledge and mark), meant
-for 56 to 72 px. The three scenes are meant for 120 px and up. `TryAgain` has no character on
+for 56 to 72 px. The three scenes are meant for 120 px and up. The unit pictures are small
+scenes on a square canvas, meant for 64 to 120 px on `card` and `lav`; screens pick one by unit
+number through `UNIT_ILLUSTRATION`, never by importing a unit file. `TryAgain` has no character on
 purpose: the screen that shows it puts the thinking `Mascot` next to it.
 
 ## The contract every picture keeps
@@ -77,4 +89,5 @@ folder (test files excepted), so a new picture is checked without editing the te
 ## Adding a picture
 
 Add `my-picture.tsx` exporting `MyPicture` with the same props. The folder scan covers the token and
-naming rules; add a row to its render test (`states.test.tsx`) and to the table above.
+naming rules; add a row to its render test (`states.test.tsx`) and to the table above. A unit
+picture also goes into `UNIT_ILLUSTRATION` in `units.ts`, which `units.test.tsx` renders.

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { IllustrationProps } from "./types";
 import { Unit1Baseline } from "./unit-1-baseline";
 import { Unit2Fillers } from "./unit-2-fillers";
 import { Unit3Pauses } from "./unit-3-pauses";
@@ -9,18 +10,9 @@ import { Unit7Story } from "./unit-7-story";
 import { Unit8Words } from "./unit-8-words";
 
 /**
- * What every illustration takes. Each picture is one file drawn on a 120 × 120 canvas with theme
- * tokens only, so a picture can be replaced by swapping its file and keeping the export name.
+ * The picture for each Path unit, keyed by the unit's number (1..8). Every unit picture is drawn on
+ * a 120 × 120 canvas, so one can be replaced by swapping its file and keeping the export name.
  */
-export type IllustrationProps = {
-  /** Width and height in px (the canvas is square). */
-  size?: number;
-  className?: string;
-  /** Accessible name; without it the picture is decorative (hidden from screen readers). */
-  label?: string;
-};
-
-/** The picture for each Path unit, keyed by the unit's number (1..8). */
 export const UNIT_ILLUSTRATION: Record<number, ComponentType<IllustrationProps>> = {
   1: Unit1Baseline,
   2: Unit2Fillers,
