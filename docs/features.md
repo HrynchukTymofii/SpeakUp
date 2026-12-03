@@ -251,6 +251,18 @@ progress bar — Why it matters → Example (butter card) → Try this (sage car
 complete" with the mascot. _Build your story_ adds a writing step: the user writes their own story (saved on the
 device, never generated).
 
+Where a lesson's links lead is decided in one place, `lessonNav` (`apps/web/learn/lesson-nav.ts`):
+
+| Lesson                                                                      | Line above the title | Close (44 px, next to the progress bar) | Button on "Lesson complete" | Back link when it can't open (locked, not found) |
+| --------------------------------------------------------------------------- | -------------------- | --------------------------------------- | --------------------------- | ------------------------------------------------ |
+| On the Path (in `PATH_UNITS` of `@speakup/shared`, a unit's big lesson too) | "Unit n · name"      | `/app`                                  | "Back to the path" → `/app` | "Back to the path" → `/app`                      |
+| Any other lesson                                                            | the course title     | its course page                         | "Next lesson" → its course  | "Back to the Library" → `/app/library`           |
+
+A Library lesson that the Path reuses counts as a Path lesson wherever it was opened from. Course
+pages link back to the Library, and so do the in-app confidence lessons (the link above them and
+the button on their "Done!" card). The Path's unit courses (`path-unit-n`) are left out of the
+Library's course list and have no course page (`libraryCourses` in the same file).
+
 **Confidence before you speak** — three lessons that run fully in the app, because a microphone
 can't measure them (finishing one is remembered on the device):
 
