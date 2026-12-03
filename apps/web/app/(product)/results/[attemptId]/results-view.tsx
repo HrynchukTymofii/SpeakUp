@@ -263,6 +263,8 @@ function CompletedResults({
       topic={topic}
       // The short result on top holds the page's h1; the report under it steps down to h2.
       headingLevel={big || drill ? 2 : 1}
+      // It is already behind the short result's own button: open in full, with no second one.
+      expanded={Boolean(big || drill)}
       // Without `next` the bottom button already is this lesson: don't offer it twice.
       nextLesson={next ? nextLesson : null}
       detailsExtra={links.length > 0 && <FixWithLessons links={links} />}

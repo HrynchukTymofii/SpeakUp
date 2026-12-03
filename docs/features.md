@@ -307,7 +307,9 @@ against the unit's bar, or the overall score when none of those skills was measu
 The verdict is always said in words; the pictures and colours only support it.
 
 With a short result or a big-exercise verdict on top, the report opened underneath gives up the
-page's `h1` ("Your result" becomes an `h2`), so the page keeps a single `h1`.
+page's `h1` ("Your result" becomes an `h2`), so the page keeps a single `h1`. It also opens in
+full (`expanded` on `ResultsReport`): the summary and all the details at once, without the
+report's own "See details" button, so the metrics and the transcript are one tap away, not two.
 
 The full report is shown as before when the exercise is neither a Path drill nor a big exercise
 (Library lessons, practice, challenges) or when the take didn't measure the lesson's metric (for

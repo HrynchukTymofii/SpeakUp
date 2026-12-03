@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { AttemptDetailResponse, Feedback } from "@speakup/shared";
+import { PATH_UNITS, type AttemptDetailResponse, type Feedback } from "@speakup/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -93,6 +93,80 @@ function renderView(next?: string) {
   return { ...view, invalidate };
 }
 
+describe("ResultsView: the full report under a short result", () => {
+  it("a big exercise: one press on See details shows the whole report, transcript included", async () => {
+    api.getAttempt.mockResolvedValue(missed);
+    renderView(`${BIG_LESSON}?step=3`);
+
+    await screen.findByRole("heading", { level: 1, name: "Not yet" });
+    expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "See details" }));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Metrics" })).toBeVisible();
+    // The report has no toggle of its own under the verdict: the page keeps one.
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Hide details");
+  });
+
+  it("a Path drill: one press on See full report shows the whole report, transcript included", async () => {
+    const lesson = PATH_UNITS.flatMap((unit) => unit.lessons).find(
+      (entry) => entry.target.metric === "pace",
+    );
+    if (!lesson) throw new Error("the catalog has no pace lesson");
+    api.getCourses.mockResolvedValue({
+      courses: [
+        {
+          slug: "path-unit-x",
+          title: "Unit",
+          summary: "",
+          lessons: [
+            {
+              slug: lesson.slug,
+              title: "A pace lesson",
+              order: 1,
+              isFree: true,
+              locked: false,
+              exerciseSlugs: ["pace-drill-take"],
+            },
+          ],
+        },
+      ],
+    });
+    api.getAttempt.mockResolvedValue({
+      ...passed,
+      exercise: { ...passed.exercise, slug: "pace-drill-take" },
+    });
+    renderView(`/app/lessons/${lesson.slug}?step=3`);
+
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Pace");
+    expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "See full report" }));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeVisible();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button")).toHaveAccessibleName("Hide full report");
+  });
+
+  it("the report on its own keeps its summary first and its See details button", async () => {
+    api.getAttempt.mockResolvedValue({
+      ...passed,
+      exercise: { ...passed.exercise, slug: "a-library-take" },
+    });
+    renderView();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Your result" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Transcript" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "See details" }));
+    expect(screen.getByRole("heading", { name: "Transcript" })).toBeVisible();
+  });
+});
+
 describe("ResultsView: a unit's big exercise", () => {
   it("a pass opens on Unit 1 complete, with the report one tap away under a single h1", async () => {
     api.getAttempt.mockResolvedValue(passed);
@@ -108,7 +182,8 @@ describe("ResultsView: a unit's big exercise", () => {
     expect(screen.queryByText("A steady take.")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "See details" }));
-    expect(screen.getByText("A steady take.")).toBeVisible();
+    // Once in the report's summary, once in its details, which now open together.
+    expect(screen.getAllByText("A steady take.")[0]).toBeVisible();
     expect(screen.getByRole("heading", { level: 2, name: "Your result" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
