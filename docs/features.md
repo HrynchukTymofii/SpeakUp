@@ -233,6 +233,24 @@ the user came from rides along as `?next=` (in-app paths only, checked by `safeN
 results page's bottom button is **Next topic** (practice), **Continue lesson** (back to the
 following lesson step via `?step=`) or **Continue** (challenges).
 
+**A drill inside a Path lesson** opens on a short result instead of the report, because a lesson
+is several short recordings in a row. `drillResultFor` in
+[`apps/web/learn/drill-result.ts`](../apps/web/learn/drill-result.ts) finds the Path lesson the
+exercise belongs to and judges the take against that lesson's one target (`evaluateDrillTarget`
+in `@speakup/shared`); `components/drill-result.tsx` shows it on one phone screen:
+
+- the metric, the measured value and the target ("Pace", "148 words/min", "target 130 to 160");
+- **Target met** or **Not yet**, in words and with an icon and the mascot, not by colour alone;
+- one sentence: what happened, or what to change on the next take;
+- **Retry** (the lesson step the exercise is on) and **Next** (the following step) in the bottom
+  bar, in place of the report's single button. Next is the filled button when the target is met,
+  Retry when it is not. Opened without `?next=`, Retry starts the lesson and Next goes to the Path;
+- **See full report**, which opens the report described above underneath.
+
+The full report is shown as before when the exercise isn't in a Path lesson (Library lessons,
+practice, challenges, a unit's big exercise) or when the take didn't measure the lesson's metric
+(for example a voice score on a noisy recording).
+
 ## Challenges (`/app/challenges`)
 
 - **7-day story challenge** (`challenge-your-story`): tell your self-written story once a day;

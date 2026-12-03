@@ -11,11 +11,13 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/back-link";
+import { DrillResult } from "@/components/drill-result";
 import { Mascot } from "@/components/mascot";
 import { track } from "@/funnel/analytics";
 import { ResultsReport } from "@/components/results-report";
 import { ResultsAction } from "@/components/results-summary";
 import { COURSE_META, DEFAULT_META, PROBLEM_LABEL } from "@/learn/catalog";
+import { drillResultFor, isPathLessonHref } from "@/learn/drill-result";
 import { lessonsFixing } from "@/learn/personalize";
 import { TONE_SURFACE } from "@/learn/tone";
 import { ApiClientError } from "@/lib/api";
@@ -200,6 +202,9 @@ type LessonLink = ReturnType<typeof lessonsFixing>[number];
  * A finished analysis: the report, plus one button stuck to the bottom of the screen. The
  * lessons that fix this recording's problems come from the course list, so the button and the
  * list inside the details fill in once it has loaded.
+ *
+ * A drill inside a Path lesson opens on its short result instead (`DrillResult`): the report
+ * moves behind "See full report", and Retry / Next take the place of the bottom button.
  */
 function CompletedResults({
   exercise,
@@ -228,17 +233,32 @@ function CompletedResults({
     ? { href: `/app/lessons/${first.lesson.slug}`, title: first.lesson.title }
     : null;
   const action = primaryAction({ next, nextLesson });
+  const drill = courses.data
+    ? drillResultFor(exercise.slug, courses.data.courses, result, next)
+    : null;
+
+  // Which lesson an exercise belongs to comes with the course list. Coming from a Path lesson,
+  // wait for it, so the full report doesn't flash before the short result replaces it.
+  if (courses.isPending && isPathLessonHref(next)) {
+    return <p className="text-muted">Loading results…</p>;
+  }
+
+  const report = (
+    <ResultsReport
+      exercise={exercise}
+      result={result}
+      topic={topic}
+      // Without `next` the bottom button already is this lesson: don't offer it twice.
+      nextLesson={next ? nextLesson : null}
+      detailsExtra={links.length > 0 && <FixWithLessons links={links} />}
+    />
+  );
+
+  if (drill) return <DrillResult drill={drill}>{report}</DrillResult>;
 
   return (
     <>
-      <ResultsReport
-        exercise={exercise}
-        result={result}
-        topic={topic}
-        // Without `next` the bottom button already is this lesson: don't offer it twice.
-        nextLesson={next ? nextLesson : null}
-        detailsExtra={links.length > 0 && <FixWithLessons links={links} />}
-      />
+      {report}
       <ResultsAction href={action.href} label={action.label} />
     </>
   );
