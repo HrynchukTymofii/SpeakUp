@@ -8,7 +8,7 @@ import { PlayCircle } from "@/components/icon-tile";
 
 /**
  * Before the first analysis: the speaking check, as one "start here" card. The text and the
- * recorder open only when the user taps Start, so the Learn tab doesn't begin with a wall of text.
+ * recorder open only when the user taps Start, so the Library doesn't begin with a wall of text.
  */
 export function BaselineCard() {
   const api = useApi();

@@ -9,7 +9,7 @@ import { BASICS_COURSE, GOAL_COURSE, LESSON_FIXES, SYMPTOM_PROBLEM } from "./cat
 
 /**
  * What to learn next, per user. Two inputs:
- * - the goal from the funnel ("I want to pitch") decides which course leads the Learn tab;
+ * - the goal from the funnel ("I want to pitch") decides which course leads the Library;
  * - the problems found in recent recordings (or, before any analysis, the symptoms the user
  *   reported) decide which lessons we suggest — so someone without filler words is never sent
  *   to the filler lesson.

@@ -687,8 +687,9 @@
 }
 
 /*
- * Learn path: the lesson to do next gently pulses (off for reduced motion). Its raised ledge is
- * part of the animated shadow, so the pulse doesn't flatten the button.
+ * A Library course's lesson path (`course-path.tsx`): the lesson to do next gently pulses (off
+ * for reduced motion). Its raised ledge is part of the animated shadow, so the pulse doesn't
+ * flatten the button.
  */
 @keyframes path-pulse {
   0%,
