@@ -84,6 +84,24 @@ export function pathStatus(model: PathModel | null, error: unknown): PathStatus 
 }
 
 /**
+ * The user's Path progress as the API sends it (`GET /v1/path`), in the cache every Path screen
+ * shares. `fresh` asks again on every mount: for a screen that must not judge from a copy made
+ * before the user's last recording.
+ */
+export function usePathProgress({ enabled = true, fresh = false } = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: pathKey,
+    queryFn: () => api.getPath(),
+    enabled,
+    refetchOnMount: fresh ? "always" : true,
+    // A missing route stays missing: don't make the user wait for a second 404.
+    retry: (failures, error) =>
+      !(error instanceof ApiClientError && error.status === 404) && failures < 1,
+  });
+}
+
+/**
  * The Path for the signed-in user, from three API calls (me, courses, path). `me` and `courses`
  * share their cache with the other learning screens.
  */
@@ -91,13 +109,7 @@ export function usePathData(): PathData {
   const api = useApi();
   const me = useQuery({ queryKey: learnKeys.me, queryFn: () => api.getMe() });
   const courses = useQuery({ queryKey: learnKeys.courses, queryFn: () => api.getCourses() });
-  const path = useQuery({
-    queryKey: pathKey,
-    queryFn: () => api.getPath(),
-    // A missing route stays missing: don't make the user wait for a second 404.
-    retry: (failures, error) =>
-      !(error instanceof ApiClientError && error.status === 404) && failures < 1,
-  });
+  const path = usePathProgress();
 
   const model = useMemo(
     () =>

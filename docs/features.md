@@ -375,6 +375,20 @@ progress bar — Why it matters → Example (butter card) → Try this (sage car
 complete" with the mascot. _Build your story_ adds a writing step: the user writes their own story (saved on the
 device, never generated).
 
+The steps can be walked through without recording, so for a lesson on the Path the last step
+agrees with the Path before it celebrates (`lessonDoneVerdict` in
+[`apps/web/learn/lesson-done.ts`](../apps/web/learn/lesson-done.ts), on a fresh `GET /v1/path`):
+
+- every exercise has a completed recording (and, for a unit's big lesson, the exercise is passed):
+  "Lesson complete!";
+- exercises are missing: "n exercises left to record", **Record exercise n** (the first missing
+  one's step) and **Back to the path**;
+- a big exercise that is recorded but not passed: "Not passed yet", the best score against the bar,
+  **Try again** (its step) and **Back to the path**.
+
+`lesson_completed` is sent only in the first case. A Library lesson, and a Path lesson while the
+Path can't be read, shows "Lesson complete!" as soon as the last step is reached.
+
 Where a lesson's links lead is decided in one place, `lessonNav` (`apps/web/learn/lesson-nav.ts`):
 
 | Lesson                                                                      | Line above the title | Close (44 px, next to the progress bar) | Button on "Lesson complete" | Back link when it can't open (locked, not found) |
