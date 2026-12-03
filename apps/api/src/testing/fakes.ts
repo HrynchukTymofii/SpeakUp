@@ -288,27 +288,52 @@ export class FakeDb {
     },
 
     /**
-     * The user's attempts newest first (`orderBy: { createdAt: "desc" }`), with `take`;
-     * optionally only one exercise's attempts that have a topic (practice modes).
+     * The user's attempts newest first (`orderBy: { createdAt: "desc" }`), with `take`.
+     * Optional filters: one exercise's attempts that have a topic (practice modes); `status`,
+     * `createdAt: { gte }` and `exercise: { slug: { in } }` (Path progress). `distinct:
+     * ["exerciseId"]` keeps one attempt per exercise.
      */
     findMany: async ({
       where,
       take,
+      distinct,
     }: {
-      where: { userId: string; exerciseId?: string; topic?: { not: null } };
+      where: {
+        userId: string;
+        exerciseId?: string;
+        topic?: { not: null };
+        status?: Attempt["status"];
+        createdAt?: { gte: Date };
+        exercise?: { slug: { in: string[] } };
+      };
       take?: number;
-    }) =>
-      [...this.attempts]
+      distinct?: ["exerciseId"];
+    }) => {
+      const slugOf = (a: Attempt) => this.findExercise(a.exerciseId)?.slug ?? "unknown";
+      const createdSince = where.createdAt?.gte;
+      const slugs = where.exercise?.slug.in;
+      const seen = new Set<string>();
+      return [...this.attempts]
         .filter((a) => a.userId === where.userId)
         .filter((a) => where.exerciseId === undefined || a.exerciseId === where.exerciseId)
         .filter((a) => where.topic === undefined || a.topic !== null)
+        .filter((a) => where.status === undefined || a.status === where.status)
+        .filter((a) => createdSince === undefined || a.createdAt >= createdSince)
+        .filter((a) => slugs === undefined || slugs.includes(slugOf(a)))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .filter((a) => {
+          if (!distinct) return true;
+          if (seen.has(a.exerciseId)) return false;
+          seen.add(a.exerciseId);
+          return true;
+        })
         .slice(0, take)
         .map((attempt) => ({
           ...attempt,
-          exercise: { slug: this.findExercise(attempt.exerciseId)?.slug ?? "unknown" },
+          exercise: { slug: slugOf(attempt) },
           analysis: this.analyses.get(attempt.id) ?? null,
-        })),
+        }));
+    },
 
     /** Newest match first, like `orderBy: { createdAt: "desc" }`. */
     findFirst: async ({ where }: { where: Partial<Attempt> }) =>

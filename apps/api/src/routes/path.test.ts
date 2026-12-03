@@ -1,0 +1,241 @@
+import { PATH_UNITS, PathResponseSchema, type Skill } from "@speakup/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildTestServer, FakeDb } from "../testing/fakes.js";
+
+const auth = { authorization: "Bearer valid:clerk_1" };
+const otherAuth = { authorization: "Bearer valid:clerk_2" };
+
+/** "Now" in every test: 3 Dec 2026, 23:30 in Kyiv and 13:30 in Los Angeles. */
+const NOW = new Date("2026-12-03T21:30:00Z");
+
+/** Unit 1's big exercise: passes when the mean of pace and pauses reaches 60. */
+const BIG_SLUG = "big-introduce-yourself-take";
+
+beforeEach(() => {
+  // Only the clock: the server's timers and promises keep running for real.
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Builds a server with unit 1's big lesson seeded; the first requests provision the users. */
+async function setup() {
+  const db = new FakeDb();
+  db.content.lessons.push({
+    slug: "big-introduce-yourself",
+    title: "Introduce yourself",
+    order: 3,
+    isFree: true,
+    videoUrl: null,
+    body: "## Your challenge",
+    exercises: [
+      {
+        id: `ex_${BIG_SLUG}`,
+        slug: BIG_SLUG,
+        type: "free_speech",
+        prompt: "Introduce yourself",
+        referenceText: null,
+        maxDurationSec: 75,
+      },
+    ],
+  });
+  const app = await buildTestServer({ db });
+  await app.inject({ method: "GET", url: "/v1/me", headers: auth }); // user_1
+  await app.inject({ method: "GET", url: "/v1/me", headers: otherAuth }); // user_2
+  return { app, db };
+}
+
+let nextAttempt = 1;
+
+/** Stores an attempt as the worker leaves it; `scores` adds an analysis with those subscores. */
+function addAttempt(
+  db: FakeDb,
+  exerciseSlug: string,
+  over: {
+    userId?: string;
+    status?: "completed" | "failed";
+    createdAt?: Date;
+    durationMs?: number | null;
+    overallScore?: number;
+    scores?: Partial<Record<Skill, number>>;
+  } = {},
+) {
+  const id = `att_${nextAttempt++}`;
+  const createdAt = over.createdAt ?? NOW;
+  db.attempts.push({
+    id,
+    userId: over.userId ?? "user_1",
+    funnelSessionId: null,
+    exerciseId: `ex_${exerciseSlug}`,
+    topic: null,
+    status: over.status ?? "completed",
+    audioKey: `audio/${id}.webm`,
+    mimeType: "audio/webm",
+    durationMs: over.durationMs === undefined ? 45_000 : over.durationMs,
+    errorCode: over.status === "failed" ? "INTERNAL" : null,
+    createdAt,
+    updatedAt: createdAt,
+  });
+  if (over.scores || over.overallScore !== undefined) {
+    const overallScore = over.overallScore ?? 50;
+    db.analyses.set(id, {
+      overallScore,
+      metrics: {},
+      feedback: {
+        overallScore,
+        summary: "A clear take.",
+        strengths: ["Steady start"],
+        issues: [],
+        nextStep: "Try again tomorrow.",
+        subscores: Object.entries(over.scores ?? {}).map(([skill, score]) => ({ skill, score })),
+      },
+    });
+  }
+  return id;
+}
+
+async function getPath(app: Awaited<ReturnType<typeof setup>>["app"], query = "", headers = auth) {
+  const res = await app.inject({ method: "GET", url: `/v1/path${query}`, headers });
+  expect(res.statusCode).toBe(200);
+  // The contract, checked strictly: the route's serializer would only strip unknown fields.
+  return PathResponseSchema.parse(res.json());
+}
+
+describe("GET /v1/path", () => {
+  it("401 without a token", async () => {
+    const { app } = await setup();
+    const res = await app.inject({ method: "GET", url: "/v1/path" });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("a new user gets the default goal, 0 minutes, streak 0, nothing passed", async () => {
+    const { app, db } = await setup();
+    const path = await getPath(app);
+    expect(path.dailyGoal).toEqual({ minutes: 5, chosen: false });
+    expect(path.today).toEqual({ minutes: 0, goalMet: false });
+    expect(path.streakDays).toBe(0);
+    expect(path.completedExerciseSlugs).toEqual([]);
+    expect(path.bigExercises).toEqual(
+      PATH_UNITS.map((unit) => ({
+        unit: unit.number,
+        exerciseSlug: unit.big.exerciseSlug,
+        passed: false,
+        tries: 0,
+        best: null,
+      })),
+    );
+
+    // The default follows the plan; a goal the user picked wins over it.
+    db.makePro("user_1");
+    expect((await getPath(app)).dailyGoal).toEqual({ minutes: 10, chosen: false });
+    await db.user.update({ where: { id: "user_1" }, data: { dailyGoalMinutes: 15 } });
+    expect((await getPath(app)).dailyGoal).toEqual({ minutes: 15, chosen: true });
+  });
+
+  it("completed attempts appear once in completedExerciseSlugs; failed ones don't", async () => {
+    const { app, db } = await setup();
+    addAttempt(db, "find-your-pace-read");
+    addAttempt(db, "find-your-pace-read");
+    addAttempt(db, "power-of-the-pause-read", { status: "failed" });
+    addAttempt(db, "baseline");
+
+    const path = await getPath(app);
+    expect(path.completedExerciseSlugs).toEqual(["baseline", "find-your-pace-read"]);
+  });
+
+  it("a big exercise is passed at the bar and not one below, with the weakest skill", async () => {
+    const { app, db } = await setup();
+    // Mean of pace and pauses is 59.5 → 60 rounded: at the bar. One point less on pauses: 59.
+    const below = addAttempt(db, BIG_SLUG, { scores: { pace: 68, pauses: 50, fillers: 20 } });
+
+    let unit1 = (await getPath(app)).bigExercises[0];
+    expect(unit1).toEqual({
+      unit: 1,
+      exerciseSlug: BIG_SLUG,
+      passed: false,
+      tries: 1,
+      best: { attemptId: below, score: 59, bar: 60, weakestSkill: "pauses" },
+    });
+
+    const atBar = addAttempt(db, BIG_SLUG, { scores: { pace: 68, pauses: 51 } });
+    // A later, worse take never takes the pass back; a failed take is not a try.
+    addAttempt(db, BIG_SLUG, { scores: { pace: 30, pauses: 30 } });
+    addAttempt(db, BIG_SLUG, { status: "failed" });
+
+    unit1 = (await getPath(app)).bigExercises[0];
+    expect(unit1).toEqual({
+      unit: 1,
+      exerciseSlug: BIG_SLUG,
+      passed: true,
+      tries: 3,
+      best: { attemptId: atBar, score: 60, bar: 60, weakestSkill: "pauses" },
+    });
+  });
+
+  it("a big exercise without the unit's subscores falls back to the overall score", async () => {
+    const { app, db } = await setup();
+    const id = addAttempt(db, BIG_SLUG, { overallScore: 72 });
+    // Feedback that no longer matches the schema is ignored, not a 500.
+    const broken = addAttempt(db, BIG_SLUG, { overallScore: 40 });
+    db.analyses.set(broken, { overallScore: 40, metrics: {}, feedback: { nonsense: true } });
+
+    expect((await getPath(app)).bigExercises[0]).toMatchObject({
+      passed: true,
+      tries: 2,
+      best: { attemptId: id, score: 72, bar: 60, weakestSkill: null },
+    });
+  });
+
+  it("today's minutes and streak follow tz", async () => {
+    const { app, db } = await setup();
+    await db.user.update({ where: { id: "user_1" }, data: { dailyGoalMinutes: 5 } });
+    // Three 45 s takes (2 minutes each) at 23:00 Kyiv on 3 Dec = 13:00 in Los Angeles.
+    for (let i = 0; i < 3; i++) {
+      addAttempt(db, "find-your-pace-read", { createdAt: new Date("2026-12-03T21:00:00Z") });
+    }
+    // Three more at 00:30 Kyiv on 3 Dec, which is still 2 Dec (14:30) in Los Angeles.
+    for (let i = 0; i < 3; i++) {
+      addAttempt(db, "find-your-pace-read", { createdAt: new Date("2026-12-02T22:30:00Z") });
+    }
+    // A failed take earns nothing.
+    addAttempt(db, "find-your-pace-read", { status: "failed" });
+
+    const kyiv = await getPath(app, "?tz=Europe%2FKyiv");
+    expect(kyiv.today).toEqual({ minutes: 12, goalMet: true });
+    expect(kyiv.streakDays).toBe(1);
+
+    const losAngeles = await getPath(app, "?tz=America%2FLos_Angeles");
+    expect(losAngeles.today).toEqual({ minutes: 6, goalMet: true });
+    expect(losAngeles.streakDays).toBe(2);
+
+    // No tz = UTC, where all six takes fall on 2 and 3 Dec as in Los Angeles.
+    const utc = await getPath(app);
+    expect(utc.today).toEqual({ minutes: 6, goalMet: true });
+    expect(utc.streakDays).toBe(2);
+  });
+
+  it("400 for an unknown time zone", async () => {
+    const { app } = await setup();
+    for (const query of ["?tz=Mars%2FOlympus", "?tz=", `?tz=${"a".repeat(65)}`]) {
+      const res = await app.inject({ method: "GET", url: `/v1/path${query}`, headers: auth });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("another user's attempts are never counted", async () => {
+    const { app, db } = await setup();
+    addAttempt(db, "find-your-pace-read", { userId: "user_2" });
+    addAttempt(db, BIG_SLUG, { userId: "user_2", scores: { pace: 90, pauses: 90 } });
+
+    const mine = await getPath(app);
+    expect(mine.completedExerciseSlugs).toEqual([]);
+    expect(mine.today.minutes).toBe(0);
+    expect(mine.bigExercises[0]).toMatchObject({ passed: false, tries: 0, best: null });
+
+    const theirs = await getPath(app, "", otherAuth);
+    expect(theirs.completedExerciseSlugs).toEqual([BIG_SLUG, "find-your-pace-read"]);
+    expect(theirs.bigExercises[0]).toMatchObject({ passed: true, tries: 1 });
+  });
+});

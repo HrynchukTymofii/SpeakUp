@@ -19,6 +19,7 @@ import type { ErrorReporter } from "./services/error-reporter.js";
 import { healthRoutes, type HealthChecks } from "./routes/health.js";
 import { courseRoutes } from "./routes/courses.js";
 import { meRoutes } from "./routes/me.js";
+import { pathRoutes } from "./routes/path.js";
 import { attemptRoutes } from "./routes/attempts.js";
 import type { AttemptEvents } from "./services/attempt-events.js";
 import { billingPublicRoutes, billingRoutes } from "./routes/billing.js";
@@ -185,6 +186,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       const limits = { free: env.FREE_DAILY_ANALYSES, pro: env.PRO_DAILY_ANALYSES };
       await authed.register(meRoutes, { db: deps.db, env });
       await authed.register(courseRoutes, { db: deps.db, limits });
+      await authed.register(pathRoutes, { db: deps.db, limits });
       await authed.register(attemptRoutes, {
         db: deps.db,
         storage: deps.storage,
