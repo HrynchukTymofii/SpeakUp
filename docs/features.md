@@ -398,8 +398,10 @@ agrees with the Path before it celebrates (`lessonDoneVerdict` in
 
 - every exercise has a completed recording (and, for a unit's big lesson, the exercise is passed):
   "Lesson complete!";
-- exercises are missing: "n exercises left to record", **Record exercise n** (the first missing
-  one's step) and **Back to the path**;
+- exercises are missing: "n exercises left", with "Not recorded yet, or still being analyzed" (a
+  recording counts once its analysis is done, and the Path can't tell the two apart), **Record
+  exercise n** (the first missing one's step), **Check again** (asks the Path again, for a
+  recording that was still analyzing) and **Back to the path**;
 - a big exercise that is recorded but not passed: "Not passed yet", the best score against the bar,
   **Try again** (its step) and **Back to the path**.
 

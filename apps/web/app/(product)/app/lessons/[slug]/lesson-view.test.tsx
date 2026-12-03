@@ -123,9 +123,7 @@ describe("LessonView: the step after the exercises", () => {
     api.getPath.mockResolvedValue(progress(["take-a"]));
     show(PATH_LESSON);
 
-    expect(
-      await screen.findByRole("heading", { name: "2 exercises left to record" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "2 exercises left" })).toBeVisible();
     expect(screen.queryByText("Lesson complete!")).toBeNull();
     expect(screen.getByRole("link", { name: "Back to the path" })).toHaveAttribute("href", "/app");
     expect(analytics.track).not.toHaveBeenCalledWith("lesson_completed", expect.anything());
@@ -140,7 +138,7 @@ describe("LessonView: the step after the exercises", () => {
     api.getPath.mockResolvedValue(progress(["take-a"]));
     show(PATH_LESSON);
 
-    expect(await screen.findByRole("heading", { name: "1 exercise left to record" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "1 exercise left" })).toBeVisible();
   });
 
   it("a big lesson that is not passed says so and offers Try again on its exercise", async () => {
@@ -225,9 +223,40 @@ describe("LessonView: the step after the exercises", () => {
     );
 
     expect(await screen.findByText("Checking your progress…")).toBeVisible();
-    expect(screen.queryByText(/left to record/)).toBeNull();
+    expect(screen.queryByText(/exercise left/)).toBeNull();
 
     await act(async () => answer(progress(["take-a", "take-b"])));
     expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+  });
+
+  it("an exercise that is left may still be analyzing: the card says so and can check again", async () => {
+    api.getLesson.mockResolvedValue(lesson(PATH_LESSON, ["take-a", "take-b"], "path-unit-1"));
+    // The user came back from the results page while the last recording was still analyzing.
+    api.getPath.mockResolvedValue(progress(["take-a"]));
+    show(PATH_LESSON);
+
+    expect(await screen.findByRole("heading", { name: "1 exercise left" })).toBeVisible();
+    expect(screen.getByText(/Not recorded yet, or still being analyzed\./)).toBeVisible();
+    const asked = api.getPath.mock.calls.length;
+
+    let answer: (value: PathResponse) => void = () => {};
+    api.getPath.mockReturnValue(new Promise<PathResponse>((resolve) => (answer = resolve)));
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(api.getPath).toHaveBeenCalledTimes(asked + 1);
+    // The card stays while the Path is asked; the button shows that it is.
+    expect(await screen.findByRole("button", { name: "Checking…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Record exercise 2" })).toBeVisible();
+
+    await act(async () => answer(progress(["take-a", "take-b"])));
+    expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+  });
+
+  it("a big lesson that is not passed has nothing to check again", async () => {
+    api.getLesson.mockResolvedValue(lesson(BIG.slug, [BIG.exerciseSlug], "path-unit-1"));
+    api.getPath.mockResolvedValue(progress([BIG.exerciseSlug], { score: 55, bar: 60 }));
+    show(BIG.slug);
+
+    expect(await screen.findByRole("heading", { name: "Not passed yet" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
   });
 });

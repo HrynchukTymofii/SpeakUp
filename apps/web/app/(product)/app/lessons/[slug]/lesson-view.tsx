@@ -284,7 +284,8 @@ function ExerciseStep({
  * The step after the exercises. A Library lesson is complete here. A Path lesson is complete only
  * when the Path says so (`lessonDoneVerdict`): the stepper lets the user walk past an exercise, so
  * this step names what is still missing and leads back to it, instead of celebrating a lesson the
- * Path will still show as "Start".
+ * Path will still show as "Start". An exercise whose recording is still being analyzed is missing
+ * too, so the step can ask the Path again before the user records a duplicate.
  */
 function DoneStep({
   lesson,
@@ -314,6 +315,14 @@ function DoneStep({
   const complete = !checking && verdict.kind === "complete";
   const lessonSlug = lesson.slug;
   const courseSlug = lesson.course.slug;
+
+  // "Check again" was tapped and the Path has not answered yet. Not `isFetching`: the label must
+  // not change for a refetch the user didn't ask for.
+  const [rechecking, setRechecking] = useState(false);
+  const checkAgain = () => {
+    setRechecking(true);
+    void path.refetch().finally(() => setRechecking(false));
+  };
 
   // Once per visit to this step, whatever a later refetch does to `complete`.
   const tracked = useRef(false);
@@ -361,12 +370,15 @@ function DoneStep({
       <Mascot mood="thinking" size={96} />
       <h2 className="font-display text-3xl leading-tight font-semibold">
         {verdict.kind === "missing"
-          ? `${left} ${left === 1 ? "exercise" : "exercises"} left to record`
+          ? `${left} ${left === 1 ? "exercise" : "exercises"} left`
           : "Not passed yet"}
       </h2>
       {verdict.kind === "missing" ? (
+        // A recording counts once its analysis is done, so "left" covers both: the Path can't tell
+        // a skipped exercise from one that is still being analyzed.
         <p className="text-balance text-muted">
-          This lesson counts on your path once every exercise has an analyzed recording.
+          Not recorded yet, or still being analyzed. This lesson counts on your path once every
+          exercise has an analyzed recording.
         </p>
       ) : (
         <>
@@ -383,6 +395,16 @@ function DoneStep({
       {stepIndex >= 0 && (
         <button type="button" onClick={() => onStep(stepIndex)} className="btn btn-primary w-full">
           {verdict.kind === "missing" ? `Record exercise ${number}` : "Try again"}
+        </button>
+      )}
+      {verdict.kind === "missing" && (
+        <button
+          type="button"
+          onClick={checkAgain}
+          disabled={rechecking}
+          className="btn btn-secondary w-full"
+        >
+          {rechecking ? "Checking…" : "Check again"}
         </button>
       )}
       <Link href={nav.doneHref} className="btn btn-secondary w-full">
