@@ -215,13 +215,36 @@ describe("GET /v1/path", () => {
     expect(utc.streakDays).toBe(2);
   });
 
-  it("400 for an unknown time zone", async () => {
-    const { app } = await setup();
-    for (const query of ["?tz=Mars%2FOlympus", "?tz=", `?tz=${"a".repeat(65)}`]) {
-      const res = await app.inject({ method: "GET", url: `/v1/path${query}`, headers: auth });
-      expect(res.statusCode).toBe(400);
-      expect(res.json().error.code).toBe("VALIDATION_ERROR");
+  it("an unknown or empty time zone is counted in UTC instead of failing", async () => {
+    const { app, db } = await setup();
+    await db.user.update({ where: { id: "user_1" }, data: { dailyGoalMinutes: 5 } });
+    // Three takes on 3 Dec and three on 2 Dec in UTC; in Kyiv all six fall on 3 Dec.
+    for (const at of ["2026-12-03T21:00:00Z", "2026-12-02T22:30:00Z"]) {
+      for (let i = 0; i < 3; i++) {
+        addAttempt(db, "find-your-pace-read", { createdAt: new Date(at) });
+      }
     }
+    const utc = await getPath(app);
+    expect(utc.streakDays).toBe(2);
+    // Kyiv counts differently, so the answers below really are the UTC ones.
+    expect((await getPath(app, "?tz=Europe%2FKyiv")).streakDays).toBe(1);
+
+    // "Etc/Unknown" is what a browser reports when it cannot tell its zone; "Mars/Olympus" stands
+    // for a zone newer than this runtime's tzdata.
+    for (const query of ["?tz=Etc%2FUnknown", "?tz=Mars%2FOlympus", "?tz="]) {
+      expect(await getPath(app, query)).toEqual(utc);
+    }
+  });
+
+  it("400 for a time zone longer than 64 characters", async () => {
+    const { app } = await setup();
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/path?tz=${"a".repeat(65)}`,
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("VALIDATION_ERROR");
   });
 
   it("another user's attempts are never counted", async () => {
@@ -309,11 +332,25 @@ describe("PUT /v1/path/daily-goal", () => {
     expect(db.users[0]?.dailyGoalMinutes ?? null).toBeNull();
   });
 
-  it("400 for an unknown time zone, and nothing is saved", async () => {
+  it("an unknown time zone still saves the goal, counted in UTC", async () => {
     const { app } = await setup();
     const res = await app.inject({
       method: "PUT",
       url: `${url}?tz=Mars%2FOlympus`,
+      headers: auth,
+      payload: { minutes: 15 },
+    });
+    expect(res.statusCode).toBe(200);
+    const saved = PathResponseSchema.parse(res.json());
+    expect(saved.dailyGoal).toEqual({ minutes: 15, chosen: true });
+    expect(saved).toEqual(await getPath(app));
+  });
+
+  it("400 for a time zone longer than 64 characters, and nothing is saved", async () => {
+    const { app } = await setup();
+    const res = await app.inject({
+      method: "PUT",
+      url: `${url}?tz=${"a".repeat(65)}`,
       headers: auth,
       payload: { minutes: 15 },
     });

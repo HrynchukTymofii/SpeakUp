@@ -162,8 +162,9 @@ tables. The Path itself (units, lessons, pass rules) is the `PATH_UNITS` catalog
 `@speakup/shared`, and the rules below are its pure functions, so the app can apply the same ones.
 
 - `tz` is the browser's IANA time zone (at most 64 characters); "today" and the streak are counted
-  in its calendar days. Without it the API uses UTC. A name the server doesn't know is
-  `400 VALIDATION_ERROR`.
+  in its calendar days. Without it, or with an empty value or a name the server doesn't know (a
+  browser can report `Etc/Unknown`, or a zone newer than the server's tzdata), the API uses UTC
+  instead of failing. Only a `tz` over 64 characters is `400 VALIDATION_ERROR`.
 - `dailyGoal.minutes` is the goal the user picked (`User.dailyGoalMinutes`), or the plan's default
   while `chosen` is `false`: 10 on Pro, 5 on Free.
 - A completed recording earns its length rounded up to a whole minute, plus one minute
@@ -182,7 +183,8 @@ tables. The Path itself (units, lessons, pass rules) is the `PATH_UNITS` catalog
 (`User.dailyGoalMinutes`) and answers `200` with the same body as `GET /v1/path`, already counted
 against the new goal: `dailyGoal` is `{ "minutes": 15, "chosen": true }`, and `today.goalMet` and
 `streakDays` can change with it. `minutes` must be 5, 10 or 15 (`DAILY_GOAL_OPTIONS`); any other
-value, an unknown field or an unknown `tz` is `400 VALIDATION_ERROR`, and nothing is saved.
+value, an unknown field or a `tz` over 64 characters is `400 VALIDATION_ERROR`, and nothing is
+saved. An unknown `tz` is counted in UTC, as in `GET /v1/path`, and the goal is saved.
 
 ## Attempts (signed-in recordings)
 

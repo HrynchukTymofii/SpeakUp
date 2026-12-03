@@ -6,7 +6,7 @@ import { SlugSchema } from "./courses.js";
 /**
  * GET /v1/path query. `tz` is the browser's IANA time zone: "today" and the streak are counted in
  * the user's local days. Only the length is bounded here; the route checks the name with
- * `isValidTimeZone`, and uses UTC when it is absent.
+ * `isValidTimeZone`, and uses UTC when it is absent or not a zone the server knows.
  */
 export const PathQuerySchema = z.object({
   tz: z.string().max(TIME_ZONE_MAX_LENGTH).optional(),

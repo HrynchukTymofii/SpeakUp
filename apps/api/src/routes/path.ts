@@ -1,6 +1,5 @@
 import type { DbClient } from "@speakup/db";
 import {
-  ErrorCode,
   isValidTimeZone,
   PathQuerySchema,
   PathResponseSchema,
@@ -8,7 +7,6 @@ import {
 } from "@speakup/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { currentUser } from "../plugins/auth.js";
-import { AppError } from "../plugins/error-handler.js";
 import { getEntitlements } from "../services/entitlements.js";
 import { buildPathProgress } from "../services/path-progress.js";
 
@@ -18,16 +16,16 @@ interface PathRoutesOptions {
 }
 
 /**
- * The time zone "today" and the streak are counted in: the browser's, or UTC when it sent none.
- * The schema only bounds the length; whether the name is a real zone depends on this runtime's
- * `Intl`, so it is checked here, before the day arithmetic that would throw on an unknown one.
+ * The time zone "today" and the streak are counted in: the browser's, or UTC when it sent none
+ * or one this runtime's `Intl` does not know. The schema only bounds the length; the name is
+ * checked here, before the day arithmetic that would throw on an unknown one.
+ *
+ * An unknown zone is not an error: a browser can report "Etc/Unknown", or a zone newer than this
+ * server's tzdata, and the user can do nothing about either. Days counted in UTC are a few hours
+ * off for them; a 400 would take away their whole home screen.
  */
 function resolveTimeZone(tz: string | undefined): string {
-  if (tz === undefined) return "UTC";
-  if (!isValidTimeZone(tz)) {
-    throw new AppError(400, ErrorCode.VALIDATION_ERROR, "Unknown time zone");
-  }
-  return tz;
+  return tz !== undefined && isValidTimeZone(tz) ? tz : "UTC";
 }
 
 /** Routes under /v1/path. Must be registered inside a `requireAuth` scope. */
@@ -59,7 +57,6 @@ export const pathRoutes: FastifyPluginAsyncZod<PathRoutesOptions> = async (app, 
       },
     },
     async (request) => {
-      // Before the write: a bad time zone must not save the goal and then answer 400.
       const tz = resolveTimeZone(request.query.tz);
       const userId = currentUser(request).id;
       await db.user.update({
