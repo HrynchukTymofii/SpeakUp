@@ -132,9 +132,10 @@ An exercise: `{ id, slug, type: "read_aloud" | "free_speech", prompt, referenceT
 
 ## Path progress
 
-| Method | Path       | Auth | Description                                                                      |
-| ------ | ---------- | ---- | -------------------------------------------------------------------------------- |
-| GET    | `/v1/path` | user | Daily goal, today's minutes, streak, completed exercises and big-exercise passes |
+| Method | Path                  | Auth | Description                                                                      |
+| ------ | --------------------- | ---- | -------------------------------------------------------------------------------- |
+| GET    | `/v1/path`            | user | Daily goal, today's minutes, streak, completed exercises and big-exercise passes |
+| PUT    | `/v1/path/daily-goal` | user | Save the caller's daily goal; answers like `GET /v1/path`                        |
 
 `GET /v1/path?tz=Europe/Kyiv` → `200`:
 
@@ -176,6 +177,12 @@ tables. The Path itself (units, lessons, pass rules) is the `PATH_UNITS` catalog
   skill subscores, or the overall score when none of them was measured) and is never taken back by
   a later attempt. `best` is the highest-scoring attempt (`null` before the first one) with the
   skill to work on next (`null` when no skill was measured).
+
+`PUT /v1/path/daily-goal?tz=Europe/Kyiv` with `{ "minutes": 15 }` saves the goal on the user
+(`User.dailyGoalMinutes`) and answers `200` with the same body as `GET /v1/path`, already counted
+against the new goal: `dailyGoal` is `{ "minutes": 15, "chosen": true }`, and `today.goalMet` and
+`streakDays` can change with it. `minutes` must be 5, 10 or 15 (`DAILY_GOAL_OPTIONS`); any other
+value, an unknown field or an unknown `tz` is `400 VALIDATION_ERROR`, and nothing is saved.
 
 ## Attempts (signed-in recordings)
 
