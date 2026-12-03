@@ -283,7 +283,9 @@ is several short recordings in a row. `drillResultFor` in
 exercise belongs to and judges the take against that lesson's one target (`evaluateDrillTarget`
 in `@speakup/shared`); `components/drill-result.tsx` shows it on one phone screen:
 
-- the metric, the measured value and the target ("Pace", "148 words/min", "target 130 to 160");
+- the metric, the measured value and the target ("Pace", "148 words/min", "target 130 to 160").
+  Fillers and hesitations must stay under 2 a minute (the rate at which the report flags them),
+  so their target reads "target fewer than 2 a minute" and a take at exactly 2 is "Not yet";
 - **Target met** or **Not yet**, in words and with an icon and the mascot, not by colour alone;
 - one sentence: what happened, or what to change on the next take;
 - **Retry** (the lesson step the exercise is on) and **Next** (the following step) in the bottom

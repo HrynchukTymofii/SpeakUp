@@ -38,7 +38,16 @@ const courses: Courses = [
     slug: "path-unit-2",
     title: "Unit 2 · Fillers into pauses",
     summary: "",
-    lessons: [lesson("catch-your-fillers", ["catch-your-fillers-talk"])],
+    lessons: [
+      lesson("catch-your-fillers", ["catch-your-fillers-talk"]),
+      lesson("think-then-speak", ["think-then-speak-talk"]),
+    ],
+  },
+  {
+    slug: "path-unit-7",
+    title: "Unit 7 · Say it plainly",
+    summary: "",
+    lessons: [lesson("cut-the-cushion", ["cut-the-cushion-talk"])],
   },
 ];
 
@@ -104,18 +113,72 @@ describe("drillResultFor", () => {
     expect(drill?.sentence).toMatch(/slow/i);
   });
 
-  it("a one-sided limit reads as 'or fewer', with the unit", () => {
-    const drill = drillResultFor(
+  it("fillers and hesitations read as 'fewer than 2 a minute', not as the 1.9 they are held to", () => {
+    const fillers = drillResultFor(
       "catch-your-fillers-talk",
       courses,
       take({ fillers: { count: 4, perMinute: 3.96, list: [] } }),
       "/app/lessons/catch-your-fillers?step=4",
     );
-    expect(drill).toMatchObject({
+    expect(fillers).toMatchObject({
       label: "Filler words",
       valueText: "4 per minute",
-      targetText: "target 2 or fewer",
+      targetText: "target fewer than 2 a minute",
       met: false,
+    });
+
+    const hesitations = drillResultFor(
+      "think-then-speak-talk",
+      courses,
+      take({
+        pauses: { count: 20, longCount: 0, longestSec: 0.9, list: [], hesitationCount: 1 },
+      }),
+      undefined,
+    );
+    expect(hesitations).toMatchObject({
+      label: "Hesitations",
+      valueText: "1 per minute",
+      targetText: "target fewer than 2 a minute",
+      met: true,
+    });
+  });
+
+  it("a take at exactly 2 fillers a minute is not yet, and the sentence says why", () => {
+    const at = drillResultFor(
+      "catch-your-fillers-talk",
+      courses,
+      take({ fillers: { count: 2, perMinute: 2, list: [] } }),
+      undefined,
+    );
+    expect(at).toMatchObject({
+      valueText: "2 per minute",
+      targetText: "target fewer than 2 a minute",
+      met: false,
+    });
+    expect(at?.sentence).toMatch(/^Too many fillers/);
+
+    const under = drillResultFor(
+      "catch-your-fillers-talk",
+      courses,
+      take({ fillers: { count: 2, perMinute: 1.9, list: [] } }),
+      undefined,
+    );
+    expect(under).toMatchObject({ valueText: "1.9 per minute", met: true });
+    expect(under?.sentence).toMatch(/^Hardly a filler/);
+  });
+
+  it("another one-sided limit still reads as 'or fewer'", () => {
+    const drill = drillResultFor(
+      "cut-the-cushion-talk",
+      courses,
+      take({ language: { repeatedPhrases: [], restarts: [], hedges: { count: 1, list: [] } } }),
+      undefined,
+    );
+    expect(drill).toMatchObject({
+      label: "Hedges",
+      valueText: "1 hedge",
+      targetText: "target 1 or fewer",
+      met: true,
     });
   });
 

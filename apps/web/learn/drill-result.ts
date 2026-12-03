@@ -1,6 +1,8 @@
 import {
+  DRILL_DEFAULTS,
   evaluateDrillTarget,
   pathUnitOfLesson,
+  PROBLEM_THRESHOLDS,
   type AttemptResult,
   type CoursesResponse,
   type DrillMetric,
@@ -38,6 +40,12 @@ interface MetricText {
   value: (value: number) => string;
   /** Appended to a limit, e.g. "%" in "target 70% or more". */
   limitUnit: string;
+  /**
+   * For a rate whose default limit is one shown step under a round line (1.9 for "under 2"): the
+   * limit and the line. The target then reads "fewer than 2 a minute", which is the same rule and
+   * what the lesson asked for; "1.9 or fewer" is hard to read on a phone.
+   */
+  under?: { limit: number; line: number };
   met: string;
   /** Under the minimum. */
   low: string;
@@ -63,6 +71,7 @@ const METRIC_TEXT: Record<DrillMetric, MetricText> = {
     label: "Filler words",
     value: perMinute,
     limitUnit: "",
+    under: { limit: DRILL_DEFAULTS.fillers.max, line: PROBLEM_THRESHOLDS.fillersPerMinute },
     met: "Hardly a filler: your pauses did the work.",
     low: "Hardly a filler: your pauses did the work.",
     high: "Too many fillers: close your mouth and pause where one wants out.",
@@ -79,6 +88,7 @@ const METRIC_TEXT: Record<DrillMetric, MetricText> = {
     label: "Hesitations",
     value: perMinute,
     limitUnit: "",
+    under: { limit: DRILL_DEFAULTS.hesitations.max, line: PROBLEM_THRESHOLDS.hesitationsPerMinute },
     met: "You kept going without stalling.",
     low: "You kept going without stalling.",
     high: "A few stalls mid-sentence: finish the thought, pause, then carry on.",
@@ -121,6 +131,10 @@ function targetText(text: MetricText, min?: number, max?: number): string {
   const unit = text.limitUnit;
   if (min !== undefined && max !== undefined) return `target ${min} to ${max}${unit}`;
   if (min !== undefined) return `target ${min}${unit} or more`;
+  // Only the default limit stands for the line; a lesson's own maximum is printed as it is.
+  if (max !== undefined && max === text.under?.limit) {
+    return `target fewer than ${text.under.line} a minute`;
+  }
   if (max !== undefined) return `target ${max}${unit} or fewer`;
   return "no target";
 }

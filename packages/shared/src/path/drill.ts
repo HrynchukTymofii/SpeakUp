@@ -19,8 +19,9 @@ function justUnder(threshold: number): number {
 
 /**
  * The limits a drill uses unless its target overrides them. Every limit is inclusive: a `max` is
- * the highest value that still meets the target, which is how the result prints it ("target 1.9
- * or fewer").
+ * the highest value that still meets the target. The web prints the fillers and hesitations
+ * defaults as the line they sit under ("target fewer than 2 a minute") and the rest as they are
+ * ("target 1 or fewer").
  *
  * Fillers, hesitations and hedges are derived from the line at which `detectProblems` starts
  * recommending a lesson, so a take that meets the target is never one the report flags for that
