@@ -109,7 +109,11 @@ describe("LessonView: the step after the exercises", () => {
     api.getPath.mockResolvedValue(progress(["take-a", "take-b"]));
     show(PATH_LESSON);
 
-    expect(await screen.findByRole("heading", { name: "Lesson complete!" })).toBeVisible();
+    // The file's first render also pays for the cold imports, which took over the default 1 s
+    // on CI: wait longer here.
+    expect(
+      await screen.findByRole("heading", { name: "Lesson complete!" }, { timeout: 10_000 }),
+    ).toBeVisible();
     expect(analytics.track).toHaveBeenCalledWith("lesson_completed", {
       lesson: PATH_LESSON,
       course: "path-unit-1",
