@@ -130,9 +130,24 @@ describe("PathView", () => {
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
+  it("a new user's Path opens at the top: no scroll while the first node of unit 1 is up next", () => {
+    show({ status: "ready", model: model() });
+
+    expect(document.getElementById("path-current")).not.toBeNull();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("scrolls once the first lesson is done", () => {
+    const first = PATH_UNITS[0]!.lessons[0]!;
+    show({ status: "ready", model: model([`${first.slug}-take`]) });
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
   it("jumps there without animation under reduced motion", () => {
     reducedMotion = true;
-    show({ status: "ready", model: model() });
+    const first = PATH_UNITS[0]!.lessons[0]!;
+    show({ status: "ready", model: model([`${first.slug}-take`]) });
 
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "auto" });
   });

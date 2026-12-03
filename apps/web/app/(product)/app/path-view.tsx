@@ -34,7 +34,10 @@ export function PathView() {
 }
 
 function Path({ model }: { model: PathModel }) {
-  useScrollToCurrentNode();
+  // A new user starts at the top, where the top bar and the shortcuts are.
+  const current = model.view.current;
+  const atFirstNode = current?.unit === 1 && current.position === 1;
+  useScrollToCurrentNode(!atFirstNode);
 
   return (
     <>
@@ -73,14 +76,16 @@ function Path({ model }: { model: PathModel }) {
 /**
  * Brings the node whose turn it is to the middle of the screen when the Path opens, so a user in
  * unit 5 doesn't start at unit 1. Once per visit: later refetches must not pull the screen back
- * while the user is looking around. On a small phone even the very first node starts half under
- * the Continue bar, so a new user's screen moves a little too.
+ * while the user is looking around. `enabled` is read once, when the Path opens, for the same
+ * reason.
  */
-function useScrollToCurrentNode() {
+function useScrollToCurrentNode(enabled: boolean) {
   const scrolled = useRef(false);
+  const enabledOnOpen = useRef(enabled);
   useEffect(() => {
     if (scrolled.current) return;
     scrolled.current = true;
+    if (!enabledOnOpen.current) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document
       .getElementById(PATH_CURRENT_ID)

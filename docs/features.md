@@ -236,7 +236,8 @@ lessons and a big exercise (the units are listed under "Lessons" below). From to
   (`/app/practice`) once all eight units are passed.
 
 When the screen opens it scrolls to the stop that is up next (a jump, not an animation, under
-reduced motion). While the data loads it shows a grey outline of the same layout.
+reduced motion). A new user, whose next stop is the first lesson of unit 1, stays at the top with
+the shortcuts in view. While the data loads it shows a grey outline of the same layout.
 
 **Until the API serves the Path.** The web app deploys ahead of the API and the seed. When
 `GET /v1/path` answers 404, or a Path lesson is missing from `GET /v1/courses`, the home screen
