@@ -287,7 +287,9 @@ in `@speakup/shared`); `components/drill-result.tsx` shows it on one phone scree
   Fillers and hesitations must stay under 2 a minute (the rate at which the report flags them),
   so their target reads "target fewer than 2 a minute" and a take at exactly 2 is "Not yet";
 - **Target met** or **Not yet**, in words and with an icon and the mascot, not by colour alone;
-- one sentence: what happened, or what to change on the next take;
+- one sentence: what happened, or what to change on the next take. A take that misses the
+  fillers or hesitations target with a single one (one "um" in 30 seconds is 2.0 a minute) is
+  still "Not yet", but reads "One filler in a short take…" instead of "Too many fillers";
 - **Retry** (the lesson step the exercise is on) and **Next** (the following step) in the bottom
   bar, in place of the report's single button. Next is the filled button when the target is met,
   Retry when it is not. Opened without `?next=`, Retry starts the lesson and Next goes to the Path;

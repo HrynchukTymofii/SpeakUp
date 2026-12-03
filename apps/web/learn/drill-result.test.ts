@@ -167,6 +167,51 @@ describe("drillResultFor", () => {
     expect(under?.sentence).toMatch(/^Hardly a filler/);
   });
 
+  it("one filler in a short take misses the target, and the sentence says it was just the one", () => {
+    // 1 "um" in 30 seconds is 2.0 a minute: over the limit, but "Too many fillers" would be wrong.
+    const one = drillResultFor(
+      "catch-your-fillers-talk",
+      courses,
+      take({ durationSec: 30, fillers: { count: 1, perMinute: 2, list: [] } }),
+      undefined,
+    );
+    expect(one).toMatchObject({ valueText: "2 per minute", met: false });
+    expect(one?.sentence).toBe(
+      "One filler in a short take. Try it once more and let a pause do the work.",
+    );
+
+    // Two fillers at the same rate keep the usual sentence.
+    const two = drillResultFor(
+      "catch-your-fillers-talk",
+      courses,
+      take({ fillers: { count: 2, perMinute: 2, list: [] } }),
+      undefined,
+    );
+    expect(two?.sentence).toMatch(/^Too many fillers/);
+  });
+
+  it("one hesitation in a short take reads the same way", () => {
+    const pauses = { count: 8, longCount: 0, longestSec: 0.9, list: [] };
+    const one = drillResultFor(
+      "think-then-speak-talk",
+      courses,
+      take({ durationSec: 30, pauses: { ...pauses, hesitationCount: 1 } }),
+      undefined,
+    );
+    expect(one).toMatchObject({ valueText: "2 per minute", met: false });
+    expect(one?.sentence).toBe(
+      "One stall in a short take. Try it once more and finish each thought before you pause.",
+    );
+
+    const two = drillResultFor(
+      "think-then-speak-talk",
+      courses,
+      take({ durationSec: 30, pauses: { ...pauses, hesitationCount: 2 } }),
+      undefined,
+    );
+    expect(two?.sentence).toMatch(/^A few stalls/);
+  });
+
   it("another one-sided limit still reads as 'or fewer'", () => {
     const drill = drillResultFor(
       "cut-the-cushion-talk",

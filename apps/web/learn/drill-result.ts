@@ -7,6 +7,7 @@ import {
   type CoursesResponse,
   type DrillMetric,
   type DrillTarget,
+  type Metrics,
 } from "@speakup/shared";
 
 /**
@@ -51,6 +52,11 @@ interface MetricText {
   low: string;
   /** Over the maximum. */
   high: string;
+  /**
+   * For a rate over the maximum because of a single slip: one "um" in a 30-second take is 2.0 a
+   * minute and misses the target, but it is not "too many". `count` is how many the take had.
+   */
+  highOnce?: { count: (metrics: Metrics) => number | undefined; sentence: string };
 }
 
 const perMinute = (value: number) => `${value} per minute`;
@@ -75,6 +81,10 @@ const METRIC_TEXT: Record<DrillMetric, MetricText> = {
     met: "Hardly a filler: your pauses did the work.",
     low: "Hardly a filler: your pauses did the work.",
     high: "Too many fillers: close your mouth and pause where one wants out.",
+    highOnce: {
+      count: (metrics) => metrics.fillers.count,
+      sentence: "One filler in a short take. Try it once more and let a pause do the work.",
+    },
   },
   punctuation: {
     label: "Pauses at punctuation",
@@ -92,6 +102,11 @@ const METRIC_TEXT: Record<DrillMetric, MetricText> = {
     met: "You kept going without stalling.",
     low: "You kept going without stalling.",
     high: "A few stalls mid-sentence: finish the thought, pause, then carry on.",
+    highOnce: {
+      count: (metrics) => metrics.pauses.hesitationCount,
+      sentence:
+        "One stall in a short take. Try it once more and finish each thought before you pause.",
+    },
   },
   voice: {
     label: "Voice variety",
@@ -187,6 +202,8 @@ export function drillResultFor(
 
       const text = METRIC_TEXT[verdict.metric];
       const tooLow = verdict.min !== undefined && verdict.value < verdict.min;
+      const tooHigh =
+        text.highOnce?.count(result.metrics) === 1 ? text.highOnce.sentence : text.high;
       const lessonHref = `/app/lessons/${lesson.slug}`;
       const from = parseLessonHref(next);
       // The step after this exercise, when `next` is a later step of this same lesson.
@@ -197,7 +214,7 @@ export function drillResultFor(
         valueText: text.value(verdict.value),
         targetText: targetText(text, verdict.min, verdict.max),
         met: verdict.met,
-        sentence: verdict.met ? text.met : tooLow ? text.low : text.high,
+        sentence: verdict.met ? text.met : tooLow ? text.low : tooHigh,
         retryHref: stepAfter >= 1 ? `${lessonHref}?step=${stepAfter - 1}` : lessonHref,
         nextHref: next ?? PATH_HREF,
       };
