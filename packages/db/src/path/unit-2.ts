@@ -221,14 +221,14 @@ export const unit2: SeedCourse = {
         "## What passes",
         "",
         "One score decides it: fillers. You need 80 or more.",
-        "In plain words, that is about two fillers in the whole minute. Pauses cost you nothing.",
+        "In plain words, that is about three fillers in the whole minute. Pauses cost you nothing.",
         "If you miss, try again. Any passing take counts, and it opens Unit 3.",
       ),
       exercises: [
         speak(
           "big-one-minute-clean-take",
           1,
-          "Talk for one minute about a place you know well: what it looks like, what happens there, and why it matters to you. Pause instead of filling. Passes when your fillers score is 80 or more, about two fillers in the whole minute.",
+          "Talk for one minute about a place you know well: what it looks like, what happens there, and why it matters to you. Pause instead of filling. Passes when your fillers score is 80 or more, about three fillers in the whole minute.",
           75,
         ),
       ],

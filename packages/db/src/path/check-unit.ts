@@ -53,7 +53,9 @@
  *
  *  Big lesson (the catalog's `unit.big`)
  *  13. The body has `## Your challenge` and `## What passes`, in that order; rule 8 applies too.
- *      "What passes" says the skill and the bar in plain words.
+ *      "What passes" says the skill and the bar in plain words. A sentence that turns a score
+ *      into a count must follow the scorer (`apps/worker/src/scoring.ts`): a fillers score is
+ *      100 minus 10 for each filler a minute after the first, so 80 is three a minute.
  *  14. Exactly one exercise: slug `unit.big.exerciseSlug` (`<big-slug>-take`), type
  *      `unit.big.type`, `order` 1, and `maxDurationSec` exactly `unit.big.maxDurationSec`
  *      (75-120 s; only a big exercise may run past 75 s).
@@ -102,7 +104,7 @@
  *       "",
  *       "## What passes",
  *       "",
- *       "A fillers score of 80 or more: about two fillers in the whole minute.",
+ *       "A fillers score of 80 or more: about three fillers in the whole minute.",
  *     ),
  *     exercises: [speak("big-one-minute-clean-take", 1, "Describe a place you know well.", 75)],
  *   },
