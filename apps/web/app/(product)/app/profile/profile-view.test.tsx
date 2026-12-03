@@ -38,6 +38,7 @@ function me(plan: MeResponse["entitlements"]["plan"] = "pro"): MeResponse {
     },
     entitlements: { plan, dailyAnalysesLimit: plan === "pro" ? 50 : 3 },
     usage: { analysesToday: 1 },
+    subscription: null,
   };
 }
 
