@@ -168,6 +168,7 @@ describe("clips to download ahead (owner: no waiting on video screens)", () => {
     expect(clipsInOrder()).toEqual([
       "/video/science.mp4",
       "/video/personality.mp4",
+      "/video/voice.mp4",
       "/video/leader.mp4",
     ]);
   });

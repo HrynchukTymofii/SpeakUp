@@ -63,6 +63,7 @@ export function clipsInOrder(): string[] {
   return [
     COPY.science.video,
     COPY.personalityFit.video,
+    COPY.voicePerception.video,
     COPY.leaderLine.video,
     COPY.paywall.video,
   ].filter((v): v is string => !!v);

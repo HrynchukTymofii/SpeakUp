@@ -193,8 +193,17 @@ export function VoicePerception({ st, next }: V1Props) {
   const P = COPY.voicePerception;
   return (
     <Frame st={st} dark>
-      <div className={v.perceiveArt} data-art="voice">
-        <Img src={P.art} className={v.perceiveImg} priority />
+      <div className={cx(v.perceiveArt, v.perceiveClip)} data-art="voice">
+        <video
+          className={v.perceiveVideo}
+          src={videos.src(P.video)}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+        />
       </div>
       <div className={v.perceiveText}>
         <h1 className={v.darkTitle}>{P.title}</h1>
