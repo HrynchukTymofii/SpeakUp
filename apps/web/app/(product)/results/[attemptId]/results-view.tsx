@@ -7,10 +7,11 @@ import {
   type AttemptResult,
   type Exercise,
 } from "@speakup/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/back-link";
+import { BigExerciseResult, bigExerciseResultFor } from "@/components/big-exercise-result";
 import { DrillResult } from "@/components/drill-result";
 import { Mascot } from "@/components/mascot";
 import { track } from "@/funnel/analytics";
@@ -20,6 +21,8 @@ import { COURSE_META, DEFAULT_META, PROBLEM_LABEL } from "@/learn/catalog";
 import { drillResultFor, isPathLessonHref } from "@/learn/drill-result";
 import { lessonsFixing } from "@/learn/personalize";
 import { TONE_SURFACE } from "@/learn/tone";
+import { learnKeys } from "@/learn/use-learn-data";
+import { pathKey } from "@/learn/use-path-data";
 import { ApiClientError } from "@/lib/api";
 import { MAX_POLL_MS, nextPollDelay, RESULT_WAIT_S } from "@/lib/poll";
 import { continueLabel, primaryAction } from "@/lib/report-summary";
@@ -47,6 +50,7 @@ function progressSteps(stage: AnalysisStage) {
 
 export function ResultsView({ attemptId, next }: { attemptId: string; next?: string }) {
   const api = useApi();
+  const queryClient = useQueryClient();
   const [timedOut, setTimedOut] = useState(false);
   // When the current wait started: polling slows down as it grows (lib/poll.ts).
   const [waitStartedAt, setWaitStartedAt] = useState(() => Date.now());
@@ -93,7 +97,12 @@ export function ResultsView({ attemptId, next }: { attemptId: string; next?: str
       exercise: data.exercise.slug,
       score: data.result?.overallScore,
     });
-  }, [outcome, query.data, attemptId]);
+    // The Path (done lessons, a passed unit, today's minutes, the streak) and the history are
+    // derived from attempts, and this one just got its outcome: reload them, so the home the
+    // user returns to is already up to date.
+    void queryClient.invalidateQueries({ queryKey: pathKey });
+    void queryClient.invalidateQueries({ queryKey: learnKeys.attempts });
+  }, [outcome, query.data, attemptId, queryClient]);
 
   const backLink = <BackLink href={next ?? "/app"}>Back</BackLink>;
   const continueButton = next && (
@@ -204,7 +213,9 @@ type LessonLink = ReturnType<typeof lessonsFixing>[number];
  * list inside the details fill in once it has loaded.
  *
  * A drill inside a Path lesson opens on its short result instead (`DrillResult`): the report
- * moves behind "See full report", and Retry / Next take the place of the bottom button.
+ * moves behind "See full report", and Retry / Next take the place of the bottom button. A unit's
+ * big exercise opens on its verdict (`BigExerciseResult`): unit complete, or not yet and what to
+ * work on, with the report behind "See details".
  */
 function CompletedResults({
   exercise,
@@ -233,6 +244,8 @@ function CompletedResults({
     ? { href: `/app/lessons/${first.lesson.slug}`, title: first.lesson.title }
     : null;
   const action = primaryAction({ next, nextLesson });
+  // Known from the catalog alone, so it never waits for the course list.
+  const big = bigExerciseResultFor(exercise.slug, result, next);
   const drill = courses.data
     ? drillResultFor(exercise.slug, courses.data.courses, result, next)
     : null;
@@ -249,13 +262,14 @@ function CompletedResults({
       result={result}
       topic={topic}
       // The short result on top holds the page's h1; the report under it steps down to h2.
-      headingLevel={drill ? 2 : 1}
+      headingLevel={big || drill ? 2 : 1}
       // Without `next` the bottom button already is this lesson: don't offer it twice.
       nextLesson={next ? nextLesson : null}
       detailsExtra={links.length > 0 && <FixWithLessons links={links} />}
     />
   );
 
+  if (big) return <BigExerciseResult view={big}>{report}</BigExerciseResult>;
   if (drill) return <DrillResult drill={drill}>{report}</DrillResult>;
 
   return (
