@@ -15,8 +15,11 @@ import { WarmUpCard } from "./warm-up-card";
  * Learn tab, in the Glow look: a greeting, a pre-pitch warm-up shortcut, three stat cards (today's
  * goal is the one black card), one "continue" card, lessons picked from what we heard, and the
  * courses as cards.
+ *
+ * The same content is the Library (`/app/library`), which passes its own `heading` in place of
+ * the greeting.
  */
-export function LearnView() {
+export function LearnView({ heading }: { heading?: string }) {
   const { data, error } = useLearnData();
 
   if (error) {
@@ -31,9 +34,13 @@ export function LearnView() {
   return (
     <>
       <header className="flex items-end justify-between gap-3">
-        <h1 className="text-[34px] leading-[1.05] font-light tracking-[-0.035em]">
-          Let’s <b className="font-bold">speak up.</b>
-        </h1>
+        {heading ? (
+          <h1 className="text-[34px] leading-[1.05] font-bold tracking-[-0.035em]">{heading}</h1>
+        ) : (
+          <h1 className="text-[34px] leading-[1.05] font-light tracking-[-0.035em]">
+            Let’s <b className="font-bold">speak up.</b>
+          </h1>
+        )}
         <Mascot mood={data.today >= DAILY_GOAL ? "happy" : "idle"} size={56} />
       </header>
       <WarmUpCard />

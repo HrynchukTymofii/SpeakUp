@@ -25,7 +25,8 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/offline`                      | app  | everyone         | Shown by the service worker when a page can't load; `noindex`                                 |
 | `/app`                          | app  | signed in        | Learn tab: warm-up card, LVL · streak · today, "Continue" (or speaking check), picks, courses |
 | `/app/warm-up`                  | app  | signed in        | Pitch warm-up: 1 minute of box breathing, then back home; records nothing                     |
-| `/app/courses/<slug>`           | app  | signed in        | One course: its lessons as a winding path                                                     |
+| `/app/library`                  | app  | signed in        | Library: the Learn content under its own heading; the back link of courses and lessons        |
+| `/app/courses/<slug>`           | app  | signed in        | One course: its lessons as a winding path; back to the Library                                |
 | `/app/lessons/<slug>`           | app  | signed in        | Lesson: step-by-step (why → example → try this → exercises → done); in-app confidence lessons |
 | `/app/practice`                 | app  | signed in        | Practice: one card per mode                                                                   |
 | `/app/practice/<mode>`          | app  | signed in        | A mode, started at once: a random new topic, "another one", the recorder                      |
