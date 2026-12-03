@@ -713,6 +713,42 @@
   }
 }
 
+/*
+ * The Path (app/(product)/app/path): a soft halo breathes around the node to do next and its
+ * "Start" label floats. Without motion the halo stays as a still ring, so the node is still marked.
+ */
+@keyframes path-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 30%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 13px color-mix(in oklab, var(--brand) 0%, transparent);
+  }
+}
+.path-ring {
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--brand) 22%, transparent);
+  animation: path-ring 2.2s ease-in-out infinite;
+}
+@keyframes path-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.path-float {
+  animation: path-float 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .path-ring,
+  .path-float {
+    animation: none;
+  }
+}
+
 /* Lesson sections on a pastel card keep dark ink (kit rule). */
 .lesson-body-pastel,
 .lesson-body-pastel strong,

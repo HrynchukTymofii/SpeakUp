@@ -146,6 +146,40 @@ changes with width uses container variants (`@5xl/funnel:`, 1024 px), never `lg:
 phone preview on a laptop still shows the phone layout. The previews draw no site header, as the
 live funnel has none.
 
+The Path, the guided daily route through the units, is built from four presentational components
+in `app/(product)/app/path/`. They take props only (the shapes come from `buildPathView` in
+`@speakup/shared`) and fetch nothing.
+
+- `PathTopBar` (`streakDays`, `minutes`, `goalMinutes`, `className`): one strip with the `flame`
+  icon and the streak in days, then "6 / 10 min" over a `brand` progress bar that turns
+  `chart-good` with a check once the goal is met. The whole strip is one link to
+  `/app/profile#daily-goal`. The caller places it (sticky, say) through `className`.
+- `UnitSection` (`unit`): a header card with the unit's picture from `UNIT_ILLUSTRATION` on a
+  `lav` tile, the "Unit n" eyebrow, the name and an "x of 6" bar; `surface-glow` while the unit is
+  in progress, a sage "Complete" pill once it is passed, and a greyed picture with "Pass the Unit n
+  big exercise to open it." while it is closed. Under it the six nodes wind down an `<ol>`: each
+  `<li>` is shifted by `translateX`, at most 80 px either way, odd units leaning right and even
+  units left. 80 px is what still fits a 320 px screen with the mascot beside the node.
+- `PathNode` (`node`, `mascotSide`): the button face from `components/illustrations` with the
+  lesson title under it. Done is the sage check and opens the lesson again. The node whose turn it
+  is (`current`) is larger (80 px against 64), carries a floating "Start" label, a breathing
+  `brand` halo (`path-ring`) and the happy `Mascot` on the free side. `pro` is the same turn on a
+  lesson the plan lacks: the lock face under a `brand` "Pro" label, linking to `/pricing`. Locked
+  nodes are not links (`aria-disabled`, muted title). A unit's big exercise is the hexagon, bigger
+  than the lessons, with a "Big exercise" eyebrow; it keeps its shape in every state and shows
+  the state with a small lock or check badge (greyed while closed). The faces draw their own
+  ledge, so they are never wrapped in `raised`. Names read "3. Find your pace (done)", "Start, 3.
+  Find your pace (up next)", "Big exercise: Introduce yourself (locked)". The node whose turn it
+  is has the id `path-current` (`PATH_CURRENT_ID`), for the screen to scroll to.
+- `ContinueBar` (`current`): the screen's one main button, fixed just above the tab bar and
+  padded for the home indicator. `btn btn-primary` "Continue: <lesson>, <n> min"; `btn btn-peach`
+  "Unlock Unit n with Pro" to `/pricing` when the turn is a Pro lesson; "Practice a topic" to
+  `/app/practice` when the Path is finished. A page-coloured fade behind it lets nodes scroll away
+  under the button, and it brings its own spacer so the last node is never covered.
+
+The halo and the floating label are the `path-ring` and `path-float` rules in `globals.css`; under
+reduced motion the label is still and the halo stays as a quiet ring.
+
 `InstallCard` (`components/pwa/install-card.tsx`) is the "Get SpeakUp on your home screen" card:
 the happy mascot, then what this browser can do: one `btn btn-primary` "Install the app" (Chrome,
 Edge: the browser's own dialog), numbered Share → Add to Home Screen steps with the `share` and
@@ -285,8 +319,9 @@ Clerk gotchas (Clerk 7):
 ## 10. Illustrations — `apps/web/components/illustrations/`
 
 The pictures of the lesson path: four node faces (`PathNodeLocked`, `PathNodeCurrent`,
-`PathNodeDone`, and `PathNodeBig`, a hexagon so a unit's big exercise differs by shape) and three
-scenes (`UnitComplete`, `StreakMilestone`, `TryAgain`). They follow the mascot's rules: inline SVG,
+`PathNodeDone`, and `PathNodeBig`, a hexagon so a unit's big exercise differs by shape), three
+scenes (`UnitComplete`, `StreakMilestone`, `TryAgain`) and one picture per unit, looked up by unit
+number in `UNIT_ILLUSTRATION` (`units.ts`). They follow the mascot's rules: inline SVG,
 tokens only, `useId()` for gradient ids, decorative unless given a `label`, and no animation of
 their own.
 
