@@ -23,9 +23,9 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/pricing`                      | app  | everyone         | Free vs Pro: the /pricing plans with Paddle's localized terms, upgrade button                 |
 | `/install`                      | app  | everyone         | Put SpeakUp on the home screen, or "Not now, continue" (see "Installing the app" below)       |
 | `/offline`                      | app  | everyone         | Shown by the service worker when a page can't load; `noindex`                                 |
-| `/app`                          | app  | signed in        | Learn tab: warm-up card, LVL · streak · today, "Continue" (or speaking check), picks, courses |
+| `/app`                          | app  | signed in        | Path tab (home): streak and today's minutes, warm-up, Library link, 8 units, "Continue" bar   |
 | `/app/warm-up`                  | app  | signed in        | Pitch warm-up: 1 minute of box breathing, then back home; records nothing                     |
-| `/app/library`                  | app  | signed in        | Library: the Learn content under its own heading; the back link of courses and lessons        |
+| `/app/library`                  | app  | signed in        | Library: warm-up, level · streak · today, "Continue" (or speaking check), picks, courses      |
 | `/app/courses/<slug>`           | app  | signed in        | One course: its lessons as a winding path; back to the Library                                |
 | `/app/lessons/<slug>`           | app  | signed in        | Lesson: step-by-step (why → example → try this → exercises → done); in-app confidence lessons |
 | `/app/practice`                 | app  | signed in        | Practice: one card per mode                                                                   |
@@ -206,15 +206,49 @@ LLM), so the same recording always suggests the same lessons. Thresholds live in
 
 ## The signed-in app
 
-A floating black tab bar (`components/app-tab-bar.tsx`, icons) switches between **Learn · Practice · Challenges ·
-Profile**; every `/app` page leaves room for it. Data for all tabs comes from one hook,
-`learn/use-learn-data.ts` (`GET /v1/me`, `/v1/courses`, `/v1/attempts`), so the tabs share one cache.
+A tab bar fixed to the bottom (`components/app-tab-bar.tsx`, icons with labels) switches between
+**Path · Practice · Challenges · Profile**; every `/app` page leaves room for it. The Path tab is
+the home screen (`/app`) and stays active on everything reached from it: lessons, the Library, its
+course pages and the warm-up.
 
-**Pitch warm-up.** Right under the Learn greeting, a "Pitch coming up? — Calm down in 1 minute"
-card (`app/(product)/app/warm-up-card.tsx`) opens `/app/warm-up`: box breathing (4 rounds of
-in-hold-out-hold, 4 s each, 64 s in all), then the mascot, "You're ready. Go get them." and
-**Done** back to `/app`. **Skip** returns home at any point. It is free on every plan and records
-nothing: no streak, XP, daily goal or lesson completion. The tab bar keeps Learn active there.
+Two hooks feed the tabs and share one cache: `learn/use-path-data.ts` for the Path (`GET /v1/me`,
+`/v1/courses`, `/v1/path`) and `learn/use-learn-data.ts` for the Library, Practice, Challenges and
+Profile (`GET /v1/me`, `/v1/courses`, `/v1/attempts`).
+
+### The Path (`/app`)
+
+The home screen (`app/(product)/app/path-view.tsx`) is one guided route: 8 units, each 5 short
+lessons and a big exercise (the units are listed under "Lessons" below). From top to bottom:
+
+- **Top bar**, which stays in view under the site header while the page scrolls: the streak in
+  days and today's minutes against the daily goal ("6 / 10 min"). Tapping it opens Profile.
+- **Shortcuts:** the pitch warm-up card and a **Library** link (`/app/library`), where every
+  course outside the Path lives.
+- **The units,** one under the other. Each has a header (its picture, "Unit n", its name, "x of 6")
+  and its six stops winding down the screen. A stop is done (a check; tap to repeat the lesson),
+  up next (bigger, labelled "Start", with the mascot beside it), locked (not tappable) or, when it
+  is the user's turn but the plan doesn't include the lesson, marked "Pro" and linked to
+  `/pricing`. Lessons open in order. A unit's big exercise opens after its five lessons, and the
+  next unit opens when that big exercise is passed; closed units are shown greyed, so the whole
+  route is visible from the first day.
+- **Continue bar**, fixed above the tab bar: "Continue: <lesson>, <n> min" opens the stop that is
+  up next. It reads "Unlock Unit n with Pro" when that stop needs Pro, and "Practice a topic"
+  (`/app/practice`) once all eight units are passed.
+
+When the screen opens it scrolls to the stop that is up next (a jump, not an animation, under
+reduced motion). While the data loads it shows a grey outline of the same layout.
+
+**Until the API serves the Path.** The web app deploys ahead of the API and the seed. When
+`GET /v1/path` answers 404, or a Path lesson is missing from `GET /v1/courses`, the home screen
+shows the Library's content instead (greeting, warm-up, stats, "Continue", picks, courses), as it
+did before the Path. Any other failure shows "Couldn't load your path".
+
+**Pitch warm-up.** A "Pitch coming up? — Calm down in 1 minute" card
+(`app/(product)/app/warm-up-card.tsx`), in the Path's shortcuts and at the top of the Library,
+opens `/app/warm-up`: box breathing (4 rounds of in-hold-out-hold, 4 s each, 64 s in all), then
+the mascot, "You're ready. Go get them." and **Done** back to `/app`. **Skip** returns home at any
+point. It is free on every plan and records nothing: no streak, XP, daily goal or lesson
+completion.
 
 ## Practice modes (`/app/practice`)
 
@@ -264,9 +298,37 @@ practice, challenges, a unit's big exercise) or when the take didn't measure the
 
 ## Lessons
 
-Content lives in [`packages/db/src/seed-data.ts`](../packages/db/src/seed-data.ts) (`pnpm db:seed`).
+Content lives in `packages/db/src`: the Library courses in
+[`seed-data.ts`](../packages/db/src/seed-data.ts), the Path's own lessons in
+[`path/unit-1.ts` … `unit-8.ts`](../packages/db/src/path) (`pnpm db:seed` writes both).
 Every lesson has the same shape — **Why it matters → Example → Try this** (three `##` sections of
-the markdown body) — and 2–3 recorded exercises. The first lesson of each course is free.
+the markdown body) — and 2–3 recorded exercises.
+
+**The Path** is 8 units. Which lessons a unit holds, in what order, and what its big exercise
+must reach is the `PATH_UNITS` catalog in
+[`packages/shared/src/path/catalog.ts`](../packages/shared/src/path/catalog.ts). A unit's five
+lessons always run new skill → drill → new skill → mix → real scene, 3 to 5 minutes each. Ten of
+the 40 lessons are Library lessons used in place (marked \* below); the other 30 and the 8 big
+lessons are seeded as courses `path-unit-1` … `path-unit-8`, which the Library doesn't list.
+
+| Unit                     | Lessons                                                                                                                        | Big exercise                                        | Passes when                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | -------------------------------- |
+| 1 Your baseline          | Breathe low · Warm up your voice\* · Find your pace\* · Steady start · The first hello                                         | Introduce yourself (speak, 75 s)                    | pace and pauses average ≥ 60     |
+| 2 Fillers into pauses    | Silence beats “um”\* · Catch your fillers · Start clean · Think, then speak · Answer on the spot                               | One minute, clean (speak, 75 s)                     | fillers ≥ 80                     |
+| 3 Pauses and punctuation | The power of the pause\* · Comma, full stop · Pause before the point · Pause and breathe · Read the announcement               | Pause at every mark (read, 90 s)                    | pauses ≥ 70                      |
+| 4 Pace                   | Slow down, speed up\* · The slow lane · Speed through detail · Three gears · One minute left                                   | A story, slow where it matters (speak, 90 s)        | pace and voice average ≥ 65      |
+| 5 Voice variety          | Hit the key word\* · The pitch ladder · Finish strong\* · Loud and soft · A voicemail that gets a call back                    | Read for a child (read, 120 s)                      | voice ≥ 60                       |
+| 6 Structure              | Say the point first · Point, reason, example · One idea, three points\* · Signpost your answer · Answer the boss in 30 seconds | Three questions, three clear answers (speak, 120 s) | content ≥ 70                     |
+| 7 Storytelling           | Build your story\* · Open in the scene · The turn · Tell it with your voice · A story at dinner                                | Your 90-second story (speak, 90 s)                  | content and voice average ≥ 65   |
+| 8 Words                  | Say it like you mean it\* · The exact word · Cut the cushion · Short and certain · Explain it to a newcomer                    | Explain your job (speak, 90 s)                      | content and fillers average ≥ 70 |
+
+**The big exercise** is a unit's sixth lesson: "Your challenge" and "What passes", then one longer
+recording. It passes when the average of the unit's skill scores (the subscores of the report)
+reaches the unit's bar; when none of those skills could be measured (voice on a noisy recording,
+say), the overall score is used instead (`evaluateBigExercise` in `@speakup/shared`). Any passing
+take counts and is never taken back by a later, weaker one. Passing opens the next unit.
+
+**The Library** (`/app/library`) holds the courses below. The first lesson of each is free.
 
 | Course                         | Lessons                                                                                                                                                              |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -314,9 +376,29 @@ baseline "speaking check" and the practice exercises are outside the courses and
 
 ## Personalization and progress
 
-All computed in the app from the attempt history (`GET /v1/attempts`) and the onboarding answers;
-code in [`apps/web/learn/`](../apps/web/learn), metadata (course look, which lesson fixes which
-problem) in `learn/catalog.ts`.
+**On the Path** progress comes from the server: `GET /v1/path`
+([`api.md`](./api.md#path-progress)) works it out on every read from the user's completed
+recordings, with no progress tables, and the app turns it into the screen with `buildPathView`
+(`@speakup/shared`).
+
+- **Lesson done** = every exercise of the lesson has a completed recording, however old. The API
+  sends every completed exercise, so this never depends on how much history the app has loaded.
+- **Unit passed** = one take of its big exercise reached the bar (see "Lessons").
+- **Minutes:** each completed recording earns its length rounded up to a whole minute, plus one
+  minute for preparing and reading the feedback (45 s → 2 min).
+- **Daily goal:** 5, 10 or 15 minutes, saved on the account (`PUT /v1/path/daily-goal`). Until the
+  user picks one it is 10 on Pro and 5 on Free, because Free allows 3 analyses a day (about 6
+  minutes).
+- **Streak:** consecutive days at or over the daily goal, counted in the calendar days of the
+  browser's time zone (sent as `?tz=`). A day that hasn't reached the goal yet doesn't break a
+  streak that reached yesterday.
+- **Order** (lessons in turn, a unit after the previous big exercise) is kept by the Path screen
+  only: a lesson opened by its URL still works if the plan includes it. The API enforces the plan.
+
+**In the Library and on Profile** everything is computed in the app from the attempt history
+(`GET /v1/attempts`, the latest 100) and the onboarding answers; code in
+[`apps/web/learn/`](../apps/web/learn), metadata (course look, which lesson fixes which problem)
+in `learn/catalog.ts`.
 
 - **Course order:** the course for the funnel goal leads (pitching → Pitch preparation,
   conversations → Be interesting, …), then Speaking basics, then the rest.
@@ -324,18 +406,21 @@ problem) in `learn/catalog.ts`.
   frequent first, each mapped to the first unfinished lesson that fixes it. Before any analysis,
   the symptoms the user reported in the funnel are used instead ("I talk too fast" → Find your pace).
 - **Lesson done** = every exercise of the lesson has a completed recording.
-- **Streak:** consecutive local days with at least one completed recording; yesterday's streak
-  stays alive until today ends. **Daily goal:** 3 recordings. **XP:** 10 per completed recording
-  plus score ÷ 10; a level every 100 XP.
+- **Streak** (the Library's stat cards and Profile; counted apart from the Path's): consecutive
+  local days with at least one completed recording; yesterday's streak stays alive until today
+  ends. **Today:** recordings out of 3. **XP:** 10 per completed recording plus score ÷ 10; a level
+  every 100 XP.
 
 ## Plans and limits
 
-|                  | Free               | Pro                                                                   |
-| ---------------- | ------------------ | --------------------------------------------------------------------- |
-| Speaking check   | ✓                  | ✓                                                                     |
-| Lessons          | 1st of each course | all                                                                   |
-| Analyses per day | 3                  | 50                                                                    |
-| Price            | $0                 | monthly subscription, price set in Paddle (localized, taxes included) |
+|                    | Free                          | Pro                                                                   |
+| ------------------ | ----------------------------- | --------------------------------------------------------------------- |
+| Speaking check     | ✓                             | ✓                                                                     |
+| The Path           | Unit 1, with its big exercise | all 8 units                                                           |
+| Library lessons    | 1st of each course            | all                                                                   |
+| Default daily goal | 5 min                         | 10 min                                                                |
+| Analyses per day   | 3                             | 50                                                                    |
+| Price              | $0                            | monthly subscription, price set in Paddle (localized, taxes included) |
 
 - Quotas reset at **00:00 UTC**. Recordings that fail on our side don't count; `NO_SPEECH` does (so
   silent recordings can't burn speech-to-text budget).
