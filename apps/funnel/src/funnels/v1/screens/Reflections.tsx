@@ -9,6 +9,7 @@ import { videos } from "@/lib/preload";
 import { COPY } from "../content";
 import { commitDates, quietPerYear, scienceQuote } from "../logic";
 import type { Answers } from "../types";
+import { KeyedClip } from "./KeyedClip";
 import { Continue, Frame, type V1Props } from "./parts";
 import sh from "@/screens/shared/shared.module.css";
 import v from "./v1.module.css";
@@ -193,17 +194,8 @@ export function VoicePerception({ st, next }: V1Props) {
   const P = COPY.voicePerception;
   return (
     <Frame st={st} dark>
-      <div className={cx(v.perceiveArt, v.perceiveClip)} data-art="voice">
-        <video
-          className={v.perceiveVideo}
-          src={videos.src(P.video)}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-hidden="true"
-        />
+      <div data-art="voice">
+        <KeyedClip src={videos.src(P.video)} className={cx(v.perceiveArt, v.perceiveClip)} />
       </div>
       <div className={v.perceiveText}>
         <h1 className={v.darkTitle}>{P.title}</h1>

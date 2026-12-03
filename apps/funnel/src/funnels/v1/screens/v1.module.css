@@ -468,21 +468,28 @@ img.breathe {
   height: 100%;
   object-fit: contain;
 }
-/*
- * The clip's background is black: "lighten" turns it into the navy behind it, so she stands on the screen itself.
- * The navy has to be on the clip's own box: the screen's slide-in puts it in a layer that can't see the page's
- * background. It's the theme's --navy, so the v2 colour variants match too.
- */
+/* The voice clip: drawn with its black background keyed out (KeyedClip), so it sits on any theme colour. */
 .perceiveClip {
-  background: var(--navy);
-  /* The page's glow reaches the top of the box: fade that edge so no seam shows. */
-  mask-image: linear-gradient(transparent, var(--ink) 8%);
+  position: relative;
 }
-.perceiveVideo {
+.keyedSource,
+.keyedCanvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  mix-blend-mode: lighten;
+}
+/* The video only feeds the canvas; it stays in the page (not display: none) so phones keep playing it. */
+.keyedSource {
+  opacity: 0;
+}
+/* If the frames can't be read, show the video itself rather than nothing. */
+.keyedCanvas[data-keyed="fail"] {
+  display: none;
+}
+.perceiveClip:has(.keyedCanvas[data-keyed="fail"]) .keyedSource {
+  opacity: 1;
 }
 .perceiveText {
   margin-top: 20px;
