@@ -144,6 +144,36 @@ describe("GET /v1/path", () => {
     expect(path.completedExerciseSlugs).toEqual(["baseline", "find-your-pace-read"]);
   });
 
+  it("completed exercises are asked of the exercise table, not read attempt by attempt", async () => {
+    const { app, db } = await setup();
+    // A heavy user: one exercise recorded 300 times, all older than the activity window.
+    for (let i = 0; i < 300; i++) {
+      addAttempt(db, "find-your-pace-read", { createdAt: new Date("2025-06-01T10:00:00Z") });
+    }
+    addAttempt(db, "find-your-pace-read", { userId: "user_2" });
+    const exerciseQuery = vi.spyOn(db.exercise, "findMany");
+    const attemptQuery = vi.spyOn(db.attempt, "findMany");
+
+    const path = await getPath(app);
+    expect(path.completedExerciseSlugs).toEqual(["find-your-pace-read"]);
+
+    // One row per exercise comes back, however many attempts it has.
+    expect(exerciseQuery).toHaveBeenCalledWith({
+      where: { attempts: { some: { userId: "user_1", status: "completed" } } },
+      select: { slug: true },
+    });
+    await expect(exerciseQuery.mock.results[0]?.value).resolves.toHaveLength(1);
+    // Every attempt read is narrowed to the big exercises or to the activity window: none of
+    // them pulls the user's whole history (Prisma dedupes `distinct` in memory).
+    expect(attemptQuery).toHaveBeenCalledTimes(2);
+    // A copy: re-running a query below goes through the spy and would grow the list it walks.
+    for (const [args] of [...attemptQuery.mock.calls]) {
+      expect(args).not.toHaveProperty("distinct");
+      expect(args.where.exercise ?? args.where.createdAt).toBeDefined();
+      await expect(db.attempt.findMany(args)).resolves.toHaveLength(0);
+    }
+  });
+
   it("a big exercise is passed at the bar and not one below, with the weakest skill", async () => {
     const { app, db } = await setup();
     // Mean of pace and pauses is 59.5 → 60 rounded: at the bar. One point less on pauses: 59.

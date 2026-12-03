@@ -290,13 +290,11 @@ export class FakeDb {
     /**
      * The user's attempts newest first (`orderBy: { createdAt: "desc" }`), with `take`.
      * Optional filters: one exercise's attempts that have a topic (practice modes); `status`,
-     * `createdAt: { gte }` and `exercise: { slug: { in } }` (Path progress). `distinct:
-     * ["exerciseId"]` keeps one attempt per exercise.
+     * `createdAt: { gte }` and `exercise: { slug: { in } }` (Path progress).
      */
     findMany: async ({
       where,
       take,
-      distinct,
     }: {
       where: {
         userId: string;
@@ -307,12 +305,10 @@ export class FakeDb {
         exercise?: { slug: { in: string[] } };
       };
       take?: number;
-      distinct?: ["exerciseId"];
     }) => {
       const slugOf = (a: Attempt) => this.findExercise(a.exerciseId)?.slug ?? "unknown";
       const createdSince = where.createdAt?.gte;
       const slugs = where.exercise?.slug.in;
-      const seen = new Set<string>();
       return [...this.attempts]
         .filter((a) => a.userId === where.userId)
         .filter((a) => where.exerciseId === undefined || a.exerciseId === where.exerciseId)
@@ -321,12 +317,6 @@ export class FakeDb {
         .filter((a) => createdSince === undefined || a.createdAt >= createdSince)
         .filter((a) => slugs === undefined || slugs.includes(slugOf(a)))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-        .filter((a) => {
-          if (!distinct) return true;
-          if (seen.has(a.exerciseId)) return false;
-          seen.add(a.exerciseId);
-          return true;
-        })
         .slice(0, take)
         .map((attempt) => ({
           ...attempt,
@@ -1085,11 +1075,36 @@ export class FakeDb {
         ) ?? null
       );
     },
-    /** Standalone exercises whose slug starts with one of the `OR` prefixes. */
-    findMany: async ({ where }: { where: { OR: { slug: { startsWith: string } }[] } }) =>
-      this.content.practice.filter((e) =>
-        where.OR.some((condition) => e.slug.startsWith(condition.slug.startsWith)),
-      ),
+    /**
+     * Two shapes: standalone exercises whose slug starts with one of the `OR` prefixes (practice
+     * modes), or every exercise with at least one attempt matching `attempts.some` (Path
+     * progress), each once.
+     */
+    findMany: async ({
+      where,
+    }: {
+      where:
+        | { OR: { slug: { startsWith: string } }[] }
+        | { attempts: { some: { userId: string; status: Attempt["status"] } } };
+    }) => {
+      if ("OR" in where) {
+        return this.content.practice.filter((e) =>
+          where.OR.some((condition) => e.slug.startsWith(condition.slug.startsWith)),
+        );
+      }
+      const { userId, status } = where.attempts.some;
+      const all = [
+        ...this.content.lessons.flatMap((lesson) => lesson.exercises),
+        ...(this.content.baseline ? [this.content.baseline] : []),
+        ...this.content.speakingChecks,
+        ...this.content.practice,
+      ];
+      return all.filter((exercise) =>
+        this.attempts.some(
+          (a) => a.exerciseId === exercise.id && a.userId === userId && a.status === status,
+        ),
+      );
+    },
   };
 
   /** Gives the (already provisioned) user an active Pro subscription. */

@@ -103,10 +103,12 @@ export async function buildPathProgress(
   // come from a per-process cache, and the goal may have just been saved by another API task.
   const [user, exercises, bigAttempts, activity] = await Promise.all([
     db.user.findUnique({ where: { id: userId }, select: { dailyGoalMinutes: true } }),
-    db.attempt.findMany({
-      where: completed,
-      distinct: ["exerciseId"],
-      select: { exercise: { select: { slug: true } } },
+    // Asked of the exercise table (an EXISTS per exercise), so the answer is one row per exercise.
+    // Reading attempts with `distinct` would pull every completed attempt the user ever made:
+    // Prisma dedupes `distinct` in memory, and this list has no time window.
+    db.exercise.findMany({
+      where: { attempts: { some: completed } },
+      select: { slug: true },
     }),
     db.attempt.findMany({
       where: { ...completed, exercise: { slug: { in: [...PATH_BIG_EXERCISE_SLUGS] } } },
@@ -133,8 +135,8 @@ export async function buildPathProgress(
     dailyGoal: { minutes: goal, chosen: chosenGoal !== null },
     today: { minutes: todayMinutes, goalMet: todayMinutes >= goal },
     streakDays: goalStreak(byDay, goal, todayKey),
-    // Sorted so the answer is stable whatever order the database returns the rows in.
-    completedExerciseSlugs: [...new Set(exercises.map((row) => row.exercise.slug))].sort(),
+    // Sorted here so the answer is stable whatever order (or collation) the database uses.
+    completedExerciseSlugs: exercises.map((exercise) => exercise.slug).sort(),
     bigExercises: summarizeBigExercises(bigAttempts),
   };
 }
