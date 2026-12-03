@@ -51,9 +51,10 @@ export interface LearnData {
 }
 
 /**
- * Everything the Learn tab, the Library, course pages and profile need, derived from three API
- * calls (me, courses, history) plus browser-only progress. Returns null while loading. `courses`
- * are the Library's courses only: the Path's unit courses are left out.
+ * Everything the Library, course pages, Practice, Challenges and Profile need, derived from three
+ * API calls (me, courses, history) plus browser-only progress. Returns null while loading.
+ * `courses` are the Library's courses only: the Path's unit courses are left out. The streak and
+ * the daily goal come from the Path (`use-path-data.ts`), not from here.
  */
 export function useLearnData() {
   const api = useApi();
