@@ -4,6 +4,9 @@ import { BlockFunnelDefinitionSchema, isReadable } from "@speakup/funnel-rendere
 import { customBlocks, UNMUTED_KEYS } from "@speakup/funnel-renderer/custom";
 import {
   FunnelThemeSchema,
+  missingScreens,
+  PublishableFunnelDefinitionSchema,
+  StoredFunnelDraftSchema,
   blockScreenQuestions,
   isBlockScreen,
   walkBlocks,
@@ -59,6 +62,17 @@ function blocksOf(id: string): FunnelBlock[] {
 describe("Unmuted v1 as a block definition", () => {
   it("parses with BlockFunnelDefinitionSchema", () => {
     expect(BlockFunnelDefinitionSchema.safeParse(UNMUTED_V1).success).toBe(true);
+  });
+
+  it("is a valid stored draft, theme included, that passes the publish checks", () => {
+    // As the admin API would store and publish it (a JSON round trip, like the database).
+    const stored: unknown = JSON.parse(JSON.stringify(UNMUTED_V1));
+    const draft = StoredFunnelDraftSchema.safeParse(stored);
+    expect(draft.error?.issues).toBeUndefined();
+    expect(draft.data).toEqual(UNMUTED_V1);
+    expect(PublishableFunnelDefinitionSchema.safeParse(stored).error?.issues).toBeUndefined();
+    // Its email screen (a block screen with an email input) is the sign-up every path reaches.
+    expect(missingScreens(UNMUTED_V1)).toEqual([]);
   });
 
   it("has a node for every v1 screen, and no node that isn't one", () => {

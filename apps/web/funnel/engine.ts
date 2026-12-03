@@ -1,5 +1,6 @@
 import {
   exitTaken,
+  isBlockScreen,
   isRouterNode,
   isScreenNode,
   isSplitNode,
@@ -48,7 +49,7 @@ export interface EngineState {
 /** One screen of the graph, with its id; undefined for an unknown id or a node without UI. */
 export function nodeOf(graph: FunnelGraph, id: string): FunnelNode | undefined {
   const node = Object.hasOwn(graph.nodes, id) ? graph.nodes[id] : undefined;
-  return node && isScreenNode(node) ? { ...node, id } : undefined;
+  return node && isScreenNode(node) && !isBlockScreen(node) ? { ...node, id } : undefined;
 }
 
 /**
@@ -183,7 +184,8 @@ function firstApplying(
   };
   for (let hops = 0; at !== undefined && hops <= limit; hops++) {
     const node = Object.hasOwn(graph.nodes, at) ? graph.nodes[at] : undefined;
-    if (!node) return undefined;
+    // This app can't draw a block screen (loadFunnel refuses such funnels): the walk ends there.
+    if (!node || isBlockScreen(node)) return undefined;
     if (isUnionNode(node)) {
       // Not a screen: on through its exit. The edge in still counts as the way the visitor came,
       // so the union's variation shows only when the union holds (pickVariant), like any union.

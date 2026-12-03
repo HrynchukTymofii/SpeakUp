@@ -34,9 +34,7 @@ host (`app.speakup.fibipals.com`); a page asked for on the wrong host redirects 
 | `/app/profile`                  | app  | signed in        | Stats, daily goal, goal picker, skills, score trend, recurring problems, recent recordings    |
 | `/results/<attemptId>`          | app  | signed in, owner | Waits for the analysis, then the report; `?next=` adds "Continue" (next topic / lesson step)  |
 | `/app/billing`                  | app  | signed in        | Plan, status, renewal date, usage today, "Manage subscription"                                |
-| `/admin/funnels`                | app  | admins           | Funnel admin (below); other signed-in users see "This page is for admins"                     |
-| `/admin/funnels/<slug>`         | app  | admins           | Funnel editor (below): a funnel's screens as a graph board, with a preview                    |
-| `/admin/funnels/<slug>/try`     | app  | admins           | Test run (below): the real funnel, before launch                                              |
+| `/admin/<rest>`                 | app  | everyone         | A 308 to the admin app's `/<rest>` (`ADMIN_APP_URL`); a 404 while that isn't set              |
 
 The public Unmuted funnels (the quiz at `/`, v1 at `/v1`, v2 at `/v2`, and v2's
 four looks at `/v2-blue`, `/v2-green`, `/v2-graphite`, `/v2-violet`) are a separate app,
@@ -47,11 +45,14 @@ four looks at `/v2-blue`, `/v2-green`, `/v2-graphite`, `/v2-violet`) are a separ
 The admin app (`apps/admin`) is a separate site on `admin.speakup.fibipals.com` (port 3400
 locally), never indexed by search engines:
 
-| Route    | Who      | What                                                                                 |
-| -------- | -------- | ------------------------------------------------------------------------------------ |
-| `/login` | everyone | Admin sign-in (below)                                                                |
-| `/plans` | admins   | Plans (below), with Stripe's prices; "Sign out"                                      |
-| `/`      | admins   | Goes to `/plans`; any page without a session goes to `/login` first, then back to it |
+| Route                 | Who      | What                                                                                   |
+| --------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `/login`              | everyone | Admin sign-in (below)                                                                  |
+| `/funnels`            | admins   | Funnel admin (below): the funnels list and the screen library; "Sign out"              |
+| `/funnels/<slug>`     | admins   | Funnel editor (below): a funnel's screens as a graph board, with a preview             |
+| `/funnels/<slug>/try` | admins   | Test run (below): walk the funnel's wires before launch                                |
+| `/plans`              | admins   | Plans (below), with Stripe's prices; "Sign out"                                        |
+| `/`                   | admins   | Goes to `/funnels`; any page without a session goes to `/login` first, then back to it |
 
 ## Installing the app (`/install`)
 
@@ -127,9 +128,7 @@ is unavailable. Both share the visitor's saved progress for `main`.
     from the plan's Paddle discount ("$1.00 for the first week, then $9.99 per week"). The upgrade
     buys the chosen plan (`planId`); /pricing and Billing work the same with the /pricing plans.
     Someone who already has Pro sees "You're already on SpeakUp Pro" and a dashboard button
-    instead of the upgrade button and the free-plan link (the same applies on `/pricing`). The
-    editor's preview and an admin's test run always show the visitor's paywall, whatever the
-    admin's own plan.
+    instead of the upgrade button and the free-plan link (the same applies on `/pricing`).
     Both ways out — the free plan and a completed upgrade — lead to the install screen
     (`/install`, see "Installing the app" above) and from there to `/app`; the installed app skips
     that screen.
@@ -525,23 +524,22 @@ the password is the one shared admin password (security rules: SPEC §9,
 - A session lasts 24 hours from sign-in, then the next page or call asks to sign in again. Any
   `401` from the API (expired session, email taken off the list, password changed) does the
   same.
-- **Sign out** (on the plans page) ends the session on this browser only.
+- **Sign out** (top right of the funnels list and the plans page, also on the funnels list's
+  "This page is for admins" screen) ends the session on this browser only.
 
-## Plans (`/admin/plans`, admin app `/plans`)
+## Plans (admin app, `/plans`)
 
-Admins only (linked from the funnels page: "Plans: what the paywalls sell"). The admin app has
-the same catalog at `/plans` (add, edit, archive, sell again), but without Paddle: each card's
-**Price now** is Stripe's price and terms (through the API's public `/v1/billing/plans`), and the
-form asks for a price id and an optional Stripe coupon id. The description below is the web page's. The plan catalog
-(SPEC §8): the subscriptions /pricing, Billing and funnel paywalls sell. Each plan card shows its
-schedule as Paddle had it when the plan was saved ("Every week · 3 days free"), **Paddle now**
-(the live, localized price and terms), the price id, the intro discount and badge if any, and
-where it's sold ("On /pricing · #1", "Paywalls only", "Archived").
+Admins only (linked from the funnels list: "Plans: what the paywalls sell"; **All funnels** goes
+back). The plan catalog (SPEC §8): the subscriptions /pricing, Billing and funnel paywalls sell.
+Each plan card shows its schedule as it was when the plan was saved ("Every week · 3 days free"),
+**Price now** (Stripe's price and terms, through the API's public `/v1/billing/plans`; "Not on
+sale" once archived), the price id, the coupon and badge if any, and where it's sold ("On
+/pricing · #1", "Paywalls only", "Archived").
 
-- **Add plan**: a name, a Paddle price id (`pri_…`), optionally a Paddle discount id (`dsc_…`) for
-  a paid intro and a badge ("Best value"), "Show on /pricing and in the app" and its order. The API
-  checks the price with Paddle (it must exist, be active and recurring) and the discount (active,
-  usable at checkout), and shows Paddle's refusal otherwise. One plan per price.
+- **Add plan**: a name, a price id, optionally a Stripe coupon id for a paid intro and a badge
+  ("Best value"), "Show on /pricing and in the app" and its order. The API checks the price (it
+  must exist, be active and recurring) and the coupon, and shows the refusal otherwise. One plan
+  per price.
 - **Edit** changes everything but the price: subscribers keep the price they bought, so a new price
   is a new plan.
 - **Archive** stops selling a plan (refused, naming the funnels, while a funnel's draft or published
@@ -549,11 +547,12 @@ where it's sold ("On /pricing · #1", "Paywalls only", "Archived").
 - With no plan shown on /pricing (or before the catalog's migration has run), /pricing sells the
   original monthly price (`PADDLE_PRICE_ID_PRO_MONTHLY`).
 
-## Funnel admin (`/admin/funnels`)
+## Funnel admin (admin app, `/funnels`)
 
-For the owner, not users: there's no link to it in the app. Admins are the Clerk user ids in the
-API's `ADMIN_CLERK_USER_IDS`; signed-out visitors go to sign-in first, and other signed-in users
-get "This page is for admins". Each funnel is a card with its name, Live/Draft, version, last
+The admin app's home, for the owner and growth partners, not users: there's no link to it in the
+product. Visitors without an admin session go to the admin sign-in first (above); old links to
+the web app's `/admin/funnels…` land here (a 308 to the same path without `/admin`). The page
+starts with the admin header ("SpeakUp admin" and **Sign out**). Each funnel is a card with its name, Live/Draft, version, last
 change, its `/f/<slug>` link (live funnels only: drafts 404 for visitors) and, for the last 30
 days, sessions started and how many signed up.
 
@@ -577,24 +576,34 @@ days, sessions started and how many signed up.
 - **Try it** opens a test run (below).
 - **Library** (a tab next to **Funnels**) is the screen library (brief §3.6a): every screen of
   every funnel's current graph (its saved draft, else what visitors see; unions aren't screens) as
-  a grid of small phones, two side by side at 375 px, rendered only once scrolled to. Search finds
-  a screen by its name (else its heading) or its funnel; a template filter and a **Starred**
-  filter narrow it; starred screens come first, then by name. Each card links to the funnel the
+  a grid of small phones (block screens in their own funnel's theme, template screens as
+  placeholders), two side by side at 375 px, rendered only once scrolled to. Search finds a screen
+  by its label (its name, else its heading: a block screen's first heading) or its funnel; a
+  template filter (block screens included) and a **Starred** filter narrow it; starred screens come first, then by name. Each card links to the funnel the
   screen is in ("In Spring sale") and has a star button: stars are the team's, shared by every
   admin, and a star shows at once and is undone if the API refuses it. There's no separate "save
   to library": every screen is in it, and it's added to a funnel from the editor, as a copy.
   Before the stars migration has run, nothing is starred and starring says it couldn't. Saving a
   draft unstars the screens it no longer has.
 
-### Funnel editor (`/admin/funnels/<slug>`)
+### Funnel editor (admin app, `/funnels/<slug>`)
 
-A funnel is a graph of screens (definition v2, SPEC §15.3). The screens' templates are code
+A funnel is a graph of screens (definition v2, SPEC §15.3). New screens are **block screens**
+(`template: "blocks"`, [`funnel-blocks.md`](./funnel-blocks.md)): a list of blocks in the
+funnel's theme. Older funnels also hold **template screens**, whose look is code in the web app
 (questions, statements, the mini-lesson, the recording, sign-up, results, the plan loader, plan,
 paywall); their content, their questions and where each answer leads are data the editor edits.
 A funnel stored as a v1 list (from before graphs) opens as the chain it plays as and is saved as
 a graph.
 
-- **Layout.** From 1024 px the editor is the whole window, over the admin header, and the page
+The admin app doesn't carry the web app's templates, so it draws screens in two ways: a block
+screen with the funnel renderer (`BlockScreen`, as visitors see it, in the funnel's theme, else
+the default theme; uploaded media load through the admin app's `/api/assets/:id`, which needs the
+admin session and sends the browser on to the API), and a template screen as a **placeholder**
+(`TemplatePlaceholder`): its template's name, its heading (the variation's, on a variation's tab)
+and its options' labels.
+
+- **Layout.** From 1024 px the editor is the whole window and the page
   doesn't scroll: the **board** (the canvas) and the **preview** on the right. There is no header
   bar. Floating over the board's top-left corner, in small text: **All funnels**, the funnel's
   name, its address, status and the version visitors see; next to it small `btn btn-sm` actions:
@@ -606,21 +615,25 @@ a graph.
   the minimap bottom right. There is no side panel: screens are edited in a pop-up. Who else has
   the funnel open is shown on the funnel list (the editor sends the heartbeat, below).
 - **Canvas.** The funnel as a graph (`FunnelCanvas`, below): each screen drawn as a small phone
-  showing its real template, a wire handle per option and per Continue, drag (or Enter on two
+  (a block screen as visitors see it, a template screen as its placeholder), a wire handle per option and per Continue, drag (or Enter on two
   handles) to connect, Delete to remove, groups, and the problems marked in red with an **N
   problems** list.
 - **Selecting and editing.** A click (or Enter) selects a screen and previews it. A click or Enter
   on the screen that's already selected, or a double-click, opens it in a big pop-up
   (`ScreenDialog`, the shared `Dialog` at 64rem): its content (`ScreenInspector`), **Question and
-  routing** (`QuestionSettings`, with **Saves to** and its mapping), and beside them the screen as
-  visitors see it. Each option keeps its up and down arrows and says where it's wired ("→
+  routing** (`QuestionSettings`, with **Saves to** and its mapping; not on a block screen, whose
+  questions and routing are in its blocks), and beside them the screen as the preview draws it. Each option keeps its up and down arrows and says where it's wired ("→
   Recording", "→ Plan · Default variation", "→ Plan (Continue)" when every answer goes on the same
   way, or "not connected"). A screen with variations gets a tab per variation (the default
   marked "· Default"); the default's tab edits the screen itself, any other tab only the copy and
   look slots that variation changes (each showing the default's copy until it's changed), and the
   pop-up's preview shows the tab's variation. **Add variation** (a copy of the screen's copy; the
   first one also adds the default), **Make default** (its copy becomes the screen's own, which the default tab edits; the old
-  default keeps its look) and **Remove variation** edit the stack.
+  default keeps its look) and **Remove variation** edit the stack. On a block screen a
+  variation's tab says what it changes ("This variation changes nothing yet: it shows the screen
+  as it is." or "This variation changes 2 blocks and the background.") with its problems and
+  **Edit as JSON**: block variations are edited in the JSON until the block inspector (SPEC §12).
+  A new block variation that changes nothing yet saves in a draft, but publishing refuses it.
   There is no rule builder: wires and unions on the board decide which variation a visitor sees
   (variations saved with rules by phase 3 keep them and still play). Edits apply as you type;
   **Done** (or Escape) closes it and focus goes back to the board.
@@ -644,23 +657,26 @@ a graph.
   after their session is deleted. There's no revenue yet.
 - **Add screen** opens the **screen library** on the left of the board (`LibraryPanel`, brief
   §3.6a; the button shows it's open, and closing the panel puts focus back on it). It has a search
-  bar and two tabs: **Templates**, a blank screen of each template, grouped (questions; copy and
-  lesson; speaking check; sign-up and paywall) with a line on what each is for; and **Screens**,
-  every screen of every funnel (from `GET /v1/admin/screens`, fetched when the tab opens), starred
-  first, then by name, each with its template and funnel, a **Starred** filter and a star button
-  (stars are the team's, shared by every admin). Every entry is the real screen drawn small, held
-  still and rendered only once scrolled to. **Click** an entry to add it after the selected screen
+  bar and two tabs: **New**, with one entry, **Blank block screen** ("A heading and a Continue
+  button, to build on.", drawn in this funnel's theme); and **Screens**, every screen of every
+  funnel (from `GET /v1/admin/screens`, fetched when the tab opens), starred first, then by label,
+  each with its template and funnel, a **Starred** filter and a star button (stars are the team's,
+  shared by every admin). Template screens are no longer started blank, but any funnel's can still
+  be copied from **Screens**. Every entry is drawn small as the board draws it (a block screen in
+  its own funnel's theme) and rendered only once scrolled to. **Click** an entry to add it after the selected screen
   (see `insertAfter` below), or **drag** it onto the board to drop it there, not connected. The
   panel stays open for the next one. A library screen is added as a **copy** (`copyScreen`): the
   same content, variations and name, with question keys this funnel doesn't ask yet (where the
-  answer is saved stays), so editing it changes nothing in the funnel it came from.
+  answer is saved stays), so editing it changes nothing in the funnel it came from. A `{{q:key}}`
+  placeholder in the copied copy still names the old key (SPEC §12).
 - A **paywall**'s pop-up has **Plans**: the catalog's plans on sale as checkboxes (at most 4), the
   offered ones in order (move up, down, remove), and which is **picked when it opens** and which
   is **highlighted**. None picked sells the /pricing plans. An offered plan that was archived is
   flagged: publishing (and rolling back to a version) is refused while a paywall offers a plan
   that isn't on sale.
 - A screen's **name** (its pop-up's "Name in the library") is how the board and the library call
-  it; left empty, it's called by its heading. Names are an editor label: visitors never see them.
+  it; left empty, it's called by its heading (a block screen's first heading, without its bold
+  and accent marks). Names are an editor label: visitors never see them.
 - **JSON** opens a pop-up with the draft being edited (unsaved changes included) as JSON, in a
   monospace text box. **Apply** checks it as Save does (`parseDraftJson`: it must parse, then
   pass the shared draft schema, `FunnelDraftDefinitionV2Schema`); if it passes it replaces the
@@ -697,7 +713,13 @@ a graph.
   funnel's paywall if it has one, else adds one at the end of the first path without it (or where
   the funnel first stops), unsaved, selects it and says "Save, then publish." (it never publishes
   by itself); **Publish anyway** publishes, and those paths end at `/install?from=funnel`, then
-  the app, on the free plan. **Discard changes** (asks first) drops the draft; **Undo unsaved
+  the app, on the free plan. A funnel with block screens is then asked once more: "Block funnels
+  don't play at /f yet.", saying "/f/<slug> will show a 404 until block funnels are served." with
+  the funnel's real slug, or, for `main`, "/f/main keeps showing the bundled funnel until block
+  funnels are served." (publishing keeps the version
+  ready for the block funnel app), with **Cancel** (focused first)
+  and **Publish anyway**. An email gate (a template one, or a block screen with a required email input)
+  counts as the sign-up screen: the account is made after payment. **Discard changes** (asks first) drops the draft; **Undo unsaved
   changes** resets what isn't saved yet. Leaving with unsaved changes (closing the tab, "All
   funnels" or Try it) asks first. If another admin saved meanwhile, Save, Publish and Discard are
   refused with "This funnel was changed somewhere else. Reload to see the latest version." A saved
@@ -713,10 +735,11 @@ a graph.
 - **Preview** (hidden and shown again with the arrow tab on its left edge, which stays at the
   board's right edge while it's hidden; the choice is remembered in this browser,
   `preview-shown.ts`, and the server render always shows it so hydration agrees) shows the
-  selected screen (else the first) of the graph being edited, unsaved
-  changes included, through its template, in a phone frame or a desktop browser frame (the
-  **Phone / Desktop** switch in its header), without the site header (the live funnel hides it),
-  with the progress bar (as on the shortest path from the start) and the funnel's column. The phone is laid
+  selected screen (else the first) of the graph being edited, unsaved changes included (a block
+  screen as visitors see it with no answers yet, full width, in the variation a visitor with no
+  answers gets on the shortest path from the start; a template screen as its placeholder, in the
+  funnel's column), in a phone frame or a desktop browser frame (the **Phone / Desktop** switch
+  in its header). The phone is laid
   out at a 390 × 844 viewport and scaled down as a whole to fit the panel. The desktop frame is a
   1280 px wide laptop browser window, as tall as the panel allows, scaled down as a whole (browser
   bar included) to the panel's width, so dragging the panel wider makes it bigger, up to real
@@ -727,21 +750,16 @@ a graph.
   excluded); where there isn't room for both, the preview keeps 320 px and the canvas gets
   narrower, even mid-drag. The width is remembered in this browser once a drag ends or a key is
   pressed; where the browser won't store it, it still holds until the page is left. The device
-  choice is shared with the test run. Every screen is the real component, not clickable, with
-  personalized wording at its no-answers fallback. Screens that normally use the visitor's own
-  data run in preview mode (`FunnelPreviewContext`, samples in
-  `apps/web/funnel/preview-samples.ts`): the recording shows a sample question, results show
-  "Analyzing…" and then a sample report, sign-up shows a sample of the form, the plan loader plays
-  and loops (answering its own questions), the plan uses a sample score, and the paywall shows what
-  a visitor on the free plan sees, whatever the admin’s own plan. In preview a screen never calls
-  the API for a visitor session, sends analytics, writes the visitor's saved progress, uses the
-  microphone, signs up or claims a session; the lesson video doesn't autoplay.
+  choice is shared with the test run. The preview is a picture (`inert`): nothing in it can be
+  tapped or focused, personalized wording shows its no-answers fallback, and it calls nothing,
+  tracks nothing and saves nothing.
 - **Below 1024 px** the editor isn't shown: a "The funnel editor works on a computer" screen
   (with the mascot) links back to the funnel list. The funnel list and the test run work on phones.
 
 #### Editor parts
 
-The editor is built from controlled components in `app/(product)/admin/funnels/[slug]/graph/`.
+The editor is built from controlled components in `apps/admin/app/funnels/[slug]/graph/`; the
+pictures of screens it shares with the test run are in `apps/admin/app/funnels/_preview/`.
 Each takes the funnel's v2 definition and the selected screen, and reports every edit as a new
 definition through the graph model (`model.ts`); the page (`funnel-editor.tsx`) holds both.
 
@@ -756,12 +774,10 @@ handle (`option:<id>`), and draws each union as a `union` node whose inputs are 
 from those option handles (`data.condition`, drawn dashed), apart from the navigation wires.
 
 - **`FunnelCanvas`**: the funnel as a graph (React Flow). Each screen is drawn as a small phone
-  (`ScreenThumb`, 176 px wide): its real template, as the preview draws it, with sample data and
-  the default variation's copy, so screens are recognised by sight. The phone is a picture: not
-  focusable, and held still (`FunnelStillContext`: the plan loader stops at 60 %, results show the
-  sample report at once, the mini-lesson shows a still player with no countdown and no video,
-  nothing animates), and it's memoised on the screen, so an edit redraws
-  only the screen it changed. A caption above it names the template, with **Start** on the first
+  (`ScreenThumb`, 176 px wide), as the preview draws it (a block screen in the funnel's theme, a
+  template screen as its placeholder), with the default variation's copy, so screens are
+  recognised by sight. The phone is a picture: `inert` and hidden from screen readers, and it's
+  memoised on the screen, so an edit redraws only the screen it changed. A caption above it names the template, with **Start** on the first
   screen and "→ Goal" for each app field its answers fill. Each option has its own
   wire handle on the phone's right, beside the option as drawn, and so does Continue (the
   handles are placed by measuring the drawn screen; what's scrolled out of the phone sits at its
@@ -819,8 +835,10 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   and every group starts collapsed. A collapsed group shows its screens' problems, each naming its
   screen, and a screen selected from elsewhere (the problems list) opens its group. A copy of a
   grouped screen isn't in the group. Delete doesn't remove a group card.
-- **`ScreenInspector`**: the selected screen's content as form fields, one per slot of its
-  template: heading, subtitle, body, the mascot's mood (or none), an image with its alt text, a
+- **`ScreenInspector`**: on a block screen, a read-only summary of its blocks (`BlockSummary`:
+  each block's type and its copy or what it does) with **Edit as JSON**, which opens the JSON
+  pop-up below; a full block inspector comes in phase 3c (SPEC §12). On a template screen, its
+  content as form fields, one per slot of its template: heading, subtitle, body, the mascot's mood (or none), an image with its alt text, a
   statement's video (with an optional poster image and alt text), the button label, lists of lines (takeaways, the loader's checklist), timings in
   seconds, and the options (add, rename, move up or down, remove; removing one also drops it from
   the routing rules and the `savesTo` mapping that name it). Screens whose copy is built in say so.
@@ -833,8 +851,9 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
   Each field shows its error under it, in the schema's words ("Can't be empty", "Unknown
   placeholder {{name}}"); only a screen that passes the schema reaches the definition, so the
   preview follows every valid edit and a draft never holds a screen the API would refuse.
-- **`QuestionSettings`**: the selected screen's questions. Each has its **question key** (checked:
-  lowercase letters, digits and -, asked once per funnel) and **Saves to**, the app field its
+- **`QuestionSettings`**: the selected template screen's questions. Each has its **question key**
+  (checked: lowercase letters, digits and -, asked once on any path; screens on separate branches
+  may share a key if they ask the same kind of answer and save it the same way) and **Saves to**, the app field its
   answer fills (only fields that hold that kind of answer: one, several, or the slider's number),
   with a table of what each option is saved as in that field, or "Not saved". A newly chosen field
   saves the options it already has as values and leaves the rest unsaved until mapped. A single
@@ -847,53 +866,54 @@ from those option handles (`data.condition`, drawn dashed), apart from the navig
 - **`ScreenDialog`**: the pop-up above. A variation's tab writes only into that variation
   (`variants[i].content`), through the same schema check as every form; a screen whose copy is
   built in can't have variations.
-- **`blankNode` / `insertAfter`** (`templates-blank.ts`): a blank screen has placeholder copy that
-  already passes its schema and a question key no screen of the funnel uses yet. A screen added
+- **`blankBlockScreen` / `blankNode` / `insertAfter`** (`templates-blank.ts`): the blank block
+  screen is a "New screen" heading and a Continue button; a blank template screen (now only the
+  paywall that **Add paywall** adds) has placeholder copy that already passes its schema and a
+  question key no screen of the funnel uses yet. A screen added
   from the library goes one column after the selected screen and is selected: in a chain (the
   screen has one exit, already connected) it goes in between, so the funnel stays connected; else
   the selected screen's first open exit leads to it, if it has one. With nothing selected it's
   added on its own, and it becomes the start of an empty funnel.
 
-### Test run (`/admin/funnels/<slug>/try`)
+### Test run (admin app, `/funnels/<slug>/try`)
 
-**Try it** (on the list and in the editor) runs the real funnel inside the admin area, step by step,
-to check everything works before launch: recording and analysis, sign-up, results, plan and
-paywall. It uses the saved draft when there is one (unsaved edits aren't included), otherwise what
-visitors see, so draft funnels can be tried too. A funnel with no screens yet shows "This funnel
-has no screens yet" and a link back to the editor instead; when only the saved draft is empty, it
-says "Your saved changes have no screens yet" and "Visitors still see the published version."
-A saved draft that's still half-built (it breaks a graph rule: a screen nothing leads to, an exit
-not connected, a loop) isn't played: "This draft can’t be tried yet", "Fix the problems marked in
-the editor to try this draft." and **Fix it in the editor**.
-A funnel without a paywall ends, like
-the paywall's "Continue with the free plan", at `/install` and then the app.
+**Try it** (on the list and in the editor) plays the funnel inside the admin app, screen by screen,
+so an admin can walk every way through it before launch. It uses the saved draft when there is
+one (unsaved edits aren't included), otherwise what visitors see, so draft funnels can be tried
+too. A funnel with no screens yet shows "This funnel has no screens yet" and **Add screens in the
+editor** instead; when only the saved draft is empty, it says "Your saved changes have no screens
+yet" and "Visitors still see the published version." A saved draft that's still half-built (it
+breaks a graph rule: a screen nothing leads to, an exit not connected, a loop; or a block
+variation that changes nothing yet) isn't played: "This draft can’t be tried yet", "Fix the
+problems marked in the editor to try this draft." and **Fix it in the editor**.
+
+It plays in the funnel renderer's player (`Player`, [`funnel-blocks.md`](./funnel-blocks.md)),
+kept in memory: nothing is sent to the API, tracked or saved, there's no consent banner, and a
+reload starts over. Block screens play as visitors get them, custom blocks included. A template
+screen is its placeholder (template name, heading, options) with one button per exit ("Continue",
+each option of a choice that routes, "Else"…) that leaves through that exit, or "The funnel ends
+here." when it has none; nothing is asked or saved there, so the run follows the wires, not the
+answers (routers and variations still read the answers given on block screens). So the recording,
+sign-up, results and checkout of a template funnel aren't run here: try those on `/f/<slug>` in a
+private window once the funnel is live.
 
 There's no banner over the funnel: it's drawn in a phone frame (390 px screen) or a desktop
-browser frame (up to 1280 px, with `/f/<slug>` in the address bar), under the header a signed-out
-visitor sees. A small dock in the bottom-right corner holds the **Phone / Desktop** switch,
-**A/B split branches** (only for a funnel with splits: a test run's session draws nothing, so each
-split takes its first branch unless a branch is picked here; Start over goes back to the first
-branches), **Start over** (forget this run's answers, recording and sign-up), **Back to the
-editor** and a
-dot that marks the test run: its tooltip (and screen-reader text) names the funnel, says when the
-unpublished changes run, and says checkout is real. The dot turns red when the saved changes no
-longer pass the checks, so the run uses what visitors see. Switching the frame doesn't restart
-the run, and the choice is remembered in this browser and shared with the editor's preview. The
-phone keeps a real phone's proportions: the whole phone, bezel included, is scaled down evenly to
-fit the window below the admin header and centered there. The desktop frame fills that space. A long
-step scrolls inside the frame's screen, with no site header above it (the live funnel has none). Below 640 px there
-is no frame and no switch: the funnel fills the screen as it does for a visitor, and the dock floats
-above the sticky Continue button and behind the loader's question sheet, so it stays clear of both;
-longer steps scroll under it at the right edge.
+browser frame (up to 1280 px, with `/f/<slug>` in the address bar). A small dock in the
+bottom-right corner holds the **Phone / Desktop** switch, **A/B split branches** (only for a
+funnel with splits: a test run draws nothing, so each split takes its first branch unless a branch
+is picked here, which starts the run over; Start over keeps the picks), **Start over** (forget
+this run's answers), **Back to the editor** and a dot that marks the test run: its tooltip (and
+screen-reader text) names the funnel, says when the unpublished changes run, and says nothing in
+it is saved or tracked. The dot turns red when the saved changes no longer pass the checks, so
+the run uses what visitors see. Switching the frame doesn't restart the run, and the choice is
+remembered in this browser and shared with the editor's preview. The phone keeps a real phone's
+proportions: the whole phone, bezel included, is scaled down evenly to fit the window and centered
+there. The desktop frame fills the window. A long screen scrolls inside the frame's screen, and
+each new screen starts at its top. Below 640 px there is no frame and no switch: the funnel fills
+the screen as it does for a visitor, and the dock floats above the bottom of the screen, so it
+stays clear of a pinned Continue button; longer screens scroll under it at the right edge.
 
-The recording is real (it counts toward the per-IP daily limit and is analyzed), and so is
-checkout (pick the free plan). The admin is signed in, so the sign-up step skips the form and
-attaches the check and its answers to the admin's own account (they show up in its history and
-profile); test the sign-up form itself on `/f/<slug>` in a private window once the funnel is live.
-A test run's guest session is linked to no funnel and no traffic source, so it never counts in a
-funnel's numbers, and analytics events carry `test_run: true`. Its saved progress is kept apart
-from a real visit of the same funnel in the same browser (the store key is `test:<slug>`), so
-neither resumes the other.
+A test run creates no session, so it never counts in a funnel's numbers.
 
 ## Not built yet
 

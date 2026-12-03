@@ -77,3 +77,39 @@ export const publicEnv = PublicEnvSchema.parse({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
 });
+
+/** Hosts where plain http is fine: a developer's own machine. */
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Server-only config, read by proxy.ts at request time. Not NEXT_PUBLIC_, so it never reaches
+ * the browser bundle (there `serverEnv` is just empty).
+ */
+export const ServerEnvSchema = z.object({
+  // The admin app's origin (apps/admin, e.g. https://admin.speakup.fibipals.com). Web sends
+  // every /admin/<rest> there as /<rest> (lib/hosts.ts). Unset = /admin answers 404.
+  // https only, except http on localhost for local dev: it is a redirect target, so a plain-http
+  // admin host would hand the admin's login to the network.
+  ADMIN_APP_URL: z.preprocess(
+    emptyAsUndefined,
+    z
+      .url()
+      .refine((value) => new URL(value).origin === value.replace(/\/$/, ""), {
+        message: "must be an origin like https://admin.example.com (no path)",
+      })
+      .refine(
+        (value) => {
+          const url = new URL(value);
+          return (
+            url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname))
+          );
+        },
+        { message: "must use https (http only for localhost)" },
+      )
+      .optional(),
+  ),
+});
+
+export const serverEnv = ServerEnvSchema.parse({
+  ADMIN_APP_URL: process.env.ADMIN_APP_URL,
+});

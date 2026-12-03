@@ -9,7 +9,7 @@ import {
   FunnelTemplateOptionSchema,
   NEXT_EXIT,
   type FunnelTemplateOption,
-} from "./funnel-templates.js";
+} from "./funnel-node-parts.js";
 import { ThemeColorTokenSchema, ThemeRadiusSchema, ThemeSizeSchema } from "./funnel-theme.js";
 
 /**
@@ -19,8 +19,7 @@ import { ThemeColorTokenSchema, ThemeRadiusSchema, ThemeSizeSchema } from "./fun
  * class names, markup or raw colours. Anything the blocks can't express is a `custom` block: a
  * named component from a closed registry, written in code, whose props are checked here.
  *
- * Not part of a funnel definition yet: funnel-block-screen.ts wraps this in a node, and a later
- * phase registers it (SPEC §12).
+ * funnel-block-screen.ts wraps this in a node (`template: "blocks"`), one of FunnelNodeSchema's.
  */
 
 // ---------- Limits ----------
@@ -388,6 +387,22 @@ export const CUSTOM_BLOCKS = {
   }),
 } as const;
 export type CustomBlockName = keyof typeof CUSTOM_BLOCKS;
+
+/**
+ * Custom blocks that never move the visitor on (never call `next`), so they may sit on the email
+ * gate. A new component is left out until it is checked: one that moves on could leave the gate
+ * without the email.
+ */
+export const CUSTOM_BLOCKS_THAT_STAY: ReadonlySet<CustomBlockName> = new Set<CustomBlockName>([
+  "science_quote",
+  "own_voice_figure",
+  "quiet_cost_counter",
+  "friend_says",
+  "minutes_dials",
+  "predict_summary",
+  "plan_summary",
+  "consent_banner",
+]);
 export const CustomBlockNameSchema = z.enum(
   Object.keys(CUSTOM_BLOCKS) as [CustomBlockName, ...CustomBlockName[]],
 );
@@ -617,6 +632,9 @@ export const BlockScreenContentSchema = z
     const answered: { at: (string | number)[]; block: FunnelBlock }[] = [];
     const nextButtons: (string | number)[][] = [];
     const exitButtons: { at: (string | number)[]; exit: string }[] = [];
+    let asksEmail = false;
+    /** Blocks that leave the screen without submitting it, or submit it unchecked. */
+    const bypasses: { at: (string | number)[]; message: string }[] = [];
 
     walkBlocks(content.blocks, (block, at) => {
       count += 1;
@@ -649,10 +667,29 @@ export const BlockScreenContentSchema = z
             : (block.route?.rules.map((rule) => rule.exit) ?? []);
         routing.push({ at, block, exits: new Set(exits) });
       }
-      if (block.type === "progress" && block.advanceWhenDone) selfAdvancing.push(at);
+      if (block.type === "input" && block.kind === "email" && block.required === true) {
+        asksEmail = true;
+      }
+      if (block.type === "progress" && block.advanceWhenDone) {
+        selfAdvancing.push(at);
+        bypasses.push({
+          at: [...at, "advanceWhenDone"],
+          message: "This screen asks for the email: it can't move on by itself",
+        });
+      }
       if (block.type === "button" && block.action.type === "next") nextButtons.push(at);
       if (block.type === "button" && block.action.type === "exit") {
         exitButtons.push({ at, exit: block.action.exit });
+        bypasses.push({
+          at: [...at, "action"],
+          message: "This screen asks for the email: a button can't leave without it",
+        });
+      }
+      if (block.type === "custom" && !CUSTOM_BLOCKS_THAT_STAY.has(block.component)) {
+        bypasses.push({
+          at,
+          message: `This screen asks for the email: "${block.component}" moves on by itself`,
+        });
       }
     });
 
@@ -699,5 +736,8 @@ export const BlockScreenContentSchema = z
         issue([...at, "action", "exit"], `"${exit}" is already an exit of the options`);
       }
     }
+    // A required email makes the screen the email gate (blockScreenAsksEmail), and the graph
+    // checks treat every path through it as signed up: only the Continue button may leave it.
+    if (asksEmail) for (const { at, message } of bypasses) issue(at, message);
   });
 export type BlockScreenContent = z.infer<typeof BlockScreenContentSchema>;

@@ -1,21 +1,17 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import {
   BLOCKS_TEMPLATE,
   BlockScreenNodeSchema,
+  blockScreenAsksEmail,
   blockScreenExits,
   blockScreenExitTaken,
   blockScreenQuestions,
+  blockScreenTitle,
   blockVariantContent,
   isBlockScreen,
   type BlockScreenNode,
 } from "./funnel-block-screen.js";
-import { DEFAULT_FUNNEL_DEFINITION } from "./funnel-default.js";
-import { FunnelDefinitionV2Schema, toV2 } from "./funnel-graph.js";
 import { FUNNEL_TEMPLATE_IDS, FunnelNodeSchema } from "./funnel-templates.js";
-import { UNMUTED_DEFINITION } from "./funnel-unmuted.js";
-import { UNMUTED_QUIZ_DEFINITION } from "./funnel-unmuted-quiz.js";
 
 const single = {
   type: "options",
@@ -44,11 +40,11 @@ const COPY_SCREEN = {
 };
 
 describe("BlockScreenNodeSchema", () => {
-  it("is a node kind of its own", () => {
+  it("is a node kind of its own, registered in FunnelNodeSchema but not a template", () => {
     expect(BLOCKS_TEMPLATE).toBe("blocks");
     expect(FUNNEL_TEMPLATE_IDS as readonly string[]).not.toContain("blocks");
     const kinds = FunnelNodeSchema.options.map((option) => option.shape.template.value);
-    expect(kinds).not.toContain("blocks");
+    expect(kinds).toContain("blocks");
   });
 
   it("takes the screen fields of a template node", () => {
@@ -64,11 +60,12 @@ describe("BlockScreenNodeSchema", () => {
     expect(BlockScreenNodeSchema.safeParse({ ...parsed, css: "x" }).success).toBe(false);
   });
 
-  it("follows the variant rules: one rule-less default, others change something", () => {
+  it("follows the variant rules: one rule-less default", () => {
     const parse = (variants: unknown[]) =>
       BlockScreenNodeSchema.safeParse({ template: "blocks", content: COPY_SCREEN, variants })
         .success;
-    expect(parse([{ id: "a", content: {} }])).toBe(false);
+    // One that changes nothing yet is a draft's (the editor adds it empty); publishing refuses it.
+    expect(parse([{ id: "a", content: {} }])).toBe(true);
     expect(
       parse([{ id: "a", default: true, when: { answer: "goal", op: "answered" }, content: {} }]),
     ).toBe(false);
@@ -234,6 +231,23 @@ describe("questions and exits", () => {
     ]);
   });
 
+  it("is the email gate only with a required email input, which a visitor can't leave empty", () => {
+    const withEmail = (input: object) =>
+      node({
+        blocks: [
+          {
+            type: "stack",
+            id: "card",
+            blocks: [{ type: "input", id: "mail", kind: "email", ...input }],
+          },
+          { type: "button", id: "go", label: "Continue", action: { type: "next" } },
+        ],
+      }).content;
+    expect(blockScreenAsksEmail(withEmail({ required: true }))).toBe(true);
+    expect(blockScreenAsksEmail(withEmail({}))).toBe(false);
+    expect(blockScreenAsksEmail(withEmail({ required: false }))).toBe(false);
+  });
+
   it("a plain screen leaves by next, plus its exit buttons", () => {
     const content = node(COPY_SCREEN).content;
     expect(blockScreenExits(content)).toEqual(["next", "skip"]);
@@ -268,30 +282,6 @@ describe("questions and exits", () => {
     expect(blockScreenExitTaken(content, { kind: ["introvert"] })).toBe("quiet");
     expect(blockScreenExitTaken(content, { kind: ["extrovert"] })).toBe("else");
     expect(blockScreenExitTaken(content, { kind: [] })).toBeUndefined();
-  });
-});
-
-describe("existing definitions", () => {
-  const ExtendedNodeSchema = z.discriminatedUnion("template", [
-    ...FunnelNodeSchema.options,
-    BlockScreenNodeSchema,
-  ]);
-  const json = async (name: string): Promise<unknown> =>
-    JSON.parse(
-      await readFile(new URL(`../../../docs/funnels/${name}`, import.meta.url), "utf8"),
-    ) as unknown;
-
-  it.each([
-    ["the default funnel", async () => toV2(DEFAULT_FUNNEL_DEFINITION)],
-    ["Unmuted v1", async () => UNMUTED_DEFINITION],
-    ["the Unmuted quiz", async () => UNMUTED_QUIZ_DEFINITION],
-    ["docs/funnels/unmuted-v1.json", () => json("unmuted-v1.json")],
-    ["docs/funnels/unmuted-quiz.json", () => json("unmuted-quiz.json")],
-  ])("%s parses the same with block screens added", async (_, load) => {
-    const def = FunnelDefinitionV2Schema.parse(await load());
-    for (const raw of Object.values(def.nodes)) {
-      expect(ExtendedNodeSchema.parse(raw)).toEqual(FunnelNodeSchema.parse(raw));
-    }
   });
 });
 
@@ -367,5 +357,27 @@ describe("variant checks on a broken base, still", () => {
       });
     expect(run).not.toThrow();
     expect(run().success).toBe(false);
+  });
+});
+
+describe("blockScreenTitle", () => {
+  it("is the first heading's text, nested ones too, without its bold and accent marks", () => {
+    expect(blockScreenTitle(node(COPY_SCREEN).content)).toBe("Hello");
+    const nested = {
+      blocks: [
+        { type: "text", id: "chip", text: "3-minute quiz" },
+        {
+          type: "stack",
+          id: "top",
+          blocks: [{ type: "heading", id: "t", text: "You’re **smarter** *than you sound.*" }],
+        },
+      ],
+    };
+    expect(blockScreenTitle(node(nested).content)).toBe("You’re smarter than you sound.");
+  });
+
+  it("is nothing for a screen without a heading", () => {
+    const plain = node({ blocks: [{ type: "text", id: "a", text: "Hi" }] });
+    expect(blockScreenTitle(plain.content)).toBeUndefined();
   });
 });

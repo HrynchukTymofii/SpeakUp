@@ -1,8 +1,8 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
-import { publicEnv } from "./lib/env";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { publicEnv, serverEnv } from "./lib/env";
 import { consentRegion, REGION_COOKIE } from "./lib/consent";
-import { routeForHost } from "./lib/hosts";
+import { routeAdmin, routeForHost } from "./lib/hosts";
 
 /**
  * Next.js 16 "proxy" (formerly middleware.ts): runs before matching requests.
@@ -14,7 +14,7 @@ import { routeForHost } from "./lib/hosts";
  * It also routes between the two hosts (marketing site vs product app): a page asked for on the
  * wrong host is redirected to the right one. The rules and why live in lib/hosts.ts.
  */
-export default clerkMiddleware((_auth, request) => {
+const withClerk = clerkMiddleware((_auth, request) => {
   const decision = routeForHost(
     {
       host: request.headers.get("host"),
@@ -37,6 +37,23 @@ export default clerkMiddleware((_auth, request) => {
   }
   return response;
 });
+
+/**
+ * /admin moved to the admin app (lib/hosts.ts `routeAdmin`). Handled before Clerk, so a
+ * signed-out visitor is sent on too, without a Clerk handshake hop first.
+ */
+export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  const admin = routeAdmin(
+    request.nextUrl.pathname,
+    request.nextUrl.search,
+    serverEnv.ADMIN_APP_URL,
+  );
+  if (admin?.kind === "redirect") return NextResponse.redirect(admin.url, admin.status);
+  if (admin?.kind === "notFound") {
+    return new NextResponse("Not Found", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+  }
+  return withClerk(request, event);
+}
 
 export const config = {
   matcher: [

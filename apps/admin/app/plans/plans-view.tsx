@@ -6,7 +6,8 @@ import { useId, useState, type FormEvent } from "react";
 import { Mascot } from "@/components/mascot";
 import { adminApi as api, ApiClientError } from "@/lib/api";
 import { scheduleText, stripePlanTerms } from "@/lib/plan-terms";
-import { SignOutButton } from "./sign-out-button";
+import { AdminHeader } from "@/components/admin-header";
+import { SignOutButton } from "@/components/sign-out-button";
 
 export const PLANS_KEY = ["admin-plans"];
 
@@ -54,16 +55,6 @@ function usePriceNow(plans: readonly AdminPlan[]) {
   });
 }
 
-/** The page's top row: where you are, and signing out. */
-function Header() {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <p className="eyebrow">SpeakUp admin</p>
-      <SignOutButton />
-    </div>
-  );
-}
-
 /**
  * Plans (funnel builder phase 6, brief §3.6b): the subscriptions funnels' paywalls and /pricing
  * sell. A plan names a Stripe price (the API checks it with Stripe) and may carry a Stripe coupon
@@ -95,7 +86,7 @@ export function PlansView() {
 
   return (
     <>
-      <Header />
+      <AdminHeader />
       <div>
         <h1 className="font-display text-[40px] leading-none font-semibold tracking-tight">
           Plans

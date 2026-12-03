@@ -1,6 +1,7 @@
 import type {
   FunnelAnswers,
   FunnelDefinitionV2,
+  FunnelTemplateNodeDef,
   FunnelNodeOf,
   FunnelSessionAnswers,
   FunnelTemplateId,
@@ -17,8 +18,17 @@ import type {
 export type AnswerKey = keyof FunnelAnswers;
 export type { MultiAnswerKey, SingleAnswerKey, YesNoKey } from "@speakup/shared";
 
-/** The funnel a visitor walks: definition v2 (a v1 list is converted with `toV2`). */
+/**
+ * The funnel a visitor walks: definition v2 (a v1 list is converted with `toV2`). The type is the
+ * shared one, which may hold block screens; this app plays template screens only, so `loadFunnel`
+ * refuses a definition with block screens (TemplateFunnelGraph) and the engine never shows one.
+ */
 export type FunnelGraph = FunnelDefinitionV2;
+
+/** A graph without block screens: what this app can play (`isTemplateGraph`). */
+export type TemplateFunnelGraph = Omit<FunnelDefinitionV2, "nodes"> & {
+  nodes: Record<string, FunnelTemplateNodeDef>;
+};
 
 /** What a step can look at to decide whether it applies or how it's worded. */
 export interface FunnelContext {

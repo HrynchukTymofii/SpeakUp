@@ -1,7 +1,7 @@
 import { WPM_TARGET, type AttemptResult, type Exercise } from "@speakup/shared";
 
 /**
- * Sample data for the funnel editor's preview (`FunnelPreviewContext`): the screens that
+ * Sample data for preview mode (`FunnelPreviewContext`, only tests turn it on): the screens that
  * normally load a visitor's own exercise, result or plan show these instead. Never sent to the API.
  */
 

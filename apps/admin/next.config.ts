@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
+  // Workspace packages ship TypeScript source (and CSS modules); Next compiles them with the app.
+  transpilePackages: ["@speakup/funnel-renderer", "@speakup/shared"],
   async headers() {
     return [
       {

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** proxy.ts already sends "/" to the plans; this covers a request that skipped it. */
+/** proxy.ts already sends "/" to the funnels list; this covers a request that skipped it. */
 export default function Home() {
-  redirect("/plans");
+  redirect("/funnels");
 }

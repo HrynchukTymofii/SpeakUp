@@ -128,8 +128,11 @@ with an icon) and `PlayCircle` (the black play button in white "Continue" pills)
 `components/icon-tile.tsx`; `BackLink` (`components/back-link.tsx`), the "back" text link at the
 top of a screen with the `arrowLeft` icon and a 44 px tap area; the tab bar `components/app-tab-bar.tsx` (white, rounded top, icons
 with labels, the active tab in ink with a dot; the first tab, Path, uses the `route` icon); the lesson path with its START
-bubble and mascot in `app/(product)/app/course-path.tsx`; `DeviceFrame`
-(`app/(product)/admin/funnels/[slug]/device-frame.tsx`), the chrome around a funnel preview — a
+bubble and mascot in `app/(product)/app/course-path.tsx`.
+
+The admin app (`apps/admin`) copies these tokens, the component classes and `Icon`, `Mascot`,
+`Dialog` and `BackLink`, so its pages look the same. Its funnel editor has `DeviceFrame`
+(`apps/admin/app/funnels/[slug]/device-frame.tsx`), the chrome around a funnel preview — a
 phone with a 390 px screen or a desktop browser window with an address pill (`phone` and `monitor`
 icons) — that goes full-bleed below `sm`. The test run uses it; from `sm` up the browser window
 fills its parent's height and the phone is always 390 × 844 plus its bezel (`FRAME_SIZE`), which the
@@ -141,9 +144,9 @@ to scale; the editor's preview (`ScreenPreview`) uses it, and scales the phone, 
 Desktop toggle both of them show, and `useFunnelPreviewDevice` (`preview-device.ts`) keeps the
 choice in this browser, shared between them. The frame's screen is the `funnel` width container
 (`@container/funnel`), as the window is in the live funnel (`start/layout.tsx`): a funnel screen that
-changes with width uses container variants (`@5xl/funnel:`, 1024 px), never `lg:` or `vw`, so the
-phone preview on a laptop still shows the phone layout. The previews draw no site header, as the
-live funnel has none.
+changes with width uses container variants (`@5xl/funnel:`, 1024 px), never `lg:` or `vw`, so a
+funnel drawn in the phone frame on a laptop still shows the phone layout. The previews draw no site
+header, as the live funnel has none.
 
 The Path, the guided daily route through the units, is built from four presentational components
 in `app/(product)/app/path/`. They take props only (the shapes come from `buildPathView` in

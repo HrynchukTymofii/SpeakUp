@@ -92,6 +92,39 @@ describe("loadFunnel", () => {
     },
   );
 
+  describe("a funnel with block screens (this app plays template screens only)", () => {
+    const BLOCK_DEFINITION = {
+      version: 2,
+      start: "hello",
+      nodes: {
+        hello: {
+          template: "blocks",
+          content: {
+            blocks: [
+              { type: "heading", id: "title", text: "Hello" },
+              { type: "button", id: "go", label: "Continue", action: { type: "next" } },
+            ],
+          },
+        },
+      },
+      edges: [],
+    };
+    const blockFunnel = (slug: string) =>
+      fetchReturning(json(200, { funnel: { slug, version: 4, definition: BLOCK_DEFINITION } }));
+
+    it("is not found at another slug, so /f/<slug> is a 404", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(await loadFunnel("blocks-ad", blockFunnel("blocks-ad"))).toEqual({
+        kind: "not_found",
+      });
+    });
+
+    it("main falls back to the bundled definition", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(await loadFunnel("main", blockFunnel("main"))).toEqual(bundledMain);
+    });
+  });
+
   it("rejects a response whose definition fails FunnelDefinitionSchema", async () => {
     const fetchImpl = fetchReturning(
       json(200, {

@@ -4,6 +4,7 @@ import {
   toV2,
   type FunnelDefinition,
   type FunnelDefinitionV2,
+  DEFAULT_FUNNEL_THEME,
 } from "@speakup/shared";
 import { describe, expect, it } from "vitest";
 import { adminHeaders, adminLoginEnv, buildTestServer, FakeDb } from "../testing/fakes.js";
@@ -713,6 +714,97 @@ describe("funnel editor: drafts and publishing", () => {
         'Fix the problems marked in the editor before publishing: Exit "interviews" goes nowhere',
     });
     expect(db.funnels[0]).toMatchObject({ version: 3, definition: DEFAULT_FUNNEL_DEFINITION });
+  });
+
+  it("saves a block funnel with a theme as a draft, and publishes it only with sign-up", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const next = { type: "button", id: "go", label: "Continue", action: { type: "next" } };
+    const blocks = (...inner: object[]) => ({
+      template: "blocks",
+      content: { blocks: [...inner, next] },
+    });
+    const withoutSignUp = {
+      version: 2,
+      start: "hello",
+      theme: DEFAULT_FUNNEL_THEME,
+      nodes: {
+        hello: blocks({ type: "heading", id: "title", text: "Hello" }),
+        paywall: { template: "paywall", content: {} },
+      },
+      edges: [{ from: "hello", exit: "next", to: "paywall" }],
+    };
+    const saved = await saveDraft(app, withoutSignUp);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ draft: withoutSignUp, draftInvalid: false });
+    expect(db.funnels[0]?.draftDefinition).toEqual(withoutSignUp);
+
+    // The publish checks run on it: the paywall needs sign-up before it.
+    const refused = await publish(app, saved.json().funnel.updatedAt);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.message).toContain("Fix the problems marked in the editor");
+    expect(db.funnels[0]?.version).toBe(3);
+
+    // An optional email input isn't: a visitor may pass it empty.
+    const email = { type: "input", id: "email", kind: "email", label: "Email" };
+    const withOptionalEmail = {
+      ...withoutSignUp,
+      nodes: { ...withoutSignUp.nodes, hello: blocks(email) },
+    };
+    const optional = (
+      await saveDraft(app, withOptionalEmail, saved.json().funnel.updatedAt)
+    ).json();
+    const stillRefused = await publish(app, optional.funnel.updatedAt);
+    expect(stillRefused.statusCode).toBe(409);
+    expect(db.funnels[0]?.version).toBe(3);
+
+    // A block screen asking for the email, required, is the sign-up.
+    const withEmail = {
+      ...withoutSignUp,
+      nodes: { ...withoutSignUp.nodes, hello: blocks({ ...email, required: true }) },
+    };
+    const resaved = (await saveDraft(app, withEmail, optional.funnel.updatedAt)).json();
+    const res = await publish(app, resaved.funnel.updatedAt);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ funnel: { version: 4 }, definition: withEmail });
+    expect(db.funnels[0]?.definition).toEqual(withEmail);
+  });
+
+  it("saves a block variation that changes nothing yet, and won't publish it", async () => {
+    const db = setup();
+    const app = await buildTestServer({ db, env });
+    const next = { type: "button", id: "go", label: "Continue", action: { type: "next" } };
+    const draft = {
+      version: 2,
+      start: "hello",
+      nodes: {
+        hello: {
+          template: "blocks",
+          content: {
+            blocks: [
+              { type: "input", id: "email", kind: "email", label: "Email", required: true },
+              next,
+            ],
+          },
+          variants: [
+            { id: "default", default: true, content: {} },
+            { id: "fresh", content: {} },
+          ],
+        },
+        paywall: { template: "paywall", content: {} },
+      },
+      edges: [{ from: "hello", exit: "next", to: "paywall" }],
+    };
+    const saved = await saveDraft(app, draft);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ draft, draftInvalid: false });
+
+    const refused = await publish(app, saved.json().funnel.updatedAt);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().error.message).toContain(
+      'Variation "fresh" of screen "hello" changes nothing yet',
+    );
+    expect(db.funnels[0]?.version).toBe(3);
   });
 
   it("publishes the draft: visitors get it, the version goes up, the draft is cleared", async () => {

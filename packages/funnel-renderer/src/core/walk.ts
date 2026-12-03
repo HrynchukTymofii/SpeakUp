@@ -10,6 +10,7 @@ import {
   isSplitNode,
   isUnionNode,
   matchesFunnelRule,
+  nodeExits,
   routerExit,
   skippedExit,
   splitExit,
@@ -81,6 +82,9 @@ export function exitOf(
   pressedExit?: string,
 ): string | undefined {
   if (isBlockScreen(node)) return blockScreenExitTaken(node.content, answers, pressedExit);
+  // A system screen (the app draws the template) leaves through the exit it passes to `next`,
+  // as its contract says; one the template doesn't have is ignored.
+  if (pressedExit !== undefined && nodeExits(node).includes(pressedExit)) return pressedExit;
   return exitTaken(node, answers);
 }
 

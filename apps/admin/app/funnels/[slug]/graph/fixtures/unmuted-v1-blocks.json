@@ -1,0 +1,2326 @@
+{
+  "version": 2,
+  "start": "hero",
+  "nodes": {
+    "hero": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "text",
+            "id": "chip",
+            "text": "3-minute quiz",
+            "style": "label",
+            "color": "accent",
+            "icon": "clock"
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "You’re smarter *than you sound.*",
+            "size": "3xl"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "Get your personal voice plan",
+            "color": "mutedText"
+          },
+          {
+            "type": "options",
+            "id": "gender",
+            "margin": {
+              "top": 16
+            },
+            "mode": "single",
+            "question": {
+              "key": "gender"
+            },
+            "options": [
+              {
+                "id": "man",
+                "value": "man",
+                "label": "Man",
+                "image": {
+                  "src": "/img/people/p-man-mid.webp",
+                  "alt": "Portrait of a smiling man"
+                }
+              },
+              {
+                "id": "woman",
+                "value": "woman",
+                "label": "Woman",
+                "image": {
+                  "src": "/img/people/p-woman-blonde-mid.webp",
+                  "alt": "Portrait of a smiling woman"
+                }
+              }
+            ],
+            "layout": "grid",
+            "columns": 2,
+            "imageStyle": "card",
+            "autoAdvance": true,
+            "routeByAnswer": true
+          },
+          {
+            "type": "custom",
+            "id": "consent",
+            "component": "consent_banner",
+            "props": {
+              "termsHref": "/legal/terms",
+              "privacyHref": "/legal/privacy"
+            }
+          },
+          {
+            "type": "text",
+            "id": "company",
+            "margin": {
+              "top": "auto"
+            },
+            "text": "1250 Mission St, San Francisco, CA · +1 (415) 555-0142",
+            "style": "small",
+            "color": "mutedText",
+            "align": "center"
+          },
+          {
+            "type": "text",
+            "id": "legal",
+            "margin": {
+              "top": 0
+            },
+            "text": "[Terms of Service](/legal/terms) · [Privacy Policy](/legal/privacy) · [Cookie Policy](/legal/cookies)",
+            "style": "small",
+            "color": "mutedText",
+            "align": "center"
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "age-man": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "How old are you?"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "This makes your assessment more accurate.",
+            "color": "mutedText"
+          },
+          {
+            "type": "options",
+            "id": "age",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "age-range"
+            },
+            "options": [
+              {
+                "id": "18-34",
+                "value": "18-34",
+                "label": "18–34",
+                "image": {
+                  "src": "/img/people/p-man-young.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "35-44",
+                "value": "35-44",
+                "label": "35–44",
+                "image": {
+                  "src": "/img/people/p-man-mid.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "45-54",
+                "value": "45-54",
+                "label": "45–54",
+                "image": {
+                  "src": "/img/people/p-man-older.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "55-plus",
+                "value": "55+",
+                "label": "55+",
+                "image": {
+                  "src": "/img/people/p-man-silver.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "grid",
+            "columns": 2,
+            "imageStyle": "card",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "age-woman": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "How old are you?"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "This makes your assessment more accurate.",
+            "color": "mutedText"
+          },
+          {
+            "type": "options",
+            "id": "age",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "age-range"
+            },
+            "options": [
+              {
+                "id": "18-34",
+                "value": "18-34",
+                "label": "18–34",
+                "image": {
+                  "src": "/img/people/p-woman-blonde-young.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "35-44",
+                "value": "35-44",
+                "label": "35–44",
+                "image": {
+                  "src": "/img/people/p-woman-mid.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "45-54",
+                "value": "45-54",
+                "label": "45–54",
+                "image": {
+                  "src": "/img/people/p-woman-older.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "55-plus",
+                "value": "55+",
+                "label": "55+",
+                "image": {
+                  "src": "/img/people/p-woman-silver.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "grid",
+            "columns": 2,
+            "imageStyle": "card",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "situation-man": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "lead",
+            "text": "Think about the last time speaking didn’t go as you wanted.",
+            "level": 2,
+            "size": "xl",
+            "color": "mutedText"
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "margin": {
+              "top": 0
+            },
+            "text": "What was the situation?"
+          },
+          {
+            "type": "options",
+            "id": "situation",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "situation"
+            },
+            "options": [
+              {
+                "id": "work",
+                "value": "work",
+                "label": "At work or in a meeting",
+                "image": {
+                  "src": "/img/objects/laptop-call.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "presentation",
+                "value": "presentation",
+                "label": "During a presentation",
+                "image": {
+                  "src": "/img/objects/podium.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "interview",
+                "value": "interview",
+                "label": "In a job interview",
+                "image": {
+                  "src": "/img/objects/handshake.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "dating",
+                "value": "dating",
+                "label": "Talking to a girl",
+                "image": {
+                  "src": "/img/objects/bubble-heart.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "new_people",
+                "value": "new_people",
+                "label": "Talking to someone new",
+                "image": {
+                  "src": "/img/objects/bubbles-two.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "casual",
+                "value": "casual",
+                "label": "In a casual conversation",
+                "image": {
+                  "src": "/img/objects/tea.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "english",
+                "value": "english",
+                "label": "Speaking English",
+                "image": {
+                  "src": "/img/objects/mouth-waves.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "other",
+                "value": "other",
+                "label": "Other situations",
+                "image": {
+                  "src": "/img/objects/bubble-dots.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "tile",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "situation-woman": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "lead",
+            "text": "Think about the last time speaking didn’t go as you wanted.",
+            "level": 2,
+            "size": "xl",
+            "color": "mutedText"
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "margin": {
+              "top": 0
+            },
+            "text": "What was the situation?"
+          },
+          {
+            "type": "options",
+            "id": "situation",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "situation"
+            },
+            "options": [
+              {
+                "id": "work",
+                "value": "work",
+                "label": "At work or in a meeting",
+                "image": {
+                  "src": "/img/objects/laptop-call.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "presentation",
+                "value": "presentation",
+                "label": "During a presentation",
+                "image": {
+                  "src": "/img/objects/podium.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "interview",
+                "value": "interview",
+                "label": "In a job interview",
+                "image": {
+                  "src": "/img/objects/handshake.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "new_people",
+                "value": "new_people",
+                "label": "Talking to someone new",
+                "image": {
+                  "src": "/img/objects/bubbles-two.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "casual",
+                "value": "casual",
+                "label": "In a casual conversation",
+                "image": {
+                  "src": "/img/objects/tea.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "english",
+                "value": "english",
+                "label": "Speaking English",
+                "image": {
+                  "src": "/img/objects/mouth-waves.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "dating",
+                "value": "dating",
+                "label": "Talking to a guy",
+                "image": {
+                  "src": "/img/objects/bubble-heart.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "other",
+                "value": "other",
+                "label": "Other situations",
+                "image": {
+                  "src": "/img/objects/bubble-dots.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "tile",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "difficulties": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "What exactly was difficult for you?"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "Select all that apply",
+            "color": "mutedText"
+          },
+          {
+            "type": "options",
+            "id": "difficulties",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "multi",
+            "question": {
+              "key": "difficulties"
+            },
+            "options": [
+              {
+                "id": "words",
+                "value": "words",
+                "label": "Finding the right words",
+                "image": {
+                  "src": "/img/objects/book-sound.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "fast",
+                "value": "fast",
+                "label": "Speaking too fast",
+                "image": {
+                  "src": "/img/objects/stopwatch.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "train",
+                "value": "train",
+                "label": "Losing my train of thought",
+                "image": {
+                  "src": "/img/objects/bubble-dots.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "pronunciation",
+                "value": "pronunciation",
+                "label": "Pronunciation & accent",
+                "image": {
+                  "src": "/img/objects/mouth-waves.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "clearly",
+                "value": "clearly",
+                "label": "Expressing ideas clearly",
+                "image": {
+                  "src": "/img/objects/bubble-check.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "nervous",
+                "value": "nervous",
+                "label": "Feeling nervous",
+                "image": {
+                  "src": "/img/objects/spotlight.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "quick",
+                "value": "quick",
+                "label": "Responding quickly",
+                "image": {
+                  "src": "/img/objects/bubble-bolt.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "fluent",
+                "value": "fluent",
+                "label": "Speaking fluently",
+                "image": {
+                  "src": "/img/objects/waveform.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "tile"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": 16
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "science": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "video",
+            "id": "clip",
+            "src": "/video/science.mp4",
+            "alt": ""
+          },
+          {
+            "type": "custom",
+            "id": "quote",
+            "component": "science_quote",
+            "props": {
+              "from": "situation",
+              "fallback": "difficulties"
+            }
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ],
+        "background": "dark"
+      },
+      "section": "Profile"
+    },
+    "personality": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "How would you describe yourself?"
+          },
+          {
+            "type": "options",
+            "id": "personality",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "personality"
+            },
+            "options": [
+              {
+                "id": "extrovert",
+                "value": "extrovert",
+                "label": "Extrovert",
+                "image": {
+                  "src": "/img/options/kind/extrovert.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "introvert",
+                "value": "introvert",
+                "label": "Introvert",
+                "image": {
+                  "src": "/img/options/kind/introvert.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "both",
+                "value": "both",
+                "label": "A bit of both",
+                "image": {
+                  "src": "/img/options/kind/ambivert.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "art",
+            "autoAdvance": true,
+            "routeByAnswer": true
+          }
+        ]
+      },
+      "section": "Profile"
+    },
+    "personality-fit": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "video",
+            "id": "clip",
+            "src": "/video/personality.mp4",
+            "alt": ""
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "margin": {
+              "top": 24
+            },
+            "text": "Welcome to the ambivert team!",
+            "color": "darkText"
+          },
+          {
+            "type": "text",
+            "id": "body",
+            "text": "Outgoing in some rooms, reserved in others. We’ll shape your training around both sides of you.",
+            "color": "darkMutedText"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ],
+        "background": "dark"
+      },
+      "variants": [
+        {
+          "id": "extrovert",
+          "content": {
+            "blocks": {
+              "title": {
+                "text": "People give you energy. Let’s aim it."
+              },
+              "body": {
+                "text": "Extroverts think out loud. We’ll train your pace, pauses and how you land a point, so that energy comes across as confidence."
+              }
+            }
+          }
+        },
+        {
+          "id": "introvert",
+          "content": {
+            "blocks": {
+              "title": {
+                "text": "Many great speakers are introverts."
+              },
+              "body": {
+                "text": "You think before you speak, and that’s a strength. We’ll build a calm, prepared delivery that doesn’t drain you."
+              }
+            }
+          }
+        },
+        {
+          "id": "both",
+          "content": {
+            "blocks": {
+              "title": {
+                "text": "Welcome to the ambivert team!"
+              },
+              "body": {
+                "text": "Outgoing in some rooms, reserved in others. We’ll shape your training around both sides of you."
+              }
+            }
+          }
+        },
+        {
+          "id": "default",
+          "default": true,
+          "content": {}
+        }
+      ],
+      "section": "Profile"
+    },
+    "q-write": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "text",
+            "id": "is-you",
+            "text": "Is this you?",
+            "style": "label",
+            "color": "mutedText"
+          },
+          {
+            "type": "heading",
+            "id": "statement",
+            "text": "I sound smarter when I write than when I talk.",
+            "size": "lg"
+          },
+          {
+            "type": "options",
+            "id": "answer",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "write-vs-talk"
+            },
+            "options": [
+              {
+                "id": "me",
+                "value": "me",
+                "label": "That’s me",
+                "reaction": {
+                  "heading": "You’re not alone.",
+                  "body": "7 in 10 people say this. It’s a speaking skill, and it can be trained."
+                },
+                "icon": "check"
+              },
+              {
+                "id": "sometimes",
+                "value": "sometimes",
+                "label": "Sometimes",
+                "icon": "minus"
+              },
+              {
+                "id": "no",
+                "value": "no",
+                "label": "Not really",
+                "icon": "close"
+              }
+            ],
+            "layout": "yesno",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "q-repeat": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "text",
+            "id": "is-you",
+            "text": "Is this you?",
+            "style": "label",
+            "color": "mutedText"
+          },
+          {
+            "type": "heading",
+            "id": "statement",
+            "text": "People ask me to repeat myself.",
+            "size": "lg"
+          },
+          {
+            "type": "options",
+            "id": "answer",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "repeat"
+            },
+            "options": [
+              {
+                "id": "yes",
+                "value": "yes",
+                "label": "Yes",
+                "icon": "check"
+              },
+              {
+                "id": "no",
+                "value": "no",
+                "label": "No",
+                "icon": "close"
+              }
+            ],
+            "layout": "yesno",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "q-fillers": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "text",
+            "id": "is-you",
+            "text": "Is this you?",
+            "style": "label",
+            "color": "mutedText"
+          },
+          {
+            "type": "heading",
+            "id": "statement",
+            "text": "I say “um”, “like” and “you know” a lot.",
+            "size": "lg"
+          },
+          {
+            "type": "options",
+            "id": "answer",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "fillers"
+            },
+            "options": [
+              {
+                "id": "yes",
+                "value": "yes",
+                "label": "Yes",
+                "icon": "check"
+              },
+              {
+                "id": "no",
+                "value": "no",
+                "label": "No",
+                "icon": "close"
+              }
+            ],
+            "layout": "yesno",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "own-voice": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "figure",
+            "component": "own_voice_figure",
+            "props": {}
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "margin": {
+              "top": 24
+            },
+            "text": "You’ve never really heard your own voice."
+          },
+          {
+            "type": "text",
+            "id": "body",
+            "text": "Unmuted shows you what others hear.",
+            "color": "accent"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "group": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "When people talk in a group, you usually…"
+          },
+          {
+            "type": "options",
+            "id": "group",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "group-talk"
+            },
+            "options": [
+              {
+                "id": "talk",
+                "value": "talk",
+                "label": "Talk a lot",
+                "image": {
+                  "src": "/img/objects/megaphone.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "listen",
+                "value": "listen",
+                "label": "Listen more",
+                "image": {
+                  "src": "/img/objects/hand-to-ear.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "depends",
+                "value": "depends",
+                "label": "It depends",
+                "image": {
+                  "src": "/img/objects/masks.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "tile",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "talked-over": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Someone talks over you. What do you do?"
+          },
+          {
+            "type": "options",
+            "id": "talked-over",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "talked-over"
+            },
+            "options": [
+              {
+                "id": "stop",
+                "value": "stop",
+                "label": "I stop talking",
+                "reaction": {
+                  "heading": "Ouch. That hurts.",
+                  "body": "Good news: holding the floor is a technique. It’s in your plan."
+                },
+                "image": {
+                  "src": "/img/objects/bubble-dots.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "give",
+                "value": "give",
+                "label": "I try, then give up",
+                "reaction": {
+                  "heading": "Ouch. That hurts.",
+                  "body": "Good news: holding the floor is a technique. It’s in your plan."
+                },
+                "image": {
+                  "src": "/img/objects/bubble-bolt.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "louder",
+                "value": "louder",
+                "label": "I keep talking, louder",
+                "image": {
+                  "src": "/img/objects/megaphone.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "calm",
+                "value": "calm",
+                "label": "I keep talking, calmly",
+                "image": {
+                  "src": "/img/objects/mic-studio.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "rare",
+                "value": "rare",
+                "label": "It doesn’t happen much",
+                "image": {
+                  "src": "/img/objects/bubble-check.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "tile",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "quiet": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Last month, how many times did you stay quiet when you had something to say?"
+          },
+          {
+            "type": "options",
+            "id": "quiet",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "quiet-count"
+            },
+            "options": [
+              {
+                "id": "never",
+                "value": "never",
+                "label": "Never",
+                "image": {
+                  "src": "/img/objects/bubble-check.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "1-3",
+                "value": "1-3",
+                "label": "1–3 times",
+                "image": {
+                  "src": "/img/objects/hourglass.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "4-10",
+                "value": "4-10",
+                "label": "4–10 times",
+                "image": {
+                  "src": "/img/objects/bubble-dots.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "lots",
+                "value": "lots",
+                "label": "Too many to count",
+                "image": {
+                  "src": "/img/objects/gong.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "list",
+            "imageStyle": "tile",
+            "autoAdvance": true,
+            "routeByAnswer": true
+          }
+        ]
+      },
+      "section": "How you sound"
+    },
+    "quiet-cost": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "image",
+            "id": "art",
+            "image": {
+              "src": "/img/scenes/quiet-ideas.webp",
+              "alt": ""
+            },
+            "maxWidth": "2xl"
+          },
+          {
+            "type": "custom",
+            "id": "count",
+            "component": "quiet_cost_counter",
+            "props": {
+              "answer": "quiet-count"
+            }
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "times a year your best ideas stay in your head.",
+            "color": "darkText"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "text": "People don’t remember who had the idea. They remember who said it.",
+            "color": "darkMutedText"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ],
+        "background": "dark"
+      },
+      "section": "How you sound"
+    },
+    "quiet-never": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "image",
+            "id": "art",
+            "image": {
+              "src": "/img/scenes/quiet-never.webp",
+              "alt": ""
+            },
+            "maxWidth": "2xl"
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Impressive",
+            "color": "darkText"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "text": "You speak up when it counts. Your plan makes sure you’re heard clearly every time.",
+            "color": "darkMutedText"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ],
+        "background": "dark"
+      },
+      "section": "How you sound"
+    },
+    "native": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Are you a native English speaker?"
+          },
+          {
+            "type": "options",
+            "id": "native",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "native-speaker"
+            },
+            "options": [
+              {
+                "id": "yes",
+                "value": "yes",
+                "label": "Yes",
+                "icon": "check"
+              },
+              {
+                "id": "no",
+                "value": "no",
+                "label": "No",
+                "icon": "close"
+              }
+            ],
+            "layout": "yesno",
+            "autoAdvance": true
+          }
+        ]
+      },
+      "section": "How others hear you"
+    },
+    "voice-now": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "friend",
+            "component": "friend_says",
+            "props": {
+              "answer": "voice-now"
+            }
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "How would a friend describe your voice?"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "Pick up to 2",
+            "color": "mutedText"
+          },
+          {
+            "type": "options",
+            "id": "voice-now",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "multi",
+            "question": {
+              "key": "voice-now"
+            },
+            "options": [
+              {
+                "id": "quiet",
+                "value": "quiet",
+                "label": "Quiet"
+              },
+              {
+                "id": "fast",
+                "value": "fast",
+                "label": "Fast"
+              },
+              {
+                "id": "flat",
+                "value": "flat",
+                "label": "Flat"
+              },
+              {
+                "id": "soft",
+                "value": "soft",
+                "label": "Soft"
+              },
+              {
+                "id": "nervous",
+                "value": "nervous",
+                "label": "Nervous"
+              },
+              {
+                "id": "clear",
+                "value": "clear",
+                "label": "Clear"
+              },
+              {
+                "id": "warm",
+                "value": "warm",
+                "label": "Warm"
+              },
+              {
+                "id": "loud",
+                "value": "loud",
+                "label": "Loud"
+              }
+            ],
+            "layout": "chips",
+            "max": 2
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": 16
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "section": "How others hear you"
+    },
+    "voice-perception": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "image",
+            "id": "art",
+            "image": {
+              "src": "/img/scenes/voice-mic.webp",
+              "alt": ""
+            },
+            "maxWidth": "2xl"
+          },
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "62% of people don’t recognise their own recorded voice right away",
+            "color": "darkText",
+            "align": "center"
+          },
+          {
+            "type": "text",
+            "id": "body",
+            "text": "It’s called voice confrontation: the voice you hear in your head isn’t the one others hear. Unmuted lets you hear yourself the way they do.",
+            "color": "darkMutedText",
+            "align": "center"
+          },
+          {
+            "type": "text",
+            "id": "source",
+            "text": "Based on: Rousey & Holzman · JPSP, 1967",
+            "style": "small",
+            "color": "darkMutedText",
+            "align": "center"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ],
+        "background": "dark"
+      },
+      "section": "How others hear you"
+    },
+    "voice-goal": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "How do you want to sound?"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "Pick up to 2",
+            "color": "mutedText"
+          },
+          {
+            "type": "options",
+            "id": "voice-goal",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "multi",
+            "question": {
+              "key": "voice-goal"
+            },
+            "options": [
+              {
+                "id": "calm",
+                "value": "calm",
+                "label": "Calm"
+              },
+              {
+                "id": "clear",
+                "value": "clear",
+                "label": "Clear"
+              },
+              {
+                "id": "confident",
+                "value": "confident",
+                "label": "Confident"
+              },
+              {
+                "id": "warm",
+                "value": "warm",
+                "label": "Warm"
+              },
+              {
+                "id": "convincing",
+                "value": "convincing",
+                "label": "Convincing"
+              },
+              {
+                "id": "strong",
+                "value": "strong",
+                "label": "Strong"
+              },
+              {
+                "id": "friendly",
+                "value": "friendly",
+                "label": "Friendly"
+              },
+              {
+                "id": "relaxed",
+                "value": "relaxed",
+                "label": "Relaxed"
+              },
+              {
+                "id": "smart",
+                "value": "smart",
+                "label": "Smart"
+              },
+              {
+                "id": "interesting",
+                "value": "interesting",
+                "label": "Interesting"
+              },
+              {
+                "id": "natural",
+                "value": "natural",
+                "label": "Natural"
+              }
+            ],
+            "layout": "chips",
+            "max": 2
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": 16
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "section": "Your plan"
+    },
+    "leaders": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Which of these leaders inspires you most?"
+          },
+          {
+            "type": "options",
+            "id": "leaders",
+            "margin": {
+              "top": "auto"
+            },
+            "mode": "single",
+            "question": {
+              "key": "role-model"
+            },
+            "options": [
+              {
+                "id": "jobs",
+                "value": "jobs",
+                "label": "Steve Jobs",
+                "image": {
+                  "src": "/img/leaders/jobs.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "obama",
+                "value": "obama",
+                "label": "Barack Obama",
+                "image": {
+                  "src": "/img/leaders/obama.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "brown",
+                "value": "brown",
+                "label": "Brené Brown",
+                "image": {
+                  "src": "/img/leaders/brown.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "hart",
+                "value": "hart",
+                "label": "Kevin Hart",
+                "image": {
+                  "src": "/img/leaders/hart.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "rowling",
+                "value": "rowling",
+                "label": "J.K. Rowling",
+                "image": {
+                  "src": "/img/leaders/rowling.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "mcconaughey",
+                "value": "mcconaughey",
+                "label": "Matthew McConaughey",
+                "image": {
+                  "src": "/img/leaders/mcconaughey.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "robbins",
+                "value": "robbins",
+                "label": "Tony Robbins",
+                "image": {
+                  "src": "/img/leaders/robbins.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "williams",
+                "value": "williams",
+                "label": "Serena Williams",
+                "image": {
+                  "src": "/img/leaders/williams.webp",
+                  "alt": ""
+                }
+              },
+              {
+                "id": "nadella",
+                "value": "nadella",
+                "label": "Satya Nadella",
+                "image": {
+                  "src": "/img/leaders/nadella.webp",
+                  "alt": ""
+                }
+              }
+            ],
+            "layout": "grid",
+            "columns": 3,
+            "imageStyle": "round",
+            "autoAdvance": true,
+            "routeByAnswer": true
+          }
+        ]
+      },
+      "section": "Your plan"
+    },
+    "leader-line": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "To become your best, you have to learn from the best",
+            "align": "center"
+          },
+          {
+            "type": "video",
+            "id": "clip",
+            "src": "/video/leader.mp4",
+            "alt": ""
+          },
+          {
+            "type": "text",
+            "id": "body",
+            "text": "Great speakers aren’t born. They practise a few habits on purpose.",
+            "align": "center"
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "variants": [
+        {
+          "id": "jobs",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Steve Jobs*. Jobs rehearsed for weeks so a few sentences sounded effortless."
+              }
+            }
+          }
+        },
+        {
+          "id": "obama",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Barack Obama*. Obama’s secret? Pauses. He lets the big lines land in silence."
+              }
+            }
+          }
+        },
+        {
+          "id": "brown",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Brené Brown*. Brené Brown tells it like a story, not a lecture."
+              }
+            }
+          }
+        },
+        {
+          "id": "hart",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Kevin Hart*. Kevin Hart’s timing does the work: a beat of silence, then the line."
+              }
+            }
+          }
+        },
+        {
+          "id": "rowling",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *J.K. Rowling*. Rowling’s best-known speech uses plain words, said slowly."
+              }
+            }
+          }
+        },
+        {
+          "id": "mcconaughey",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Matthew McConaughey*. McConaughey slows right down. Unhurried sounds sure of itself."
+              }
+            }
+          }
+        },
+        {
+          "id": "robbins",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Tony Robbins*. Robbins changes pace and volume to keep a whole room awake."
+              }
+            }
+          }
+        },
+        {
+          "id": "williams",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Serena Williams*. Serena speaks like she plays: direct, steady, no wasted words."
+              }
+            }
+          }
+        },
+        {
+          "id": "nadella",
+          "content": {
+            "blocks": {
+              "body": {
+                "text": "Your plan is built on the habits of great speakers like *Satya Nadella*. Nadella stays calm and clear, even when the news is hard."
+              }
+            }
+          }
+        },
+        {
+          "id": "default",
+          "default": true,
+          "content": {}
+        }
+      ],
+      "section": "Your plan"
+    },
+    "minutes": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "How much time can you practice each day?"
+          },
+          {
+            "type": "text",
+            "id": "sub",
+            "margin": {
+              "top": 0
+            },
+            "text": "A little every day works better than a lot once a week.",
+            "color": "mutedText"
+          },
+          {
+            "type": "custom",
+            "id": "dials",
+            "margin": {
+              "top": "auto"
+            },
+            "component": "minutes_dials",
+            "props": {
+              "question": {
+                "key": "minutes"
+              },
+              "minutes": [5, 10, 15, 20]
+            }
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": 16
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "section": "Your plan"
+    },
+    "predict": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "We predict you’ll",
+            "align": "center"
+          },
+          {
+            "type": "custom",
+            "id": "prediction",
+            "margin": {
+              "top": 0
+            },
+            "component": "predict_summary",
+            "props": {
+              "minutesKey": "minutes"
+            }
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Continue",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      },
+      "section": "Your plan"
+    },
+    "loader": {
+      "template": "loader_ring",
+      "content": {
+        "heading": "Building your plan…",
+        "checklist": [
+          "Checking your speaking habits",
+          "Picking practice for {{q:situation}}",
+          "Planning your first 4 weeks"
+        ],
+        "durationMs": 5460,
+        "questions": [
+          {
+            "atPct": 18,
+            "question": {
+              "key": "l-replay"
+            },
+            "heading": "Do you replay talks in your head afterwards?",
+            "options": [
+              {
+                "value": "often",
+                "label": "Often"
+              },
+              {
+                "value": "sometimes",
+                "label": "Sometimes"
+              },
+              {
+                "value": "rarely",
+                "label": "Rarely"
+              }
+            ]
+          },
+          {
+            "atPct": 51,
+            "question": {
+              "key": "l-warmup"
+            },
+            "heading": "Would a 2-minute warm-up before big calls help?",
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              }
+            ]
+          },
+          {
+            "atPct": 84,
+            "question": {
+              "key": "l-practice"
+            },
+            "heading": "Do you practice speaking out loud now?",
+            "options": [
+              {
+                "value": "yes",
+                "label": "Yes"
+              },
+              {
+                "value": "no",
+                "label": "No"
+              }
+            ]
+          }
+        ]
+      },
+      "section": "Your plan"
+    },
+    "email": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Enter your email to receive your personal *Unmuted plan*"
+          },
+          {
+            "type": "input",
+            "id": "email",
+            "kind": "email",
+            "label": "Email",
+            "placeholder": "you@example.com",
+            "required": true
+          },
+          {
+            "type": "text",
+            "id": "privacy",
+            "text": "We respect your privacy and protect your data",
+            "style": "small",
+            "color": "mutedText",
+            "icon": "lock"
+          },
+          {
+            "type": "text",
+            "id": "bonus",
+            "text": "Make sure your email is valid – don’t miss your *BONUS!*",
+            "style": "small",
+            "icon": "gift"
+          },
+          {
+            "type": "button",
+            "id": "submit",
+            "margin": {
+              "top": "auto"
+            },
+            "label": "Show my plan",
+            "variant": "primary",
+            "action": {
+              "type": "next"
+            }
+          },
+          {
+            "type": "text",
+            "id": "no-spam",
+            "text": "We’ll only use it to save your plan. No spam.",
+            "style": "small",
+            "color": "mutedText",
+            "align": "center"
+          }
+        ]
+      }
+    },
+    "plan": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Your personal Unmuted plan is ready!"
+          },
+          {
+            "type": "custom",
+            "id": "summary",
+            "component": "plan_summary",
+            "props": {
+              "goalKey": "voice-goal"
+            }
+          },
+          {
+            "type": "button",
+            "id": "continue",
+            "margin": {
+              "top": 24
+            },
+            "label": "Get my plan",
+            "action": {
+              "type": "next"
+            }
+          }
+        ]
+      }
+    },
+    "commit": {
+      "template": "blocks",
+      "content": {
+        "blocks": [
+          {
+            "type": "custom",
+            "id": "slides",
+            "component": "commit_slides",
+            "props": {
+              "slides": [
+                "By {{date}} **Pause** *when it matters.*",
+                "By {{date}} **Say it once.** *Be understood.*",
+                "**Let’s go!**"
+              ]
+            }
+          }
+        ],
+        "background": "dark"
+      }
+    },
+    "paywall": {
+      "template": "paywall",
+      "content": {},
+      "section": "Your plan"
+    }
+  },
+  "edges": [
+    {
+      "from": "hero",
+      "exit": "man",
+      "to": "age-man"
+    },
+    {
+      "from": "hero",
+      "exit": "woman",
+      "to": "age-woman"
+    },
+    {
+      "from": "age-man",
+      "exit": "next",
+      "to": "situation-man"
+    },
+    {
+      "from": "age-woman",
+      "exit": "next",
+      "to": "situation-woman"
+    },
+    {
+      "from": "situation-man",
+      "exit": "next",
+      "to": "difficulties"
+    },
+    {
+      "from": "situation-woman",
+      "exit": "next",
+      "to": "difficulties"
+    },
+    {
+      "from": "difficulties",
+      "exit": "next",
+      "to": "science"
+    },
+    {
+      "from": "science",
+      "exit": "next",
+      "to": "personality"
+    },
+    {
+      "from": "personality",
+      "exit": "extrovert",
+      "to": "personality-fit",
+      "variant": "extrovert"
+    },
+    {
+      "from": "personality",
+      "exit": "introvert",
+      "to": "personality-fit",
+      "variant": "introvert"
+    },
+    {
+      "from": "personality",
+      "exit": "both",
+      "to": "personality-fit",
+      "variant": "both"
+    },
+    {
+      "from": "personality-fit",
+      "exit": "next",
+      "to": "q-write"
+    },
+    {
+      "from": "q-write",
+      "exit": "next",
+      "to": "q-repeat"
+    },
+    {
+      "from": "q-repeat",
+      "exit": "next",
+      "to": "q-fillers"
+    },
+    {
+      "from": "q-fillers",
+      "exit": "next",
+      "to": "own-voice"
+    },
+    {
+      "from": "own-voice",
+      "exit": "next",
+      "to": "group"
+    },
+    {
+      "from": "group",
+      "exit": "next",
+      "to": "talked-over"
+    },
+    {
+      "from": "talked-over",
+      "exit": "next",
+      "to": "quiet"
+    },
+    {
+      "from": "quiet",
+      "exit": "never",
+      "to": "quiet-never"
+    },
+    {
+      "from": "quiet",
+      "exit": "1-3",
+      "to": "quiet-cost"
+    },
+    {
+      "from": "quiet",
+      "exit": "4-10",
+      "to": "quiet-cost"
+    },
+    {
+      "from": "quiet",
+      "exit": "lots",
+      "to": "quiet-cost"
+    },
+    {
+      "from": "quiet-cost",
+      "exit": "next",
+      "to": "native"
+    },
+    {
+      "from": "quiet-never",
+      "exit": "next",
+      "to": "native"
+    },
+    {
+      "from": "native",
+      "exit": "next",
+      "to": "voice-now"
+    },
+    {
+      "from": "voice-now",
+      "exit": "next",
+      "to": "voice-perception"
+    },
+    {
+      "from": "voice-perception",
+      "exit": "next",
+      "to": "voice-goal"
+    },
+    {
+      "from": "voice-goal",
+      "exit": "next",
+      "to": "leaders"
+    },
+    {
+      "from": "leaders",
+      "exit": "jobs",
+      "to": "leader-line",
+      "variant": "jobs"
+    },
+    {
+      "from": "leaders",
+      "exit": "obama",
+      "to": "leader-line",
+      "variant": "obama"
+    },
+    {
+      "from": "leaders",
+      "exit": "brown",
+      "to": "leader-line",
+      "variant": "brown"
+    },
+    {
+      "from": "leaders",
+      "exit": "hart",
+      "to": "leader-line",
+      "variant": "hart"
+    },
+    {
+      "from": "leaders",
+      "exit": "rowling",
+      "to": "leader-line",
+      "variant": "rowling"
+    },
+    {
+      "from": "leaders",
+      "exit": "mcconaughey",
+      "to": "leader-line",
+      "variant": "mcconaughey"
+    },
+    {
+      "from": "leaders",
+      "exit": "robbins",
+      "to": "leader-line",
+      "variant": "robbins"
+    },
+    {
+      "from": "leaders",
+      "exit": "williams",
+      "to": "leader-line",
+      "variant": "williams"
+    },
+    {
+      "from": "leaders",
+      "exit": "nadella",
+      "to": "leader-line",
+      "variant": "nadella"
+    },
+    {
+      "from": "leader-line",
+      "exit": "next",
+      "to": "minutes"
+    },
+    {
+      "from": "minutes",
+      "exit": "next",
+      "to": "predict"
+    },
+    {
+      "from": "predict",
+      "exit": "next",
+      "to": "loader"
+    },
+    {
+      "from": "loader",
+      "exit": "next",
+      "to": "email"
+    },
+    {
+      "from": "email",
+      "exit": "next",
+      "to": "plan"
+    },
+    {
+      "from": "plan",
+      "exit": "next",
+      "to": "commit"
+    },
+    {
+      "from": "commit",
+      "exit": "next",
+      "to": "paywall"
+    }
+  ],
+  "theme": {
+    "colors": {
+      "background": "#F5F5F4",
+      "surface": "#FFFFFF",
+      "text": "#18181B",
+      "mutedText": "#52525B",
+      "primary": "#1F4FD8",
+      "primaryText": "#FFFFFF",
+      "accent": "#1F4FD8",
+      "border": "#D4D4D8",
+      "dark": "#0F1B3D",
+      "darkText": "#FFFFFF",
+      "darkMutedText": "#AEB9D6",
+      "darkAccent": "#9DB8FF",
+      "success": "#15803D",
+      "danger": "#B91C1C"
+    },
+    "font": "inter",
+    "weights": {
+      "heading": 700,
+      "body": 400
+    },
+    "radius": "md",
+    "spacing": {
+      "screenPadding": 20,
+      "blockGap": 16
+    }
+  }
+}
