@@ -247,9 +247,36 @@ in `@speakup/shared`); `components/drill-result.tsx` shows it on one phone scree
   Retry when it is not. Opened without `?next=`, Retry starts the lesson and Next goes to the Path;
 - **See full report**, which opens the report described above underneath.
 
-The full report is shown as before when the exercise isn't in a Path lesson (Library lessons,
-practice, challenges, a unit's big exercise) or when the take didn't measure the lesson's metric
-(for example a voice score on a noisy recording).
+**A unit's big exercise** opens on its verdict. `bigExerciseResultFor` in
+[`apps/web/components/big-exercise-result.tsx`](../apps/web/components/big-exercise-result.tsx)
+recognises the exercise from the Path catalog (`bigExerciseBySlug`) and applies the same pass rule
+as the API (`evaluateBigExercise` in `@speakup/shared`: the mean of the unit's skill scores
+against the unit's bar, or the overall score when none of those skills was measured):
+
+- **Passed**: the `UnitComplete` picture, "Unit n complete", the score against the bar in one
+  line ("You scored 75. You needed 60.") and one button, **Continue to Unit n+1** (**Back to the
+  path** after unit 8), which goes to `/app`.
+- **Not passed**: the `TryAgain` picture with the thinking mascot, "Not yet", the score against
+  the bar ("You scored 55. You need 60 to pass."), and a "Work on this first" card: the weakest of
+  the unit's skills with its score ("Pauses: 40 out of 100") and, when the report has an issue
+  about that skill, its evidence and tip (a content miss also takes the report's note on
+  structure; with no skill scores at all it is the report's first issue). The bottom bar holds
+  **Try again** (filled; the big lesson's exercise step, or the start of the big lesson when the
+  page was opened without `?next=`) and **Back to the path**.
+- **See details** opens the report described above underneath, in both cases.
+
+The verdict is always said in words; the pictures and colours only support it.
+
+With a short result or a big-exercise verdict on top, the report opened underneath gives up the
+page's `h1` ("Your result" becomes an `h2`), so the page keeps a single `h1`.
+
+The full report is shown as before when the exercise is neither a Path drill nor a big exercise
+(Library lessons, practice, challenges) or when the take didn't measure the lesson's metric (for
+example a voice score on a noisy recording).
+
+Once an attempt has its outcome, the results page reloads the Path (`GET /v1/path`) and the
+attempt history in the background, so the home tab already shows the finished lesson, the passed
+unit, today's minutes and the streak when the user gets back to it.
 
 ## Challenges (`/app/challenges`)
 
