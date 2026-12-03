@@ -37,9 +37,12 @@ describe("'you don't hear your own voice' screen (after the friend question)", (
     expect(COPY.voicePerception.source).toBe("Based on: Rousey & Holzman · JPSP, 1967");
   });
 
-  it("shows the owner's illustration: a woman speaking into a studio mic", () => {
-    expect(COPY.voicePerception.art).toBe("/img/scenes/voice-mic.webp?v=1");
-    expect(html()).toContain('src="/img/scenes/voice-mic.webp?v=1"');
-    expect(html()).not.toContain("/img/objects/mic-studio");
+  it("plays the owner's clip of a woman speaking into a studio mic, in place of the still picture", () => {
+    expect(COPY.voicePerception.video).toBe("/video/voice.mp4");
+    const out = html();
+    expect(out).toMatch(/<video[^>]*src="\/video\/voice\.mp4"/);
+    for (const attr of ["autoPlay", "muted", "loop", "playsInline"])
+      expect(out.toLowerCase()).toContain(attr.toLowerCase());
+    expect(out).not.toContain("voice-mic.webp");
   });
 });

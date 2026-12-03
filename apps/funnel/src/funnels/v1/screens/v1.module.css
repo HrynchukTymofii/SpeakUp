@@ -468,6 +468,29 @@ img.breathe {
   height: 100%;
   object-fit: contain;
 }
+/* The voice clip: drawn with its black background keyed out (KeyedClip), so it sits on any theme colour. */
+.perceiveClip {
+  position: relative;
+}
+.keyedSource,
+.keyedCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* The video only feeds the canvas; it stays in the page (not display: none) so phones keep playing it. */
+.keyedSource {
+  opacity: 0;
+}
+/* If the frames can't be read, show the video itself rather than nothing. */
+.keyedCanvas[data-keyed="fail"] {
+  display: none;
+}
+.perceiveClip:has(.keyedCanvas[data-keyed="fail"]) .keyedSource {
+  opacity: 1;
+}
 .perceiveText {
   margin-top: 20px;
   display: flex;

@@ -265,8 +265,8 @@ Three statements about speaking well (not charisma; owner's ref: VocalImage's "C
 
 #### 16. You don't hear your own voice (R, dark)
 
-- **Layout (owner's ref: VocalImage's voice-confrontation screen):** a picture on top, then centred text, Continue at the bottom, on the navy full-colour background
-- **Picture:** the owner's illustration of a woman speaking into a studio mic (`public/img/scenes/voice-mic.webp`, `COPY.voicePerception.art`)
+- **Layout (owner's ref: VocalImage's voice-confrontation screen):** a clip on top, then centred text, Continue at the bottom, on the navy full-colour background
+- **Clip:** the owner's short looping clip of a woman speaking into a studio mic (`public/video/voice.mp4`, `COPY.voicePerception.video`; cropped square, 480px, no sound, ~40 KB). It was shot on black: `KeyedClip` plays it hidden and draws each frame to a canvas with the black made transparent, so she keeps her own colours on every theme (blending tinted her in the theme colour; iPhone Safari can't play VP9 alpha; an animated WebP was 0.6–1.3 MB). If the canvas can't read the frames, the plain video shows. It downloads ahead with the other clips
 - **Headline:** "62% of people don't recognise their own recorded voice right away"
 - **Text:** "It's called voice confrontation: the voice you hear in your head isn't the one others hear. Unmuted lets you hear yourself the way they do."
 - **Source:** "Based on: Rousey & Holzman · JPSP, 1967" (the study found 38% identified their own recording within 5 seconds, so 62% didn't; via Wikipedia, **verify against the paper before launch**)
